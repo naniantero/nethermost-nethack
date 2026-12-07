@@ -12,8 +12,8 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | `bridge/` reads `cansee`/`couldsee`/`lit`/`seenv`, light-source list, hero pos | done, verified in the host |
 | Unreal plugin | deleted, see ADR 0001 (licence); design carries over to Godot |
 | Exit / new game / background save in the headless host (ADR 0002) | done, verified: `host/test.sh` |
-| NetHack fork as pinned submodule (ADR 0004) | **next** |
-| Godot project + GDExtension Bridge | not started |
+| NetHack fork as pinned submodule (ADR 0004) | done, verified: `host/test.sh` |
+| Godot project + GDExtension Bridge | **next** |
 | Fog of war, wall cutaway, tap/click-to-move, native UI panels, Cards, animation from diffs | not started |
 
 ## Plan
@@ -28,6 +28,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 
 ## Build the native side
 ```sh
+git submodule update --init      # shallow clone of the pinned fork commit
 cd third_party/NetHack/sys/unix && ./setup.sh hints/macOS.501 && cd ../..
 make -C src WANT_LIBNH=1 HACKDIR=. libnh.a      # NOT `make all`: top-level make is broken on this snapshot
 make -C util WANT_LIBNH=1 makedefs dlb && make -C dat WANT_LIBNH=1
@@ -36,11 +37,11 @@ mkdir -p runtime/save && cp dat/nhdat dat/symbols sys/libnh/sysconf ../../runtim
 cd ../.. && ./host/build.sh && ./host/nh_host "$PWD/runtime"
 ./host/test.sh    # lifecycle test: quit, second game, Background save + restore
 ```
-Apply `patches/nethack-libnh-lifecycle.patch` to `third_party/NetHack` first (until step 2).
 `nh_host <runtime> [script ...]` plays one game per script; `@Q` quits, `@S` does a Background save.
 
-## Patches to NetHack (move into the fork in step 2)
-`patches/nethack-libnh-lifecycle.patch`, against upstream `ca3c89bf113b`:
+## Patches to NetHack
+Fork [naniantero/NetHack](https://github.com/naniantero/NetHack), branch `nethack-godot`, on top of
+upstream `ca3c89bf113b` (NetHack-5.0). The submodule pins the branch tip; one commit per change:
 - `nethack_exit()` is a function under `LIBNH` (`extern.h`, `libnhmain.c`): it `longjmp`s back
   into `nhmain()`, which returns the exit status instead of killing the process.
 - `nh_request_save()` (`libnhmain.c`): Background save via `hangup()`; call on the Core thread,
@@ -49,12 +50,13 @@ Apply `patches/nethack-libnh-lifecycle.patch` to `third_party/NetHack` first (un
 - Second game in one process: `init_blstats()` guard derived from `gb` (`botl.c`);
   `allopt_array_reset()` from `early_init()` (`options.c`, `allmain.c`); NETHACKOPTIONS parsed
   from a copy, since `parseoptions()` splits the `getenv()` buffer in place (`cfgfiles.c`).
+New patch: commit on `nethack-godot` inside `third_party/NetHack`, push to the fork, commit the new
+submodule pointer here. New upstream: rebase the branch, check old saves still load (ADR 0004).
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
 
 ## Known problems
 - Menus (`select_menu`) are stubbed to "nothing selected", so inventory/pickup/menu commands do nothing yet.
 - Role/race are fixed via `NETHACKOPTIONS`.
-- `third_party/NetHack` is a shallow clone, not yet the pinned fork (ADR 0004).
 - After a Background save the status buffers leak (`freedynamicdata` skips `status_finish()`
   once hang-up window procs are installed). Small, once per save.
 - `MAGICCHECK` in `decl.c` still calls `exit(1)` (startup sanity check only).

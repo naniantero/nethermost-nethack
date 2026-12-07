@@ -1,0 +1,5 @@
+[submodule "third_party/NetHack"]
+	path = third_party/NetHack
+	url = https://github.com/naniantero/NetHack.git
+	branch = nethack-godot
+	shallow = true
