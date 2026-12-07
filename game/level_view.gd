@@ -36,12 +36,17 @@ uniform float glow_in_view;
 uniform float glow_remembered;
 uniform float remembered_shade;
 uniform int surface = 0; // LevelView.SURF_*
+uniform float wall_height = 1.2; // LevelView.WALL_H
 const float JOINT_DEPTH = 0.015;
 varying float in_view; // instance colour r: 1 in view, 0 remembered
 varying vec3 wpos;
 varying vec3 wnrm;
 
-float hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 c) {
+	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 
 float noise(vec2 p) {
 	vec2 i = floor(p);
@@ -67,7 +72,7 @@ vec2 surf_floor(vec2 uv) { return stones(uv, vec2(0.5), 0.025); }
 vec2 surf_wall(vec2 uv, bool top) {
 	if (top) return stones(uv, vec2(0.5, 1.0), 0.03);
 	vec2 s = stones(uv, vec2(0.5, 0.3), 0.03);
-	s.x *= 0.66 + 0.34 * clamp(wpos.y / 1.2, 0.0, 1.0);
+	s.x *= 0.66 + 0.34 * clamp(wpos.y / wall_height, 0.0, 1.0);
 	return s;
 }
 
@@ -77,13 +82,14 @@ vec2 surf_corridor(vec2 uv) {
 	return vec2(f, 0.0);
 }
 
-vec2 surf_door(vec2 uv) {
-	float u = uv.x;
-	if (fract(u * 4.0) < 0.07) return vec2(0.35, 0.0);
-	float band = min(abs(fract(wpos.y) - 0.25), abs(fract(wpos.y) - 0.75));
-	if (band < 0.05) return vec2(0.5, JOINT_DEPTH);
-	float plank = floor(u * 4.0);
-	return vec2((0.8 + 0.25 * hash(vec2(plank, 0.0))) * (0.85 + 0.3 * noise(vec2(u * 2.0, uv.y * 14.0))), JOINT_DEPTH);
+// (factor, height, iron): planks with soft gaps, two iron bands on the faces.
+vec3 surf_door(vec2 uv, bool top) {
+	float gap = smoothstep(0.035, 0.07, fract(uv.x * 4.0));
+	float band = top ? 0.0 : 1.0 - smoothstep(0.03, 0.05, min(abs(wpos.y - 0.3), abs(wpos.y - 0.9)));
+	float plank = floor(uv.x * 4.0);
+	float wood = (0.8 + 0.25 * hash(vec2(plank, 0.0))) * (0.85 + 0.3 * noise(vec2(uv.x * 2.0, uv.y * 14.0)));
+	float f = mix(0.35, mix(wood, 0.5, band), gap);
+	return vec3(f, JOINT_DEPTH * gap, band * gap);
 }
 
 void vertex() {
@@ -97,22 +103,24 @@ void fragment() {
 	vec2 uv = top ? wpos.xz + 0.5
 		: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
 	vec2 fh = vec2(1.0, 0.0);
-	bool iron = false;
+	float iron = 0.0;
 	if (surface == 1) fh = surf_floor(uv);
 	else if (surface == 2) fh = surf_wall(uv, top);
 	else if (surface == 3) fh = surf_corridor(uv);
 	else if (surface == 4) {
-		fh = surf_door(uv);
-		float band = min(abs(fract(wpos.y) - 0.25), abs(fract(wpos.y) - 0.75));
-		iron = band < 0.05 && fract(uv.x * 4.0) >= 0.07;
+		vec3 d = surf_door(uv, top);
+		fh = d.xy;
+		iron = d.z;
 	}
-	float h = fh.y;
-	vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
-	float hx = dFdx(h), hy = dFdy(h);
-	vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
-	float det = dot(dpdx, r1);
-	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
-	vec3 tint = iron ? mix(base, vec3(dot(base, vec3(0.333))), 0.7) : base;
+	if (surface == 1 || surface == 2 || surface == 4) { // surfaces with height
+		float h = fh.y;
+		vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+		float hx = dFdx(h), hy = dFdy(h);
+		vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+		float det = dot(dpdx, r1);
+		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+	}
+	vec3 tint = mix(base, vec3(dot(base, vec3(0.333))), 0.7 * iron);
 	vec3 c = tint * fh.x;
 	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 	ROUGHNESS = 0.9;
@@ -526,6 +534,7 @@ func _block_material(color: Color, surface: int) -> ShaderMaterial:
 	m.shader = _block_shader
 	m.set_shader_parameter("base", color)
 	m.set_shader_parameter("surface", surface)
+	m.set_shader_parameter("wall_height", WALL_H)
 	m.set_shader_parameter("glow_in_view", GLOW_IN_VIEW)
 	m.set_shader_parameter("glow_remembered", GLOW_REMEMBERED)
 	m.set_shader_parameter("remembered_shade", REMEMBERED_SHADE)
