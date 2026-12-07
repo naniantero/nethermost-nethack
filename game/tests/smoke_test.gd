@@ -48,6 +48,11 @@ func _run() -> void:
 	# Skip any --More-- style waits until the map has the Hero.
 	var start: Vector2i = snap.hero
 	check("Hero is on the Level", start.x > 0, str(start))
+	var names := []
+	for i in snap.monsters.size():
+		if snap.monsters[i] >= 0:
+			names.append(NetHackBridge.monster_name(snap.monsters[i]))
+	check("monsters carry their species", names.size() >= 2 and not "" in names, str(names))
 
 	# Key: try each direction until the Hero moves.
 	var moved := false

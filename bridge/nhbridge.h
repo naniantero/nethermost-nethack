@@ -60,7 +60,11 @@ typedef struct {
     int color;   /* NetHack colour 0..15 (CLR_*) */
     int gclass;  /* NHB_G_* */
     int terrain; /* NHB_T_* */
+    int mon;     /* monster index (PM_*, mons[]) for a seen monster; -1 otherwise */
 } nhb_glyph;
+
+/* Monster species name for a mon index, or "" if out of range. */
+const char *nhb_mon_name(int mon);
 
 /* Decode the glyph_info pointer the window port passes to print_glyph. */
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out);

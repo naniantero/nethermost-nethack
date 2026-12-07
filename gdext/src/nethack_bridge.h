@@ -24,6 +24,7 @@ public:
     // Returns false if a game is already running.
     bool start_game(const String &runtime_dir);
     bool is_running() const;
+    static String monster_name(int mon);
     // Commands: a key (NetHack character code) or a click on a Tile.
     void send_key(int key);
     void send_click(int x, int y);

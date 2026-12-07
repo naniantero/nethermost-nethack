@@ -53,6 +53,7 @@ struct Snapshot {
     uint8_t gclass[N] = {};
     uint8_t color[N] = {};
     int32_t ch[N] = {};
+    int32_t mon[N] = {};
     std::vector<nhb_light> lights;
     int hero_x = 0, hero_y = 0, depth = 0;
     std::vector<std::string> messages;
@@ -88,6 +89,7 @@ void reset_work() {
         work.terrain[i] = NHB_T_STONE;
         work.gclass[i] = NHB_G_UNEXPLORED;
         work.ch[i] = ' ';
+        work.mon[i] = -1;
     }
     pending_messages.clear();
     std::memset(wintype, 0, sizeof wintype);
@@ -146,6 +148,7 @@ void on_print_glyph(int win, int x, int y, const void *gi) {
     work.ch[i] = g.ch;
     work.color[i] = (uint8_t)g.color;
     work.gclass[i] = (uint8_t)g.gclass;
+    work.mon[i] = g.mon;
     if (g.terrain != NHB_T_NONE)
         work.terrain[i] = (uint8_t)g.terrain;
     else if (work.terrain[i] == NHB_T_STONE && g.gclass != NHB_G_EFFECT)
@@ -283,6 +286,7 @@ NetHackBridge::~NetHackBridge() { save_and_stop(); }
 void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start_game", "runtime_dir"), &NetHackBridge::start_game);
     ClassDB::bind_method(D_METHOD("is_running"), &NetHackBridge::is_running);
+    ClassDB::bind_static_method("NetHackBridge", D_METHOD("monster_name", "mon"), &NetHackBridge::monster_name);
     ClassDB::bind_method(D_METHOD("send_key", "key"), &NetHackBridge::send_key);
     ClassDB::bind_method(D_METHOD("send_click", "x", "y"), &NetHackBridge::send_click);
     ClassDB::bind_method(D_METHOD("request_save"), &NetHackBridge::request_save);
@@ -327,6 +331,11 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
     core_thread = std::thread(core_main);
     set_process(true);
     return true;
+}
+
+// Species name for a Snapshot "monsters" entry; mons[] is constant data.
+String NetHackBridge::monster_name(int mon) {
+    return String::utf8(nhb_mon_name(mon));
 }
 
 bool NetHackBridge::is_running() const {
@@ -395,6 +404,10 @@ void NetHackBridge::_process(double) {
         ch.resize(N);
         std::memcpy(ch.ptrw(), s.ch, sizeof s.ch);
         d["chars"] = ch;
+        PackedInt32Array mon;
+        mon.resize(N);
+        std::memcpy(mon.ptrw(), s.mon, sizeof s.mon);
+        d["monsters"] = mon;
         Array lights;
         for (const nhb_light &l : s.lights)
             lights.push_back(Vector3i(l.x, l.y, l.radius));

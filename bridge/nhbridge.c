@@ -78,6 +78,7 @@ void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
     out->ch = gi->ttychar;
     out->color = gi->gm.sym.color;
     out->terrain = NHB_T_NONE;
+    out->mon = -1;
     if (g == GLYPH_UNEXPLORED || g == GLYPH_NOTHING) {
         out->gclass = NHB_G_UNEXPLORED;
         out->terrain = NHB_T_STONE;
@@ -91,7 +92,14 @@ void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
         out->gclass = NHB_G_OBJECT;
     } else if (glyph_is_monster(g) || glyph_is_invisible(g) || glyph_is_warning(g)) {
         out->gclass = NHB_G_MONSTER;
+        if (glyph_is_monster(g))
+            out->mon = glyph_to_mon(g);
     } else {
         out->gclass = NHB_G_EFFECT;
     }
+}
+
+const char *nhb_mon_name(int mon)
+{
+    return (mon >= LOW_PM && mon < NUMMONS) ? mons[mon].pmnames[NEUTRAL] : "";
 }
