@@ -46,6 +46,20 @@ func _key(unicode: int, keycode := KEY_NONE) -> InputEventKey:
 	return e
 
 
+func _mouse(at: Vector2, button: int, pressed: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.position = at
+	e.button_index = button
+	e.pressed = pressed
+	return e
+
+
+func _motion(at: Vector2) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	return e
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -155,6 +169,39 @@ func _run() -> void:
 		and main.menu.lines().any(func(t): return "dagger" in t), "%s %s" % [asked, main.menu.lines()])
 	root.push_input(_key(0, KEY_ESCAPE))
 	await next_snapshot()
+
+	# Command ring on the Hero's own Tile: hold, drag to Inventory, release.
+	for f in 60: # let the camera settle on the Hero
+		await process_frame
+	var me: Vector2 = main.cam.unproject_position(Vector3(snap.hero.x, 0, snap.hero.y))
+	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, true))
+	var ring: RadialMenu = main.ring
+	check("right button opens the Command ring", ring.is_open() and "Search" in ring.labels(), str(ring.labels()))
+	var at := ring.entry_point(ring.labels().find("Inventory"))
+	root.push_input(_motion(at))
+	root.push_input(_mouse(at, MOUSE_BUTTON_RIGHT, false))
+	await next_snapshot()
+	check("drag and release picks: Inventory opens", not ring.is_open() and main.menu.is_open()
+		and main.menu.lines().any(func(t): return "dagger" in t), str(main.menu.lines()))
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
+	# Click mode: release in the middle keeps it open; More… opens a sub-ring.
+	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, true))
+	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, false))
+	check("release in the middle keeps the ring open", ring.is_open())
+	root.push_input(_mouse(ring.entry_point(ring.labels().find("More…")), MOUSE_BUTTON_LEFT, true))
+	check("More… opens the kinds ring", ring.labels() == ["Items", "Wear", "Actions", "Info"], str(ring.labels()))
+	root.push_input(_key(0, KEY_ESCAPE))
+	check("Esc goes back one ring", "Search" in ring.labels(), str(ring.labels()))
+	root.push_input(_mouse(ring.entry_point(ring.labels().find("Pray")), MOUSE_BUTTON_LEFT, true))
+	await next_snapshot()
+	check("Pray sends Meta-p: the Core asks to confirm", "pray" in asked, asked)
+	main.bridge.send_key("n".unicode_at(0))
+	await next_snapshot()
+	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, true))
+	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, false))
+	root.push_input(_key(0, KEY_ESCAPE))
+	check("Esc closes the ring", not ring.is_open())
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

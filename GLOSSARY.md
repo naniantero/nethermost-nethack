@@ -64,6 +64,10 @@ _Avoid_: dialog, popup, window
 
 ### Presentation
 
+**Command ring**:
+A ring of Commands round the cursor (right button) or finger (long press), for the Tile under it first and every other Command one ring further; picked by direction.
+_Avoid_: radial menu (in docs), pie menu, action wheel
+
 **Card**:
 A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
 _Avoid_: placeholder, billboard, sprite

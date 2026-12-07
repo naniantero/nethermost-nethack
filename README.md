@@ -18,7 +18,9 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope in ADR 0006 |
 | Rough models for early-level monsters (ADR 0006) | done for difficulty ≤ 3 body plans, verified by preview |
 | Wall cutaway: walls south of open ground drawn low (`LevelView._is_front_wall`) | done, verified by preview + smoke test |
-| Fog of war, tap-to-move, native UI panels, animation from diffs | not started |
+| Messages and Core Menus over the 3D view (letters, clicks, Enter, Esc) | done, verified by smoke test |
+| Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done (mouse), verified by smoke test + `tests/tile_commands_test.gd` |
+| Fog of war, touch (long press opens the Command ring), gamepad, inventory panel, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -47,12 +49,15 @@ Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned 
 `godot-4.5-stable` (extensions built against 4.5 load in later 4.x).
 ```sh
 ./gdext/build.sh                 # bridge + godot-cpp + libnethack dylib into game/bin, Core data into game/nethack_data
-godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels
-godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, save
+godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
+                                 # right button: Command ring (hold-drag-release, or click to open and pick)
+godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
+godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.
-Messages and prompts go to the console (no UI yet); y/n prompts wait for a key.
+Messages, prompts and Core Menus show over the 3D view; y/n prompts and directions wait for a key.
+Commands the ring sends that need a direction or an item ask for it like the keyboard ones do.
 Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a
@@ -70,8 +75,7 @@ OUT=/tmp/preview.png godot --path /Users/janimatkala/dev/nethack/game -s res://t
 from the play camera; humanoids are authored at game size), colours (a missing one takes the
 first) and optionally its own loops as sine channels per bone; without `anims` the plan's
 defaults are used. `<id>` is the Core's gender-neutral name (`gnome leader`, not `gnome lord`).
-Stills go to `art/monsters/out/` (ignored). 33 species so far: the monsters of difficulty ≤ 3
-that fit these plans, plus a few at 4.
+Stills go to `art/monsters/out/` (ignored). 158 species so far (ADR 0006 lists the plans and options).
 
 `nh_host <runtime> [script ...]` plays one game per script; `@Q` quits, `@S` does a Background save.
 
@@ -96,5 +100,6 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 
 ## Known problems
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
-- Menus (`select_menu`) are stubbed to "nothing selected", so inventory/pickup/menu commands do nothing yet.
+- Extended commands (`#…`) have no text entry: `get_ext_cmd` answers "none". The ring uses the
+  default Meta keys instead (M-p pray, M-c chat, M-l loot…).
 - Role/race are fixed via `NETHACKOPTIONS`.
