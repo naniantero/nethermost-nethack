@@ -63,7 +63,8 @@ typedef struct {
     int mon;     /* monster index (PM_*, mons[]) for a seen monster; -1 otherwise */
 } nhb_glyph;
 
-/* Monster species name for a mon index, or "" if out of range. */
+/* Monster species name for a mon index, or "" if out of range. Valid once
+ * the Core has started (mons[] is filled by monst_globals_init). */
 const char *nhb_mon_name(int mon);
 
 /* Decode the glyph_info pointer the window port passes to print_glyph. */

@@ -15,7 +15,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | NetHack fork as pinned submodule (ADR 0004) | done, verified: `host/test.sh` |
 | Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `game/tests/smoke_test.gd` |
 | First milestone: Level as blocks, keys + click-to-travel, lights from Light sources, follow camera, letter Cards | done, verified by smoke test + screenshot |
-| Time one monster model (plan step 4) | **next** |
+| Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope decision **next** |
 | Fog of war, wall cutaway, tap-to-move, native UI panels, animation from diffs | not started |
 
 ## Plan
@@ -52,6 +52,19 @@ The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `u
 and runs the Core there. Closing the window does a Background save; the next start restores it.
 Messages and prompts go to the console (no UI yet); y/n prompts wait for a key.
 Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
+## Monster models
+A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a
+model instead of its Card: idle loop, walk loop when it moves, facing the Hero at rest.
+Models are built by Blender 5 from data, no hand modelling:
+```sh
+blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog glb    # -> game/models/monsters/
+blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog still --yaw 90 [--action walk --frame 4]
+godot --headless --path /Users/janimatkala/dev/nethack/game --import                    # after a new or changed .glb
+```
+`art/monsters/<id>.json` holds a body plan (`quadruped` so far), sizes in metres (Tile = 1),
+`scale` (game size, 1.8: real size is too small for the play camera), colours and the loops as
+sine channels per bone. Stills go to `art/monsters/out/` (ignored).
+
 `nh_host <runtime> [script ...]` plays one game per script; `@Q` quits, `@S` does a Background save.
 
 ## Patches to NetHack

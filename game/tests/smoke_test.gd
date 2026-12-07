@@ -53,6 +53,9 @@ func _run() -> void:
 		if snap.monsters[i] >= 0:
 			names.append(NetHackBridge.monster_name(snap.monsters[i]))
 	check("monsters carry their species", names.size() >= 2 and not "" in names, str(names))
+	var dogs: Array = main.level._models.get("little_dog", [])
+	check("the little dog is a model, not a Card", "little dog" not in names
+		or dogs.any(func(m): return m.visible), "%d instances" % dogs.size())
 
 	# Key: try each direction until the Hero moves.
 	var moved := false

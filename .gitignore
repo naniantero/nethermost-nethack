@@ -4,3 +4,4 @@ bridge/*.a
 build-*.log
 runtime/
 gdext/build-*/
+art/monsters/out/

@@ -31,6 +31,8 @@ const PALETTE := [
 
 var _blocks := {} # name -> MultiMeshInstance3D
 var _cards: Array[Label3D] = []
+var _model_scenes := {} # species id -> PackedScene, or null when it has no model
+var _models := {} # species id -> Array[Node3D], pooled instances
 var _lights: Array[OmniLight3D] = []
 var _hero: MeshInstance3D
 var _hero_tile := Vector2i(-1, -1)
@@ -159,7 +161,9 @@ func _build_cards(s: Dictionary) -> void:
 	var colors: PackedByteArray = s.color
 	var flags: PackedByteArray = s.flags
 	var terrain: PackedByteArray = s.terrain
+	var monsters: PackedInt32Array = s.monsters
 	var used := 0
+	var models_used := {} # species id -> count
 	for y in ROWS:
 		for x in COLS:
 			var i := y * COLS + x
@@ -170,6 +174,8 @@ func _build_cards(s: Dictionary) -> void:
 					or chars[i] == 94)) # '^' trap
 			if not card or Vector2i(x, y) == _hero_tile:
 				continue
+			if monsters[i] >= 0 and _place_model(monsters[i], x, y, models_used):
+				continue
 			var l := _card(used)
 			used += 1
 			l.text = char(chars[i])
@@ -179,6 +185,62 @@ func _build_cards(s: Dictionary) -> void:
 			l.visible = true
 	for j in range(used, _cards.size()):
 		_cards[j].visible = false
+	for id in _models:
+		var pool: Array = _models[id]
+		for j in range(models_used.get(id, 0), pool.size()):
+			pool[j].visible = false
+
+
+## A monster with a model in models/monsters/<species>.glb stands there instead
+## of its Card. Instances of a species are reused in order, so a lone pet keeps
+## its instance and walks from Tile to Tile. False when the species has no model.
+func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
+	var id := NetHackBridge.monster_name(mon).replace(" ", "_")
+	if not _model_scenes.has(id):
+		var path := "res://models/monsters/%s.glb" % id
+		_model_scenes[id] = load(path) if ResourceLoader.exists(path) else null
+		_models[id] = []
+	if _model_scenes[id] == null:
+		return false
+	var pool: Array = _models[id]
+	var j: int = used.get(id, 0)
+	used[id] = j + 1
+	var to := Vector3(x, 0, y)
+	if j >= pool.size():
+		var m: Node3D = _model_scenes[id].instantiate()
+		add_child(m)
+		m.position = to
+		m.visible = false
+		pool.append(m)
+	var model: Node3D = pool[j]
+	var anim: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	var hero := Vector3(_hero_tile.x, 0, _hero_tile.y)
+	if model.visible and model.position.distance_to(to) > 0.01 and model.position.distance_to(to) < 2.0:
+		model.look_at(model.position + (to - model.position), Vector3.UP, true)
+		_play(anim, "walk")
+		if model.has_meta("tween"):
+			(model.get_meta("tween") as Tween).kill()
+		var tw := model.create_tween()
+		model.set_meta("tween", tw)
+		tw.tween_property(model, "position", to, 0.25)
+		tw.tween_callback(_play.bind(anim, "idle"))
+	elif model.position.distance_to(to) > 0.01 or not model.visible:
+		if model.has_meta("tween"):
+			(model.get_meta("tween") as Tween).kill()
+		model.position = to
+		if hero.distance_to(to) > 0.01:
+			model.look_at(hero, Vector3.UP, true)
+		_play(anim, "idle")
+	model.visible = true
+	return true
+
+
+func _play(anim: AnimationPlayer, name: String) -> void:
+	if anim == null or not anim.has_animation(name):
+		return
+	anim.get_animation(name).loop_mode = Animation.LOOP_LINEAR
+	if anim.current_animation != name:
+		anim.play(name, 0.15)
 
 
 func _card(i: int) -> Label3D:
