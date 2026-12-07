@@ -5,7 +5,7 @@ extends SceneTree
 ## Waits for the Core's first Snapshot, since monster names come from the Core.
 
 const W := 80
-const PER_ROW := 11
+const PER_ROW := 30
 
 
 func pm(name: String) -> int:
@@ -36,7 +36,7 @@ func _run() -> void:
 			ids.append(f.get_basename())
 	ids.sort()
 	var rows := ceili(ids.size() / float(PER_ROW))
-	var x0 := 30
+	var x0 := 8
 	var y0 := 2
 	var x1 := x0 + PER_ROW * 2 + 1
 	var y1 := y0 + rows * 2 + 3
