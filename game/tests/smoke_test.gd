@@ -92,9 +92,14 @@ func _run() -> void:
 		if snap.flags[i] & LevelView.F_LIT and snap.flags[i] & LevelView.F_SEEN:
 			lit += 1
 	var lights := 0
+	var casters := 0
 	for l in main.level._lights:
 		lights += 1 if l.visible else 0
+		casters += 1 if l.visible and l.shadow_enabled else 0
 	check("lit area gets lights", lit == 0 or lights > 0, "%d lit tiles, %d lights" % [lit, lights])
+	var most: int = snap.lights.size() + main.level._lit_areas
+	check("one shadow caster per lit area", casters <= most,
+		"%d casters, %d sources + areas" % [casters, most])
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

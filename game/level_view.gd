@@ -35,6 +35,7 @@ var _cards: Array[Label3D] = []
 var _model_scenes := {} # species id -> PackedScene, or null when it has no model
 var _models := {} # species id -> Array[Node3D], pooled instances
 var _lights: Array[OmniLight3D] = []
+var _lit_areas := 0
 var _hero: MeshInstance3D
 var _hero_tile := Vector2i(-1, -1)
 
@@ -283,7 +284,9 @@ func _card(i: int) -> Label3D:
 
 
 ## Lights: one per Core Light source, plus a grid over each lit area the Hero
-## has seen (a lit room is a Light source in the Core's terms).
+## has seen (a lit room is a Light source in the Core's terms). Only one grid
+## point per area, the one nearest the Hero, casts shadows: with every point
+## casting, each model got a fan of overlapping shadows.
 func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Array) -> void:
 	var used := 0
 	for src in sources:
@@ -293,21 +296,31 @@ func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Ar
 		l.omni_range = src.z + 2.0
 		l.light_energy = 3.0
 		l.light_color = Color(1.0, 0.72, 0.42)
-	for p in _lit_area_points(terrain, flags):
-		var l := _light(used)
-		used += 1
-		l.position = Vector3(p.x, ROOM_LIGHT_HEIGHT, p.y)
-		l.omni_range = ROOM_LIGHT_SPACING * 2.0
-		l.light_energy = 2.5
-		l.light_color = Color(1.0, 0.88, 0.7)
+		l.shadow_enabled = true
+	var hero := Vector2(_hero_tile)
+	_lit_areas = 0
+	for area in _lit_area_points(terrain, flags):
+		_lit_areas += 1
+		var nearest := 0
+		for k in area.size():
+			if hero.distance_squared_to(area[k]) < hero.distance_squared_to(area[nearest]):
+				nearest = k
+		for k in area.size():
+			var l := _light(used)
+			used += 1
+			l.position = Vector3(area[k].x, ROOM_LIGHT_HEIGHT, area[k].y)
+			l.omni_range = ROOM_LIGHT_SPACING * 2.0
+			l.light_energy = 2.5
+			l.light_color = Color(1.0, 0.88, 0.7)
+			l.shadow_enabled = k == nearest
 	for j in _lights.size():
 		_lights[j].visible = j < used
 
 
-## Light positions for the seen, lit ground: every connected area gets a grid
-## of points, and at least its centre.
-func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array[Vector2]:
-	var points: Array[Vector2] = []
+## Light positions for the seen, lit ground, one list per connected area: a
+## grid of points, and at least the area's centre.
+func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array:
+	var areas := []
 	var done := PackedByteArray()
 	done.resize(COLS * ROWS)
 	for start in COLS * ROWS:
@@ -331,7 +344,7 @@ func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array
 					if not done[n] and _lit_ground(terrain, flags, n):
 						done[n] = 1
 						stack.append(n)
-		var before := points.size()
+		var points: Array[Vector2] = []
 		var sum := Vector2.ZERO
 		for i in area:
 			var x := i % COLS
@@ -339,9 +352,10 @@ func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array
 			sum += Vector2(x, y)
 			if x % ROOM_LIGHT_SPACING == 2 and y % 3 == 1:
 				points.append(Vector2(x, y))
-		if points.size() == before:
+		if points.is_empty():
 			points.append(sum / area.size())
-	return points
+		areas.append(points)
+	return areas
 
 
 func _lit_ground(terrain: PackedByteArray, flags: PackedByteArray, i: int) -> bool:
@@ -353,7 +367,6 @@ func _lit_ground(terrain: PackedByteArray, flags: PackedByteArray, i: int) -> bo
 func _light(i: int) -> OmniLight3D:
 	while _lights.size() <= i:
 		var l := OmniLight3D.new()
-		l.shadow_enabled = true
 		l.omni_attenuation = 0.8
 		add_child(l)
 		_lights.append(l)
