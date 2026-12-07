@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "scale": 1.0,
+  "note": "NetHack: gas spore, gray e. Explodes.",
+  "radius": 0.18,
+  "float": 0.3,
+  "nubs": 16,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.6, 0.6, 0.58],
+    "nub": [0.45, 0.45, 0.43]
+  }
+}

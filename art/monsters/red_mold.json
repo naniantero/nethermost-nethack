@@ -1,0 +1,13 @@
+{
+  "plan": "blob",
+  "scale": 1.0,
+  "note": "NetHack: red mold, red F. Burns.",
+  "dome": [0.26, 0.14],
+  "lumps": 5,
+  "spots": 14,
+  "spot_size": 0.09,
+  "colors": {
+    "body": [0.75, 0.2, 0.15],
+    "spot": [0.95, 0.6, 0.3]
+  }
+}

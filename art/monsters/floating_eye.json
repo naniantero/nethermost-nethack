@@ -1,0 +1,13 @@
+{
+  "plan": "eye",
+  "scale": 1.0,
+  "note": "NetHack: floating eye, blue e. Never melee it.",
+  "radius": 0.16,
+  "float": 0.35,
+  "iris": 0.5,
+  "colors": {
+    "body": [0.92, 0.9, 0.88, 0.3],
+    "iris": [0.2, 0.35, 0.85],
+    "pupil": [0.03, 0.03, 0.03]
+  }
+}

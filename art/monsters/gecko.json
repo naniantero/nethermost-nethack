@@ -1,0 +1,24 @@
+{
+  "plan": "quadruped",
+  "scale": 3.0,
+  "note": "NetHack: gecko, green :. Far past game scale.",
+  "body": [0.1, 0.04, 0.026],
+  "leg": 0.0117,
+  "leg_width": 0.012,
+  "leg_splay": 0.012,
+  "head": 0.038,
+  "head_shape": [1.0, 1.15, 0.6],
+  "muzzle": 0,
+  "nose": false,
+  "eye": 1.4,
+  "ear": 0,
+  "tail": 0.1,
+  "tail_angle": -8,
+  "tail_width": 1.6,
+  "colors": {
+    "fur": [0.35, 0.6, 0.3],
+    "belly": [0.75, 0.8, 0.6],
+    "paw": [0.35, 0.6, 0.3],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

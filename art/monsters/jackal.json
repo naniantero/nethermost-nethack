@@ -1,0 +1,25 @@
+{
+  "plan": "quadruped",
+  "scale": 1.8,
+  "note": "NetHack: jackal, brown d, packs on dungeon level 1.",
+  "body": [0.42, 0.14, 0.15],
+  "leg": 0.2,
+  "leg_width": 0.05,
+  "head": 0.13,
+  "muzzle": 0.09,
+  "ear": 0.09,
+  "ear_tilt": 12,
+  "tail": 0.22,
+  "tail_angle": -25,
+  "tail_width": 1.6,
+  "colors": {
+    "fur": [0.6, 0.45, 0.28],
+    "belly": [0.82, 0.72, 0.55],
+    "muzzle": [0.72, 0.6, 0.42],
+    "ear": [0.45, 0.32, 0.2],
+    "paw": [0.5, 0.38, 0.24],
+    "nose": [0.05, 0.04, 0.04],
+    "eye": [0.03, 0.03, 0.03],
+    "tail": [0.35, 0.27, 0.18]
+  }
+}

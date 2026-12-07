@@ -1,0 +1,25 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: kobold leader (lord/lady), magenta k.",
+  "leg": 0.2229,
+  "leg_width": 0.0836,
+  "torso": [0.2451, 0.1449, 0.2786],
+  "head": 0.2229,
+  "arm": 0.2674,
+  "arm_width": 0.0669,
+  "muzzle": 0.078,
+  "ear": 0.0891,
+  "ear_tilt": 10,
+  "tail": 0.1671,
+  "helmet": 0.0669,
+  "colors": {
+    "skin": [0.55, 0.3, 0.45],
+    "shirt": [0.55, 0.15, 0.5],
+    "pants": [0.3, 0.25, 0.2],
+    "boots": [0.55, 0.3, 0.45],
+    "belt": [0.25, 0.18, 0.12],
+    "eye": [0.9, 0.75, 0.1],
+    "ear": [0.55, 0.3, 0.45]
+  }
+}

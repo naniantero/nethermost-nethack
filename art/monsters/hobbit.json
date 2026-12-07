@@ -1,0 +1,23 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: hobbit, green h. Curly hair, bare feet.",
+  "leg": 0.1771,
+  "leg_width": 0.0664,
+  "torso": [0.1949, 0.1151, 0.2214],
+  "head": 0.1771,
+  "arm": 0.2126,
+  "arm_width": 0.0531,
+  "hair": 0.31,
+  "ear": 0.0354,
+  "ear_tilt": 30,
+  "colors": {
+    "skin": [0.9, 0.7, 0.55],
+    "shirt": [0.3, 0.55, 0.25],
+    "pants": [0.55, 0.4, 0.25],
+    "boots": [0.75, 0.55, 0.4],
+    "belt": [0.4, 0.28, 0.15],
+    "eye": [0.03, 0.03, 0.03],
+    "hair": [0.45, 0.28, 0.15]
+  }
+}

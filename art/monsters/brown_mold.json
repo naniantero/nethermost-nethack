@@ -1,0 +1,13 @@
+{
+  "plan": "blob",
+  "scale": 1.0,
+  "note": "NetHack: brown mold, brown F. Cold to touch.",
+  "dome": [0.26, 0.14],
+  "lumps": 5,
+  "spots": 14,
+  "spot_size": 0.09,
+  "colors": {
+    "body": [0.45, 0.33, 0.22],
+    "spot": [0.75, 0.65, 0.5]
+  }
+}

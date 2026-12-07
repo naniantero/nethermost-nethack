@@ -1,0 +1,12 @@
+{
+  "plan": "blob",
+  "scale": 1.0,
+  "note": "NetHack: acid blob, green b. Shiny, with eyes.",
+  "dome": [0.2, 0.2],
+  "smooth": 2,
+  "eyes": true,
+  "colors": {
+    "body": [0.45, 0.78, 0.2, 0.15],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

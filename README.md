@@ -61,10 +61,16 @@ Models are built by Blender 5 from data, no hand modelling:
 blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog glb    # -> game/models/monsters/
 blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog still --yaw 90 [--action walk --frame 4]
 godot --headless --path /Users/janimatkala/dev/nethack/game --import                    # after a new or changed .glb
+/Users/janimatkala/dev/nethack/art/monsters/build_all.sh [id ...]                        # every JSON (or the ids) + import
+OUT=/tmp/preview.png godot --path /Users/janimatkala/dev/nethack/game -s res://tests/model_preview.gd  # all models in a lit room
 ```
-`art/monsters/<id>.json` holds a body plan (`quadruped` so far), sizes in metres (Tile = 1),
-`scale` (game size, 1.8: real size is too small for the play camera), colours and the loops as
-sine channels per bone. Stills go to `art/monsters/out/` (ignored).
+`art/monsters/<id>.json` holds a body plan (`quadruped`, `humanoid`, `blob`, `eye`, `bug`,
+`flyer`), sizes (Tile = 1), `scale` (game size: real animals ×1.8, tiny ones more, so they read
+from the play camera; humanoids are authored at game size), colours (a missing one takes the
+first) and optionally its own loops as sine channels per bone; without `anims` the plan's
+defaults are used. `<id>` is the Core's gender-neutral name (`gnome leader`, not `gnome lord`).
+Stills go to `art/monsters/out/` (ignored). 33 species so far: the monsters of difficulty ≤ 3
+that fit these plans, plus a few at 4.
 
 `nh_host <runtime> [script ...]` plays one game per script; `@Q` quits, `@S` does a Background save.
 

@@ -1,0 +1,12 @@
+{
+  "plan": "blob",
+  "scale": 1.0,
+  "note": "NetHack: lichen, bright green F. Sticky, harmless.",
+  "dome": [0.2, 0.12],
+  "lumps": 4,
+  "fronds": 9,
+  "colors": {
+    "body": [0.62, 0.8, 0.42],
+    "frond": [0.45, 0.72, 0.3]
+  }
+}

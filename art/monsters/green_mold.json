@@ -1,0 +1,13 @@
+{
+  "plan": "blob",
+  "scale": 1.0,
+  "note": "NetHack: green mold, green F. Acidic.",
+  "dome": [0.26, 0.14],
+  "lumps": 5,
+  "spots": 14,
+  "spot_size": 0.09,
+  "colors": {
+    "body": [0.3, 0.6, 0.25],
+    "spot": [0.6, 0.85, 0.4]
+  }
+}

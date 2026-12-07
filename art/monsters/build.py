@@ -51,7 +51,9 @@ def material(name, rgb, rough=0.8):
     return m
 
 
-MATS = {k: material(k, v) for k, v in D["colors"].items()}
+# A colour is [r, g, b] or [r, g, b, roughness]; a part whose colour the JSON
+# leaves out takes the first one (the body colour).
+MATS = {k: material(k, v[:3], *v[3:]) for k, v in D["colors"].items()}
 MAT_INDEX = {k: i for i, k in enumerate(MATS)}
 
 
@@ -94,7 +96,7 @@ def _obj(name, bone, bm, mat):
     for m in MATS.values():
         me.materials.append(m)
     for p in me.polygons:
-        p.material_index = MAT_INDEX[mat]
+        p.material_index = MAT_INDEX.get(mat, 0)
         p.use_smooth = False
     ob = bpy.data.objects.new(name, me)
     scene.collection.objects.link(ob)
@@ -103,24 +105,31 @@ def _obj(name, bone, bm, mat):
     return ob
 
 
-# ---------- body plan: quadruped ----------
+# ---------- body plans ----------
+# Each plan turns the JSON's sizes into parts and returns its bones:
+# {name: (head, tail, parent)}. Body, wing and limb bones point forward (-Y) or
+# down, so in the loops "loc z" is up, "rot z" turns, "rot x" swings a limb
+# fore and aft, "rot y" rolls (wing flap) and "scale z" squashes.
 
 def quadruped(d):
     L, W, H = d["body"]          # body length, width, height
     leg, lw = d["leg"], d["leg_width"]
     z = leg + H / 2               # body centre height
     hs = d["head"]                # head cube size
-    hy, hz = -L / 2 - hs * 0.15, z + H / 2 + hs * 0.35  # head centre
+    sw, sl, sh = d.get("head_shape", [0.95, 1.0, 0.9])
+    hy, hz = -L / 2 - hs * 0.15, z + H / 2 + hs * 0.35 + d.get("head_lift", 0)  # head centre
+    t, ta = d["tail"], math.radians(d.get("tail_angle", 31))
+    tail_root = (0, L / 2, z + H / 3)
     bones = {
         # name: (head, tail, parent)
         "body": ((0, L / 2, z), (0, -L / 2, z), None),
         "head": ((0, -L / 2 + 0.02, z + H / 3), (0, hy, hz + hs / 2), "body"),
-        "tail": ((0, L / 2, z + H / 3), (0, L / 2 + d["tail"], z + H / 3 + d["tail"] * 0.6), "body"),
+        "tail": (tail_root, (0, L / 2 + t * math.cos(ta), z + H / 3 + t * math.sin(ta)), "body"),
     }
     legs = {}
     for side, sx in (("l", 1), ("r", -1)):
         for end, sy in (("f", -1), ("b", 1)):
-            x, y = sx * (W / 2 - lw / 2), sy * (L / 2 - lw * 0.7)
+            x, y = sx * (W / 2 - lw / 2 + d.get("leg_splay", 0)), sy * (L / 2 - lw * 0.7)
             name = "leg_%s%s" % (end, side)
             bones[name] = ((x, y, z), (x, y, 0), "body")
             legs[name] = (x, y)
@@ -130,31 +139,335 @@ def quadruped(d):
     box("rear", "body", (W * 0.9, L * 0.5, H * 0.88), (0, L * 0.25, z - H * 0.05), "fur")
     if "belly" in MATS:
         box("belly", "body", (W * 0.7, L * 0.6, H * 0.2), (0, -L * 0.1, z - H * 0.42), "belly", bevel=0.4)
+    for i, (x, y, r) in enumerate(d.get("spots", [])):   # markings on the back, in body fractions
+        box("spot", "body", (W * r, L * r, H * 0.1), (W * x, L * y, z + H * 0.47), "spot", bevel=0.4)
     # head, muzzle, nose, eyes, ears
-    box("skull", "head", (hs * 0.95, hs, hs * 0.9), (0, hy, hz), "fur")
+    box("skull", "head", (hs * sw, hs * sl, hs * sh), (0, hy, hz), "fur")
     mz = d["muzzle"]
-    box("muzzle", "head", (hs * 0.55, mz, hs * 0.45), (0, hy - hs / 2 - mz / 2 + 0.01, hz - hs * 0.2),
-        "muzzle", taper=(0.75, 0.8))
-    box("nose", "head", (hs * 0.22, hs * 0.12, hs * 0.16),
-        (0, hy - hs / 2 - mz + 0.005, hz - hs * 0.08), "nose", bevel=0.4)
+    front = hy - hs * sl / 2
+    if mz:
+        box("muzzle", "head", (hs * 0.55, mz, hs * 0.45), (0, front - mz / 2 + 0.01, hz - hs * 0.2),
+            "muzzle", taper=tuple(d.get("muzzle_taper", [0.75, 0.8])))
+    if d.get("nose", True):
+        box("nose", "head", (hs * 0.22, hs * 0.12, hs * 0.16),
+            (0, front - mz + 0.005, hz - hs * (0.08 if mz else 0.05)), "nose", bevel=0.4)
+    es = d.get("eye", 1.0)
     for sx in (1, -1):
-        box("eye", "head", (hs * 0.14, hs * 0.06, hs * 0.14),
-            (sx * hs * 0.24, hy - hs / 2, hz + hs * 0.12), "eye", bevel=0.3)
+        box("eye", "head", (hs * 0.14 * es, hs * 0.06 * es, hs * 0.14 * es),
+            (sx * hs * 0.24 * sw / 0.95, front, hz + hs * 0.12), "eye", bevel=0.3)
         ex, tilt = d["ear"], d.get("ear_tilt", 15)
-        cone("ear", "head", ex * 0.45, 0.0, ex, (sx * hs * 0.3, hy + hs * 0.15, hz + hs / 2 + ex / 2 - 0.01),
-             "ear", rot=(-10, sx * tilt, 0), verts=4)
+        if not ex:
+            continue
+        if d.get("ear_shape") == "round":
+            cone("ear", "head", ex * 0.5, ex * 0.5, ex * 0.18, (sx * hs * 0.32, hy + hs * 0.1, hz + hs * sh / 2 + ex * 0.3),
+                 "ear", rot=(80, 0, sx * tilt), verts=8)
+        else:
+            cone("ear", "head", ex * 0.45, 0.0, ex, (sx * hs * 0.3, hy + hs * 0.15, hz + hs * sh / 2 + ex / 2 - 0.01),
+                 "ear", rot=(-10, sx * tilt, 0), verts=4)
     # legs with paws
     for name, (x, y) in legs.items():
         box(name, name, (lw, lw, leg + 0.02), (x, y, leg / 2 + 0.01), "fur", taper=(1, 1))
         box(name + "_paw", name, (lw * 1.15, lw * 1.4, lw * 0.5), (x, y - lw * 0.2, lw * 0.25), "paw", bevel=0.4)
-    # tail
-    t = d["tail"]
-    cone("tail", "tail", lw * 0.45, lw * 0.2, t * 1.15, (0, L / 2 + t * 0.45, z + H / 3 + t * 0.27),
-         "fur", rot=(-59, 0, 0), verts=5)
+    # tail: a cone from the rump along the tail bone
+    tl, tw = t * 1.15, lw * d.get("tail_width", 1.0)
+    mid = Vector(tail_root) + Vector((0, math.cos(ta), math.sin(ta))) * (tl / 2 - t * 0.08)
+    cone("tail", "tail", tw * 0.45, tw * 0.2, tl, tuple(mid), "tail" if "tail" in MATS else "fur",
+         rot=(-90 + math.degrees(ta), 0, 0), verts=5)
     return bones
 
 
-BODY_PLANS = {"quadruped": quadruped}
+def humanoid(d):
+    """Upright on two legs: kobolds, gnomes, goblins, hobbits, dwarves, orcs."""
+    leg, lw = d["leg"], d["leg_width"]
+    W, D, H = d["torso"]
+    hs, arm, aw = d["head"], d["arm"], d["arm_width"]
+    hip, neck = leg, leg + H
+    hz = neck + hs / 2 + 0.005
+    sx_arm = W / 2 + aw / 2 + 0.003
+    bones = {
+        "body": ((0, 0, hip), (0, -0.1, hip), None),
+        "chest": ((0, 0, hip), (0, 0, neck), "body"),
+        "head": ((0, 0, neck), (0, -0.1, neck), "chest"),
+    }
+    # torso, belt, pants
+    box("torso", "chest", (W, D, H), (0, 0, hip + H / 2), "shirt", taper=(1, 1), bevel=0.2)
+    box("belt", "body", (W * 1.03, D * 1.05, H * 0.12), (0, 0, hip + H * 0.1), "belt", bevel=0.2)
+    if d.get("beard"):
+        b = d["beard"]
+        box("beard", "head", (hs * 0.7, hs * 0.25, b), (0, -hs / 2 - 0.005, neck + hs * 0.25 - b / 2 + hs * 0.05),
+            "beard", taper=(0.7, 1))
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * (W / 2 - lw / 2 - 0.005)
+        bones["leg_" + side] = ((x, 0, hip), (x, 0, 0), "body")
+        box("leg", "leg_" + side, (lw, lw, leg), (x, 0, leg / 2), "pants", bevel=0.2)
+        box("boot", "leg_" + side, (lw * 1.15, lw * 1.6, leg * 0.3), (x, -lw * 0.25, leg * 0.15), "boots", bevel=0.3)
+        ax = sx * sx_arm
+        top = neck - aw * 0.4
+        bones["arm_" + side] = ((ax, 0, top), (ax, 0, top - arm), "chest")
+        box("arm", "arm_" + side, (aw, aw, arm * 0.8), (ax, 0, top - arm * 0.4 + aw * 0.3), "shirt", bevel=0.2)
+        box("hand", "arm_" + side, (aw * 0.9, aw * 0.9, arm * 0.25), (ax, 0, top - arm * 0.88), "skin", bevel=0.3)
+        # eyes, ears
+        box("eye", "head", (hs * 0.14, hs * 0.05, hs * 0.14 * d.get("eye", 1.0)),
+            (sx * hs * 0.22, -hs / 2, hz + hs * 0.08), "eye", bevel=0.3)
+        ex = d.get("ear", 0)
+        if ex:
+            cone("ear", "head", hs * 0.12, 0.0, ex, (sx * (hs / 2 + ex / 2 - 0.01), 0, hz + hs * 0.1),
+                 "ear" if "ear" in MATS else "skin", rot=(0, sx * (90 - d.get("ear_tilt", 20)), 0), verts=4)
+    # head, nose or muzzle
+    box("skull", "head", (hs, hs * d.get("head_depth", 1.0), hs), (0, 0, hz), "skin")
+    mz = d.get("muzzle", 0)
+    if mz:
+        box("muzzle", "head", (hs * 0.5, mz, hs * 0.4), (0, -hs / 2 - mz / 2 + 0.01, hz - hs * 0.18), "skin",
+            taper=(0.7, 0.8))
+    else:
+        nz = d.get("nose", 0.18)
+        box("nose", "head", (hs * nz, hs * nz * 0.8, hs * nz * 1.2), (0, -hs / 2 - hs * nz * 0.3, hz - hs * 0.08),
+            "nose" if "nose" in MATS else "skin", bevel=0.4)
+    if d.get("hair"):
+        box("hair", "head", (hs * 1.06, hs * 1.06, hs * d["hair"]), (0, hs * 0.05, hz + hs / 2 - hs * d["hair"] / 2 + 0.01),
+            "hair", bevel=0.3)
+    hat = d.get("hat")
+    if hat:   # [radius, height]: a pointed cap
+        cone("hat", "head", hat[0], 0.0, hat[1], (0, 0.01, hz + hs / 2 + hat[1] / 2 - 0.01), "hat",
+             rot=(12, 0, 0), verts=6)
+    helm = d.get("helmet")
+    if helm:  # height of a round helmet over the top of the head
+        cone("helmet", "head", hs * 0.62, hs * 0.45, helm, (0, 0, hz + hs / 2 - helm * 0.2), "helmet", verts=8)
+    if d.get("tail"):
+        t = d["tail"]
+        bones["tail"] = ((0, D / 2, hip), (0, D / 2 + t, hip - t * 0.5), "body")
+        cone("tail", "tail", lw * 0.4, lw * 0.15, t * 1.1, (0, D / 2 + t * 0.45, hip - t * 0.22), "skin",
+             rot=(-118, 0, 0), verts=5)
+    return bones
+
+
+def _dome(name, bone, r, h, at, mat, sub=1, squash=1.0):
+    """A low-poly dome: an icosphere cut flat at its base."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * r, v.co.y * r * squash, max(v.co.z, -0.15) * h))
+    bmesh.ops.translate(bm, vec=Vector(at), verts=bm.verts)
+    return _obj(name, bone, bm, mat)
+
+
+def _ball(name, bone, r, at, mat, segs=10, rings=7):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=r)
+    bmesh.ops.translate(bm, vec=Vector(at), verts=bm.verts)
+    return _obj(name, bone, bm, mat)
+
+
+def _rand(i):
+    """Deterministic scatter in [0, 1): models rebuild identically."""
+    return (math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1.0
+
+
+def blob(d):
+    """A heap on the floor: lichens, molds, acid blobs; with `stalk`, a mushroom."""
+    r, h = d["dome"]
+    bones = {"body": ((0, 0, h * 0.4), (0, -r, h * 0.4), None)}
+    if d.get("stalk"):
+        sr, sh, cr, ch = d["stalk"]
+        cone("stem", "body", sr, sr * 0.8, sh, (0, 0, sh / 2), "stem", verts=7)
+        _dome("cap", "body", cr, ch, (0, 0, sh - ch * 0.1), "body")
+        top = sh + ch * 0.8
+    else:
+        _dome("body", "body", r, h, (0, 0, 0), "body", sub=d.get("smooth", 1))
+        top = h * 0.9
+        for i in range(d.get("lumps", 0)):
+            a = 2 * math.pi * (i / d["lumps"] + _rand(i) * 0.2)
+            lr = r * (0.35 + _rand(i + 9) * 0.2)
+            _dome("lump", "body", lr, h * 0.6, (math.cos(a) * r * 0.7, math.sin(a) * r * 0.7, 0), "body")
+    for i in range(d.get("fronds", 0)):       # lichen: leafy lobes round the base
+        a = 2 * math.pi * i / d["fronds"] + _rand(i) * 0.5
+        fr = r * (0.3 + _rand(i + 3) * 0.15)
+        box("frond", "body", (fr * 2, fr * 1.2, h * 0.12), (math.cos(a) * r * 0.95, math.sin(a) * r * 0.95, h * 0.06),
+            "frond" if "frond" in MATS else "body", rot=(0, 0, math.degrees(a) + 90), bevel=0.4)
+    for i in range(d.get("spots", 0)):        # spores or warts on top
+        a, rr = 2 * math.pi * _rand(i + 20), r * 0.75 * math.sqrt(_rand(i + 40))
+        zz = top * math.sqrt(max(0.0, 1 - (rr / r) ** 2)) if not d.get("stalk") else top
+        cr = d["stalk"][2] if d.get("stalk") else r
+        rr = rr * cr / r
+        if d.get("stalk"):
+            zz = d["stalk"][1] + d["stalk"][3] * 0.9 * math.sqrt(max(0.0, 1 - (rr / cr) ** 2))
+        _ball("spot", "body", r * d.get("spot_size", 0.1), (math.cos(a) * rr, math.sin(a) * rr, zz), "spot",
+              segs=5, rings=3)
+    if d.get("eyes"):
+        ez = (d["stalk"][1] if d.get("stalk") else h * 0.55)
+        er = (d["stalk"][0] if d.get("stalk") else r * 0.8)
+        for sx in (1, -1):
+            box("eye", "body", (r * 0.14, r * 0.06, r * 0.16), (sx * r * 0.22, -er * 0.97, ez), "eye", bevel=0.3)
+    return bones
+
+
+def eye(d):
+    """A floating sphere: floating eye (with `iris`), gas spore (without)."""
+    r, fz = d["radius"], d["float"]
+    zc = fz + r
+    bones = {"body": ((0, 0, zc), (0, -r, zc), None)}
+    _ball("ball", "body", r, (0, 0, zc), "body", segs=d.get("segs", 12), rings=d.get("rings", 8))
+    if d.get("iris"):
+        ir = r * d["iris"]
+        cone("iris", "body", ir, ir * 0.9, r * 0.12, (0, -r * 0.94, zc), "iris", rot=(90, 0, 0), verts=12)
+        cone("pupil", "body", ir * 0.45, ir * 0.4, r * 0.06, (0, -r * 1.02, zc), "pupil", rot=(90, 0, 0), verts=10)
+    for i in range(d.get("nubs", 0)):          # gas spore: knobs all over
+        a, b = 2 * math.pi * _rand(i), math.acos(2 * _rand(i + 50) - 1)
+        p = Vector((math.sin(b) * math.cos(a), math.sin(b) * math.sin(a), math.cos(b))) * r
+        _ball("nub", "body", r * 0.16, (p.x, p.y, p.z + zc), "nub" if "nub" in MATS else "body", segs=5, rings=3)
+    for i in range(d.get("tendrils", 0)):     # dangling feelers under the ball
+        a = 2 * math.pi * i / d["tendrils"]
+        tl = fz * 0.8
+        cone("tendril", "body", r * 0.06, r * 0.02, tl, (math.cos(a) * r * 0.4, math.sin(a) * r * 0.4, fz + r * 0.2 - tl / 2),
+             "tendril" if "tendril" in MATS else "body", verts=4)
+    return bones
+
+
+def bug(d):
+    """Segmented body on thin legs: grid bug, spiders, ants, centipedes.
+    `segments` run head first: [length, width, height]."""
+    lh = d["leg_height"]
+    segs, y, parts_y = d["segments"], 0.0, []
+    total = sum(s[0] for s in segs)
+    y = -total / 2
+    zb = lh + max(s[2] for s in segs) * 0.3
+    bones = {"body": ((0, total / 2, zb), (0, -total / 2, zb), None)}
+    for i, (sl, sw, sh) in enumerate(segs):
+        cy = y + sl / 2
+        box("seg", "body", (sw, sl, sh), (0, cy, zb + sh * 0.2), "head" if i == 0 and "head" in MATS else "body",
+            bevel=0.45)
+        parts_y.append((cy, sw, sh))
+        y += sl
+    hy, hw, hh = parts_y[0]
+    for sx in (1, -1):
+        box("eye", "body", (hw * 0.2, hw * 0.1, hw * 0.2), (sx * hw * 0.25, hy - segs[0][0] / 2, zb + hh * 0.35),
+            "eye", bevel=0.3)
+        if d.get("antenna"):
+            a = d["antenna"]
+            cone("antenna", "body", hw * 0.05, hw * 0.02, a, (sx * hw * 0.2, hy - segs[0][0] / 2 - a * 0.35, zb + hh * 0.5 + a * 0.35),
+                 "leg", rot=(-45, sx * 20, 0), verts=4)
+    # legs: pairs spread along the segment `leg_segment`, each one bone
+    ly, lw_, _ = parts_y[d.get("leg_segment", 1)]
+    seg_len = segs[d.get("leg_segment", 1)][0]
+    n, reach = d["legs"], d["leg_reach"]
+    for k in range(n):
+        y = ly - seg_len / 2 + seg_len * (k + 0.5) / n
+        for side, sx in (("l", 1), ("r", -1)):
+            name = "leg_%d%s" % (k, side)
+            hip = (sx * lw_ * 0.4, y, zb)
+            foot = (sx * (lw_ / 2 + reach), y + (k - (n - 1) / 2) * reach * 0.4, 0)
+            bones[name] = (hip, (hip[0], hip[1], 0), "body")
+            v = Vector(foot) - Vector(hip)
+            mid = (Vector(hip) + Vector(foot)) / 2
+            knee = mid + Vector((0, 0, lh * 0.45))
+            for a_, b_ in ((Vector(hip), knee), (knee, Vector(foot))):
+                seg = b_ - a_
+                c = (a_ + b_) / 2
+                rot = seg.to_track_quat("Z", "Y").to_euler()
+                cone("leg", name, d["leg_width"] / 2, d["leg_width"] / 2.5, seg.length, tuple(c), "leg",
+                     rot=tuple(math.degrees(e) for e in rot), verts=4)
+    return bones
+
+
+def flyer(d):
+    """Hovering body on two flapping wings: bats."""
+    L, W, H = d["body"]
+    fz, span, hs = d["float"], d["span"], d["head"]
+    z = fz + H / 2
+    bones = {"body": ((0, L / 2, z), (0, -L / 2, z), None),
+             "head": ((0, -L / 2, z), (0, -L / 2 - hs, z), "body")}
+    box("body", "body", (W, L, H), (0, 0, z), "fur")
+    hy = -L / 2 - hs * 0.4
+    box("skull", "head", (hs, hs, hs * 0.9), (0, hy, z + H * 0.15), "fur")
+    for side, sx in (("l", 1), ("r", -1)):
+        box("eye", "head", (hs * 0.18, hs * 0.06, hs * 0.18), (sx * hs * 0.24, hy - hs / 2, z + H * 0.25), "eye", bevel=0.3)
+        ex = d["ear"]
+        cone("ear", "head", hs * 0.22, 0.0, ex, (sx * hs * 0.3, hy, z + H * 0.15 + hs * 0.45 + ex / 2 - 0.01), "ear",
+             rot=(0, sx * 15, 0), verts=4)
+        # wing: a thin fan from the shoulder, its bone pointing forward so "rot y" flaps it
+        root = (sx * W / 2, -L * 0.15, z + H * 0.2)
+        bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "body")
+        pts = [(0, -L * 0.25), (span * 0.55, -L * 0.45), (span, -L * 0.1), (span * 0.8, L * 0.35),
+               (span * 0.45, L * 0.25), (span * 0.2, L * 0.5), (0, L * 0.35)]
+        bm = bmesh.new()
+        vs = [bm.verts.new((root[0] + sx * px, root[1] + py, root[2])) for px, py in pts]
+        f = bm.faces.new(vs if sx < 0 else vs[::-1])
+        ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+        bmesh.ops.translate(bm, vec=Vector((0, 0, -0.008)),
+                            verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _obj("wing", "wing_" + side, bm, "wing")
+    return bones
+
+
+BODY_PLANS = {"quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer}
+
+# Loops each plan gets unless the JSON brings its own "anims".
+DEFAULT_ANIMS = {
+    "quadruped": {
+        "idle": {"frames": 60, "channels": [
+            {"bone": "tail", "rot": ["z", 25], "rate": 2},
+            {"bone": "head", "rot": ["y", 6], "phase": 0.25},
+            {"bone": "body", "loc": ["z", 0.004], "rate": 2}]},
+        "walk": {"frames": 16, "channels": [
+            {"bone": "leg_fl", "rot": ["x", 28]},
+            {"bone": "leg_br", "rot": ["x", 28]},
+            {"bone": "leg_fr", "rot": ["x", 28], "phase": 0.5},
+            {"bone": "leg_bl", "rot": ["x", 28], "phase": 0.5},
+            {"bone": "body", "loc": ["z", 0.012], "rate": 2, "abs": True},
+            {"bone": "head", "rot": ["x", 4], "rate": 2},
+            {"bone": "tail", "rot": ["z", 20], "rate": 2}]},
+    },
+    "humanoid": {
+        "idle": {"frames": 90, "channels": [
+            {"bone": "chest", "rot": ["x", 2], "rate": 2},
+            {"bone": "head", "rot": ["z", 12]},
+            {"bone": "arm_l", "rot": ["x", 4], "rate": 2},
+            {"bone": "arm_r", "rot": ["x", 4], "rate": 2, "phase": 0.5}]},
+        "walk": {"frames": 20, "channels": [
+            {"bone": "leg_l", "rot": ["x", 30]},
+            {"bone": "leg_r", "rot": ["x", 30], "phase": 0.5},
+            {"bone": "arm_l", "rot": ["x", 25], "phase": 0.5},
+            {"bone": "arm_r", "rot": ["x", 25]},
+            {"bone": "body", "loc": ["z", 0.015], "rate": 2, "abs": True},
+            {"bone": "chest", "rot": ["z", 5]}]},
+    },
+    "blob": {
+        "idle": {"frames": 60, "channels": [
+            {"bone": "body", "scale": ["z", 0.06]},
+            {"bone": "body", "scale": ["x", 0.03], "phase": 0.5}]},
+        "walk": {"frames": 20, "channels": [
+            {"bone": "body", "scale": ["z", 0.15]},
+            {"bone": "body", "scale": ["y", 0.12], "phase": 0.5}]},
+    },
+    "eye": {
+        "idle": {"frames": 80, "channels": [
+            {"bone": "body", "loc": ["z", 0.03]},
+            {"bone": "body", "rot": ["z", 10], "phase": 0.25}]},
+        "walk": {"frames": 30, "channels": [
+            {"bone": "body", "loc": ["z", 0.04]},
+            {"bone": "body", "rot": ["x", 8]}]},
+    },
+    "bug": {
+        "idle": {"frames": 60, "channels": [
+            {"bone": "body", "loc": ["z", 0.003], "rate": 2},
+            {"bone": "body", "rot": ["z", 5]}]},
+        "walk": {"frames": 12, "channels": [
+            *[{"bone": "leg_%d%s" % (k, side), "rot": ["x", 25], "phase": 0.5 * ((k + (side == "r")) % 2)}
+              for k in range(6) for side in "lr"],
+            {"bone": "body", "loc": ["z", 0.004], "rate": 2, "abs": True}]},
+    },
+    "flyer": {
+        "idle": {"frames": 20, "channels": [
+            {"bone": "wing_l", "rot": ["y", 40]},
+            {"bone": "wing_r", "rot": ["y", 40], "phase": 0.5},
+            {"bone": "body", "loc": ["z", 0.03], "phase": 0.25}]},
+        "walk": {"frames": 12, "channels": [
+            {"bone": "wing_l", "rot": ["y", 50]},
+            {"bone": "wing_r", "rot": ["y", 50], "phase": 0.5},
+            {"bone": "body", "loc": ["z", 0.03], "phase": 0.25}]},
+    },
+}
 bones = BODY_PLANS[D["plan"]](D)
 
 # ---------- join and rig ----------
@@ -188,12 +501,14 @@ rig.scale = (D.get("scale", 1.0),) * 3
 
 # ---------- animations ----------
 # Each entry in D["anims"]: length in frames and per-bone channels
-# {"bone": [axis, amplitude_deg, phase_turns]} or "loc": [axis, metres, phase].
+# {"bone", "rot": [axis, degrees] | "loc": [axis, metres] | "scale": [axis, factor],
+#  "rate": cycles per loop, "phase": turns, "abs": bounce}. Without "anims" the
+# body plan's DEFAULT_ANIMS are used.
 # Keys are sampled as sines so every loop closes exactly.
 
 AXES = {"x": 0, "y": 1, "z": 2}
 rig.animation_data_create()
-for anim_name, a in D["anims"].items():
+for anim_name, a in D.get("anims", DEFAULT_ANIMS[D["plan"]]).items():
     act = bpy.data.actions.new(anim_name)
     rig.animation_data.action = act
     n = a["frames"]
@@ -203,8 +518,11 @@ for anim_name, a in D["anims"].items():
             pb.rotation_mode = "XYZ"
             pb.rotation_euler = (0, 0, 0)
             pb.location = (0, 0, 0)
+            pb.scale = (1, 1, 1)
         for ch in a["channels"]:
-            pb = rig.pose.bones[ch["bone"]]
+            pb = rig.pose.bones.get(ch["bone"])
+            if pb is None:  # a default loop names more legs than this body has
+                continue
             v = math.sin(2 * math.pi * (f / n * ch.get("rate", 1) + ch.get("phase", 0)))
             if ch.get("abs"):
                 v = abs(v)
@@ -213,6 +531,11 @@ for anim_name, a in D["anims"].items():
                 e = list(pb.rotation_euler)
                 e[AXES[ax]] += math.radians(deg) * v
                 pb.rotation_euler = e
+            elif "scale" in ch:
+                ax, k = ch["scale"]
+                sc = list(pb.scale)
+                sc[AXES[ax]] += k * v
+                pb.scale = sc
             else:
                 ax, m = ch["loc"]
                 l = list(pb.location)
@@ -221,6 +544,7 @@ for anim_name, a in D["anims"].items():
         for pb in rig.pose.bones:
             pb.keyframe_insert("rotation_euler", frame=f)
             pb.keyframe_insert("location", frame=f)
+            pb.keyframe_insert("scale", frame=f)
     track = rig.animation_data.nla_tracks.new()
     track.name = anim_name
     track.strips.new(anim_name, 0, act)
@@ -260,8 +584,13 @@ else:
     yaw = math.radians(opt("--yaw", 35))
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
-    target = Vector((0, 0, 0.22))
-    cam.location = target + Vector((math.sin(yaw) * -1.3, -math.cos(yaw) * 1.3, 0.55))
+    bpy.context.view_layer.update()
+    corners = [mesh.matrix_world @ Vector(c) for c in mesh.bound_box]
+    dims = Vector([max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)])
+    size = max(dims)
+    target = Vector([(max(c[i] for c in corners) + min(c[i] for c in corners)) / 2 for i in range(3)])
+    dist = max(size * 1.8, 0.8)
+    cam.location = target + Vector((math.sin(yaw) * -dist, -math.cos(yaw) * dist, dist * 0.42))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 50
     scene.camera = cam

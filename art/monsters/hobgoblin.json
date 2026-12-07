@@ -1,0 +1,22 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: hobgoblin, brown o.",
+  "leg": 0.2343,
+  "leg_width": 0.0879,
+  "torso": [0.2577, 0.1523, 0.2929],
+  "head": 0.2343,
+  "arm": 0.2811,
+  "arm_width": 0.0703,
+  "ear": 0.1054,
+  "ear_tilt": 15,
+  "nose": 0.22,
+  "colors": {
+    "skin": [0.6, 0.45, 0.3],
+    "shirt": [0.4, 0.3, 0.2],
+    "pants": [0.3, 0.25, 0.2],
+    "boots": [0.2, 0.15, 0.1],
+    "belt": [0.15, 0.1, 0.08],
+    "eye": [0.9, 0.6, 0.1]
+  }
+}
