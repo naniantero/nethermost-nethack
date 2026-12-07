@@ -424,26 +424,40 @@ func _run() -> void:
 
 	# Tip: the name of the Tile under a resting mouse.
 	await create_timer(1.5).timeout # the camera settles; a Tip follows it
-	var pet := Vector2i(-1, -1)
+	# Prefer the pet; it may have wandered off screen, so fall back to a named Tile near the Hero.
+	var named := Vector2i(-1, -1)
 	for i in snap.glyphs.size():
 		var pt := Vector2i(i % 80, i / 80)
 		if snap.monsters[i] >= 0 and pt != snap.hero and NetHackBridge.glyph_name(snap.glyphs[i]).begins_with("tame "):
-			pet = pt
-	if pet.x < 0:
-		check("the Tip names the pet after a pause", false, "no pet in view")
+			named = pt
+	if named.x < 0:
+		var near := []
+		for i in snap.terrain.size():
+			var pt := Vector2i(i % 80, i / 80)
+			if pt != snap.hero and not TileCommands.is_plain(snap, pt) and TileCommands.describe(snap, pt) != "":
+				near.append(pt)
+		near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return absi(a.x - snap.hero.x) + absi(a.y - snap.hero.y) < absi(b.x - snap.hero.x) + absi(b.y - snap.hero.y))
+		for pt in near:
+			var p: Vector2 = main.cam.unproject_position(Vector3(pt.x, 0, pt.y))
+			if main.get_viewport().get_visible_rect().has_point(p) and main.level.tile_at(main.cam, p) == pt:
+				named = pt
+				break
+	if named.x < 0:
+		check("the Tip names a named Tile after a pause", false, "no named Tile in view")
 	else:
-		var pet_at: Vector2 = main.cam.unproject_position(Vector3(pet.x, 0, pet.y))
-		var pet_name := TileCommands.describe(snap, pet)
+		var pet_at: Vector2 = main.cam.unproject_position(Vector3(named.x, 0, named.y))
+		var pet_name := TileCommands.describe(snap, named)
 		main._unhandled_input(_motion(pet_at))
 		check("the Tip waits before showing", main.tip.shown() == "")
 		await create_timer(0.4).timeout
-		check("the Tip names the pet after a pause", main.tip.shown() == pet_name,
+		check("the Tip names a named Tile after a pause", main.tip.shown() == pet_name,
 			"'%s' vs '%s'" % [main.tip.shown(), pet_name])
 		main._unhandled_input(_mouse(pet_at, MOUSE_BUTTON_LEFT, true))
 		check("a click hides the Tip", main.tip.shown() == "")
 		await next_snapshot()
 		await create_timer(1.5).timeout # the click sends the Hero travelling; the camera eases
-		# The pointer may now sit over a different Tile than the pet; name the one under it.
+		# The pointer may now sit over a different Tile than the named Tile; name the one under it.
 		main._unhandled_input(_motion(pet_at))
 		await create_timer(0.4).timeout
 		var shown_before: String = main.tip.shown()
