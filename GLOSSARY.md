@@ -1,0 +1,73 @@
+# NetHack 3D
+
+NetHack's unchanged rules, shown as a lit 3D dungeon on macOS, iOS and Android. The game decides everything; this project only shows it and turns touch, mouse and keys into NetHack commands.
+
+## Language
+
+### The game
+
+**Core**:
+The NetHack game itself (our pinned fork), the only authority on rules, map, monsters and items.
+_Avoid_: engine, backend, server
+
+**Hero**:
+The player's character in the Core.
+_Avoid_: player, avatar, character
+
+**Level**:
+One dungeon floor, 80×21 Tiles, as the Core describes it.
+_Avoid_: map, floor, scene
+
+**Tile**:
+One cell of a Level.
+_Avoid_: cell, square, grid point
+
+**Glyph**:
+What the Core says is shown on a Tile: a letter and colour such as a red `D`.
+_Avoid_: symbol, char, sprite
+
+**Light source**:
+Anything the Core treats as giving light: a lamp, a lit room, a glowing monster. Light in the 3D view comes only from these.
+_Avoid_: lamp, light (alone)
+
+### What the Hero sees
+
+**In view**:
+A Tile the Hero sees right now.
+_Avoid_: visible, lit
+
+**Remembered**:
+A Tile the Hero has seen before but is not in view now; shown dimly.
+_Avoid_: explored, fogged, seen
+
+**Dark**:
+A Tile that is in the Hero's line of sight but not lit.
+_Avoid_: shadowed
+
+### Between the game and the view
+
+**Bridge**:
+The link that runs the Core inside the app and passes its state out and the player's commands in.
+_Avoid_: plugin, wrapper, adapter
+
+**Snapshot**:
+An immutable copy of everything the Core shows at one moment: Glyphs, In view and Remembered Tiles, Light sources, the Hero's position, messages.
+_Avoid_: frame, state, update
+
+**Command**:
+One NetHack input (a key such as `h` or `s`) that a tap, click or key turns into.
+_Avoid_: action, input, move
+
+### Presentation
+
+**Card**:
+A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
+_Avoid_: placeholder, billboard, sprite
+
+**Background save**:
+The save the app forces when it goes to the background, so the OS killing it loses nothing.
+_Avoid_: autosave, suspend
+
+**Tip**:
+A voluntary in-app purchase that supports development and unlocks nothing.
+_Avoid_: donation (in the app), purchase
