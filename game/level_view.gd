@@ -27,18 +27,96 @@ const ROOM_LIGHT_HEIGHT := 2.4
 const GLOW_IN_VIEW := 0.45
 const GLOW_REMEMBERED := 0.12
 const REMEMBERED_SHADE := 0.55
+## Surface kinds of the block shader: procedural masonry from world position.
+enum { SURF_FLAT, SURF_FLOOR, SURF_WALL, SURF_CORRIDOR, SURF_DOOR }
 const BLOCK_SHADER := """
 shader_type spatial;
 uniform vec3 base : source_color;
 uniform float glow_in_view;
 uniform float glow_remembered;
 uniform float remembered_shade;
+uniform int surface = 0; // LevelView.SURF_*
+const float JOINT_DEPTH = 0.015;
 varying float in_view; // instance colour r: 1 in view, 0 remembered
-void vertex() { in_view = COLOR.r; }
+varying vec3 wpos;
+varying vec3 wnrm;
+
+float hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Stones of size (w, h), alternate rows offset by half; returns (factor, height).
+vec2 stones(vec2 uv, vec2 size, float joint) {
+	float row = floor(uv.y / size.y);
+	float u = uv.x + 0.5 * size.x * mod(row, 2.0);
+	vec2 cell = vec2(floor(u / size.x), row);
+	vec2 f = vec2(u / size.x - cell.x, uv.y / size.y - row) * size;
+	float edge = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
+	float stone = smoothstep(joint * 0.5, joint, edge);
+	float shade = (0.82 + 0.3 * hash(cell)) * (0.88 + 0.24 * noise(uv * 5.0));
+	return vec2(mix(0.3, shade, stone), JOINT_DEPTH * stone);
+}
+
+vec2 surf_floor(vec2 uv) { return stones(uv, vec2(0.5), 0.025); }
+
+vec2 surf_wall(vec2 uv, bool top) {
+	if (top) return stones(uv, vec2(0.5, 1.0), 0.03);
+	vec2 s = stones(uv, vec2(0.5, 0.3), 0.03);
+	s.x *= 0.66 + 0.34 * clamp(wpos.y / 1.2, 0.0, 1.0);
+	return s;
+}
+
+vec2 surf_corridor(vec2 uv) {
+	float f = 0.78 + 0.35 * noise(uv * 3.0);
+	if (hash(floor(uv * 22.0)) > 0.93) f *= 1.55;
+	return vec2(f, 0.0);
+}
+
+vec2 surf_door(vec2 uv) {
+	float u = uv.x;
+	if (fract(u * 4.0) < 0.07) return vec2(0.35, 0.0);
+	float band = min(abs(fract(wpos.y) - 0.25), abs(fract(wpos.y) - 0.75));
+	if (band < 0.05) return vec2(0.5, JOINT_DEPTH);
+	float plank = floor(u * 4.0);
+	return vec2((0.8 + 0.25 * hash(vec2(plank, 0.0))) * (0.85 + 0.3 * noise(vec2(u * 2.0, uv.y * 14.0))), JOINT_DEPTH);
+}
+
+void vertex() {
+	in_view = COLOR.r;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
 void fragment() {
-	ALBEDO = base * mix(remembered_shade, 1.0, in_view);
+	bool top = abs(wnrm.y) > 0.5;
+	vec2 uv = top ? wpos.xz + 0.5
+		: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
+	vec2 fh = vec2(1.0, 0.0);
+	bool iron = false;
+	if (surface == 1) fh = surf_floor(uv);
+	else if (surface == 2) fh = surf_wall(uv, top);
+	else if (surface == 3) fh = surf_corridor(uv);
+	else if (surface == 4) {
+		fh = surf_door(uv);
+		float band = min(abs(fract(wpos.y) - 0.25), abs(fract(wpos.y) - 0.75));
+		iron = band < 0.05 && fract(uv.x * 4.0) >= 0.07;
+	}
+	float h = fh.y;
+	vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+	float hx = dFdx(h), hy = dFdy(h);
+	vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+	float det = dot(dpdx, r1);
+	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+	vec3 tint = iron ? mix(base, vec3(dot(base, vec3(0.333))), 0.7) : base;
+	vec3 c = tint * fh.x;
+	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 	ROUGHNESS = 0.9;
-	EMISSION = base * mix(glow_remembered, glow_in_view, in_view);
+	EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 }
 """
 
@@ -62,12 +140,12 @@ var _hero_tile := Vector2i(-1, -1)
 
 
 func _ready() -> void:
-	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2)
-	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2)
-	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05)
-	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04)
-	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65)
-	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2)
+	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
+	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
+	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
+	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
+	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
+	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
 	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
 	_add_block("stairs_down", _box(Vector3(0.7, 0.02, 0.7)), Color(0.03, 0.03, 0.03), 0.01)
 	_add_block("feature", _box(Vector3(0.5, 0.5, 0.5)), Color(0.7, 0.7, 0.8), 0.25)
@@ -413,14 +491,14 @@ func _light(i: int) -> OmniLight3D:
 	return _lights[i]
 
 
-func _add_block(block_name: String, mesh: Mesh, color: Color, y: float) -> void:
+func _add_block(block_name: String, mesh: Mesh, color: Color, y: float, surface := SURF_FLAT) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
-	inst.material_override = _block_material(color)
+	inst.material_override = _block_material(color, surface)
 	inst.position.y = y
 	add_child(inst)
 	_blocks[block_name] = inst
@@ -440,13 +518,14 @@ func _cylinder(r: float, h: float) -> CylinderMesh:
 	return m
 
 
-func _block_material(color: Color) -> ShaderMaterial:
+func _block_material(color: Color, surface: int) -> ShaderMaterial:
 	if _block_shader == null:
 		_block_shader = Shader.new()
 		_block_shader.code = BLOCK_SHADER
 	var m := ShaderMaterial.new()
 	m.shader = _block_shader
 	m.set_shader_parameter("base", color)
+	m.set_shader_parameter("surface", surface)
 	m.set_shader_parameter("glow_in_view", GLOW_IN_VIEW)
 	m.set_shader_parameter("glow_remembered", GLOW_REMEMBERED)
 	m.set_shader_parameter("remembered_shade", REMEMBERED_SHADE)
