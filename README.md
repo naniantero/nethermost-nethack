@@ -25,6 +25,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | done, verified by smoke test + screenshot |
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
 | Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |
+| Lights: wall torches in lit rooms, inner fills, flicker, cold blue fill (spec 2026-12-07) | done, verified by tests + developer look; phones follow-up |
 | Fog of war, always-on inventory panel, animation from diffs | not started |
 
 ## Plan
@@ -68,6 +69,7 @@ Commands the ring sends that need a direction or an item ask for it like the key
 after a pointer Command a direction or y/n prompt opens a ring of its answers (`PromptAnswers`),
 after a key the keyboard answers it.
 Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
+Lit rooms are lit by flickering wall torches (`LightLayout`), with dim fills where floor is beyond a torch's reach.
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a
 model instead of its Card: idle loop, walk loop when it moves, facing the Hero at rest.
