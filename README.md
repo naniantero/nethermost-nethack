@@ -15,7 +15,8 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | NetHack fork as pinned submodule (ADR 0004) | done, verified: `host/test.sh` |
 | Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `game/tests/smoke_test.gd` |
 | First milestone: Level as blocks, keys + click-to-travel, lights from Light sources, follow camera, letter Cards | done, verified by smoke test + screenshot |
-| Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope decision **next** |
+| Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope in ADR 0006 |
+| Rough models for early-level monsters (ADR 0006) | **next** |
 | Fog of war, wall cutaway, tap-to-move, native UI panels, animation from diffs | not started |
 
 ## Plan
