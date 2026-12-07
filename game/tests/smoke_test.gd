@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless smoke test of the Godot milestone, in a fresh runtime dir:
 ## the Core starts, a key moves the Hero, a click travels, lit areas get
-## lights, quitting does a Background save.
+## lights, messages reach the on-screen log, quitting does a Background save.
 ## Run: godot --headless --path game -s res://tests/smoke_test.gd
 
 const RT := "user://test_runtime"
@@ -17,11 +17,15 @@ func check(name: String, ok: bool, detail := "") -> void:
 
 
 var count := 0
+var said := [] # every message the Core sent, oldest first
+var asked := "" # the last Snapshot's prompt
 
 
 func _on_snapshot(s: Dictionary) -> void:
 	snap = s
 	count += 1
+	said.append_array(s.messages)
+	asked = s.prompt
 
 
 ## Wait for the next Snapshot; false on timeout.
@@ -100,6 +104,12 @@ func _run() -> void:
 	var most: int = snap.lights.size() + main.level._lit_areas
 	check("one shadow caster per lit area", casters <= most,
 		"%d casters, %d sources + areas" % [casters, most])
+
+	var shown: Array = main.messages.lines()
+	check("messages from the Core show in the log", said.size() > 0
+		and shown == said.slice(-shown.size()) and shown.size() == mini(said.size(), MessageLog.MAX_LINES),
+		"%d sent, log %s" % [said.size(), shown])
+	check("the prompt shows until answered", main.messages.prompt_text() == asked, asked)
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

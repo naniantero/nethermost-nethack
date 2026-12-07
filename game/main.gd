@@ -1,6 +1,6 @@
 extends Node3D
-## Wires the Bridge to the view: Snapshots in, Commands out. No UI yet:
-## messages and prompts go to the console.
+## Wires the Bridge to the view: Snapshots in, Commands out. Messages and
+## prompts show in the MessageLog over the 3D view.
 
 const DATA_FILES := ["nhdat", "symbols", "sysconf"]
 const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
@@ -8,6 +8,7 @@ const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
 @onready var bridge: NetHackBridge = $Bridge
 @onready var level: LevelView = $Level
 @onready var cam: FollowCamera = $Camera
+@onready var messages: MessageLog = $Messages
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
@@ -43,10 +44,7 @@ func _prepare_runtime() -> String:
 
 func _on_snapshot(s: Dictionary) -> void:
 	_awaiting = false
-	for m in s.messages:
-		print(m)
-	if s.prompt != "":
-		print("? ", s.prompt)
+	messages.apply(s)
 	level.apply(s)
 	cam.follow(level.hero_position())
 
