@@ -1,6 +1,8 @@
 class_name MenuOverlay
 extends CanvasLayer
-## A Core menu over the 3D view: the Snapshot's "menu" as a list of lines.
+## A Core menu over the 3D view: the Snapshot's "menu" as a list of lines,
+## or, when any line is an item (an item Menu), as a grid of item tiles
+## grouped under the Core's headings, in the Command ring's look.
 ## Letter keys or a click/tap pick an item (one-pick menus answer at once,
 ## many-pick menus toggle); Enter confirms, Esc cancels. A gamepad moves a
 ## cursor over the pickable lines (move_cursor, press_cursor). The answer
@@ -15,11 +17,18 @@ const PICK_ANY := 2
 const TEXT := Color(0.92, 0.92, 0.88)
 const PICKED := Color(1, 0.85, 0.4)
 const HEADING := Color(0.6, 0.75, 1.0)
+const FILL := Color(0.04, 0.04, 0.06, 0.82) # RadialMenu.FILL
+const HOVER := Color(0.35, 0.28, 0.1, 0.92) # RadialMenu.HOVER
+const TILE := Vector2(232, 66) # content: two 15 px lines + 8 px margins
+const TILE_GAP := 6
 
 var _how := -1 # PICK_*; -1 while closed
 var _items: Array = []
 var _selected: Array[bool] = []
-var _rows: Array[Label] = []
+var _rows: Array[Control] = [] # per line: a Label (list), a tile or heading (grid); null for skipped lines
+var _names: Array[Label] = [] # grid: each tile's name label; null elsewhere
+var _grid := false
+var _cols := 1
 var _cursor := -1 # the gamepad's line; -1 until the gamepad moves it
 var _title: Label
 var _list: VBoxContainer
@@ -85,10 +94,23 @@ func apply(s: Dictionary) -> void:
 		PICK_ONE: "letter or click: pick   Esc: cancel",
 		PICK_ANY: "letter or click: mark   . all   - none   Enter: OK   Esc: cancel",
 	}.get(_how, "")
-	for r in _rows:
-		r.queue_free()
+	for c in _list.get_children():
+		c.queue_free()
 	_rows.clear()
+	_names.clear()
 	_cursor = -1
+	_grid = _items.any(func(it): return it.get("is_object", false))
+	var view := get_viewport().get_visible_rect().size
+	if _grid:
+		_build_grid(view)
+	else:
+		_build_list(view)
+	_scroll.scroll_vertical = 0
+	_root.show()
+
+
+func _build_list(view: Vector2) -> void:
+	_cols = 1
 	var width := 0.0
 	var height := 0.0
 	for i in _items.size():
@@ -97,24 +119,132 @@ func apply(s: Dictionary) -> void:
 		l.gui_input.connect(_on_row_input.bind(i))
 		_list.add_child(l)
 		_rows.append(l)
+		_names.append(null)
 		_show_row(i)
 		var sz := l.get_minimum_size()
 		width = maxf(width, sz.x)
 		height += sz.y + 2
-	var view := get_viewport().get_visible_rect().size
 	_scroll.custom_minimum_size = Vector2(
 		minf(maxf(width + 16, 320), view.x * 0.9), minf(height, view.y * 0.7))
-	_scroll.scroll_vertical = 0
-	_root.show()
+
+
+## Headings become group titles; each group's lines wrap as tiles.
+func _build_grid(view: Vector2) -> void:
+	var avail := view.x * 0.9 - 32
+	var widest := 1 # the most tiles in one group: no wider than that
+	var run := 0
+	for it in _items:
+		run = run + 1 if it.selectable else (run if it.text.strip_edges() == "" else 0)
+		widest = maxi(widest, run)
+	_cols = clampi(int((avail + TILE_GAP) / (TILE.x + TILE_GAP)), 1, widest)
+	var width := minf(avail, _cols * (TILE.x + TILE_GAP) - TILE_GAP)
+	var height := 0.0
+	var flow: HFlowContainer = null
+	var in_flow := 0
+	for i in _items.size():
+		var it: Dictionary = _items[i]
+		if not it.selectable:
+			_names.append(null)
+			if it.text.strip_edges() == "":
+				_rows.append(null)
+				continue
+			if flow:
+				height += ceili(float(in_flow) / _cols) * (TILE.y + TILE_GAP)
+			flow = null
+			var h := Label.new()
+			_list.add_child(h)
+			_rows.append(h)
+			_show_row(i)
+			height += h.get_minimum_size().y + 2
+			continue
+		if not flow:
+			flow = HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", TILE_GAP)
+			flow.add_theme_constant_override("v_separation", TILE_GAP)
+			flow.custom_minimum_size.x = width # else it shrinks to one tile per row
+			_list.add_child(flow)
+			in_flow = 0
+		flow.add_child(_tile(i))
+		in_flow += 1
+	if flow:
+		height += ceili(float(in_flow) / _cols) * (TILE.y + TILE_GAP)
+	_scroll.custom_minimum_size = Vector2(width, minf(height, view.y * 0.7))
+
+
+## One item tile: the Glyph in its colour, the item letter, the name on
+## up to two lines; the full name as a tooltip.
+func _tile(i: int) -> Control:
+	var it: Dictionary = _items[i]
+	var t := PanelContainer.new()
+	t.custom_minimum_size = TILE
+	t.mouse_filter = Control.MOUSE_FILTER_STOP
+	t.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	t.tooltip_text = it.text
+	t.gui_input.connect(_on_row_input.bind(i))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(row)
+	var side := VBoxContainer.new() # the Glyph over the item letter
+	side.add_theme_constant_override("separation", -4)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.custom_minimum_size.x = 26
+	row.add_child(side)
+	var g := Label.new()
+	g.text = it.get("glyph_ch", "")
+	g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style(g, 26, LevelView.PALETTE[int(it.get("glyph_color", 7)) & 15])
+	side.add_child(g)
+	var letter := Label.new()
+	letter.text = it.letter
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style(letter, 13, HEADING)
+	side.add_child(letter)
+	var nm := Label.new()
+	nm.text = it.text
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.max_lines_visible = 2
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nm.custom_minimum_size = Vector2(TILE.x - 60, TILE.y - 18)
+	nm.clip_text = true
+	row.add_child(nm)
+	for c in [side, g, letter, nm]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.append(t)
+	_names.append(nm)
+	_show_row(i)
+	return t
 
 
 func is_open() -> bool:
 	return _how >= 0
 
 
+## True while an item Menu shows as tiles.
+func is_grid() -> bool:
+	return is_open() and _grid
+
+
+## Tiles per grid row (1 for a list).
+func columns() -> int:
+	return _cols
+
+
 ## The lines on screen, as shown (for tests).
 func lines() -> Array:
-	return _rows.map(func(l): return l.text)
+	var out := []
+	for i in _items.size():
+		out.append(_line_text(i))
+	return out
+
+
+func _line_text(i: int) -> String:
+	var it: Dictionary = _items[i]
+	if not it.selectable:
+		return it.text
+	return "%s %s %s" % [it.letter if it.letter != "" else " ", "+" if _selected[i] else "-", it.text]
 
 
 ## A key while the menu is open; every key is the menu's while it shows.
@@ -229,9 +359,26 @@ func _close() -> void:
 
 func _show_row(i: int) -> void:
 	var it: Dictionary = _items[i]
-	var l := _rows[i]
+	if _rows[i] == null:
+		return
+	if _grid and it.selectable:
+		var box := StyleBoxFlat.new()
+		box.bg_color = HOVER if i == _cursor else FILL
+		box.set_corner_radius_all(6)
+		box.set_content_margin_all(8)
+		if _selected[i]:
+			box.set_border_width_all(2)
+			box.border_color = PICKED
+		_rows[i].add_theme_stylebox_override("panel", box)
+		_style(_names[i], 15, PICKED if _selected[i] else TEXT)
+		return
+	var l: Label = _rows[i]
+	if _grid:
+		l.text = it.text
+		_style(l, 16, HEADING)
+		return
 	if it.selectable:
-		l.text = "%s %s %s" % [it.letter if it.letter != "" else " ", "+" if _selected[i] else "-", it.text]
+		l.text = _line_text(i)
 		_style(l, 18, PICKED if _selected[i] else TEXT)
 		l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if i == _cursor:

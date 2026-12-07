@@ -194,6 +194,7 @@ func _run() -> void:
 	var headings: Array = items.filter(func(it): return not it.selectable)
 	check("item lines carry object glyphs", has_glyph
 		and headings.all(func(it): return not it.get("is_object", true)), str(items))
+	check("i shows the grid", main.menu.is_grid(), "")
 	var first := ""
 	for it in snap.get("menu", {}).get("items", []):
 		if it.selectable:
@@ -203,6 +204,7 @@ func _run() -> void:
 	await next_snapshot()
 	var acts: Array = main.menu.lines()
 	check("a letter picks the item", main.menu.is_open() and acts != inv, str(acts))
+	check("a Menu without items stays a list", not main.menu.is_grid(), str(acts))
 	root.push_input(_key(0, KEY_ESCAPE))
 	await next_snapshot()
 	check("Esc closes the menu", not main.menu.is_open() and snap.menu.is_empty(), str(snap.menu))
