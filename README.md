@@ -24,6 +24,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Gamepad: stick/d-pad move, RB held or A opens the Command ring on the Hero (right stick aims), Menu cursor, B Esc, X pick up, Y search, Start inventory | done, verified by smoke test (synthetic pad events) |
 | Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | done, verified by smoke test + screenshot |
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
+| Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |
 | Fog of war, always-on inventory panel, animation from diffs | not started |
 
 ## Plan
