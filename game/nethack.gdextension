@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "nethack_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+
+macos.debug.arm64 = "res://bin/libnethack.macos.template_debug.arm64.dylib"
+macos.release.arm64 = "res://bin/libnethack.macos.template_release.arm64.dylib"

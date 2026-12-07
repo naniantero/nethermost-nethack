@@ -1,0 +1,38 @@
+// The Bridge (GLOSSARY): runs the Core on its own thread (ADR 0002), publishes
+// Snapshots for the game thread and takes Commands from it.
+#pragma once
+
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+namespace godot {
+
+class NetHackBridge : public Node {
+    GDCLASS(NetHackBridge, Node)
+
+protected:
+    static void _bind_methods();
+    void _notification(int what);
+
+public:
+    NetHackBridge();
+    ~NetHackBridge();
+
+    // Start one game in runtime_dir (absolute path holding nhdat, sysconf,
+    // nethackrc, save/).
+    // Returns false if a game is already running.
+    bool start_game(const String &runtime_dir);
+    bool is_running() const;
+    // Commands: a key (NetHack character code) or a click on a Tile.
+    void send_key(int key);
+    void send_click(int x, int y);
+    // Background save: the Core saves and the game ends (game_ended follows).
+    void request_save();
+    // Background save and wait for the Core thread to finish. Used on quit.
+    void save_and_stop();
+
+    void _process(double delta) override;
+};
+
+} // namespace godot

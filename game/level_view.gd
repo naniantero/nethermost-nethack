@@ -1,0 +1,306 @@
+class_name LevelView
+extends Node3D
+## Draws one Snapshot: the Level as blocks, Cards for monsters and objects,
+## the Hero, and light only where the Core has Light sources (carried or
+## placed lights, and lit areas such as lit rooms).
+## Tile (x, y) is centred at world (x, 0, y), one unit per Tile.
+
+# NHB_T_* in bridge/nhbridge.h
+enum { T_NONE, T_STONE, T_WALL, T_FLOOR, T_CORRIDOR, T_DOORWAY, T_DOOR_OPEN,
+	T_DOOR_CLOSED, T_STAIRS_UP, T_STAIRS_DOWN, T_FEATURE, T_TREE, T_BARS, T_WATER, T_LAVA }
+# NHB_G_*
+enum { G_TERRAIN, G_MONSTER, G_OBJECT, G_EFFECT, G_UNEXPLORED }
+# NHB_* tile flags
+const F_CANSEE := 1
+const F_SEEN := 8
+const F_LIT := 4
+
+const COLS := 80
+const ROWS := 21
+const WALL_H := 1.2
+const ROOM_LIGHT_SPACING := 4
+const ROOM_LIGHT_HEIGHT := 2.4
+
+# NetHack CLR_* 0..15
+const PALETTE := [
+	Color(0.35, 0.35, 0.5), Color(0.8, 0.15, 0.15), Color(0.2, 0.7, 0.2), Color(0.6, 0.4, 0.15),
+	Color(0.25, 0.35, 0.9), Color(0.7, 0.2, 0.7), Color(0.2, 0.7, 0.7), Color(0.75, 0.75, 0.75),
+	Color(1, 1, 1), Color(1, 0.55, 0.1), Color(0.4, 1, 0.4), Color(1, 1, 0.3),
+	Color(0.45, 0.6, 1), Color(1, 0.45, 1), Color(0.45, 1, 1), Color(1, 1, 1),
+]
+
+var _blocks := {} # name -> MultiMeshInstance3D
+var _cards: Array[Label3D] = []
+var _lights: Array[OmniLight3D] = []
+var _hero: MeshInstance3D
+var _hero_tile := Vector2i(-1, -1)
+
+
+func _ready() -> void:
+	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2)
+	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05)
+	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04)
+	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65)
+	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
+	_add_block("stairs_down", _box(Vector3(0.7, 0.02, 0.7)), Color(0.03, 0.03, 0.03), 0.01)
+	_add_block("feature", _box(Vector3(0.5, 0.5, 0.5)), Color(0.7, 0.7, 0.8), 0.25)
+	_add_block("tree", _cylinder(0.3, 1.4), Color(0.15, 0.45, 0.15), 0.7)
+	_add_block("bars", _box(Vector3(0.1, WALL_H, 1)), Color(0.4, 0.4, 0.45), WALL_H / 2)
+	_add_block("water", _box(Vector3(1, 0.05, 1)), Color(0.1, 0.25, 0.6), -0.15)
+	_add_block("lava", _box(Vector3(1, 0.05, 1)), Color(0.9, 0.3, 0.05), -0.15)
+
+	_hero = MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.25
+	cap.height = 1.1
+	_hero.mesh = cap
+	_hero.material_override = _material(Color(0.85, 0.85, 0.95))
+	_hero.visible = false
+	add_child(_hero)
+
+
+func hero_position() -> Vector3:
+	return Vector3(_hero_tile.x, 0, _hero_tile.y)
+
+
+## The Tile under a screen point, or null.
+func tile_at(cam: Camera3D, screen: Vector2) -> Variant:
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 0.0001:
+		return null
+	var p := o + d * (-o.y / d.y)
+	var t := Vector2i(roundi(p.x), roundi(p.z))
+	if t.x < 0 or t.x >= COLS or t.y < 0 or t.y >= ROWS:
+		return null
+	return t
+
+
+func apply(s: Dictionary) -> void:
+	var terrain: PackedByteArray = s.terrain
+	var flags: PackedByteArray = s.flags
+	_hero_tile = s.hero
+	_build_blocks(terrain)
+	_build_cards(s)
+	_build_lights(terrain, flags, s.lights)
+	_hero.visible = true
+	_hero.position = Vector3(_hero_tile.x, 0.55, _hero_tile.y)
+
+
+func _build_blocks(terrain: PackedByteArray) -> void:
+	var xf := {}
+	for k in _blocks:
+		xf[k] = []
+	for y in ROWS:
+		for x in COLS:
+			var t := terrain[y * COLS + x]
+			var at := Transform3D(Basis(), Vector3(x, 0, y))
+			match t:
+				T_WALL:
+					xf.wall.append(at)
+				T_FLOOR:
+					xf.floor.append(at)
+				T_CORRIDOR:
+					xf.corridor.append(at)
+				T_DOORWAY:
+					xf.floor.append(at)
+				T_DOOR_OPEN, T_DOOR_CLOSED:
+					xf.floor.append(at)
+					xf.door.append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
+				T_STAIRS_UP:
+					xf.floor.append(at)
+					xf.stairs_up.append(at)
+				T_STAIRS_DOWN:
+					xf.floor.append(at)
+					xf.stairs_down.append(at)
+				T_FEATURE:
+					xf.floor.append(at)
+					xf.feature.append(at)
+				T_TREE:
+					xf.floor.append(at)
+					xf.tree.append(at)
+				T_BARS:
+					xf.floor.append(at)
+					xf.bars.append(_door_transform(terrain, x, y, false))
+				T_WATER:
+					xf.water.append(at)
+				T_LAVA:
+					xf.lava.append(at)
+	for k in _blocks:
+		var mm: MultiMesh = _blocks[k].multimesh
+		var list: Array = xf[k]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+
+
+## A closed door fills the gap in its wall; an open one stands across it.
+func _door_transform(terrain: PackedByteArray, x: int, y: int, open: bool) -> Transform3D:
+	var in_row_wall := _is_wall(terrain, x - 1, y) or _is_wall(terrain, x + 1, y)
+	var along_x := in_row_wall != open
+	var b := Basis() if along_x else Basis(Vector3.UP, PI / 2)
+	var pos := Vector3(x, 0, y)
+	if open: # pushed to one side of the doorway
+		pos += (Vector3(-0.42, 0, 0) if not along_x else Vector3(0, 0, -0.42))
+	return Transform3D(b, pos)
+
+
+func _is_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
+	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
+		return false
+	var t := terrain[y * COLS + x]
+	return t == T_WALL or t == T_DOOR_CLOSED or t == T_DOOR_OPEN or t == T_DOORWAY
+
+
+## Cards: flat standing letters for monsters, objects, stairs, features, traps.
+func _build_cards(s: Dictionary) -> void:
+	var chars: PackedInt32Array = s.chars
+	var gclass: PackedByteArray = s.gclass
+	var colors: PackedByteArray = s.color
+	var flags: PackedByteArray = s.flags
+	var terrain: PackedByteArray = s.terrain
+	var used := 0
+	for y in ROWS:
+		for x in COLS:
+			var i := y * COLS + x
+			var g := gclass[i]
+			var t := terrain[i]
+			var card := g == G_MONSTER or g == G_OBJECT or g == G_EFFECT \
+				or (g == G_TERRAIN and (t == T_STAIRS_UP or t == T_STAIRS_DOWN or t == T_FEATURE
+					or chars[i] == 94)) # '^' trap
+			if not card or Vector2i(x, y) == _hero_tile:
+				continue
+			var l := _card(used)
+			used += 1
+			l.text = char(chars[i])
+			var c: Color = PALETTE[colors[i] & 15]
+			l.modulate = c if flags[i] & F_CANSEE else c.darkened(0.6)
+			l.position = Vector3(x, 0.6 if g != G_TERRAIN else 0.9, y)
+			l.visible = true
+	for j in range(used, _cards.size()):
+		_cards[j].visible = false
+
+
+func _card(i: int) -> Label3D:
+	while _cards.size() <= i:
+		var l := Label3D.new()
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.font_size = 96
+		l.pixel_size = 0.008
+		l.outline_size = 16
+		l.outline_modulate = Color(0, 0, 0, 0.8)
+		l.no_depth_test = false
+		add_child(l)
+		_cards.append(l)
+	return _cards[i]
+
+
+## Lights: one per Core Light source, plus a grid over each lit area the Hero
+## has seen (a lit room is a Light source in the Core's terms).
+func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Array) -> void:
+	var used := 0
+	for src in sources:
+		var l := _light(used)
+		used += 1
+		l.position = Vector3(src.x, 1.0, src.y)
+		l.omni_range = src.z + 2.0
+		l.light_energy = 3.0
+		l.light_color = Color(1.0, 0.72, 0.42)
+	for p in _lit_area_points(terrain, flags):
+		var l := _light(used)
+		used += 1
+		l.position = Vector3(p.x, ROOM_LIGHT_HEIGHT, p.y)
+		l.omni_range = ROOM_LIGHT_SPACING * 2.0
+		l.light_energy = 2.5
+		l.light_color = Color(1.0, 0.88, 0.7)
+	for j in _lights.size():
+		_lights[j].visible = j < used
+
+
+## Light positions for the seen, lit ground: every connected area gets a grid
+## of points, and at least its centre.
+func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	var done := PackedByteArray()
+	done.resize(COLS * ROWS)
+	for start in COLS * ROWS:
+		if done[start] or not _lit_ground(terrain, flags, start):
+			continue
+		var area: Array[int] = []
+		var stack: Array[int] = [start]
+		done[start] = 1
+		while not stack.is_empty():
+			var i: int = stack.pop_back()
+			area.append(i)
+			var x := i % COLS
+			var y := i / COLS
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var nx: int = x + dx
+					var ny: int = y + dy
+					if nx < 0 or nx >= COLS or ny < 0 or ny >= ROWS:
+						continue
+					var n := ny * COLS + nx
+					if not done[n] and _lit_ground(terrain, flags, n):
+						done[n] = 1
+						stack.append(n)
+		var before := points.size()
+		var sum := Vector2.ZERO
+		for i in area:
+			var x := i % COLS
+			var y := i / COLS
+			sum += Vector2(x, y)
+			if x % ROOM_LIGHT_SPACING == 2 and y % 3 == 1:
+				points.append(Vector2(x, y))
+		if points.size() == before:
+			points.append(sum / area.size())
+	return points
+
+
+func _lit_ground(terrain: PackedByteArray, flags: PackedByteArray, i: int) -> bool:
+	var f := flags[i]
+	var t := terrain[i]
+	return (f & F_LIT) and (f & F_SEEN) and t != T_STONE and t != T_WALL
+
+
+func _light(i: int) -> OmniLight3D:
+	while _lights.size() <= i:
+		var l := OmniLight3D.new()
+		l.shadow_enabled = true
+		l.omni_attenuation = 0.8
+		add_child(l)
+		_lights.append(l)
+	return _lights[i]
+
+
+func _add_block(block_name: String, mesh: Mesh, color: Color, y: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	inst.material_override = _material(color)
+	inst.position.y = y
+	add_child(inst)
+	_blocks[block_name] = inst
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var m := BoxMesh.new()
+	m.size = size
+	return m
+
+
+func _cylinder(r: float, h: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = r * 0.4
+	m.bottom_radius = r
+	m.height = h
+	return m
+
+
+func _material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.9
+	return m

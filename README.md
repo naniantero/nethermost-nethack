@@ -13,8 +13,10 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Unreal plugin | deleted, see ADR 0001 (licence); design carries over to Godot |
 | Exit / new game / background save in the headless host (ADR 0002) | done, verified: `host/test.sh` |
 | NetHack fork as pinned submodule (ADR 0004) | done, verified: `host/test.sh` |
-| Godot project + GDExtension Bridge | **next** |
-| Fog of war, wall cutaway, tap/click-to-move, native UI panels, Cards, animation from diffs | not started |
+| Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `game/tests/smoke_test.gd` |
+| First milestone: Level as blocks, keys + click-to-travel, lights from Light sources, follow camera, letter Cards | done, verified by smoke test + screenshot |
+| Time one monster model (plan step 4) | **next** |
+| Fog of war, wall cutaway, tap-to-move, native UI panels, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -37,6 +39,19 @@ mkdir -p runtime/save && cp dat/nhdat dat/symbols sys/libnh/sysconf ../../runtim
 cd ../.. && ./host/build.sh && ./host/nh_host "$PWD/runtime"
 ./host/test.sh    # lifecycle test: quit, second game, Background save + restore
 ```
+
+## Build and run the Godot app (macOS, arm64)
+Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned at
+`godot-4.5-stable` (extensions built against 4.5 load in later 4.x).
+```sh
+./gdext/build.sh                 # bridge + godot-cpp + libnethack dylib into game/bin, Core data into game/nethack_data
+godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels
+godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, save
+```
+The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
+and runs the Core there. Closing the window does a Background save; the next start restores it.
+Messages and prompts go to the console (no UI yet); y/n prompts wait for a key.
+Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
 `nh_host <runtime> [script ...]` plays one game per script; `@Q` quits, `@S` does a Background save.
 
 ## Patches to NetHack
@@ -55,6 +70,7 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
 
 ## Known problems
+- `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
 - Menus (`select_menu`) are stubbed to "nothing selected", so inventory/pickup/menu commands do nothing yet.
 - Role/race are fixed via `NETHACKOPTIONS`.
 - After a Background save the status buffers leak (`freedynamicdata` skips `status_finish()`

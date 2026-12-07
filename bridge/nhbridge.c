@@ -44,3 +44,54 @@ void nhb_hero(int *x, int *y, int *depth_out)
     *y = u.uy;
     *depth_out = depth(&u.uz);
 }
+
+static int cmap_terrain(int idx)
+{
+    if (idx == S_stone) return NHB_T_STONE;
+    if (idx >= S_vwall && idx <= S_trwall) return NHB_T_WALL;
+    switch (idx) {
+    case S_ndoor: return NHB_T_DOORWAY;
+    case S_vodoor: case S_hodoor: return NHB_T_DOOR_OPEN;
+    case S_vcdoor: case S_hcdoor: return NHB_T_DOOR_CLOSED;
+    case S_bars: return NHB_T_BARS;
+    case S_tree: return NHB_T_TREE;
+    case S_corr: case S_litcorr: case S_engrcorr: return NHB_T_CORRIDOR;
+    case S_upstair: case S_upladder: case S_brupstair: case S_brupladder:
+        return NHB_T_STAIRS_UP;
+    case S_dnstair: case S_dnladder: case S_brdnstair: case S_brdnladder:
+        return NHB_T_STAIRS_DOWN;
+    case S_altar: case S_grave: case S_throne: case S_sink: case S_fountain:
+        return NHB_T_FEATURE;
+    case S_pool: case S_water: return NHB_T_WATER;
+    case S_lava: case S_lavawall: return NHB_T_LAVA;
+    case S_vcdbridge: case S_hcdbridge: return NHB_T_WALL; /* raised drawbridge */
+    default: return NHB_T_FLOOR; /* room, ice, air, cloud, lowered bridge, traps */
+    }
+}
+
+void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
+{
+    const glyph_info *gi = (const glyph_info *) glyphinfo;
+    int g = gi->glyph;
+
+    out->glyph = g;
+    out->ch = gi->ttychar;
+    out->color = gi->gm.sym.color;
+    out->terrain = NHB_T_NONE;
+    if (g == GLYPH_UNEXPLORED || g == GLYPH_NOTHING) {
+        out->gclass = NHB_G_UNEXPLORED;
+        out->terrain = NHB_T_STONE;
+    } else if (glyph_is_cmap(g)) {
+        int idx = glyph_to_cmap(g);
+        out->gclass = (idx <= S_water || glyph_is_trap(g)) ? NHB_G_TERRAIN
+                                                            : NHB_G_EFFECT;
+        if (out->gclass == NHB_G_TERRAIN)
+            out->terrain = cmap_terrain(idx);
+    } else if (glyph_is_object(g)) {
+        out->gclass = NHB_G_OBJECT;
+    } else if (glyph_is_monster(g) || glyph_is_invisible(g) || glyph_is_warning(g)) {
+        out->gclass = NHB_G_MONSTER;
+    } else {
+        out->gclass = NHB_G_EFFECT;
+    }
+}

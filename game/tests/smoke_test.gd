@@ -1,0 +1,95 @@
+extends SceneTree
+## Headless smoke test of the Godot milestone, in a fresh runtime dir:
+## the Core starts, a key moves the Hero, a click travels, lit areas get
+## lights, quitting does a Background save.
+## Run: godot --headless --path game -s res://tests/smoke_test.gd
+
+const RT := "user://test_runtime"
+var fails := 0
+var main: Node
+var snap: Dictionary
+
+
+func check(name: String, ok: bool, detail := "") -> void:
+	print(("✅ " if ok else "❌ ") + name + ("" if detail == "" else " (" + detail + ")"))
+	if not ok:
+		fails += 1
+
+
+var count := 0
+
+
+func _on_snapshot(s: Dictionary) -> void:
+	snap = s
+	count += 1
+
+
+## Wait for the next Snapshot; false on timeout.
+func next_snapshot(timeout := 5.0) -> bool:
+	var before := count
+	var end := Time.get_ticks_msec() + int(timeout * 1000)
+	while count == before and Time.get_ticks_msec() < end:
+		await process_frame
+	return count != before
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if DirAccess.dir_exists_absolute(RT): # fresh game every run
+		OS.move_to_trash(ProjectSettings.globalize_path(RT))
+	main = load("res://main.tscn").instantiate()
+	main.runtime_dir = RT
+	root.add_child(main)
+	main.bridge.snapshot.connect(_on_snapshot)
+	check("Core starts and publishes a Snapshot", await next_snapshot())
+	# Skip any --More-- style waits until the map has the Hero.
+	var start: Vector2i = snap.hero
+	check("Hero is on the Level", start.x > 0, str(start))
+
+	# Key: try each direction until the Hero moves.
+	var moved := false
+	for k in "hjklyubn":
+		main.bridge.send_key(k.unicode_at(0))
+		await next_snapshot()
+		if snap.hero != start:
+			moved = true
+			break
+	check("a key moves the Hero", moved, "%s -> %s" % [start, snap.hero])
+
+	# Click: travel to the farthest floor Tile in view.
+	var here: Vector2i = snap.hero
+	var target := Vector2i(-1, -1)
+	var best := 0
+	for i in snap.terrain.size():
+		var p := Vector2i(i % 80, i / 80)
+		var d := absi(p.x - here.x) + absi(p.y - here.y)
+		if snap.terrain[i] == LevelView.T_FLOOR and snap.flags[i] & LevelView.F_CANSEE and d > best:
+			best = d
+			target = p
+	if target.x < 0:
+		check("click travels", false, "no floor in view")
+	else:
+		main.bridge.send_click(target.x, target.y)
+		for i in 10:
+			if not await next_snapshot(1.0) or snap.hero == target:
+				break
+		check("click travels toward the Tile", snap.hero != here,
+			"%s -> %s, target %s" % [here, snap.hero, target])
+
+	var lit := 0
+	for i in snap.flags.size():
+		if snap.flags[i] & LevelView.F_LIT and snap.flags[i] & LevelView.F_SEEN:
+			lit += 1
+	var lights := 0
+	for l in main.level._lights:
+		lights += 1 if l.visible else 0
+	check("lit area gets lights", lit == 0 or lights > 0, "%d lit tiles, %d lights" % [lit, lights])
+
+	main.bridge.save_and_stop()
+	var saves := DirAccess.get_files_at(RT + "/save")
+	check("quit does a Background save", saves.size() > 0, str(saves))
+	print("all passed" if fails == 0 else "%d failed" % fails)
+	quit(fails)

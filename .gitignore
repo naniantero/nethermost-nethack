@@ -3,3 +3,4 @@ bridge/*.o
 bridge/*.a
 build-*.log
 runtime/
+gdext/build-*/

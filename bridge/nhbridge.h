@@ -26,6 +26,45 @@ typedef struct {
     int kind;   /* NHB_LS_* */
 } nhb_light;
 
+/* What a Glyph says about the terrain under it (block kind in the 3D view). */
+enum {
+    NHB_T_NONE = 0,   /* glyph says nothing about terrain (monster, object, effect) */
+    NHB_T_STONE,      /* solid rock or unexplored */
+    NHB_T_WALL,
+    NHB_T_FLOOR,
+    NHB_T_CORRIDOR,
+    NHB_T_DOORWAY,    /* empty or broken door */
+    NHB_T_DOOR_OPEN,
+    NHB_T_DOOR_CLOSED,
+    NHB_T_STAIRS_UP,
+    NHB_T_STAIRS_DOWN,
+    NHB_T_FEATURE,    /* altar, fountain, sink, throne, grave: floor plus a thing */
+    NHB_T_TREE,
+    NHB_T_BARS,
+    NHB_T_WATER,
+    NHB_T_LAVA
+};
+
+/* what kind of thing a Glyph shows */
+enum {
+    NHB_G_TERRAIN = 0, /* map feature (cmap), including traps */
+    NHB_G_MONSTER,     /* monster, pet, ridden, detected, warning, invisible marker */
+    NHB_G_OBJECT,      /* object, statue, corpse, boulder */
+    NHB_G_EFFECT,      /* zap beam, explosion, swallow etc.: transient */
+    NHB_G_UNEXPLORED
+};
+
+typedef struct {
+    int glyph;
+    int ch;      /* ttychar: the ASCII letter */
+    int color;   /* NetHack colour 0..15 (CLR_*) */
+    int gclass;  /* NHB_G_* */
+    int terrain; /* NHB_T_* */
+} nhb_glyph;
+
+/* Decode the glyph_info pointer the window port passes to print_glyph. */
+void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out);
+
 /* Fill out[NHB_ROWS][NHB_COLS] with NHB_* flags. */
 void nhb_fill_tiles(unsigned char *out);
 /* Copy up to max active light sources; returns the total count. */
