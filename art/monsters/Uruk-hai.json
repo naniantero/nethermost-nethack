@@ -1,0 +1,24 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: Uruk-hai, black o. Big.",
+  "leg": 0.3,
+  "leg_width": 0.11,
+  "torso": [0.33, 0.19, 0.36],
+  "head": 0.27,
+  "arm": 0.35,
+  "arm_width": 0.088,
+  "ear": 0.1,
+  "ear_tilt": 20,
+  "nose": 0.22,
+  "helmet": 0.11,
+  "colors": {
+    "skin": [0.3, 0.32, 0.25],
+    "shirt": [0.12, 0.12, 0.12],
+    "pants": [0.2, 0.18, 0.16],
+    "boots": [0.1, 0.08, 0.08],
+    "belt": [0.5, 0.1, 0.08],
+    "eye": [0.95, 0.25, 0.1],
+    "helmet": [0.2, 0.2, 0.22, 0.4]
+  }
+}

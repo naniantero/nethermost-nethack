@@ -1,0 +1,23 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: kobold mummy, red M.",
+  "leg": 0.1714,
+  "leg_width": 0.0643,
+  "torso": [0.1886, 0.1114, 0.2143],
+  "head": 0.1714,
+  "arm": 0.2057,
+  "arm_width": 0.0514,
+  "bands": 4,
+  "nose": 0.12,
+  "anims": "shamble",
+  "muzzle": 0.06,
+  "tail": 0.12,
+  "colors": {
+    "skin": [0.72, 0.67, 0.55],
+    "shirt": [0.72, 0.67, 0.55],
+    "pants": [0.72, 0.67, 0.55],
+    "band": [0.52, 0.47, 0.38],
+    "eye": [0.95, 0.3, 0.1]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: dwarf zombie, red Z.",
+  "leg": 0.1749,
+  "leg_width": 0.0926,
+  "torso": [0.2777, 0.1646, 0.2469],
+  "head": 0.2057,
+  "arm": 0.2469,
+  "arm_width": 0.0617,
+  "beard": 0.18,
+  "nose": 0.25,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.58, 0.52, 0.45],
+    "shirt": [0.42, 0.2, 0.16],
+    "pants": [0.3, 0.25, 0.2],
+    "boots": [0.2, 0.15, 0.1],
+    "eye": [0.85, 0.85, 0.55],
+    "nose": [0.62, 0.52, 0.45],
+    "beard": [0.45, 0.4, 0.35]
+  }
+}

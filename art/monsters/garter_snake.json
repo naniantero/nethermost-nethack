@@ -1,0 +1,17 @@
+{
+  "plan": "serpent",
+  "scale": 1.0,
+  "note": "NetHack: garter snake, green S. Small, striped.",
+  "length": 0.7,
+  "width": 0.06,
+  "head": [0.075, 0.06, 0.04],
+  "rise": 0.05,
+  "tongue": 0.03,
+  "colors": {
+    "body": [0.2, 0.4, 0.2],
+    "stripe": [0.75, 0.7, 0.3],
+    "belly": [0.7, 0.68, 0.45],
+    "eye": [0.03, 0.03, 0.03],
+    "tongue": [0.8, 0.15, 0.15]
+  }
+}

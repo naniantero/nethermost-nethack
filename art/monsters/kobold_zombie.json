@@ -1,0 +1,23 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: kobold zombie, red Z.",
+  "leg": 0.1714,
+  "leg_width": 0.0643,
+  "torso": [0.1886, 0.1114, 0.2143],
+  "head": 0.1714,
+  "arm": 0.2057,
+  "arm_width": 0.0514,
+  "muzzle": 0.06,
+  "ear": 0.0686,
+  "ear_tilt": 10,
+  "tail": 0.1286,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.42, 0.42, 0.3],
+    "shirt": [0.35, 0.3, 0.24],
+    "pants": [0.27, 0.23, 0.2],
+    "eye": [0.85, 0.85, 0.55],
+    "ear": [0.42, 0.42, 0.3]
+  }
+}

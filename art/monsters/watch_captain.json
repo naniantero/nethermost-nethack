@@ -1,0 +1,24 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: watch captain, green @.",
+  "leg": 0.36,
+  "leg_width": 0.095,
+  "torso": [0.27, 0.15, 0.33],
+  "head": 0.21,
+  "arm": 0.33,
+  "arm_width": 0.072,
+  "helmet": 0.1,
+  "cloak": 0.32,
+  "nose": 0.16,
+  "colors": {
+    "skin": [0.85, 0.65, 0.52],
+    "shirt": [0.15, 0.5, 0.2],
+    "pants": [0.2, 0.2, 0.18],
+    "boots": [0.15, 0.1, 0.08],
+    "belt": [0.65, 0.55, 0.2],
+    "cloak": [0.5, 0.12, 0.1],
+    "helmet": [0.75, 0.65, 0.3, 0.3],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "plan": "serpent",
+  "scale": 1.0,
+  "note": "NetHack: pit viper, blue S. Wide head.",
+  "length": 0.85,
+  "width": 0.085,
+  "head": [0.12, 0.12, 0.055],
+  "rise": 0.14,
+  "tongue": 0.04,
+  "colors": {
+    "body": [0.25, 0.32, 0.48],
+    "stripe": [0.18, 0.22, 0.35],
+    "belly": [0.6, 0.6, 0.55],
+    "eye": [0.9, 0.75, 0.1],
+    "tongue": [0.8, 0.15, 0.15]
+  }
+}

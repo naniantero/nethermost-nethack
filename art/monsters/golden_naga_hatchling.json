@@ -1,0 +1,18 @@
+{
+  "plan": "serpent",
+  "scale": 1.0,
+  "note": "NetHack: golden naga hatchling, N. Snake body, human face.",
+  "length": 0.85,
+  "width": 0.13,
+  "head": [0.13, 0.12, 0.14],
+  "rise": 0.28,
+  "face": true,
+  "hair": 0.35,
+  "colors": {
+    "body": [0.85, 0.68, 0.2, 0.4],
+    "belly": [1, 0.9840000000000001, 0.36],
+    "skin": [0.92, 0.78, 0.5],
+    "hair": [0.7, 0.5, 0.12],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

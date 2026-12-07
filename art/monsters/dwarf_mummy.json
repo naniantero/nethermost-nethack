@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: dwarf mummy, red M.",
+  "leg": 0.1749,
+  "leg_width": 0.0926,
+  "torso": [0.2777, 0.1646, 0.2469],
+  "head": 0.2057,
+  "arm": 0.2469,
+  "arm_width": 0.0617,
+  "bands": 4,
+  "nose": 0.12,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.72, 0.67, 0.55],
+    "shirt": [0.72, 0.67, 0.55],
+    "pants": [0.72, 0.67, 0.55],
+    "band": [0.52, 0.47, 0.38],
+    "eye": [0.95, 0.3, 0.1]
+  }
+}

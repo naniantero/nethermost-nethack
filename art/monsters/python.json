@@ -1,0 +1,19 @@
+{
+  "plan": "serpent",
+  "scale": 1.0,
+  "note": "NetHack: python, magenta S. Long and thick.",
+  "length": 1.6,
+  "width": 0.15,
+  "head": [0.16, 0.13, 0.08],
+  "rise": 0.1,
+  "segments": 12,
+  "wave": 0.25,
+  "tongue": 0.05,
+  "colors": {
+    "body": [0.45, 0.3, 0.4],
+    "stripe": [0.6, 0.5, 0.35],
+    "belly": [0.75, 0.68, 0.5],
+    "eye": [0.03, 0.03, 0.03],
+    "tongue": [0.8, 0.15, 0.15]
+  }
+}

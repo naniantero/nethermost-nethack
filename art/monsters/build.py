@@ -189,9 +189,21 @@ def humanoid(d):
         "chest": ((0, 0, hip), (0, 0, neck), "body"),
         "head": ((0, 0, neck), (0, -0.1, neck), "chest"),
     }
-    # torso, belt, pants
+    # torso, belt, pants; golems and mummies leave out belt and boots
     box("torso", "chest", (W, D, H), (0, 0, hip + H / 2), "shirt", taper=(1, 1), bevel=0.2)
-    box("belt", "body", (W * 1.03, D * 1.05, H * 0.12), (0, 0, hip + H * 0.1), "belt", bevel=0.2)
+    if "belt" in MATS:
+        box("belt", "body", (W * 1.03, D * 1.05, H * 0.12), (0, 0, hip + H * 0.1), "belt", bevel=0.2)
+    if d.get("robe"):   # fraction of the leg a skirt or robe covers, from the hip down
+        rl = leg * d["robe"]
+        box("robe", "body", (W * 1.05, D * 1.1, rl), (0, 0, hip - rl / 2 + 0.01), "robe", taper=(0.85, 1), bevel=0.2)
+    if d.get("cloak"):  # a cape from the shoulders down the back, this far below the hip
+        cl = H + d["cloak"]
+        box("cloak", "chest", (W * 1.1, D * 0.25, cl), (0, D / 2 + D * 0.1, neck - cl / 2), "cloak", taper=(1, 1),
+            bevel=0.2)
+    if d.get("bands"):  # mummy wrappings: darker strips round the torso
+        for i in range(d["bands"]):
+            box("band", "chest", (W * 1.02, D * 1.04, H * 0.06),
+                (0, 0, hip + H * (i + 0.5) / d["bands"]), "band", bevel=0.2, rot=(0, (i % 2 * 2 - 1) * 8, 0))
     if d.get("beard"):
         b = d["beard"]
         box("beard", "head", (hs * 0.7, hs * 0.25, b), (0, -hs / 2 - 0.005, neck + hs * 0.25 - b / 2 + hs * 0.05),
@@ -200,7 +212,9 @@ def humanoid(d):
         x = sx * (W / 2 - lw / 2 - 0.005)
         bones["leg_" + side] = ((x, 0, hip), (x, 0, 0), "body")
         box("leg", "leg_" + side, (lw, lw, leg), (x, 0, leg / 2), "pants", bevel=0.2)
-        box("boot", "leg_" + side, (lw * 1.15, lw * 1.6, leg * 0.3), (x, -lw * 0.25, leg * 0.15), "boots", bevel=0.3)
+        if "boots" in MATS:
+            box("boot", "leg_" + side, (lw * 1.15, lw * 1.6, leg * 0.3), (x, -lw * 0.25, leg * 0.15), "boots",
+                bevel=0.3)
         ax = sx * sx_arm
         top = neck - aw * 0.4
         bones["arm_" + side] = ((ax, 0, top), (ax, 0, top - arm), "chest")
@@ -219,7 +233,7 @@ def humanoid(d):
     if mz:
         box("muzzle", "head", (hs * 0.5, mz, hs * 0.4), (0, -hs / 2 - mz / 2 + 0.01, hz - hs * 0.18), "skin",
             taper=(0.7, 0.8))
-    else:
+    elif d.get("nose", 0.18):
         nz = d.get("nose", 0.18)
         box("nose", "head", (hs * nz, hs * nz * 0.8, hs * nz * 1.2), (0, -hs / 2 - hs * nz * 0.3, hz - hs * 0.08),
             "nose" if "nose" in MATS else "skin", bevel=0.4)
@@ -324,13 +338,16 @@ def eye(d):
 
 
 def bug(d):
-    """Segmented body on thin legs: grid bug, spiders, ants, centipedes.
-    `segments` run head first: [length, width, height]."""
+    """Segmented body on thin legs: grid bug, spiders, ants, bees, beetles.
+    `segments` run head first: [length, width, height]. Options: `mandibles`
+    (length), `stripes` (bands on the last segment), `stinger` (length), `wings`
+    ([span, length], on the leg segment) and `float` (hovers, legs dangling)."""
     lh = d["leg_height"]
+    fz = d.get("float", 0)
     segs, y, parts_y = d["segments"], 0.0, []
     total = sum(s[0] for s in segs)
     y = -total / 2
-    zb = lh + max(s[2] for s in segs) * 0.3
+    zb = fz + lh + max(s[2] for s in segs) * 0.3
     bones = {"body": ((0, total / 2, zb), (0, -total / 2, zb), None)}
     for i, (sl, sw, sh) in enumerate(segs):
         cy = y + sl / 2
@@ -338,7 +355,37 @@ def bug(d):
             bevel=0.45)
         parts_y.append((cy, sw, sh))
         y += sl
+    ay, aw, ah = parts_y[-1]
+    al = segs[-1][0]
+    for k in range(d.get("stripes", 0)):
+        sy = ay - al / 2 + al * (k + 0.75) / (d["stripes"] + 0.5)
+        box("stripe", "body", (aw * 1.04, al * 0.14, ah * 1.04), (0, sy, zb + ah * 0.2), "stripe", bevel=0.45)
+    if d.get("stinger"):
+        s = d["stinger"]
+        cone("stinger", "body", aw * 0.12, 0.0, s, (0, ay + al / 2 + s / 2 - 0.005, zb + ah * 0.1), "stripe"
+             if "stripe" in MATS else "leg", rot=(-90, 0, 0), verts=4)
     hy, hw, hh = parts_y[0]
+    if d.get("mandibles"):
+        m = d["mandibles"]
+        for sx in (1, -1):
+            cone("mandible", "body", hw * 0.1, hw * 0.03, m, (sx * hw * 0.2, hy - segs[0][0] / 2 - m * 0.4, zb),
+                 "leg", rot=(90, 0, sx * -25), verts=4)
+    if d.get("wings"):
+        span, wl = d["wings"]
+        wy, ww, wh = parts_y[d.get("leg_segment", 1)]
+        for side, sx in (("l", 1), ("r", -1)):
+            root = (sx * ww * 0.3, wy, zb + wh * 0.65)
+            bones["wing_" + side] = (root, (root[0], root[1] - 0.05, root[2]), "body")
+            bm = bmesh.new()
+            vs = [bm.verts.new((root[0] + sx * span * (0.5 - 0.5 * math.cos(a)), root[1] + wl * 0.5 * math.sin(a)
+                                + span * 0.15 * (1 - math.cos(a)), root[2] + 0.005)) for a in
+                  [2 * math.pi * i / 10 for i in range(10)]]
+            f = bm.faces.new(vs if sx < 0 else vs[::-1])
+            ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+            bmesh.ops.translate(bm, vec=Vector((0, 0, -0.004)),
+                                verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            _obj("wing", "wing_" + side, bm, "wing")
     for sx in (1, -1):
         box("eye", "body", (hw * 0.2, hw * 0.1, hw * 0.2), (sx * hw * 0.25, hy - segs[0][0] / 2, zb + hh * 0.35),
             "eye", bevel=0.3)
@@ -355,8 +402,8 @@ def bug(d):
         for side, sx in (("l", 1), ("r", -1)):
             name = "leg_%d%s" % (k, side)
             hip = (sx * lw_ * 0.4, y, zb)
-            foot = (sx * (lw_ / 2 + reach), y + (k - (n - 1) / 2) * reach * 0.4, 0)
-            bones[name] = (hip, (hip[0], hip[1], 0), "body")
+            foot = (sx * (lw_ / 2 + reach * (0.5 if fz else 1)), y + (k - (n - 1) / 2) * reach * 0.4, fz)
+            bones[name] = (hip, (hip[0], hip[1], foot[2]), "body")
             v = Vector(foot) - Vector(hip)
             mid = (Vector(hip) + Vector(foot)) / 2
             knee = mid + Vector((0, 0, lh * 0.45))
@@ -400,7 +447,82 @@ def flyer(d):
     return bones
 
 
-BODY_PLANS = {"quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer}
+def _along(name, bone, a, b, w, h, mat, taper=1.0):
+    """A bevelled box from point a to point b, w wide and h high; taper scales
+    the b end."""
+    a, b = Vector(a), Vector(b)
+    seg = b - a
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        k = taper if v.co.y > 0 else 1.0
+        v.co = Vector((v.co.x * w * k, v.co.y * seg.length * 1.12, v.co.z * h * k))
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.3 * min(w, h) / 2, segments=1, affect="EDGES")
+    rot = seg.to_track_quat("Y", "Z").to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ rot, verts=bm.verts)
+    return _obj(name, bone, bm, mat)
+
+
+def serpent(d):
+    """A body of chained segments in an S on the floor, the neck raised: snakes,
+    and with `face` the human-headed naga hatchlings. `length` is the body
+    along its curve, `width` its thickest; `wave` the S's sideways swing; `rise`
+    how high the head is held; `head` [length, width, height]; `hood` a cobra's
+    hood width; `stripe` colours every other segment."""
+    n, L, Wd = d.get("segments", 10), d["length"], d["width"]
+    wave, rise = d.get("wave", L * 0.12), d.get("rise", Wd)
+    hl, hw, hh = d["head"]
+    pts = []
+    for i in range(n + 1):
+        t = i / n                                  # 0 tail tip, 1 neck
+        y = L * 0.45 - t * L * 0.9
+        x = wave * math.sin(t * math.pi * 2.2) * (0.4 + 0.6 * t) * (1 - max(0.0, t - 0.75) * 4)
+        lift = max(0.0, (t - 0.72) / 0.28)
+        z = Wd * 0.45 + rise * lift * lift * (3 - 2 * lift)
+        pts.append((x, y, z))
+    bones = {}
+    for i in range(n):
+        name = "seg_%d" % i
+        bones[name] = (pts[i], pts[i + 1], "seg_%d" % (i - 1) if i else None)
+        t0, t1 = i / n, (i + 1) / n
+        w0, w1 = (Wd * min(1.0, 0.3 + 1.4 * t) * (1 - max(0.0, t - 0.85) * 1.5) for t in (t0, t1))
+        mat = "stripe" if "stripe" in MATS and i % 2 else "body"
+        _along("seg", name, pts[i], pts[i + 1], w0, w0 * 0.85, mat, taper=w1 / w0)
+        if "belly" in MATS and pts[i][2] < Wd:
+            _along("belly", name, (pts[i][0], pts[i][1], pts[i][2] - w0 * 0.3), (pts[i + 1][0], pts[i + 1][1],
+                   pts[i + 1][2] - w1 * 0.3), w0 * 0.8, w0 * 0.3, "belly", taper=w1 / w0)
+    neck = Vector(pts[-1])
+    bones["head"] = (tuple(neck), tuple(neck + Vector((0, -hl, 0))), "seg_%d" % (n - 1))
+    hc = neck + Vector((0, -hl * 0.45, hh * 0.15))
+    if d.get("face"):    # naga hatchling: a human head on the snake's neck
+        box("skull", "head", (hw, hl, hh), tuple(hc), "skin", bevel=0.3)
+        if d.get("hair"):
+            box("hair", "head", (hw * 1.08, hl * 1.08, hh * d["hair"]), tuple(hc + Vector((0, hl * 0.06, hh * (0.5 -
+                d["hair"] / 2)))), "hair", bevel=0.3)
+        box("nose", "head", (hw * 0.16, hl * 0.12, hh * 0.2), tuple(hc + Vector((0, -hl / 2 - hl * 0.04, -hh * 0.08))),
+            "skin", bevel=0.4)
+        ey, ez = -hl / 2, hh * 0.1
+    else:
+        box("skull", "head", (hw, hl, hh), tuple(hc), "head" if "head" in MATS else "body", taper=(0.7, 0.75),
+            bevel=0.35)
+        ey, ez = -hl * 0.2, hh * 0.3
+        if d.get("tongue"):
+            t = d["tongue"]
+            box("tongue", "head", (hw * 0.12, t, hh * 0.06), tuple(hc + Vector((0, -hl / 2 - t / 2, -hh * 0.2))),
+                "tongue", bevel=0)
+    for sx in (1, -1):
+        off = Vector((sx * hw * (0.25 if d.get("face") else 0.42), ey, ez))
+        box("eye", "head", (hw * 0.16, hl * 0.08 + (0 if d.get("face") else hw * 0.1), hh * 0.2), tuple(hc + off), "eye",
+            bevel=0.3)
+    if d.get("hood"):   # cobra: a flat shield round the raised neck
+        hb = Vector(pts[-2])
+        _along("hood", "seg_%d" % (n - 1), hb, neck, d["hood"], Wd * 0.25, "hood" if "hood" in MATS else "body",
+               taper=0.8)
+    return bones
+
+
+BODY_PLANS = {"quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
+              "serpent": serpent}
 
 # Loops each plan gets unless the JSON brings its own "anims".
 DEFAULT_ANIMS = {
@@ -455,7 +577,18 @@ DEFAULT_ANIMS = {
         "walk": {"frames": 12, "channels": [
             *[{"bone": "leg_%d%s" % (k, side), "rot": ["x", 25], "phase": 0.5 * ((k + (side == "r")) % 2)}
               for k in range(6) for side in "lr"],
-            {"bone": "body", "loc": ["z", 0.004], "rate": 2, "abs": True}]},
+            {"bone": "body", "loc": ["z", 0.004], "rate": 2, "abs": True},
+            {"bone": "wing_l", "rot": ["y", 30], "rate": 3},
+            {"bone": "wing_r", "rot": ["y", 30], "rate": 3, "phase": 0.5}]},
+    },
+    "serpent": {
+        "idle": {"frames": 90, "channels": [
+            *[{"bone": "seg_%d" % i, "rot": ["z", 2], "phase": i / 8} for i in range(14)],
+            {"bone": "head", "rot": ["z", 14], "phase": 0.25},
+            {"bone": "head", "rot": ["x", 5], "rate": 2}]},
+        "walk": {"frames": 24, "channels": [
+            *[{"bone": "seg_%d" % i, "rot": ["z", 9 if i else 5], "phase": -i / 10} for i in range(14)],
+            {"bone": "head", "rot": ["z", 8], "phase": 0.25}]},
     },
     "flyer": {
         "idle": {"frames": 20, "channels": [
@@ -466,6 +599,53 @@ DEFAULT_ANIMS = {
             {"bone": "wing_l", "rot": ["y", 50]},
             {"bone": "wing_r", "rot": ["y", 50], "phase": 0.5},
             {"bone": "body", "loc": ["z", 0.03], "phase": 0.25}]},
+    },
+}
+
+# Named loops a JSON can pick with "anims": "<name>" instead of spelling them
+# out. "off" holds a pose: the channel swings round it.
+ANIM_PRESETS = {
+    "shamble": {   # zombies and mummies: arms out in front, a stoop, a dragging gait
+        "idle": {"frames": 90, "channels": [
+            {"bone": "chest", "rot": ["x", 3], "off": -14},
+            {"bone": "chest", "rot": ["y", 4], "phase": 0.25},
+            {"bone": "head", "rot": ["z", 10], "off": 0},
+            {"bone": "head", "rot": ["y", 6], "off": 10, "phase": 0.5},
+            {"bone": "arm_l", "rot": ["x", 4], "off": 75, "rate": 2},
+            {"bone": "arm_r", "rot": ["x", 4], "off": 70, "rate": 2, "phase": 0.5}]},
+        "walk": {"frames": 32, "channels": [
+            {"bone": "leg_l", "rot": ["x", 18]},
+            {"bone": "leg_r", "rot": ["x", 12], "phase": 0.5},
+            {"bone": "chest", "rot": ["x", 4], "off": -16, "rate": 2},
+            {"bone": "chest", "rot": ["y", 7]},
+            {"bone": "head", "rot": ["y", 8], "off": 10},
+            {"bone": "arm_l", "rot": ["x", 8], "off": 75, "phase": 0.5},
+            {"bone": "arm_r", "rot": ["x", 8], "off": 70},
+            {"bone": "body", "loc": ["z", 0.01], "rate": 2, "abs": True}]},
+    },
+    "stomp": {     # golems: stiff, heavy steps, little arm swing
+        "idle": {"frames": 120, "channels": [
+            {"bone": "head", "rot": ["z", 8]},
+            {"bone": "chest", "rot": ["x", 1], "rate": 2}]},
+        "walk": {"frames": 28, "channels": [
+            {"bone": "leg_l", "rot": ["x", 22]},
+            {"bone": "leg_r", "rot": ["x", 22], "phase": 0.5},
+            {"bone": "arm_l", "rot": ["x", 10], "phase": 0.5},
+            {"bone": "arm_r", "rot": ["x", 10]},
+            {"bone": "chest", "rot": ["y", 6]},
+            {"bone": "body", "loc": ["z", 0.02], "rate": 2, "abs": True}]},
+    },
+    "hover": {     # bees: wings a blur, legs hanging
+        "idle": {"frames": 30, "step": 1, "channels": [
+            {"bone": "wing_l", "rot": ["y", 35], "rate": 5},
+            {"bone": "wing_r", "rot": ["y", 35], "rate": 5, "phase": 0.5},
+            {"bone": "body", "loc": ["z", 0.02]},
+            {"bone": "body", "rot": ["x", 4], "phase": 0.25}]},
+        "walk": {"frames": 18, "step": 1, "channels": [
+            {"bone": "wing_l", "rot": ["y", 40], "rate": 3},
+            {"bone": "wing_r", "rot": ["y", 40], "rate": 3, "phase": 0.5},
+            {"bone": "body", "loc": ["z", 0.025]},
+            {"bone": "body", "rot": ["x", 6], "off": -6}]},
     },
 }
 bones = BODY_PLANS[D["plan"]](D)
@@ -502,13 +682,17 @@ rig.scale = (D.get("scale", 1.0),) * 3
 # ---------- animations ----------
 # Each entry in D["anims"]: length in frames and per-bone channels
 # {"bone", "rot": [axis, degrees] | "loc": [axis, metres] | "scale": [axis, factor],
-#  "rate": cycles per loop, "phase": turns, "abs": bounce}. Without "anims" the
-# body plan's DEFAULT_ANIMS are used.
+#  "rate": cycles per loop, "phase": turns, "abs": bounce, "off": degrees held}.
+# Without "anims" the body plan's DEFAULT_ANIMS are used; a string names one of
+# ANIM_PRESETS.
 # Keys are sampled as sines so every loop closes exactly.
 
 AXES = {"x": 0, "y": 1, "z": 2}
 rig.animation_data_create()
-for anim_name, a in D.get("anims", DEFAULT_ANIMS[D["plan"]]).items():
+ANIMS = D.get("anims", DEFAULT_ANIMS[D["plan"]])
+if isinstance(ANIMS, str):
+    ANIMS = ANIM_PRESETS[ANIMS]
+for anim_name, a in ANIMS.items():
     act = bpy.data.actions.new(anim_name)
     rig.animation_data.action = act
     n = a["frames"]
@@ -529,7 +713,7 @@ for anim_name, a in D.get("anims", DEFAULT_ANIMS[D["plan"]]).items():
             if "rot" in ch:
                 ax, deg = ch["rot"]
                 e = list(pb.rotation_euler)
-                e[AXES[ax]] += math.radians(deg) * v
+                e[AXES[ax]] += math.radians(deg * v + ch.get("off", 0))
                 pb.rotation_euler = e
             elif "scale" in ch:
                 ax, k = ch["scale"]

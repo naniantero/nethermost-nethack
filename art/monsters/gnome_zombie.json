@@ -1,0 +1,22 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: gnome zombie, brown Z.",
+  "leg": 0.1714,
+  "leg_width": 0.0643,
+  "torso": [0.1886, 0.1114, 0.2143],
+  "head": 0.1714,
+  "arm": 0.2057,
+  "arm_width": 0.0514,
+  "beard": 0.09,
+  "nose": 0.25,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.55, 0.55, 0.45],
+    "shirt": [0.4, 0.3, 0.22],
+    "pants": [0.28, 0.22, 0.18],
+    "eye": [0.85, 0.85, 0.55],
+    "nose": [0.6, 0.55, 0.45],
+    "beard": [0.6, 0.6, 0.55]
+  }
+}

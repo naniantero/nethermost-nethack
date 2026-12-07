@@ -1,0 +1,18 @@
+{
+  "plan": "bug",
+  "scale": 1.6,
+  "note": "NetHack: giant ant, brown a.",
+  "segments": [[0.07, 0.075, 0.06], [0.09, 0.06, 0.06], [0.03, 0.03, 0.03], [0.15, 0.115, 0.095]],
+  "legs": 3,
+  "leg_segment": 1,
+  "leg_reach": 0.11,
+  "leg_height": 0.075,
+  "leg_width": 0.014,
+  "antenna": 0.08,
+  "mandibles": 0.035,
+  "colors": {
+    "body": [0.4, 0.22, 0.12],
+    "leg": [0.28, 0.15, 0.08],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

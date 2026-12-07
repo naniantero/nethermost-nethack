@@ -1,0 +1,24 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: watchman, green @. Helmet, cloak.",
+  "leg": 0.36,
+  "leg_width": 0.095,
+  "torso": [0.27, 0.15, 0.33],
+  "head": 0.21,
+  "arm": 0.33,
+  "arm_width": 0.072,
+  "helmet": 0.08,
+  "cloak": 0.25,
+  "nose": 0.16,
+  "colors": {
+    "skin": [0.85, 0.65, 0.52],
+    "shirt": [0.2, 0.45, 0.2],
+    "pants": [0.25, 0.25, 0.2],
+    "boots": [0.2, 0.15, 0.1],
+    "belt": [0.15, 0.1, 0.08],
+    "cloak": [0.15, 0.32, 0.15],
+    "helmet": [0.55, 0.55, 0.58, 0.35],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

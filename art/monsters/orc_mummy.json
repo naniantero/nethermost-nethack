@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: orc mummy, gray M.",
+  "leg": 0.2571,
+  "leg_width": 0.0964,
+  "torso": [0.2829, 0.1671, 0.3214],
+  "head": 0.2571,
+  "arm": 0.3086,
+  "arm_width": 0.0771,
+  "bands": 4,
+  "nose": 0.12,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.72, 0.67, 0.55],
+    "shirt": [0.72, 0.67, 0.55],
+    "pants": [0.72, 0.67, 0.55],
+    "band": [0.52, 0.47, 0.38],
+    "eye": [0.95, 0.3, 0.1]
+  }
+}

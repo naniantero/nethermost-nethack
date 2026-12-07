@@ -1,0 +1,18 @@
+{
+  "plan": "serpent",
+  "scale": 1.0,
+  "note": "NetHack: cobra, blue S. Raised hood.",
+  "length": 1.05,
+  "width": 0.09,
+  "head": [0.11, 0.09, 0.055],
+  "rise": 0.32,
+  "hood": 0.22,
+  "tongue": 0.04,
+  "colors": {
+    "body": [0.22, 0.28, 0.45],
+    "hood": [0.3, 0.38, 0.6],
+    "belly": [0.65, 0.62, 0.5],
+    "eye": [0.03, 0.03, 0.03],
+    "tongue": [0.8, 0.15, 0.15]
+  }
+}
