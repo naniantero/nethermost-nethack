@@ -1,0 +1,6 @@
+host/nh_host
+bridge/*.o
+bridge/*.a
+build-*.log
+runtime/
+third_party/NetHack/
