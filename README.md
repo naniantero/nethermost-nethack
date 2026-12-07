@@ -16,8 +16,9 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `game/tests/smoke_test.gd` |
 | First milestone: Level as blocks, keys + click-to-travel, lights from Light sources, follow camera, letter Cards | done, verified by smoke test + screenshot |
 | Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope in ADR 0006 |
-| Rough models for early-level monsters (ADR 0006) | **next** |
-| Fog of war, wall cutaway, tap-to-move, native UI panels, animation from diffs | not started |
+| Rough models for early-level monsters (ADR 0006) | done for difficulty ≤ 3 body plans, verified by preview |
+| Wall cutaway: walls south of open ground drawn low (`LevelView._is_front_wall`) | done, verified by preview + smoke test |
+| Fog of war, tap-to-move, native UI panels, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.

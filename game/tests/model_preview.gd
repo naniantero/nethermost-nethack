@@ -28,6 +28,7 @@ func _run() -> void:
 	while not got[0]:
 		await process_frame
 	await process_frame
+	main.bridge.snapshot.disconnect(main._on_snapshot) # later Core Snapshots would redraw the real Level
 
 	var ids := []
 	for f in DirAccess.get_files_at("res://models/monsters"):

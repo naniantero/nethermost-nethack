@@ -18,6 +18,7 @@ const F_LIT := 4
 const COLS := 80
 const ROWS := 21
 const WALL_H := 1.2
+const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
 const ROOM_LIGHT_SPACING := 4
 const ROOM_LIGHT_HEIGHT := 2.4
 
@@ -40,6 +41,7 @@ var _hero_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
 	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2)
+	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2)
 	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05)
 	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04)
 	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65)
@@ -99,7 +101,7 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
 			match t:
 				T_WALL:
-					xf.wall.append(at)
+					(xf.front_wall if _is_front_wall(terrain, x, y) else xf.wall).append(at)
 				T_FLOOR:
 					xf.floor.append(at)
 				T_CORRIDOR:
@@ -145,6 +147,29 @@ func _door_transform(terrain: PackedByteArray, x: int, y: int, open: bool) -> Tr
 	if open: # pushed to one side of the doorway
 		pos += (Vector3(-0.42, 0, 0) if not along_x else Vector3(0, 0, -0.42))
 	return Transform3D(b, pos)
+
+
+## The camera looks north, so a wall south of open ground hides what stands
+## behind it: it is cut down. A wall with ground straight north is one; so is
+## a corner of such a wall run (ground only diagonally north, none beside it
+## or south of it), which keeps side walls tall.
+func _is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
+	if _is_ground(terrain, x, y - 1):
+		return true
+	if not (_is_ground(terrain, x - 1, y - 1) or _is_ground(terrain, x + 1, y - 1)):
+		return false
+	for dy in [0, 1]:
+		for dx in [-1, 0, 1]:
+			if _is_ground(terrain, x + dx, y + dy):
+				return false
+	return true
+
+
+func _is_ground(terrain: PackedByteArray, x: int, y: int) -> bool:
+	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
+		return false
+	var t := terrain[y * COLS + x]
+	return t != T_NONE and t != T_STONE and t != T_WALL
 
 
 func _is_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
