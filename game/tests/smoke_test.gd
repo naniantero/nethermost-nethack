@@ -139,6 +139,12 @@ func _run() -> void:
 	root.push_input(_key(0, KEY_ESCAPE))
 	await next_snapshot()
 	check("Esc closes the menu", not main.menu.is_open() and snap.menu.is_empty(), str(snap.menu))
+	main.bridge.send_key("d".unicode_at(0))
+	await next_snapshot()
+	check("d opens the item menu, no text prompt", main.menu.is_open() and asked == ""
+		and main.menu.lines().any(func(t): return "dagger" in t), "%s %s" % [asked, main.menu.lines()])
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

@@ -1,5 +1,7 @@
 # NetHack options for the Godot app; copied into the runtime dir at start.
 OPTIONS=role:Valkyrie,race:human,gender:female,align:neutral
 OPTIONS=!autopickup,!tutorial,!legacy,!news,!mail
+# Item commands (q, w, d...) open the item Menu instead of a text prompt.
+OPTIONS=force_invmenu
 # Left click: move next to the Hero, travel farther (the default opens a menu).
 BINDINGS=mouse1:mouseaction
