@@ -1,0 +1,84 @@
+{
+  "plan": "quadruped",
+  "scale": 1.0,
+  "note": "NetHack: mountain centaur, cyan C. Horse body, human torso.",
+  "body": [
+    0.58,
+    0.21,
+    0.23
+  ],
+  "leg": 0.3,
+  "leg_width": 0.06,
+  "head": 0.12,
+  "muzzle": 0.0,
+  "ear": 0,
+  "tail": 0.24,
+  "tail_angle": -55,
+  "tail_width": 1.6,
+  "rider": {
+    "torso": [
+      0.22,
+      0.13,
+      0.27
+    ],
+    "head": 0.17,
+    "arm": 0.27,
+    "arm_width": 0.06,
+    "nose": 0.16,
+    "hair": 0.35,
+    "ear": 0.0,
+    "beard": 0.1
+  },
+  "colors": {
+    "fur": [
+      0.5,
+      0.48,
+      0.45
+    ],
+    "belly": [
+      0.5,
+      0.48,
+      0.45
+    ],
+    "paw": [
+      0.15,
+      0.12,
+      0.1
+    ],
+    "skin": [
+      0.8,
+      0.62,
+      0.48
+    ],
+    "shirt": [
+      0.45,
+      0.4,
+      0.35
+    ],
+    "hair": [
+      0.3,
+      0.3,
+      0.3
+    ],
+    "beard": [
+      0.3,
+      0.3,
+      0.3
+    ],
+    "eye": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "tail": [
+      0.3,
+      0.3,
+      0.3
+    ],
+    "belt": [
+      0.3,
+      0.2,
+      0.1
+    ]
+  }
+}

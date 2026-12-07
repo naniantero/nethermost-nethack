@@ -1,0 +1,41 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: manes, red i. Small clawed demon.",
+  "leg": 0.16,
+  "leg_width": 0.06,
+  "torso": [
+    0.17,
+    0.1,
+    0.19
+  ],
+  "head": 0.16,
+  "arm": 0.18,
+  "arm_width": 0.048,
+  "nose": 0.14,
+  "ear": 0.05,
+  "ear_tilt": 30,
+  "tail": 0.08,
+  "colors": {
+    "skin": [
+      0.6,
+      0.18,
+      0.12
+    ],
+    "shirt": [
+      0.6,
+      0.18,
+      0.12
+    ],
+    "pants": [
+      0.6,
+      0.18,
+      0.12
+    ],
+    "eye": [
+      1.0,
+      0.85,
+      0.2
+    ]
+  }
+}

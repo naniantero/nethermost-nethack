@@ -1,0 +1,50 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: homunculus, green i. Small winged.",
+  "leg": 0.16,
+  "leg_width": 0.06,
+  "torso": [
+    0.17,
+    0.1,
+    0.19
+  ],
+  "head": 0.16,
+  "arm": 0.18,
+  "arm_width": 0.048,
+  "nose": 0.14,
+  "ear": 0.06,
+  "ear_tilt": 20,
+  "wings": [
+    0.18,
+    0.14,
+    55
+  ],
+  "colors": {
+    "skin": [
+      0.35,
+      0.55,
+      0.3
+    ],
+    "shirt": [
+      0.35,
+      0.55,
+      0.3
+    ],
+    "pants": [
+      0.35,
+      0.55,
+      0.3
+    ],
+    "eye": [
+      0.9,
+      0.2,
+      0.1
+    ],
+    "wing": [
+      0.25,
+      0.35,
+      0.2
+    ]
+  }
+}

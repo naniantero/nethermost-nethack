@@ -141,7 +141,60 @@ def quadruped(d):
         box("belly", "body", (W * 0.7, L * 0.6, H * 0.2), (0, -L * 0.1, z - H * 0.42), "belly", bevel=0.4)
     for i, (x, y, r) in enumerate(d.get("spots", [])):   # markings on the back, in body fractions
         box("spot", "body", (W * r, L * r, H * 0.1), (W * x, L * y, z + H * 0.47), "spot", bevel=0.4)
-    # head, muzzle, nose, eyes, ears
+    rider = d.get("rider")
+    if rider:   # centaur: a human upper body where the neck would be
+        n0 = len(parts)
+        upper = humanoid(dict(rider, leg=0, leg_width=0, no_legs=True))
+        off = Vector((0, -L / 2 + rider["torso"][1] * 0.5, z + H * 0.25))
+        for ob in parts[n0:]:
+            ob.data.transform(Matrix.Translation(off))
+        del bones["head"]
+        for name, (bh, bt, parent) in upper.items():
+            if name != "body":
+                bones[name] = (tuple(Vector(bh) + off), tuple(Vector(bt) + off), parent)
+    else:
+        neck = d.get("neck")
+        if neck:   # [length, degrees above level]: horses and dragons hold the head up and out
+            na = math.radians(neck[1])
+            base = Vector(bones["head"][0])
+            tip = base + Vector((0, -math.cos(na), math.sin(na))) * neck[0]
+            hy, hz = tip.y - hs * sl * 0.3, tip.z + hs * 0.15 + d.get("head_lift", 0)
+            bones["head"] = (tuple(base), (0, hy, hz + hs / 2), "body")
+            nw = d.get("neck_width", W * 0.55)
+            _along("neck", "head", base, tip, nw, nw * 1.15, "fur", taper=0.8)
+            if d.get("mane"):
+                up = Vector((0, math.sin(na), math.cos(na))) * nw * 0.55
+                _along("mane", "head", base + up, tip + up + Vector((0, 0, hs * 0.3)), nw * 0.3, nw * d["mane"],
+                       "mane", taper=0.9)
+        _beast_head(d, hs, sw, sl, sh, hy, hz)
+    for i in range(d.get("spines", 0)):   # a ridge of spikes down the back
+        n = d["spines"]
+        sp = H * 0.45 * (1 - 0.4 * abs(i / max(1, n - 1) - 0.4))
+        cone("spine", "body", sp * 0.35, 0.0, sp, (0, -L * 0.4 + L * 0.85 * i / max(1, n - 1), z + H / 2 + sp * 0.4),
+             "spine" if "spine" in MATS else "fur", rot=(-20, 0, 0), verts=4)
+    if d.get("wings"):   # [span, chord, degrees raised]: dragon wings from the shoulders
+        span, chord, up = d["wings"]
+        for side, sx in (("l", 1), ("r", -1)):
+            root = (sx * W * 0.35, -L * 0.15, z + H * 0.45)
+            bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "body")
+            _membrane("wing_" + side, root, sx, [(0, -chord * 0.25), (span * 0.55, -chord * 0.45), (span, -chord * 0.1),
+                      (span * 0.8, chord * 0.35), (span * 0.45, chord * 0.25), (span * 0.2, chord * 0.5),
+                      (0, chord * 0.35)], up, "wing" if "wing" in MATS else "fur")
+    # legs with paws
+    for name, (x, y) in legs.items():
+        box(name, name, (lw, lw, leg + 0.02), (x, y, leg / 2 + 0.01), "fur", taper=(1, 1))
+        box(name + "_paw", name, (lw * 1.15, lw * 1.4, lw * 0.5), (x, y - lw * 0.2, lw * 0.25), "paw", bevel=0.4)
+    # tail: a cone from the rump along the tail bone
+    tl, tw = t * 1.15, lw * d.get("tail_width", 1.0)
+    mid = Vector(tail_root) + Vector((0, math.cos(ta), math.sin(ta))) * (tl / 2 - t * 0.08)
+    cone("tail", "tail", tw * 0.45, tw * 0.2, tl, tuple(mid), "tail" if "tail" in MATS else "fur",
+         rot=(-90 + math.degrees(ta), 0, 0), verts=5)
+    return bones
+
+
+def _beast_head(d, hs, sw, sl, sh, hy, hz):
+    """A quadruped's head: skull, muzzle, nose, eyes, ears; `horn` a unicorn's,
+    `horns` a pair swept back."""
     box("skull", "head", (hs * sw, hs * sl, hs * sh), (0, hy, hz), "fur")
     mz = d["muzzle"]
     front = hy - hs * sl / 2
@@ -155,6 +208,12 @@ def quadruped(d):
     for sx in (1, -1):
         box("eye", "head", (hs * 0.14 * es, hs * 0.06 * es, hs * 0.14 * es),
             (sx * hs * 0.24 * sw / 0.95, front, hz + hs * 0.12), "eye", bevel=0.3)
+        if d.get("horns"):
+            hl = d["horns"]
+            a = math.radians(55)
+            cone("horn", "head", hs * 0.12, 0.0, hl, (sx * hs * 0.28, hy + hs * sl * 0.2 + math.sin(a) * hl / 2,
+                 hz + hs * sh / 2 + math.cos(a) * hl / 2 - 0.01), "horn" if "horn" in MATS else "fur",
+                 rot=(-55, sx * 12, 0), verts=5)
         ex, tilt = d["ear"], d.get("ear_tilt", 15)
         if not ex:
             continue
@@ -164,16 +223,24 @@ def quadruped(d):
         else:
             cone("ear", "head", ex * 0.45, 0.0, ex, (sx * hs * 0.3, hy + hs * 0.15, hz + hs * sh / 2 + ex / 2 - 0.01),
                  "ear", rot=(-10, sx * tilt, 0), verts=4)
-    # legs with paws
-    for name, (x, y) in legs.items():
-        box(name, name, (lw, lw, leg + 0.02), (x, y, leg / 2 + 0.01), "fur", taper=(1, 1))
-        box(name + "_paw", name, (lw * 1.15, lw * 1.4, lw * 0.5), (x, y - lw * 0.2, lw * 0.25), "paw", bevel=0.4)
-    # tail: a cone from the rump along the tail bone
-    tl, tw = t * 1.15, lw * d.get("tail_width", 1.0)
-    mid = Vector(tail_root) + Vector((0, math.cos(ta), math.sin(ta))) * (tl / 2 - t * 0.08)
-    cone("tail", "tail", tw * 0.45, tw * 0.2, tl, tuple(mid), "tail" if "tail" in MATS else "fur",
-         rot=(-90 + math.degrees(ta), 0, 0), verts=5)
-    return bones
+    if d.get("horn"):
+        hl, a = d["horn"], math.radians(40)
+        cone("horn", "head", hs * 0.09, 0.0, hl, (0, front + hs * 0.15 - math.sin(a) * hl / 2,
+             hz + hs * sh / 2 + math.cos(a) * hl / 2 - 0.01), "horn", rot=(40, 0, 0), verts=6)
+
+
+def _membrane(bone, root, sx, pts, up, mat):
+    """A thin wing: the outline pts ([out, back] from the root) mirrored by sx,
+    tilted `up` degrees above level, extruded a little."""
+    t = math.tan(math.radians(up))
+    bm = bmesh.new()
+    vs = [bm.verts.new((root[0] + sx * px, root[1] + py, root[2] + px * t)) for px, py in pts]
+    f = bm.faces.new(vs if sx < 0 else vs[::-1])
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, vec=Vector((0, 0, -0.008)),
+                        verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj("wing", bone, bm, mat)
 
 
 def humanoid(d):
@@ -189,6 +256,7 @@ def humanoid(d):
         "chest": ((0, 0, hip), (0, 0, neck), "body"),
         "head": ((0, 0, neck), (0, -0.1, neck), "chest"),
     }
+    legs = not d.get("no_legs")   # a centaur's rider has a horse instead
     # torso, belt, pants; golems and mummies leave out belt and boots
     box("torso", "chest", (W, D, H), (0, 0, hip + H / 2), "shirt", taper=(1, 1), bevel=0.2)
     if "belt" in MATS:
@@ -210,9 +278,10 @@ def humanoid(d):
             "beard", taper=(0.7, 1))
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * (W / 2 - lw / 2 - 0.005)
-        bones["leg_" + side] = ((x, 0, hip), (x, 0, 0), "body")
-        box("leg", "leg_" + side, (lw, lw, leg), (x, 0, leg / 2), "pants", bevel=0.2)
-        if "boots" in MATS:
+        if legs:
+            bones["leg_" + side] = ((x, 0, hip), (x, 0, 0), "body")
+            box("leg", "leg_" + side, (lw, lw, leg), (x, 0, leg / 2), "pants", bevel=0.2)
+        if legs and "boots" in MATS:
             box("boot", "leg_" + side, (lw * 1.15, lw * 1.6, leg * 0.3), (x, -lw * 0.25, leg * 0.15), "boots",
                 bevel=0.3)
         ax = sx * sx_arm
@@ -230,9 +299,9 @@ def humanoid(d):
     # head, nose or muzzle
     box("skull", "head", (hs, hs * d.get("head_depth", 1.0), hs), (0, 0, hz), "skin")
     mz = d.get("muzzle", 0)
-    if mz:
-        box("muzzle", "head", (hs * 0.5, mz, hs * 0.4), (0, -hs / 2 - mz / 2 + 0.01, hz - hs * 0.18), "skin",
-            taper=(0.7, 0.8))
+    if mz:   # a "muzzle" colour makes it a beak
+        box("muzzle", "head", (hs * 0.5, mz, hs * 0.4), (0, -hs / 2 - mz / 2 + 0.01, hz - hs * 0.18),
+            "muzzle" if "muzzle" in MATS else "skin", taper=(0.7, 0.8) if "muzzle" not in MATS else (0.4, 0.5))
     elif d.get("nose", 0.18):
         nz = d.get("nose", 0.18)
         box("nose", "head", (hs * nz, hs * nz * 0.8, hs * nz * 1.2), (0, -hs / 2 - hs * nz * 0.3, hz - hs * 0.08),
@@ -250,8 +319,38 @@ def humanoid(d):
     if d.get("tail"):
         t = d["tail"]
         bones["tail"] = ((0, D / 2, hip), (0, D / 2 + t, hip - t * 0.5), "body")
-        cone("tail", "tail", lw * 0.4, lw * 0.15, t * 1.1, (0, D / 2 + t * 0.45, hip - t * 0.22), "skin",
-             rot=(-118, 0, 0), verts=5)
+        tw = d.get("tail_width", lw)
+        cone("tail", "tail", tw * 0.4, tw * 0.15, t * 1.1, (0, D / 2 + t * 0.45, hip - t * 0.22),
+             "tail" if "tail" in MATS else "skin", rot=(-118, 0, 0), verts=5)
+    if d.get("horns"):   # [length, degrees out from upright]: imps, devils, minotaurs
+        hl, out = d["horns"]
+        for sx in (1, -1):
+            a = math.radians(out)
+            cone("horn", "head", hs * 0.11, 0.0, hl, (sx * (hs * 0.3 + math.sin(a) * hl / 2), hs * 0.05,
+                 hz + hs / 2 + math.cos(a) * hl / 2 - 0.02), "horn", rot=(-15, sx * out, 0), verts=5)
+    if d.get("wings"):   # [span, chord, degrees raised]: bat wings from the upper back
+        span, chord, up = d["wings"]
+        for side, sx in (("l", 1), ("r", -1)):
+            root = (sx * W * 0.2, D / 2 + 0.01, neck - H * 0.15)
+            bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "chest")
+            _membrane("wing_" + side, root, sx, [(0, -chord * 0.1), (span * 0.5, -chord * 0.2), (span, chord * 0.1),
+                      (span * 0.75, chord * 0.5), (span * 0.45, chord * 0.35), (span * 0.2, chord * 0.7), (0, chord * 0.4)],
+                      up, "wing" if "wing" in MATS else "skin")
+    if d.get("heads") == 2:   # ettin, Demogorgon: the head built twice, side by side
+        off = hs * 0.65
+        for ob in list(parts):
+            if ob.vertex_groups[0].name != "head":
+                continue
+            ob.data.transform(Matrix.Translation((-off, 0, 0)))
+            me2 = ob.data.copy()
+            me2.transform(Matrix.Translation((2 * off, 0, 0)))
+            ob2 = bpy.data.objects.new(ob.name + "2", me2)
+            scene.collection.objects.link(ob2)
+            ob2.vertex_groups.new(name="head2").add(range(len(me2.vertices)), 1.0, "REPLACE")
+            parts.append(ob2)
+        h, t, p = bones["head"]
+        bones["head"] = ((h[0] - off, h[1], h[2]), (t[0] - off, t[1], t[2]), p)
+        bones["head2"] = ((h[0] + off, h[1], h[2]), (t[0] + off, t[1], t[2]), p)
     return bones
 
 
@@ -434,16 +533,8 @@ def flyer(d):
         # wing: a thin fan from the shoulder, its bone pointing forward so "rot y" flaps it
         root = (sx * W / 2, -L * 0.15, z + H * 0.2)
         bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "body")
-        pts = [(0, -L * 0.25), (span * 0.55, -L * 0.45), (span, -L * 0.1), (span * 0.8, L * 0.35),
-               (span * 0.45, L * 0.25), (span * 0.2, L * 0.5), (0, L * 0.35)]
-        bm = bmesh.new()
-        vs = [bm.verts.new((root[0] + sx * px, root[1] + py, root[2])) for px, py in pts]
-        f = bm.faces.new(vs if sx < 0 else vs[::-1])
-        ext = bmesh.ops.extrude_face_region(bm, geom=[f])
-        bmesh.ops.translate(bm, vec=Vector((0, 0, -0.008)),
-                            verts=[e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)])
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        _obj("wing", "wing_" + side, bm, "wing")
+        _membrane("wing_" + side, root, sx, [(0, -L * 0.25), (span * 0.55, -L * 0.45), (span, -L * 0.1),
+                  (span * 0.8, L * 0.35), (span * 0.45, L * 0.25), (span * 0.2, L * 0.5), (0, L * 0.35)], 0, "wing")
     return bones
 
 
@@ -530,7 +621,11 @@ DEFAULT_ANIMS = {
         "idle": {"frames": 60, "channels": [
             {"bone": "tail", "rot": ["z", 25], "rate": 2},
             {"bone": "head", "rot": ["y", 6], "phase": 0.25},
-            {"bone": "body", "loc": ["z", 0.004], "rate": 2}]},
+            {"bone": "body", "loc": ["z", 0.004], "rate": 2},
+            {"bone": "wing_l", "rot": ["y", 6]},
+            {"bone": "wing_r", "rot": ["y", 6], "phase": 0.5},
+            {"bone": "arm_l", "rot": ["x", 4], "rate": 2},
+            {"bone": "arm_r", "rot": ["x", 4], "rate": 2, "phase": 0.5}]},
         "walk": {"frames": 16, "channels": [
             {"bone": "leg_fl", "rot": ["x", 28]},
             {"bone": "leg_br", "rot": ["x", 28]},
@@ -538,21 +633,30 @@ DEFAULT_ANIMS = {
             {"bone": "leg_bl", "rot": ["x", 28], "phase": 0.5},
             {"bone": "body", "loc": ["z", 0.012], "rate": 2, "abs": True},
             {"bone": "head", "rot": ["x", 4], "rate": 2},
-            {"bone": "tail", "rot": ["z", 20], "rate": 2}]},
+            {"bone": "tail", "rot": ["z", 20], "rate": 2},
+            {"bone": "wing_l", "rot": ["y", 18]},
+            {"bone": "wing_r", "rot": ["y", 18], "phase": 0.5},
+            {"bone": "arm_l", "rot": ["x", 20], "phase": 0.5},
+            {"bone": "arm_r", "rot": ["x", 20]}]},
     },
     "humanoid": {
         "idle": {"frames": 90, "channels": [
             {"bone": "chest", "rot": ["x", 2], "rate": 2},
             {"bone": "head", "rot": ["z", 12]},
             {"bone": "arm_l", "rot": ["x", 4], "rate": 2},
-            {"bone": "arm_r", "rot": ["x", 4], "rate": 2, "phase": 0.5}]},
+            {"bone": "arm_r", "rot": ["x", 4], "rate": 2, "phase": 0.5},
+            {"bone": "head2", "rot": ["z", 12], "phase": 0.4},
+            {"bone": "wing_l", "rot": ["y", 8]},
+            {"bone": "wing_r", "rot": ["y", 8], "phase": 0.5}]},
         "walk": {"frames": 20, "channels": [
             {"bone": "leg_l", "rot": ["x", 30]},
             {"bone": "leg_r", "rot": ["x", 30], "phase": 0.5},
             {"bone": "arm_l", "rot": ["x", 25], "phase": 0.5},
             {"bone": "arm_r", "rot": ["x", 25]},
             {"bone": "body", "loc": ["z", 0.015], "rate": 2, "abs": True},
-            {"bone": "chest", "rot": ["z", 5]}]},
+            {"bone": "chest", "rot": ["z", 5]},
+            {"bone": "wing_l", "rot": ["y", 15], "rate": 2},
+            {"bone": "wing_r", "rot": ["y", 15], "rate": 2, "phase": 0.5}]},
     },
     "blob": {
         "idle": {"frames": 60, "channels": [
@@ -626,6 +730,7 @@ ANIM_PRESETS = {
     "stomp": {     # golems: stiff, heavy steps, little arm swing
         "idle": {"frames": 120, "channels": [
             {"bone": "head", "rot": ["z", 8]},
+            {"bone": "head2", "rot": ["z", 8], "phase": 0.4},
             {"bone": "chest", "rot": ["x", 1], "rate": 2}]},
         "walk": {"frames": 28, "channels": [
             {"bone": "leg_l", "rot": ["x", 22]},

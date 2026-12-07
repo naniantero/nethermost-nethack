@@ -1,0 +1,89 @@
+{
+  "plan": "quadruped",
+  "scale": 1.0,
+  "note": "NetHack: Chromatic Dragon, magenta D. Tiamat; one head here, five in the legend.",
+  "body": [
+    0.5,
+    0.28,
+    0.25
+  ],
+  "leg": 0.17,
+  "leg_width": 0.085,
+  "leg_splay": 0.02,
+  "head": 0.16,
+  "head_shape": [
+    0.85,
+    1.15,
+    0.75
+  ],
+  "muzzle": 0.13,
+  "muzzle_taper": [
+    0.85,
+    0.7
+  ],
+  "nose": false,
+  "eye": 1.0,
+  "ear": 0,
+  "horns": 0.13,
+  "neck": [
+    0.26,
+    42
+  ],
+  "neck_width": 0.13,
+  "tail": 0.55,
+  "tail_angle": -12,
+  "tail_width": 2.6,
+  "spines": 6,
+  "wings": [
+    0.52,
+    0.36,
+    28
+  ],
+  "colors": {
+    "fur": [
+      0.7,
+      0.12,
+      0.08
+    ],
+    "belly": [
+      0.15,
+      0.3,
+      0.75
+    ],
+    "muzzle": [
+      0.15,
+      0.5,
+      0.2
+    ],
+    "paw": [
+      0.08,
+      0.08,
+      0.1
+    ],
+    "eye": [
+      1.0,
+      0.8,
+      0.15
+    ],
+    "horn": [
+      0.9,
+      0.92,
+      0.95
+    ],
+    "spine": [
+      0.9,
+      0.82,
+      0.2
+    ],
+    "wing": [
+      0.15,
+      0.5,
+      0.2
+    ],
+    "tail": [
+      0.15,
+      0.3,
+      0.75
+    ]
+  }
+}

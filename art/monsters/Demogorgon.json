@@ -1,0 +1,57 @@
+{
+  "plan": "humanoid",
+  "scale": 1.6,
+  "note": "NetHack: Demogorgon, magenta &. Two baboon heads.",
+  "leg": 0.36,
+  "leg_width": 0.095,
+  "torso": [
+    0.38,
+    0.2,
+    0.36
+  ],
+  "head": 0.21,
+  "arm": 0.33,
+  "arm_width": 0.072,
+  "nose": 0.16,
+  "heads": 2,
+  "muzzle": 0.08,
+  "tail": 0.45,
+  "ear": 0.05,
+  "colors": {
+    "skin": [
+      0.45,
+      0.5,
+      0.35
+    ],
+    "shirt": [
+      0.6,
+      0.18,
+      0.5
+    ],
+    "pants": [
+      0.45,
+      0.5,
+      0.35
+    ],
+    "eye": [
+      1.0,
+      0.75,
+      0.1
+    ],
+    "horn": [
+      0.18,
+      0.12,
+      0.08
+    ],
+    "wing": [
+      0.315,
+      0.35,
+      0.245
+    ],
+    "tail": [
+      0.45,
+      0.5,
+      0.35
+    ]
+  }
+}
