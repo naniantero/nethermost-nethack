@@ -93,17 +93,22 @@ static func more() -> Array:
 	]
 
 
-## A short name for the Tile, for the middle of the ring.
+## The name of what the Tile holds, from its Glyph, for the middle of the ring.
 static func describe(s: Dictionary, tile: Vector2i) -> String:
 	if tile == s.hero:
 		return "You"
+	return NetHackBridge.glyph_name(s.glyphs[tile.y * LevelView.COLS + tile.x])
+
+
+## True if the Tile is unexplored, bare stone, wall, floor or corridor: nothing
+## worth a name. Never the Hero's Tile.
+static func is_plain(s: Dictionary, tile: Vector2i) -> bool:
+	if tile == s.hero:
+		return false
 	var i := tile.y * LevelView.COLS + tile.x
-	if s.monsters[i] >= 0:
-		return NetHackBridge.monster_name(s.monsters[i])
-	match s.terrain[i]:
-		LevelView.T_DOOR_CLOSED: return "closed door"
-		LevelView.T_DOOR_OPEN: return "open door"
-		LevelView.T_DOORWAY: return "doorway"
-		LevelView.T_STAIRS_UP: return "stairs up"
-		LevelView.T_STAIRS_DOWN: return "stairs down"
-	return ""
+	var g: int = s.gclass[i]
+	if g == LevelView.G_UNEXPLORED:
+		return true
+	return g == LevelView.G_TERRAIN and s.terrain[i] in [
+		LevelView.T_NONE, LevelView.T_STONE, LevelView.T_WALL,
+		LevelView.T_FLOOR, LevelView.T_CORRIDOR]

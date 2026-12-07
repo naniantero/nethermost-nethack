@@ -18,7 +18,8 @@ func snapshot() -> Dictionary:
 	var terrain := PackedByteArray(); terrain.resize(n); terrain.fill(LevelView.T_FLOOR)
 	var gclass := PackedByteArray(); gclass.resize(n)
 	var mons := PackedInt32Array(); mons.resize(n); mons.fill(-1)
-	return {"terrain": terrain, "gclass": gclass, "monsters": mons, "hero": Vector2i(10, 5)}
+	var glyphs := PackedInt32Array(); glyphs.resize(n); glyphs.fill(-1)
+	return {"terrain": terrain, "gclass": gclass, "monsters": mons, "glyphs": glyphs, "hero": Vector2i(10, 5)}
 
 
 func labels(entries: Array) -> Array:
@@ -65,5 +66,19 @@ func _initialize() -> void:
 	var more: Array = far[-1].more
 	check("More holds Items, Wear, Actions, Info", labels(more) == ["Items", "Wear", "Actions", "Info"])
 	check("every ring fits 8", more.all(func(c): return c.more.size() <= 8))
+	s = snapshot()
+	check("describe: Hero is You", TileCommands.describe(s, s.hero) == "You")
+	check("is_plain: floor", TileCommands.is_plain(s, Vector2i(11, 5)))
+	check("is_plain: never the Hero's Tile", not TileCommands.is_plain(s, s.hero))
+	s.gclass[5 * W + 11] = LevelView.G_MONSTER
+	check("is_plain: not a monster", not TileCommands.is_plain(s, Vector2i(11, 5)))
+	s.gclass[5 * W + 11] = LevelView.G_TERRAIN
+	s.terrain[5 * W + 11] = LevelView.T_DOOR_OPEN
+	check("is_plain: not an open door", not TileCommands.is_plain(s, Vector2i(11, 5)))
+	s.terrain[5 * W + 11] = LevelView.T_WALL
+	check("is_plain: wall", TileCommands.is_plain(s, Vector2i(11, 5)))
+	s.gclass[5 * W + 11] = LevelView.G_UNEXPLORED
+	s.terrain[5 * W + 11] = LevelView.T_DOOR_OPEN
+	check("is_plain: unexplored", TileCommands.is_plain(s, Vector2i(11, 5)))
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
