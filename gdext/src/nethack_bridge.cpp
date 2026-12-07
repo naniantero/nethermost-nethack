@@ -56,6 +56,8 @@ struct MenuLine {
     int letter = 0;
     std::string text;
     bool selectable = false, selected = false;
+    int glyph_ch = 0, glyph_color = 0; // the item's Glyph; 0 for headings and text
+    bool is_object = false;            // the line names an object (an item Menu line)
 };
 
 struct Snapshot {
@@ -195,7 +197,7 @@ void clear_window(Window &w) {
     w.next_letter = 0;
 }
 
-void on_add_menu(int win, const void *id, int ch, int itemflags, const char *str) {
+void on_add_menu(int win, const void *gi, const void *id, int ch, int itemflags, const char *str) {
     Window *w = menu_window(win);
     if (!w)
         return;
@@ -208,6 +210,15 @@ void on_add_menu(int win, const void *id, int ch, int itemflags, const char *str
         l.letter = LETTERS[w->next_letter++];
     l.text = str ? str : "";
     l.selected = l.selectable && (itemflags & MENU_SELECTED);
+    if (gi) {
+        nhb_glyph g;
+        nhb_decode_glyph(gi, &g);
+        l.is_object = g.gclass == NHB_G_OBJECT;
+        if (l.is_object) {
+            l.glyph_ch = g.ch;
+            l.glyph_color = g.color;
+        }
+    }
     w->lines.push_back(std::move(l));
 }
 
@@ -272,7 +283,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     if (!std::strcmp(name, "shim_add_menu")) {
         // Its format "vipi00iisi" calls the identifier an int; it is a pointer.
         int win = va_arg(ap, int);
-        (void)va_arg(ap, void *); // glyphinfo
+        const void *gi = va_arg(ap, void *);
         const void *id = va_arg(ap, void *);
         int ch = va_arg(ap, int);
         (void)va_arg(ap, int); // group accelerator
@@ -281,7 +292,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         const char *str = va_arg(ap, const char *);
         int itemflags = va_arg(ap, int);
         va_end(ap);
-        on_add_menu(win, id, (unsigned char)ch, itemflags, str);
+        on_add_menu(win, gi, id, (unsigned char)ch, itemflags, str);
         return;
     }
     for (const char *f = fmt + 1; *f; f++) {
@@ -584,6 +595,9 @@ void NetHackBridge::_process(double) {
                 it["text"] = String::utf8(l.text.c_str());
                 it["selectable"] = l.selectable;
                 it["selected"] = l.selected;
+                it["glyph_ch"] = l.glyph_ch > 0 ? String::chr(l.glyph_ch) : String();
+                it["glyph_color"] = l.glyph_color;
+                it["is_object"] = l.is_object;
                 items.push_back(it);
             }
             menu["items"] = items;

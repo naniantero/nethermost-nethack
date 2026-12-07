@@ -189,6 +189,11 @@ func _run() -> void:
 	var inv: Array = main.menu.lines()
 	check("i opens a menu of the Hero's items", main.menu.is_open()
 		and inv.any(func(t): return "dagger" in t), str(inv))
+	var items: Array = snap.get("menu", {}).get("items", [])
+	var has_glyph := items.any(func(it): return it.get("is_object", false) and it.get("glyph_ch", "") != "")
+	var headings: Array = items.filter(func(it): return not it.selectable)
+	check("item lines carry object glyphs", has_glyph
+		and headings.all(func(it): return not it.get("is_object", true)), str(items))
 	var first := ""
 	for it in snap.get("menu", {}).get("items", []):
 		if it.selectable:
