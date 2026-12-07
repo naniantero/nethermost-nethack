@@ -1,4 +1,4 @@
-/* C API the Unreal plugin (or any host) uses to read NetHack's own light and
+/* C API the Godot GDExtension (or any host) uses to read NetHack's own light and
  * vision state. Call only from the NetHack thread (e.g. from the
  * shim_cliparound / shim_display_nhwindow callback), never concurrently. */
 #ifndef NHBRIDGE_H

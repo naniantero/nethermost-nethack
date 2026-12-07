@@ -1,10 +1,15 @@
 /*
  * Headless host for libnh.a: proves the NetHack window-port shim protocol
- * before any Unreal code exists.
+ * and the in-process lifecycle (ADR 0002) before any Godot code exists.
  *
- * Runs nhmain() on a worker thread. The shim calls our callback for every
- * window-port function. We mirror print_glyph into an 80x21 grid, feed a
- * scripted key sequence through nh_poskey, then dump the grid.
+ * Runs nhmain() on a worker thread, once per game script. The shim calls our
+ * callback for every window-port function. We mirror print_glyph into an
+ * 80x21 grid and feed the script's keys through nh_poskey.
+ *
+ * Usage: nh_host <runtime-dir> [script ...]   one script per game, in order.
+ * A script is keys, plus two tokens that also print the hero's light state:
+ *   @Q  quit the game (#quit)      @S  Background save (nh_request_save)
+ * A script that runs out of keys quits.
  *
  * Callback format string (see third_party/NetHack/sys/libnh/README.md):
  *   first char = return type, rest = args, all read from va_list:
@@ -21,6 +26,9 @@
 #include "../bridge/nhbridge.h"
 
 int nhmain(int argc, char *argv[]);
+void nh_request_save(void);
+int extcmds_match(const char *findstr, int ecmflags, int **matchlist);
+#define ECM_EXACTMATCH 0x02 /* include/func_tab.h */
 typedef void (*shim_callback_t)(const char *name, void *ret_ptr,
                                 const char *fmt, ...);
 void shim_graphics_set_callback(shim_callback_t cb);
@@ -37,6 +45,7 @@ static int g_wintype[64]; /* winid -> NHW_* (1 msg, 2 status, 3 map, 4 menu, 5 t
 static const char *g_keys = "";
 static size_t g_key_pos;
 static int g_verbose;
+static int g_quitting; /* '#' sent; answer get_ext_cmd with "quit" */
 
 static void dump_light(void)
 {
@@ -81,7 +90,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
     }
     va_end(ap);
     g_events++;
-    if (g_events > 2000000) { fprintf(stderr, "runaway event loop, abort\n"); exit(2); }
+    if (g_events > 2000000) { fprintf(stderr, "runaway event loop, abort\n"); _exit(2); }
     if (g_verbose)
         fprintf(stderr, "[evt] %s\n", name);
 
@@ -109,14 +118,28 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         *(int *) ret = id;
     } else if (!strcmp(name, "shim_nh_poskey") || !strcmp(name, "shim_nhgetch")) {
         int ch = g_keys[g_key_pos] ? g_keys[g_key_pos++] : 0;
-        if (!ch) {
+        char op = 'Q'; /* out of keys: quit */
+        if (ch == '@' && g_keys[g_key_pos])
+            op = g_keys[g_key_pos++];
+        if (!ch || ch == '@') {
             dump_light(); /* core state is still valid on this thread */
-            exit(0);      /* atexit() dumps the glyph map */
+            if (op == 'S') {
+                nh_request_save();
+                ch = '\033'; /* the Core saves before the next command */
+            } else {
+                g_quitting = 1;
+                ch = '#';
+            }
         }
         *(int *) ret = ch;
         if (pv[0]) *(int16_t *) pv[0] = 0;
         if (pv[1]) *(int16_t *) pv[1] = 0;
         if (pv[2]) *(int *) pv[2] = 0;
+    } else if (!strcmp(name, "shim_get_ext_cmd")) {
+        int *m = NULL;
+        *(int *) ret = (g_quitting && extcmds_match("quit", ECM_EXACTMATCH, &m) == 1)
+                           ? m[0] : -1;
+        g_quitting = 0;
     } else if (!strcmp(name, "shim_yn_function")) {
         const char *q = pv[0];
         char def = (char) iv[0];
@@ -140,9 +163,8 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
 
 static void *nh_thread(void *arg)
 {
-    (void) arg;
     char *argv[] = {"nethack", "-u", "Hero", NULL};
-    nhmain(3, argv);
+    *(int *) arg = nhmain(3, argv);
     return NULL;
 }
 
@@ -160,7 +182,7 @@ int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : "runtime";
     /* Wander a bit, then stop when the script runs out. */
-    g_keys = argc > 2 ? argv[2] : "llllhhjjkk   ";
+    const char *default_script = "llllhhjjkk   ";
     g_verbose = getenv("NH_HOST_VERBOSE") != NULL;
 
     setenv("HACKDIR", dir, 1);
@@ -169,14 +191,25 @@ int main(int argc, char **argv)
     setenv("NETHACKOPTIONS",
            "role:Valkyrie,race:human,gender:female,align:neutral,!autopickup,!tutorial,"
            "!legacy,!news,!mail", 1);
-    for (int y = 0; y < ROWNO; y++)
-        memset(g_map[y], ' ', COLNO);
     shim_graphics_set_callback(host_cb);
 
-    atexit(dump_state); /* nhmain ends with exit(), not return */
-    pthread_t th;
-    pthread_create(&th, NULL, nh_thread, NULL);
-    pthread_join(th, NULL);
+    int ngames = argc > 2 ? argc - 2 : 1;
+    for (int game = 1; game <= ngames; game++) {
+        g_keys = argc > 2 ? argv[game + 1] : default_script;
+        g_key_pos = 0;
+        g_events = g_glyphs = 0;
+        g_next_win = 1;
+        memset(g_wintype, 0, sizeof g_wintype);
+        for (int y = 0; y < ROWNO; y++)
+            memset(g_map[y], ' ', COLNO);
 
+        int status = -1;
+        pthread_t th;
+        pthread_create(&th, NULL, nh_thread, &status);
+        pthread_join(th, NULL);
+        dump_state();
+        printf("game %d ended status=%d\n", game, status);
+        fflush(stdout);
+    }
     return 0;
 }

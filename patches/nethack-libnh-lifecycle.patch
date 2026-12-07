@@ -1,0 +1,212 @@
+diff --git a/include/extern.h b/include/extern.h
+index 5b65e65..787d298 100644
+--- a/include/extern.h
++++ b/include/extern.h
+@@ -2403,6 +2403,7 @@ extern char *dowhatdoes_core(char, char *) NONNULLARG2; /*might return NULL*/
+ extern int dohelp(void);
+ extern int dohistory(void);
+ void allopt_array_init(void);
++void allopt_array_reset(void);
+ 
+ /* ### xxmain.c ### */
+ 
+@@ -2418,8 +2419,8 @@ extern int getlock(void);
+ extern const char *get_portable_device(void);
+ #endif
+ 
+-/* ### pcsys.c, windsys.c ### */
+-#if defined(MICRO) || defined(WIN32)
++/* ### pcsys.c, windsys.c, libnhmain.c ### */
++#if defined(MICRO) || defined(WIN32) || defined(LIBNH)
+ ATTRNORETURN extern void nethack_exit(int) NORETURN;
+ #else
+ #define nethack_exit exit
+diff --git a/src/allmain.c b/src/allmain.c
+index f625d1d..2786ec8 100644
+--- a/src/allmain.c
++++ b/src/allmain.c
+@@ -32,6 +32,7 @@ early_init(int argc, char *argv[])
+     crashreport_init(argc, argv);
+ #endif
+     decl_globals_init();
++    allopt_array_reset();
+     objects_globals_init();
+     monst_globals_init();
+     sys_early_init();
+diff --git a/src/botl.c b/src/botl.c
+index d9bf559..77ea1d0 100644
+--- a/src/botl.c
++++ b/src/botl.c
+@@ -1758,8 +1758,10 @@ status_finish(void)
+ staticfn void
+ init_blstats(void)
+ {
+-    static boolean initalready = FALSE;
+     int i, j;
++    /* derived from gb, not a static flag: decl_globals_init() resets gb
++       for each new game in the same process (LIBNH) */
++    boolean initalready = (gb.blstats[0][BL_TITLE].val != NULL);
+ 
+     if (initalready) {
+         impossible("init_blstats called more than once.");
+@@ -1784,7 +1786,6 @@ init_blstats(void)
+ #endif
+         }
+     }
+-    initalready = TRUE;
+ }
+ 
+ /*
+diff --git a/src/cfgfiles.c b/src/cfgfiles.c
+index fdee6d0..0b93ba2 100644
+--- a/src/cfgfiles.c
++++ b/src/cfgfiles.c
+@@ -1981,7 +1981,12 @@ rcfile(void)
+         /* NETHACKOPTIONS is present and not a file name */
+         go.opt_phase = environ_opt;
+         config_error_init(FALSE, envname, FALSE);
+-        (void) parseoptions(xtraopts, TRUE, FALSE);
++        /* parseoptions() splits the list in place; parse a copy so the
++           environment keeps its commas for later calls and later games */
++        char *optcopy = dupstr(xtraopts);
++
++        (void) parseoptions(optcopy, TRUE, FALSE);
++        free((genericptr_t) optcopy);
+         config_error_done();
+     }
+ 
+diff --git a/src/options.c b/src/options.c
+index 19a0596..4cb5603 100644
+--- a/src/options.c
++++ b/src/options.c
+@@ -7439,11 +7439,20 @@ initoptions_finish(void)
+ }
+ #endif
+ 
++/* file scope so early_init() can reset it for a new game in the same
++   process (LIBNH) */
++static boolean options_array_inited_already = FALSE;
++
++void
++allopt_array_reset(void)
++{
++    options_array_inited_already = FALSE;
++}
++
+ void
+ allopt_array_init(void)
+ {
+     int i;
+-    static boolean options_array_inited_already = FALSE;
+ 
+     if (!options_array_inited_already) {
+         memcpy(allopt, allopt_init, sizeof(allopt));
+diff --git a/sys/libnh/libnhmain.c b/sys/libnh/libnhmain.c
+index 6f9ad6d..8fa09c1 100644
+--- a/sys/libnh/libnhmain.c
++++ b/sys/libnh/libnhmain.c
+@@ -11,6 +11,7 @@
+ #include <sys/stat.h>
+ #include <signal.h>
+ #include <pwd.h>
++#include <setjmp.h>
+ #include <func_tab.h>
+ #ifndef O_RDONLY
+ #include <fcntl.h>
+@@ -61,9 +62,51 @@ main(int argc, char *argv[])
+ 
+ #else /* !__EMSCRIPTEN__ */
+ int nhmain(int argc, char *argv[]);
++void nh_request_save(void);
++static int nhmain_core(int argc, char *argv[]);
++
++/*
++ * The Core runs inside the host process (ADR 0002), so it must not exit().
++ * nethack_exit() jumps back here and nhmain() returns the exit status;
++ * the host may then call nhmain() again for a new game.
++ */
++static jmp_buf nh_exit_jmp;
++static volatile boolean nh_exit_armed = FALSE;
++static volatile int nh_exit_status;
++
++ATTRNORETURN void
++nethack_exit(int status)
++{
++    if (!nh_exit_armed)
++        exit(status);
++    nh_exit_status = status;
++    longjmp(nh_exit_jmp, 1);
++}
+ 
+ int
+ nhmain(int argc, char *argv[])
++{
++    if (setjmp(nh_exit_jmp)) {
++        nh_exit_armed = FALSE;
++        return nh_exit_status;
++    }
++    nh_exit_armed = TRUE;
++    (void) nhmain_core(argc, argv);
++    nh_exit_armed = FALSE;
++    return EXIT_SUCCESS;
++}
++
++/* Background save. Call on the Core thread only, e.g. from the input
++   callback, then answer the pending input with ESC: the Core saves between
++   turns (SAFERHANGUP) and nhmain() returns. */
++void
++nh_request_save(void)
++{
++    hangup(1);
++}
++
++static int
++nhmain_core(int argc, char *argv[])
+ 
+ #endif /* __EMSCRIPTEN__ */
+ {
+@@ -101,11 +144,11 @@ nhmain(int argc, char *argv[])
+ 
+     if (argc > 1) {
+         if (argcheck(argc, argv, ARG_VERSION) == 2)
+-            exit(EXIT_SUCCESS);
++            nethack_exit(EXIT_SUCCESS);
+ 
+ #ifdef CRASHREPORT
+         if (argcheck(argc, argv, ARG_BIDSHOW))
+-            exit(EXIT_SUCCESS);
++            nethack_exit(EXIT_SUCCESS);
+ #endif
+ 
+         if (argcheck(argc, argv, ARG_SHOWPATHS) == 2) {
+@@ -157,7 +200,7 @@ nhmain(int argc, char *argv[])
+             prscore(argc, argv);
+             /* FIXME: shouldn't this be using nh_terminate() to free
+                up any memory allocated by initoptions() */
+-            exit(EXIT_SUCCESS);
++            nethack_exit(EXIT_SUCCESS);
+         }
+     } /* argc > 1 */
+ 
+@@ -332,7 +375,7 @@ nhmain(int argc, char *argv[])
+     /* moveloop() never returns but isn't flagged NORETURN */
+     moveloop(resuming);
+ 
+-    exit(EXIT_SUCCESS);
++    nethack_exit(EXIT_SUCCESS);
+     /*NOTREACHED*/
+     return 0;
+ }
+diff --git a/sys/unix/hints/macOS.501 b/sys/unix/hints/macOS.501
+index ece5a08..a795e16 100755
+--- a/sys/unix/hints/macOS.501
++++ b/sys/unix/hints/macOS.501
+@@ -361,6 +361,8 @@ endif
+ 
+ ifdef WANT_LIBNH
+ CFLAGS += -DSHIM_GRAPHICS -DNOTTYGRAPHICS -DNOSHELL -DLIBNH
++# no external compress process in-app (iOS cannot exec); host links -lz
++CFLAGS += -DZLIB_COMP
+ LIBNHSYSSRC = ../sys/libnh/libnhmain.c \
+ 		../sys/share/ioctl.c ../sys/share/unixtty.c \
+ 		../sys/unix/unixunix.c ../sys/unix/unixres.c \
