@@ -36,9 +36,12 @@ const SOURCE_COLOR := Color(1.0, 0.72, 0.42)
 const SOURCE_ENERGY := 3.0
 ## Fog of war: blocks glow a little by themselves, so the Tiles the Hero sees
 ## right now read clearly even in a dark corridor, and remembered ones stay
-## visible but dimmer. A tint, not light: nothing else is lit by it.
+## visible but dimmer. A tint, not light: nothing else is lit by it. In view and
+## lit come from the FogMask texture, blended across Tile edges, and fade over
+## FOG_FADE seconds between Snapshots.
 const GLOW_IN_VIEW := 0.45
 const GLOW_REMEMBERED := 0.12
+const FOG_FADE := 0.15
 const REMEMBERED_SHADE := 0.55
 ## Seen, lit Tiles get a cold blue fill in the block shader, so the shadow
 ## between torch pools reads blue, not black. Dark areas stay as they are.
@@ -56,8 +59,9 @@ uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
 uniform int surface = 0; // LevelView.SURF_*
 uniform float wall_height = 1.2; // LevelView.WALL_H
 const float JOINT_DEPTH = 0.015;
-varying float in_view; // instance colour r: 1 in view, 0 remembered
-varying float lit; // instance colour g: 1 on a seen, lit Tile
+global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
+global uniform sampler2D fog_was; // the previous Snapshot's mask
+global uniform float fog_blend; // 0 shows fog_was, 1 fog_now
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -112,8 +116,6 @@ vec3 surf_door(vec2 uv, bool top) {
 }
 
 void vertex() {
-	in_view = COLOR.r;
-	lit = COLOR.g;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -140,6 +142,10 @@ void fragment() {
 		float det = dot(dpdx, r1);
 		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
 	}
+	vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+	vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
+	float in_view = smoothstep(0.15, 0.85, fog.r);
+	float lit = fog.g;
 	vec3 tint = mix(base, vec3(dot(base, vec3(0.333))), 0.7 * iron);
 	vec3 c = tint * fh.x;
 	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
@@ -167,6 +173,11 @@ var _torches: Array[Node3D] = []
 var _time := 0.0
 var _hero: MeshInstance3D
 var _hero_tile := Vector2i(-1, -1)
+var _fog_now: ImageTexture
+var _fog_was: ImageTexture
+var _fog_img: Image # the mask in _fog_now
+var _fog_blend := 1.0
+var _fog_depth := -1
 
 
 func _ready() -> void:
@@ -215,67 +226,83 @@ func apply(s: Dictionary) -> void:
 	var terrain: PackedByteArray = s.terrain
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
-	_build_blocks(terrain, flags)
+	_build_blocks(terrain)
+	_apply_fog(terrain, flags, s.get("depth", 0))
 	_build_cards(s)
 	_build_lights(terrain, flags, s.lights)
 	_hero.visible = true
 	_hero.position = Vector3(_hero_tile.x, 0.55, _hero_tile.y)
 
 
-func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
+func _build_blocks(terrain: PackedByteArray) -> void:
 	var xf := {}
 	for k in _blocks:
 		xf[k] = []
 	for y in ROWS:
 		for x in COLS:
 			var t := terrain[y * COLS + x]
-			var c := block_color(flags[y * COLS + x])
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
 			match t:
 				T_WALL:
-					(xf.front_wall if is_front_wall(terrain, x, y) else xf.wall).append([at, c])
+					(xf.front_wall if is_front_wall(terrain, x, y) else xf.wall).append(at)
 				T_FLOOR:
-					xf.floor.append([at, c])
+					xf.floor.append(at)
 				T_CORRIDOR:
-					xf.corridor.append([at, c])
+					xf.corridor.append(at)
 				T_DOORWAY:
-					xf.floor.append([at, c])
+					xf.floor.append(at)
 				T_DOOR_OPEN, T_DOOR_CLOSED:
-					xf.floor.append([at, c])
+					xf.floor.append(at)
 					var dk := "front_door" if _is_front_door(terrain, x, y) else "door"
-					xf[dk].append([_door_transform(terrain, x, y, t == T_DOOR_OPEN), c])
+					xf[dk].append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
 				T_STAIRS_UP:
-					xf.floor.append([at, c])
-					xf.stairs_up.append([at, c])
+					xf.floor.append(at)
+					xf.stairs_up.append(at)
 				T_STAIRS_DOWN:
-					xf.floor.append([at, c])
-					xf.stairs_down.append([at, c])
+					xf.floor.append(at)
+					xf.stairs_down.append(at)
 				T_FEATURE:
-					xf.floor.append([at, c])
-					xf.feature.append([at, c])
+					xf.floor.append(at)
+					xf.feature.append(at)
 				T_TREE:
-					xf.floor.append([at, c])
-					xf.tree.append([at, c])
+					xf.floor.append(at)
+					xf.tree.append(at)
 				T_BARS:
-					xf.floor.append([at, c])
-					xf.bars.append([_door_transform(terrain, x, y, false), c])
+					xf.floor.append(at)
+					xf.bars.append(_door_transform(terrain, x, y, false))
 				T_WATER:
-					xf.water.append([at, c])
+					xf.water.append(at)
 				T_LAVA:
-					xf.lava.append([at, c])
+					xf.lava.append(at)
 	for k in _blocks:
 		var mm: MultiMesh = _blocks[k].multimesh
 		var list: Array = xf[k]
 		mm.instance_count = list.size()
 		for i in list.size():
-			mm.set_instance_transform(i, list[i][0])
-			mm.set_instance_color(i, list[i][1])
+			mm.set_instance_transform(i, list[i])
 
 
-## Instance colour of a block: r 1 when in view, g 1 on a seen, lit Tile.
-static func block_color(flag: int) -> Color:
-	var lit := flag & F_LIT and flag & F_SEEN
-	return Color(1.0 if flag & F_CANSEE else 0.0, 1.0 if lit else 0.0, 0.0, 1.0)
+## A new fog mask: fades from the last one, or snaps on the first Snapshot and
+## on a Level change (it would light the new Level in the old one's shape).
+func _apply_fog(terrain: PackedByteArray, flags: PackedByteArray, depth: int) -> void:
+	var img := FogMask.build(terrain, flags)
+	if _fog_now == null:
+		_fog_now = ImageTexture.create_from_image(img)
+		_fog_was = ImageTexture.create_from_image(img)
+		_fog_blend = 1.0
+	elif depth != _fog_depth:
+		_fog_now.update(img)
+		_fog_was.update(img)
+		_fog_blend = 1.0
+	else:
+		_fog_was.update(_fog_img)
+		_fog_now.update(img)
+		_fog_blend = 0.0
+	_fog_img = img
+	_fog_depth = depth
+	RenderingServer.global_shader_parameter_set("fog_now", _fog_now)
+	RenderingServer.global_shader_parameter_set("fog_was", _fog_was)
+	RenderingServer.global_shader_parameter_set("fog_blend", _fog_blend)
 
 
 ## A closed door fills the gap in its wall; an open one stands across it.
@@ -505,6 +532,9 @@ static func flicker(t: float, phase: float) -> float:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _fog_blend < 1.0:
+		_fog_blend = minf(1.0, _fog_blend + delta / FOG_FADE)
+		RenderingServer.global_shader_parameter_set("fog_blend", _fog_blend)
 	for l in _lights:
 		if not l.visible or not l.get_meta("flicker", false):
 			continue
@@ -555,7 +585,6 @@ func _torch(i: int) -> Node3D:
 func _add_block(block_name: String, mesh: Mesh, color: Color, y: float, surface := SURF_FLAT) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
 	mm.mesh = mesh
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm

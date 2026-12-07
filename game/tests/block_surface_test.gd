@@ -11,6 +11,25 @@ func check(name: String, ok: bool, detail := "") -> void:
 		fails += 1
 
 
+func snap(depth: int) -> Dictionary:
+	var n := LevelView.COLS * LevelView.ROWS
+	var t := PackedByteArray()
+	t.resize(n)
+	t.fill(LevelView.T_FLOOR)
+	var f := PackedByteArray()
+	f.resize(n)
+	f.fill(LevelView.F_SEEN | LevelView.F_CANSEE)
+	var g := PackedByteArray()
+	g.resize(n)
+	var m := PackedInt32Array()
+	m.resize(n)
+	m.fill(-1)
+	var ch := PackedInt32Array()
+	ch.resize(n)
+	return {"terrain": t, "flags": f, "hero": Vector2i(3, 5), "chars": ch, "gclass": g, "color": g,
+		"monsters": m, "lights": [], "depth": depth}
+
+
 func _initialize() -> void:
 	var view := LevelView.new()
 	root.add_child(view)
@@ -38,14 +57,25 @@ func _initialize() -> void:
 		var got = m.get_shader_parameter("cold_fill")
 		check("%s has cold fill" % k, got is Vector3 and got.is_equal_approx(want_fill), str(got))
 
-	# Instance colour: r in view, g lit (seen lit Tile). Headless MultiMeshes keep
-	# no instance data, so the colour rule itself is checked.
-	var lit := LevelView.block_color(LevelView.F_LIT | LevelView.F_SEEN | LevelView.F_CANSEE)
-	var dark := LevelView.block_color(LevelView.F_SEEN | LevelView.F_CANSEE)
-	var unseen_lit := LevelView.block_color(LevelView.F_LIT)
-	check("lit Tile marked lit, dark Tile not", lit.g == 1.0 and dark.g == 0.0 and unseen_lit.g == 0.0
-		and lit.r == 1.0 and dark.r == 1.0 and unseen_lit.r == 0.0,
-		"lit %s, dark %s, unseen lit %s" % [lit, dark, unseen_lit])
+	# Fog mask (FogMask, tested in fog_mask_test) fades in time between Snapshots,
+	# but snaps on the first Snapshot and on a Level change.
+	view.apply(snap(1))
+	check("first snapshot no fade", view._fog_blend == 1.0, str(view._fog_blend))
+	view.apply(snap(1))
+	check("same depth fades", view._fog_blend == 0.0, str(view._fog_blend))
+	view._process(LevelView.FOG_FADE / 2)
+	check("fade advances", view._fog_blend > 0.0 and view._fog_blend < 1.0, str(view._fog_blend))
+	view.apply(snap(1))
+	check("rapid snapshots restart fade", view._fog_blend == 0.0, str(view._fog_blend))
+	view._process(1.0)
+	check("fade ends at 1", view._fog_blend == 1.0, str(view._fog_blend))
+	view.apply(snap(2))
+	check("depth change snaps", view._fog_blend == 1.0, str(view._fog_blend))
+	var s := snap(2)
+	s.erase("depth")
+	view.apply(s)
+	check("missing depth ok", true)
+	check("no instance colours", not view._blocks.floor.multimesh.use_colors)
 
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
