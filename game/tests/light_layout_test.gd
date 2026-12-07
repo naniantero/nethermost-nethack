@@ -137,5 +137,17 @@ func _initialize() -> void:
 	var b := LightLayout.torches(t, f)
 	check("same input, same output", a == b and LightLayout.fills(t, f, a) == LightLayout.fills(t, f, b))
 
+	var in_range := true
+	var differ := false
+	for k in 200:
+		var at := k * 0.1
+		var p0 := LevelView.flicker(at, 0.0)
+		var p1 := LevelView.flicker(at, 1.7)
+		for v in [p0, p1]:
+			if v < 1.0 - LevelView.FLICKER - 0.0001 or v > 1.0 + LevelView.FLICKER + 0.0001:
+				in_range = false
+		differ = differ or absf(p0 - p1) > 0.01
+	check("flicker stays in range", in_range and differ)
+
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

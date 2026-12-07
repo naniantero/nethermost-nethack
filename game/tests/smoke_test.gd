@@ -207,9 +207,21 @@ func _run() -> void:
 		lights += 1 if l.visible else 0
 		casters += 1 if l.visible and l.shadow_enabled else 0
 	check("lit area gets lights", lit == 0 or lights > 0, "%d lit tiles, %d lights" % [lit, lights])
-	var most: int = snap.lights.size() + main.level._lit_areas
-	check("one shadow caster per lit area", casters <= most,
-		"%d casters, %d sources + areas" % [casters, most])
+	var most: int = snap.lights.size() + LevelView.TORCH_SHADOWS
+	check("shadow casters bounded", casters <= most,
+		"%d casters, %d sources + torch shadows" % [casters, most])
+	var off_wall := []
+	var shown_torches := 0
+	for tr in main.level._torches:
+		if not tr.visible:
+			continue
+		shown_torches += 1
+		# The torch hangs on the wall face, its +Z into the room: step back into the wall.
+		var p: Vector3 = tr.position - tr.basis.z * 0.1
+		var w := Vector2i(roundi(p.x), roundi(p.z))
+		if snap.terrain[w.y * LevelView.COLS + w.x] != LevelView.T_WALL:
+			off_wall.append(w)
+	check("torches on lit walls", off_wall.is_empty(), "%d torches, off wall: %s" % [shown_torches, off_wall])
 
 	var shown: Array = main.messages.lines()
 	check("messages from the Core show in the log", said.size() > 0

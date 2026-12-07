@@ -19,8 +19,21 @@ const COLS := 80
 const ROWS := 21
 const WALL_H := 1.2
 const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
-const ROOM_LIGHT_SPACING := 4
-const ROOM_LIGHT_HEIGHT := 2.4
+## Lit rooms are lit by wall torches (LightLayout places them): warm pools that
+## fall off fast, a visible flame, a gentle flicker. Big areas get dim fills.
+const TORCH_COLOR := Color(1.0, 0.62, 0.3)
+const TORCH_ENERGY := 3.0
+const TORCH_RANGE := 4.5
+const TORCH_ATTENUATION := 1.6
+const TORCH_FLAME_Y := 0.9
+const TORCH_SHADOWS := 2 # only the torches nearest the Hero cast shadows
+const FILL_COLOR := Color(1.0, 0.8, 0.6)
+const FILL_ENERGY := 0.8
+const FILL_RANGE := 6.0
+const FILL_Y := 2.4
+const FLICKER := 0.15 # energy wanders within ±this
+const SOURCE_COLOR := Color(1.0, 0.72, 0.42)
+const SOURCE_ENERGY := 3.0
 ## Fog of war: blocks glow a little by themselves, so the Tiles the Hero sees
 ## right now read clearly even in a dark corridor, and remembered ones stay
 ## visible but dimmer. A tint, not light: nothing else is lit by it.
@@ -142,7 +155,8 @@ var _cards: Array[Label3D] = []
 var _model_scenes := {} # species id -> PackedScene, or null when it has no model
 var _models := {} # species id -> Array[Node3D], pooled instances
 var _lights: Array[OmniLight3D] = []
-var _lit_areas := 0
+var _torches: Array[Node3D] = []
+var _time := 0.0
 var _hero: MeshInstance3D
 var _hero_tile := Vector2i(-1, -1)
 
@@ -409,88 +423,119 @@ func _card(i: int) -> Label3D:
 	return _cards[i]
 
 
-## Lights: one per Core Light source, plus a grid over each lit area the Hero
-## has seen (a lit room is a Light source in the Core's terms). Only one grid
-## point per area, the one nearest the Hero, casts shadows: with every point
-## casting, each model got a fan of overlapping shadows.
+## Lights: one per Core Light source, plus torches on the walls of the lit
+## areas the Hero has seen and dim fills where a big area is far from any torch
+## (a lit room is a Light source in the Core's terms). Only the TORCH_SHADOWS
+## torches nearest the Hero cast shadows: with every light casting, each model
+## got a fan of overlapping shadows, and shadowed lights are costly.
 func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Array) -> void:
 	var used := 0
 	for src in sources:
 		var l := _light(used)
 		used += 1
-		l.position = Vector3(src.x, 1.0, src.y)
-		l.omni_range = src.z + 2.0
-		l.light_energy = 3.0
-		l.light_color = Color(1.0, 0.72, 0.42)
-		l.shadow_enabled = true
+		_set_light(l, Vector3(src.x, 1.0, src.y), SOURCE_COLOR, SOURCE_ENERGY, src.z + 2.0, 0.8, true)
+	var torches := LightLayout.torches(terrain, flags)
 	var hero := Vector2(_hero_tile)
-	_lit_areas = 0
-	for area in _lit_area_points(terrain, flags):
-		_lit_areas += 1
-		var nearest := 0
-		for k in area.size():
-			if hero.distance_squared_to(area[k]) < hero.distance_squared_to(area[nearest]):
-				nearest = k
-		for k in area.size():
-			var l := _light(used)
-			used += 1
-			l.position = Vector3(area[k].x, ROOM_LIGHT_HEIGHT, area[k].y)
-			l.omni_range = ROOM_LIGHT_SPACING * 2.0
-			l.light_energy = 2.5
-			l.light_color = Color(1.0, 0.88, 0.7)
-			l.shadow_enabled = k == nearest
+	var order := range(torches.size())
+	var dist := func(k: int) -> float:
+		var tr: Dictionary = torches[k]
+		return hero.distance_squared_to(Vector2(tr.tile) + Vector2(tr.facing) * 0.8)
+	order.sort_custom(func(a, b): return dist.call(a) < dist.call(b))
+	var shadowed := {}
+	for k in mini(TORCH_SHADOWS, order.size()):
+		shadowed[order[k]] = true
+	for k in torches.size():
+		var w: Vector2i = torches[k].tile
+		var d: Vector2i = torches[k].facing
+		var t := _torch(k)
+		var into := Vector3(d.x, 0, d.y)
+		t.transform = Transform3D(Basis(Vector3.UP.cross(into), Vector3.UP, into),
+			Vector3(w.x, TORCH_FLAME_Y, w.y) + into * 0.5)
+		t.visible = true
+		var l := _light(used)
+		used += 1
+		_set_light(l, Vector3(w.x, TORCH_FLAME_Y + 0.1, w.y) + into * 0.8, TORCH_COLOR, TORCH_ENERGY,
+			TORCH_RANGE, TORCH_ATTENUATION, shadowed.has(k))
+	for j in range(torches.size(), _torches.size()):
+		_torches[j].visible = false
+	for p in LightLayout.fills(terrain, flags, torches):
+		var l := _light(used)
+		used += 1
+		_set_light(l, Vector3(p.x, FILL_Y, p.y), FILL_COLOR, FILL_ENERGY, FILL_RANGE, 0.8, false)
+		l.set_meta("flicker", false)
 	for j in _lights.size():
 		_lights[j].visible = j < used
 
 
-## Light positions for the seen, lit ground, one list per connected area: a
-## grid of points, and at least the area's centre.
-func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array:
-	var areas := []
-	var done := PackedByteArray()
-	done.resize(COLS * ROWS)
-	for start in COLS * ROWS:
-		if done[start] or not LightLayout.lit_ground(terrain, flags, start):
+func _set_light(l: OmniLight3D, at: Vector3, color: Color, energy: float, reach: float,
+		attenuation: float, shadows: bool) -> void:
+	l.position = at
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = reach
+	l.omni_attenuation = attenuation
+	l.shadow_enabled = shadows
+	l.set_meta("color", color)
+	l.set_meta("energy", energy)
+	l.set_meta("phase", fposmod(at.x * 12.9898 + at.z * 78.233, TAU))
+	l.set_meta("flicker", true)
+
+
+## Energy multiplier of a flickering light at time t: smooth, within
+## [1 - FLICKER, 1 + FLICKER], out of step with other phases.
+static func flicker(t: float, phase: float) -> float:
+	var n := 0.5 * sin(t * 7.3 + phase) + 0.3 * sin(t * 13.1 + phase * 2.3) \
+		+ 0.2 * sin(t * 3.7 + phase * 0.7)
+	return 1.0 + FLICKER * n
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for l in _lights:
+		if not l.visible or not l.get_meta("flicker", false):
 			continue
-		var area: Array[int] = []
-		var stack: Array[int] = [start]
-		done[start] = 1
-		while not stack.is_empty():
-			var i: int = stack.pop_back()
-			area.append(i)
-			var x := i % COLS
-			var y := i / COLS
-			for dy in [-1, 0, 1]:
-				for dx in [-1, 0, 1]:
-					var nx: int = x + dx
-					var ny: int = y + dy
-					if nx < 0 or nx >= COLS or ny < 0 or ny >= ROWS:
-						continue
-					var n := ny * COLS + nx
-					if not done[n] and LightLayout.lit_ground(terrain, flags, n):
-						done[n] = 1
-						stack.append(n)
-		var points: Array[Vector2] = []
-		var sum := Vector2.ZERO
-		for i in area:
-			var x := i % COLS
-			var y := i / COLS
-			sum += Vector2(x, y)
-			if x % ROOM_LIGHT_SPACING == 2 and y % 3 == 1:
-				points.append(Vector2(x, y))
-		if points.is_empty():
-			points.append(sum / area.size())
-		areas.append(points)
-	return areas
+		var m := flicker(_time, l.get_meta("phase"))
+		l.light_energy = l.get_meta("energy") * m
+		var c: Color = l.get_meta("color")
+		c.g *= 1.0 + (m - 1.0) * 0.4 # a dimmer flame is a redder flame
+		l.light_color = c
 
 
 func _light(i: int) -> OmniLight3D:
 	while _lights.size() <= i:
 		var l := OmniLight3D.new()
-		l.omni_attenuation = 0.8
 		add_child(l)
 		_lights.append(l)
 	return _lights[i]
+
+
+## A torch: a dark iron bracket on the wall face and an unshaded flame. Its
+## +Z points into the room.
+func _torch(i: int) -> Node3D:
+	while _torches.size() <= i:
+		var t := Node3D.new()
+		var bracket := MeshInstance3D.new()
+		bracket.mesh = _box(Vector3(0.08, 0.28, 0.14))
+		bracket.position = Vector3(0, -0.12, 0.07)
+		bracket.material_override = _material(Color(0.12, 0.1, 0.09))
+		t.add_child(bracket)
+		var flame := MeshInstance3D.new()
+		var cone := _cylinder(0.07, 0.2)
+		cone.top_radius = 0.0
+		flame.mesh = cone
+		flame.position = Vector3(0, 0.1, 0.1)
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.albedo_color = TORCH_COLOR
+		fm.emission_enabled = true
+		fm.emission = TORCH_COLOR
+		fm.emission_energy_multiplier = 2.0
+		flame.material_override = fm
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.add_child(flame)
+		add_child(t)
+		_torches.append(t)
+	return _torches[i]
 
 
 func _add_block(block_name: String, mesh: Mesh, color: Color, y: float, surface := SURF_FLAT) -> void:
