@@ -67,7 +67,6 @@ func _on_snapshot(s: Dictionary) -> void:
 	messages.apply(s)
 	menu.apply(s)
 	level.apply(s)
-	_refresh_tip()
 	cam.follow(level.hero_position())
 	var answers := PromptAnswers.for_prompt(s)
 	if _pointer and not answers.is_empty():
@@ -77,6 +76,7 @@ func _on_snapshot(s: Dictionary) -> void:
 	elif _prompt_ring:
 		_prompt_ring = false
 		ring.close()
+	_refresh_tip() # last: the ring and menu state is settled
 
 
 func _on_game_ended(status: int) -> void:
@@ -187,6 +187,8 @@ func _pad_step() -> void:
 
 func _process(_delta: float) -> void:
 	_pad_step()
+	if _hover_at != null:
+		_refresh_tip() # the camera eases under a still mouse
 	if not _touch.is_empty() and not _touch.moved and Time.get_ticks_msec() - _touch.msec >= LONG_PRESS * 1000:
 		var at: Vector2 = _touch.at
 		_touch = {} # the ring takes the finger from here

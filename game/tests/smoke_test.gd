@@ -413,6 +413,7 @@ func _run() -> void:
 		check("the d-pad walks", snap.hero == from + free, "%s -> %s" % [from, snap.hero])
 
 	# Tip: the name of the Tile under a resting mouse.
+	await create_timer(1.5).timeout # the camera settles; a Tip follows it
 	var pet := Vector2i(-1, -1)
 	for i in snap.glyphs.size():
 		var pt := Vector2i(i % 80, i / 80)
@@ -438,8 +439,10 @@ func _run() -> void:
 		await next_snapshot()
 		var now := "" if TileCommands.is_plain(snap, pet) else TileCommands.describe(snap, pet)
 		var after: String = main.tip.shown()
-		check("a new Snapshot keeps or drops the Tip by the Tile's name",
-			after == now or after == "", "'%s' -> '%s', now '%s'" % [shown_before, after, now])
+		# same name keeps the Tip; a changed name hides it for a new wait
+		var want: String = shown_before if shown_before != "" and now == shown_before else ""
+		check("a new Snapshot keeps the Tip for the same name, drops it for another",
+			after == want, "'%s' -> '%s', now '%s'" % [shown_before, after, now])
 		main.tip.hide_tip()
 	var plain := Vector2i(-1, -1)
 	for i in snap.glyphs.size():
@@ -453,6 +456,27 @@ func _run() -> void:
 		main._unhandled_input(_motion(main.cam.unproject_position(Vector3(plain.x, 0, plain.y))))
 		await create_timer(0.4).timeout
 		check("a plain floor Tile gets no Tip", main.tip.shown() == "", main.tip.shown())
+	# Tip timing: the same name keeps the wait running; another restarts it.
+	main._hover_at = null # main would re-evaluate the Tip every frame
+	var tp: TileTip = main.tip
+	var tl := Vector2i(3, 3)
+	tp.hover(Vector2.ZERO, tl, "a")
+	await create_timer(0.2).timeout
+	tp.hover(Vector2.ZERO, tl, "a")
+	await create_timer(0.15).timeout
+	check("the same name keeps the Tip's timer", tp.shown() == "a", tp.shown())
+	tp.hover(Vector2.ZERO, tl, "a")
+	check("the same name keeps a shown Tip", tp.shown() == "a")
+	tp.hover(Vector2.ZERO, tl, "b")
+	check("a changed name hides the Tip", tp.shown() == "")
+	await create_timer(0.2).timeout
+	tp.hover(Vector2.ZERO, tl, "c")
+	await create_timer(0.2).timeout
+	check("a changed name restarts the timer", tp.shown() == "")
+	await create_timer(0.2).timeout
+	check("the new name shows after the wait", tp.shown() == "c", tp.shown())
+	tp.hide_tip()
+	main._hover_at = null
 	main.tip.hover(Vector2(10000, 10000), Vector2i(1, 1), "x")
 	await create_timer(0.4).timeout
 	var tip_rect: Rect2 = main.tip._panel.get_global_rect()
