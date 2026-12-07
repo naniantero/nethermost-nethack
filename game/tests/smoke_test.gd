@@ -442,12 +442,15 @@ func _run() -> void:
 		main._unhandled_input(_mouse(pet_at, MOUSE_BUTTON_LEFT, true))
 		check("a click hides the Tip", main.tip.shown() == "")
 		await next_snapshot()
+		await create_timer(1.5).timeout # the click sends the Hero travelling; the camera eases
+		# The pointer may now sit over a different Tile than the pet; name the one under it.
 		main._unhandled_input(_motion(pet_at))
 		await create_timer(0.4).timeout
 		var shown_before: String = main.tip.shown()
 		main._unhandled_input(_key("s".unicode_at(0)))
 		await next_snapshot()
-		var now := "" if TileCommands.is_plain(snap, pet) else TileCommands.describe(snap, pet)
+		var under: Variant = main.level.tile_at(main.cam, pet_at)
+		var now := "" if under == null or TileCommands.is_plain(snap, under) else TileCommands.describe(snap, under)
 		var after: String = main.tip.shown()
 		# same name keeps the Tip; a changed name hides it for a new wait
 		var want: String = shown_before if shown_before != "" and now == shown_before else ""
