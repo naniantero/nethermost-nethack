@@ -29,6 +29,7 @@ var _rows: Array[Control] = [] # per line: a Label (list), a tile or heading (gr
 var _names: Array[Label] = [] # grid: each tile's name label; null elsewhere
 var _grid := false
 var _cols := 1
+var _groups: Array = [] # grid: the line indexes of each group's tiles, in order
 var _cursor := -1 # the gamepad's line; -1 until the gamepad moves it
 var _title: Label
 var _list: VBoxContainer
@@ -98,6 +99,7 @@ func apply(s: Dictionary) -> void:
 		c.queue_free()
 	_rows.clear()
 	_names.clear()
+	_groups.clear()
 	_cursor = -1
 	_grid = _items.any(func(it): return it.get("is_object", false))
 	var view := get_viewport().get_visible_rect().size
@@ -164,7 +166,9 @@ func _build_grid(view: Vector2) -> void:
 			flow.custom_minimum_size.x = width # else it shrinks to one tile per row
 			_list.add_child(flow)
 			in_flow = 0
+			_groups.append([])
 		flow.add_child(_tile(i))
+		_groups[-1].append(i)
 		in_flow += 1
 	if flow:
 		height += ceili(float(in_flow) / _cols) * (TILE.y + TILE_GAP)
@@ -279,8 +283,17 @@ func handle_key(e: InputEventKey) -> void:
 				return
 
 
-## Gamepad: the cursor to the next pickable line `step` lines on (±1).
-func move_cursor(step: int) -> void:
+## Gamepad: the cursor one step in `dir` (each axis -1, 0 or 1). A list
+## moves up and down only; a grid moves one tile sideways or one row.
+func move_cursor(dir: Vector2i) -> void:
+	if _grid:
+		var to := _grid_step(dir)
+		if to >= 0:
+			_set_cursor(to)
+		return
+	if dir.y == 0:
+		return
+	var step := dir.y
 	var n := _items.size()
 	var i := _cursor
 	for k in n:
@@ -289,12 +302,58 @@ func move_cursor(step: int) -> void:
 			break
 	if i < 0 or not _items[i].selectable:
 		return
+	_set_cursor(i)
+
+
+func _set_cursor(i: int) -> void:
 	var old := _cursor
 	_cursor = i
 	if old >= 0:
 		_show_row(old)
 	_show_row(i)
 	_scroll.ensure_control_visible(_rows[i])
+
+
+## The tile one step from the cursor in `dir`, or -1 to stay. Sideways
+## follows reading order across groups; up and down keep the column,
+## moving into the previous or next group past a group's edge.
+func _grid_step(dir: Vector2i) -> int:
+	if _groups.is_empty():
+		return -1
+	if _cursor < 0:
+		return _groups[0][0]
+	var gi := -1
+	var pos := -1
+	for g in _groups.size():
+		pos = _groups[g].find(_cursor)
+		if pos >= 0:
+			gi = g
+			break
+	if gi < 0:
+		return _groups[0][0]
+	var group: Array = _groups[gi]
+	if dir.x != 0:
+		var flat: Array = []
+		for g in _groups:
+			flat.append_array(g)
+		var k := flat.find(_cursor) + dir.x
+		return flat[k] if k >= 0 and k < flat.size() else -1
+	if dir.y > 0:
+		if pos + _cols < group.size():
+			return group[pos + _cols]
+		if pos / _cols < (group.size() - 1) / _cols:
+			return group[-1] # the last row is shorter
+		if gi + 1 < _groups.size():
+			var next: Array = _groups[gi + 1]
+			return next[mini(pos % _cols, next.size() - 1)]
+	elif dir.y < 0:
+		if pos - _cols >= 0:
+			return group[pos - _cols]
+		if gi > 0:
+			var prev: Array = _groups[gi - 1]
+			var last_row := (prev.size() - 1) / _cols
+			return prev[mini(last_row * _cols + pos % _cols, prev.size() - 1)]
+	return -1
 
 
 ## Gamepad: pick or mark the cursor's line (a list to read just closes).

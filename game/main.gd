@@ -151,8 +151,7 @@ func _pad_step() -> void:
 	if _pad_next != 0 and now < _pad_next:
 		return
 	if menu.is_open():
-		if v.y != 0:
-			menu.move_cursor(1 if v.y > 0 else -1)
+		menu.move_cursor(Vector2i(roundi(v.normalized().x), roundi(v.normalized().y)))
 	elif _awaiting:
 		return
 	else:

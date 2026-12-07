@@ -301,6 +301,15 @@ func _run() -> void:
 	await _pad_button(JOY_BUTTON_DPAD_DOWN, true)
 	await _pad_button(JOY_BUTTON_DPAD_DOWN, false)
 	check("d-pad moves the Menu cursor", main.menu._cursor >= 0, str(main.menu._cursor))
+	var c0: int = main.menu._cursor
+	await _pad_button(JOY_BUTTON_DPAD_RIGHT, true)
+	await _pad_button(JOY_BUTTON_DPAD_RIGHT, false)
+	check("d-pad right moves the grid cursor", main.menu.is_grid() and main.menu._cursor != c0,
+		"%d -> %d" % [c0, main.menu._cursor])
+	var c1: int = main.menu._cursor
+	await _pad_button(JOY_BUTTON_DPAD_DOWN, true)
+	await _pad_button(JOY_BUTTON_DPAD_DOWN, false)
+	check("d-pad down moves a row on", main.menu._cursor > c1, "%d -> %d" % [c1, main.menu._cursor])
 	await _pad_button(JOY_BUTTON_B, true)
 	await _pad_button(JOY_BUTTON_B, false)
 	await next_snapshot()

@@ -1,7 +1,7 @@
 class_name Pad
 ## Gamepad state, read from Input so a stick let go while the Command ring
 ## had the events still reads as let go. Buttons are handled as events.
-##   left stick, d-pad: move (Menus: cursor)    RB held: Command ring, right stick aims
+##   left stick, d-pad: move (Menus: cursor; item grids in 2D)    RB held: Command ring, right stick aims
 ##   A: pick / ring for the Hero's Tile          B: back, Esc
 ##   X: pick up (Menus: OK)                      Y: search
 ##   Start: inventory

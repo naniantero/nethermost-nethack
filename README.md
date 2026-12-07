@@ -22,7 +22,8 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `tests/tile_commands_test.gd` |
 | Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
 | Gamepad: stick/d-pad move, RB held or A opens the Command ring on the Hero (right stick aims), Menu cursor, B Esc, X pick up, Y search, Start inventory | done, verified by smoke test (synthetic pad events) |
-| Fog of war, inventory panel, animation from diffs | not started |
+| Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | done, verified by smoke test + screenshot |
+| Fog of war, always-on inventory panel, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
