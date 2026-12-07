@@ -151,7 +151,9 @@ func _pad_step() -> void:
 	if _pad_next != 0 and now < _pad_next:
 		return
 	if menu.is_open():
-		menu.move_cursor(Vector2i(roundi(v.normalized().x), roundi(v.normalized().y)))
+		# the main axis only: a stick drifting off it still moves straight
+		menu.move_cursor(Vector2i(int(signf(v.x)), 0) if absf(v.x) > absf(v.y)
+			else Vector2i(0, int(signf(v.y))))
 	elif _awaiting:
 		return
 	else:

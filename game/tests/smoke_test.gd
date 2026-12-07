@@ -87,6 +87,16 @@ func _pad_stick(v: Vector2) -> void:
 	await process_frame
 
 
+func _left_stick(v: Vector2) -> void:
+	for axis in [[JOY_AXIS_LEFT_X, v.x], [JOY_AXIS_LEFT_Y, v.y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = axis[0]
+		e.axis_value = axis[1]
+		Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+
 ## Push the right stick towards ring entry k.
 func _pad_aim(ring: RadialMenu, k: int) -> void:
 	await _pad_stick((ring.entry_point(k) - ring._center).normalized())
@@ -214,6 +224,40 @@ func _run() -> void:
 		and main.menu.lines().any(func(t): return "dagger" in t), "%s %s" % [asked, main.menu.lines()])
 	root.push_input(_key(0, KEY_ESCAPE))
 	await next_snapshot()
+	# `w` lists "- bare hands": a tile without a Glyph that still picks.
+	main.bridge.send_key("w".unicode_at(0))
+	await next_snapshot()
+	var bare: Array = snap.get("menu", {}).get("items", []).filter(
+		func(it): return it.selectable and it.glyph_ch == "")
+	check("w: a line without a Glyph is a tile in the grid", main.menu.is_grid() and not bare.is_empty()
+		and bare.all(func(it): return main.menu._rows[snap.menu.items.find(it)] is PanelContainer), str(main.menu.lines()))
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
+	# `D`, All types: a many-pick item grid. One tap marks a tile once, even
+	# with the mouse press Godot makes from the touch.
+	main.bridge.send_key("D".unicode_at(0))
+	await next_snapshot()
+	root.push_input(_key("a".unicode_at(0)))
+	root.push_input(_key(0, KEY_ENTER))
+	await next_snapshot()
+	var tile_i := -1
+	for i in main.menu._items.size():
+		if main.menu._items[i].selectable:
+			tile_i = i
+			break
+	check("D, All types: a many-pick item grid", main.menu.is_grid() and main.menu._how == MenuOverlay.PICK_ANY
+		and tile_i >= 0, str(main.menu.lines()))
+	if tile_i >= 0:
+		# Headless, the viewport is 64 px: the tile is off screen, so its own
+		# input signal gets the events, as a real tap would deliver them.
+		var tile: Control = main.menu._rows[tile_i]
+		tile.gui_input.emit(_touch(Vector2(5, 5), true))
+		var emu := _mouse(Vector2(5, 5), MOUSE_BUTTON_LEFT, true)
+		emu.device = InputEvent.DEVICE_ID_EMULATION
+		tile.gui_input.emit(emu)
+		check("a tap marks a grid tile once", main.menu._selected[tile_i], str(main.menu.lines()[tile_i]))
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
 
 	# Command ring on the Hero's own Tile: hold, drag to Inventory, release.
 	for f in 60: # let the camera settle on the Hero
@@ -310,6 +354,12 @@ func _run() -> void:
 	await _pad_button(JOY_BUTTON_DPAD_DOWN, true)
 	await _pad_button(JOY_BUTTON_DPAD_DOWN, false)
 	check("d-pad down moves a row on", main.menu._cursor > c1, "%d -> %d" % [c1, main.menu._cursor])
+	# A stick pushed up, drifting 33° right, still moves up a row.
+	var c2: int = main.menu._cursor
+	await _left_stick(Vector2(0.55, -0.83))
+	await _left_stick(Vector2.ZERO)
+	check("a drifting stick moves along its main axis", main.menu._cursor < c2,
+		"%d -> %d" % [c2, main.menu._cursor])
 	await _pad_button(JOY_BUTTON_B, true)
 	await _pad_button(JOY_BUTTON_B, false)
 	await next_snapshot()

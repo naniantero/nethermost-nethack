@@ -373,6 +373,8 @@ func cancel() -> void:
 
 
 func _on_row_input(e: InputEvent, i: int) -> void:
+	if e.device == InputEvent.DEVICE_ID_EMULATION:
+		return # a mouse event made from a touch: the touch itself counts (else a tap marks twice)
 	if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) \
 			or (e is InputEventScreenTouch and e.pressed):
 		get_viewport().set_input_as_handled()
