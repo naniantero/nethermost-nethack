@@ -211,7 +211,7 @@ func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
 			match t:
 				T_WALL:
-					(xf.front_wall if _is_front_wall(terrain, x, y) else xf.wall).append([at, c])
+					(xf.front_wall if is_front_wall(terrain, x, y) else xf.wall).append([at, c])
 				T_FLOOR:
 					xf.floor.append([at, c])
 				T_CORRIDOR:
@@ -252,7 +252,7 @@ func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
 
 ## A closed door fills the gap in its wall; an open one stands across it.
 func _door_transform(terrain: PackedByteArray, x: int, y: int, open: bool) -> Transform3D:
-	var in_row_wall := _is_wall(terrain, x - 1, y) or _is_wall(terrain, x + 1, y)
+	var in_row_wall := is_wall(terrain, x - 1, y) or is_wall(terrain, x + 1, y)
 	var along_x := in_row_wall != open
 	var b := Basis() if along_x else Basis(Vector3.UP, PI / 2)
 	var pos := Vector3(x, 0, y)
@@ -265,14 +265,14 @@ func _door_transform(terrain: PackedByteArray, x: int, y: int, open: bool) -> Tr
 ## behind it: it is cut down. A wall with ground straight north is one; so is
 ## a corner of such a wall run (ground only diagonally north, none beside it
 ## or south of it), which keeps side walls tall.
-func _is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
-	if _is_ground(terrain, x, y - 1):
+static func is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
+	if is_ground(terrain, x, y - 1):
 		return true
-	if not (_is_ground(terrain, x - 1, y - 1) or _is_ground(terrain, x + 1, y - 1)):
+	if not (is_ground(terrain, x - 1, y - 1) or is_ground(terrain, x + 1, y - 1)):
 		return false
 	for dy in [0, 1]:
 		for dx in [-1, 0, 1]:
-			if _is_ground(terrain, x + dx, y + dy):
+			if is_ground(terrain, x + dx, y + dy):
 				return false
 	return true
 
@@ -280,26 +280,26 @@ func _is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
 ## A door in a front wall run is cut down with it, open or closed.
 func _is_front_door(terrain: PackedByteArray, x: int, y: int) -> bool:
 	for dx in [-1, 1]:
-		var t := _terrain_at(terrain, x + dx, y)
-		if t == T_WALL and _is_front_wall(terrain, x + dx, y):
+		var t := terrain_at(terrain, x + dx, y)
+		if t == T_WALL and is_front_wall(terrain, x + dx, y):
 			return true
 	return false
 
 
-func _terrain_at(terrain: PackedByteArray, x: int, y: int) -> int:
+static func terrain_at(terrain: PackedByteArray, x: int, y: int) -> int:
 	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
 		return T_NONE
 	return terrain[y * COLS + x]
 
 
-func _is_ground(terrain: PackedByteArray, x: int, y: int) -> bool:
+static func is_ground(terrain: PackedByteArray, x: int, y: int) -> bool:
 	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
 		return false
 	var t := terrain[y * COLS + x]
 	return t != T_NONE and t != T_STONE and t != T_WALL
 
 
-func _is_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
+static func is_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
 	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
 		return false
 	var t := terrain[y * COLS + x]
@@ -450,7 +450,7 @@ func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array
 	var done := PackedByteArray()
 	done.resize(COLS * ROWS)
 	for start in COLS * ROWS:
-		if done[start] or not _lit_ground(terrain, flags, start):
+		if done[start] or not LightLayout.lit_ground(terrain, flags, start):
 			continue
 		var area: Array[int] = []
 		var stack: Array[int] = [start]
@@ -467,7 +467,7 @@ func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array
 					if nx < 0 or nx >= COLS or ny < 0 or ny >= ROWS:
 						continue
 					var n := ny * COLS + nx
-					if not done[n] and _lit_ground(terrain, flags, n):
+					if not done[n] and LightLayout.lit_ground(terrain, flags, n):
 						done[n] = 1
 						stack.append(n)
 		var points: Array[Vector2] = []
@@ -482,12 +482,6 @@ func _lit_area_points(terrain: PackedByteArray, flags: PackedByteArray) -> Array
 			points.append(sum / area.size())
 		areas.append(points)
 	return areas
-
-
-func _lit_ground(terrain: PackedByteArray, flags: PackedByteArray, i: int) -> bool:
-	var f := flags[i]
-	var t := terrain[i]
-	return (f & F_LIT) and (f & F_SEEN) and t != T_STONE and t != T_WALL
 
 
 func _light(i: int) -> OmniLight3D:
