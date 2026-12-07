@@ -93,9 +93,19 @@ func _run() -> void:
 	if target.x < 0:
 		check("click travels", false, "no floor in view")
 	else:
-		main.bridge.send_click(target.x, target.y)
-		for i in 10:
-			if not await next_snapshot(1.0) or snap.hero == target:
+		# The key move may have stepped onto a pile ("Things that are here"
+		# menu), which would swallow the click.
+		if main.menu.is_open():
+			root.push_input(_key(0, KEY_ESCAPE))
+			await next_snapshot()
+		# A pet in the way or a monster attack stops travel before its first
+		# step; click again then.
+		for tries in 5:
+			main.bridge.send_click(target.x, target.y)
+			for i in 10:
+				if not await next_snapshot(1.0) or snap.hero == target:
+					break
+			if snap.hero != here:
 				break
 		check("click travels toward the Tile", snap.hero != here,
 			"%s -> %s, target %s" % [here, snap.hero, target])
