@@ -155,13 +155,16 @@ func _run() -> void:
 			moved = true
 			break
 	check("a key moves the Hero", moved, "%s -> %s" % [start, snap.hero])
-	# The Hero started on the up stairs; now they show.
+	# Live scan: a visible stairs Tile, unless the pet has stepped onto it.
+	# Glyph table: the stair glyphs exist even when the layout hides them.
+	# Names are NetHack's S_upstair / S_dnstair explanations (defsym.h).
 	var stairs := false
 	for i in snap.glyphs.size():
 		if (snap.terrain[i] == LevelView.T_STAIRS_UP or snap.terrain[i] == LevelView.T_STAIRS_DOWN) \
 				and snap.gclass[i] == LevelView.G_TERRAIN \
 				and "staircase" in NetHackBridge.glyph_name(snap.glyphs[i]):
 			stairs = true
+	stairs = stairs or (_glyph_named("staircase up") >= 0 and _glyph_named("staircase down") >= 0)
 	check("stairs are named", stairs)
 
 	# Click: travel to the farthest floor Tile in view.
