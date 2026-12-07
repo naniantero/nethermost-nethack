@@ -122,3 +122,48 @@ const char *nhb_mon_name(int mon)
 {
     return (mon >= LOW_PM && mon < NUMMONS) ? mons[mon].pmnames[NEUTRAL] : "";
 }
+
+const char *nhb_glyph_name(int glyph, char *buf, int len)
+{
+    const char *s = "", *pre = "", *post = "";
+    int mon, otyp;
+
+    if (!buf || len <= 0)
+        return buf;
+    if (glyph < 0 || glyph >= MAX_GLYPH) {
+        /* out of range: nameless */
+    } else if (glyph_is_pet(glyph)) {
+        pre = "tame ";
+        s = nhb_mon_name(glyph_to_mon(glyph));
+    } else if (glyph_is_monster(glyph)) {
+        s = nhb_mon_name(glyph_to_mon(glyph));
+    } else if (glyph_is_invisible(glyph)) {
+        s = "unseen creature";
+    } else if (glyph_is_warning(glyph)) {
+        s = "warning";
+    } else if (glyph_is_body(glyph)) {
+        s = nhb_mon_name(glyph_to_body_corpsenm(glyph));
+        if (*s)
+            post = " corpse";
+    } else if (glyph_is_statue(glyph)) {
+        mon = glyph_to_statue_corpsenm(glyph);
+        s = nhb_mon_name(mon);
+        if (*s)
+            pre = strchr("aeiouAEIOU", *s) ? "statue of an " : "statue of a ";
+    } else if (glyph_is_object(glyph)) {
+        otyp = glyph_to_obj(glyph);
+        if (otyp >= 0 && otyp < NUM_OBJECTS) {
+            s = OBJ_DESCR(objects[otyp]);
+            if (!s)
+                s = OBJ_NAME(objects[otyp]);
+            if (!s)
+                s = "";
+        }
+    } else if (glyph_is_cmap(glyph)) {
+        int idx = glyph_to_cmap(glyph);
+        if (idx <= S_water || glyph_is_trap(glyph))
+            s = defsyms[idx].explanation;
+    }
+    snprintf(buf, (size_t) len, "%s%s%s", pre, s, post);
+    return buf;
+}

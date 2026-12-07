@@ -128,6 +128,13 @@ func _run() -> void:
 		if snap.monsters[i] >= 0:
 			names.append(NetHackBridge.monster_name(snap.monsters[i]))
 	check("monsters carry their species", names.size() >= 2 and not "" in names, str(names))
+	var tame := false
+	for i in snap.glyphs.size():
+		var nm := NetHackBridge.glyph_name(snap.glyphs[i])
+		if snap.monsters[i] >= 0 and Vector2i(i % 80, i / 80) != snap.hero and nm.begins_with("tame "):
+			tame = true
+	check("pet is named tame", tame)
+	check("odd glyphs are nameless", NetHackBridge.glyph_name(-1) == "" and NetHackBridge.glyph_name(999999) == "")
 	var dogs: Array = main.level._models.get("little_dog", [])
 	check("the little dog is a model, not a Card", "little dog" not in names
 		or dogs.any(func(m): return m.visible), "%d instances" % dogs.size())
@@ -141,6 +148,14 @@ func _run() -> void:
 			moved = true
 			break
 	check("a key moves the Hero", moved, "%s -> %s" % [start, snap.hero])
+	# The Hero started on the up stairs; now they show.
+	var stairs := false
+	for i in snap.glyphs.size():
+		if (snap.terrain[i] == LevelView.T_STAIRS_UP or snap.terrain[i] == LevelView.T_STAIRS_DOWN) \
+				and snap.gclass[i] == LevelView.G_TERRAIN \
+				and "staircase" in NetHackBridge.glyph_name(snap.glyphs[i]):
+			stairs = true
+	check("stairs are named", stairs)
 
 	# Click: travel to the farthest floor Tile in view.
 	var here: Vector2i = snap.hero
