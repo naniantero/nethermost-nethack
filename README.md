@@ -21,7 +21,8 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Messages and Core Menus over the 3D view (letters, clicks, Enter, Esc) | done, verified by smoke test |
 | Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `tests/tile_commands_test.gd` |
 | Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
-| Fog of war, gamepad, inventory panel, animation from diffs | not started |
+| Gamepad: stick/d-pad move, RB held or A opens the Command ring on the Hero (right stick aims), Menu cursor, B Esc, X pick up, Y search, Start inventory | done, verified by smoke test (synthetic pad events) |
+| Fog of war, inventory panel, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -53,6 +54,7 @@ Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned 
 godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
+                                 # gamepad: see game/pad.gd
 godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
 godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
 ```
@@ -103,6 +105,8 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
 
 ## Known problems
+- `host/test.sh` leak check fails now and then (about 1 run in 5): 3 objects (384 bytes) leaked
+  in the Core's `restobjchn` after restoring a Background save; depends on the random game.
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
 - Extended commands (`#…`) have no text entry: `get_ext_cmd` answers "none". The ring uses the
   default Meta keys instead (M-p pray, M-c chat, M-l loot…).

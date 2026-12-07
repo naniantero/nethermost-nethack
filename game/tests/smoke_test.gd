@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless smoke test of the Godot milestone, in a fresh runtime dir:
 ## the Core starts, a key moves the Hero, a click travels, lit areas get
 ## lights, messages reach the on-screen log, menus open and answer, the
-## Command ring answers mouse and touch, quitting does a Background save.
+## Command ring answers mouse, touch and gamepad, quitting does a Background
+## save.
 ## Run: godot --headless --path game -s res://tests/smoke_test.gd
 
 const RT := "user://test_runtime"
@@ -65,6 +66,30 @@ func _drag(at: Vector2) -> InputEventScreenDrag:
 	var e := InputEventScreenDrag.new()
 	e.position = at
 	return e
+
+
+func _pad_button(b: int, pressed: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = pressed
+	Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+
+func _pad_stick(v: Vector2) -> void:
+	for axis in [[JOY_AXIS_RIGHT_X, v.x], [JOY_AXIS_RIGHT_Y, v.y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = axis[0]
+		e.axis_value = axis[1]
+		Input.parse_input_event(e)
+	await process_frame
+	await process_frame
+
+
+## Push the right stick towards ring entry k.
+func _pad_aim(ring: RadialMenu, k: int) -> void:
+	await _pad_stick((ring.entry_point(k) - ring._center).normalized())
 
 
 func _motion(at: Vector2) -> InputEventMouseMotion:
@@ -254,6 +279,57 @@ func _run() -> void:
 		root.push_input(_touch(tap, false))
 		await next_snapshot()
 		check("a tap moves the Hero", snap.hero == step and not ring.is_open(), "%s -> %s" % [step, snap.hero])
+
+	# Gamepad: A opens the ring on the Hero, the right stick aims, A picks.
+	await _pad_button(JOY_BUTTON_A, true)
+	await _pad_button(JOY_BUTTON_A, false)
+	check("pad A opens the ring on the Hero", ring.is_open() and "Search" in ring.labels(), str(ring.labels()))
+	await _pad_aim(ring, ring.labels().find("Inventory"))
+	await _pad_button(JOY_BUTTON_A, true)
+	await _pad_button(JOY_BUTTON_A, false)
+	await _pad_stick(Vector2.ZERO)
+	await next_snapshot()
+	check("right stick aims, A picks: Inventory opens", not ring.is_open() and main.menu.is_open(),
+		str(main.menu.lines()))
+	await _pad_button(JOY_BUTTON_DPAD_DOWN, true)
+	await _pad_button(JOY_BUTTON_DPAD_DOWN, false)
+	check("d-pad moves the Menu cursor", main.menu._cursor >= 0, str(main.menu._cursor))
+	await _pad_button(JOY_BUTTON_B, true)
+	await _pad_button(JOY_BUTTON_B, false)
+	await next_snapshot()
+	check("pad B cancels the Menu", not main.menu.is_open())
+	# RB held: aim at Pray, let go; the y/n prompt gets a ring, aim No, A.
+	await _pad_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+	await _pad_aim(ring, ring.labels().find("Pray"))
+	await _pad_button(JOY_BUTTON_RIGHT_SHOULDER, false)
+	await _pad_stick(Vector2.ZERO)
+	await next_snapshot()
+	check("RB held, aim, let go: Pray asks", "pray" in asked and ring.labels().has("No"), asked)
+	await _pad_aim(ring, ring.labels().find("No"))
+	await _pad_button(JOY_BUTTON_A, true)
+	await _pad_button(JOY_BUTTON_A, false)
+	await _pad_stick(Vector2.ZERO)
+	await next_snapshot()
+	check("aim No, A: answered", asked == "" and not ring.is_open(), asked)
+	# The d-pad walks.
+	var from: Vector2i = snap.hero
+	var free := Vector2i.ZERO
+	for d in TileCommands.DIRS:
+		var p: Vector2i = from + d
+		var i := p.y * 80 + p.x
+		if absi(d.x) + absi(d.y) == 1 and snap.terrain[i] == LevelView.T_FLOOR and snap.monsters[i] < 0 \
+				and snap.gclass[i] == LevelView.G_TERRAIN:
+			free = d
+			break
+	if free == Vector2i.ZERO:
+		check("the d-pad walks", false, "no free floor beside the Hero")
+	else:
+		var b: int = {Vector2i(1, 0): JOY_BUTTON_DPAD_RIGHT, Vector2i(-1, 0): JOY_BUTTON_DPAD_LEFT,
+			Vector2i(0, 1): JOY_BUTTON_DPAD_DOWN, Vector2i(0, -1): JOY_BUTTON_DPAD_UP}[free]
+		await _pad_button(b, true)
+		await next_snapshot()
+		await _pad_button(b, false)
+		check("the d-pad walks", snap.hero == from + free, "%s -> %s" % [from, snap.hero])
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

@@ -2,8 +2,9 @@ class_name MenuOverlay
 extends CanvasLayer
 ## A Core menu over the 3D view: the Snapshot's "menu" as a list of lines.
 ## Letter keys or a click/tap pick an item (one-pick menus answer at once,
-## many-pick menus toggle); Enter confirms, Esc cancels. The answer goes back
-## through `chosen` (line indexes) or `cancelled`.
+## many-pick menus toggle); Enter confirms, Esc cancels. A gamepad moves a
+## cursor over the pickable lines (move_cursor, press_cursor). The answer
+## goes back through `chosen` (line indexes) or `cancelled`.
 
 signal chosen(picks: PackedInt32Array)
 signal cancelled
@@ -19,6 +20,7 @@ var _how := -1 # PICK_*; -1 while closed
 var _items: Array = []
 var _selected: Array[bool] = []
 var _rows: Array[Label] = []
+var _cursor := -1 # the gamepad's line; -1 until the gamepad moves it
 var _title: Label
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -86,6 +88,7 @@ func apply(s: Dictionary) -> void:
 	for r in _rows:
 		r.queue_free()
 	_rows.clear()
+	_cursor = -1
 	var width := 0.0
 	var height := 0.0
 	for i in _items.size():
@@ -146,6 +149,40 @@ func handle_key(e: InputEventKey) -> void:
 				return
 
 
+## Gamepad: the cursor to the next pickable line `step` lines on (±1).
+func move_cursor(step: int) -> void:
+	var n := _items.size()
+	var i := _cursor
+	for k in n:
+		i = posmod(i + step, n) if i >= 0 else (0 if step > 0 else n - 1)
+		if _items[i].selectable:
+			break
+	if i < 0 or not _items[i].selectable:
+		return
+	var old := _cursor
+	_cursor = i
+	if old >= 0:
+		_show_row(old)
+	_show_row(i)
+	_scroll.ensure_control_visible(_rows[i])
+
+
+## Gamepad: pick or mark the cursor's line (a list to read just closes).
+func press_cursor() -> void:
+	if _how == PICK_NONE:
+		_answer_cancel()
+	elif _cursor >= 0:
+		_press(_cursor)
+
+
+func confirm() -> void:
+	_confirm()
+
+
+func cancel() -> void:
+	_answer_cancel()
+
+
 func _on_row_input(e: InputEvent, i: int) -> void:
 	if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) \
 			or (e is InputEventScreenTouch and e.pressed):
@@ -197,6 +234,12 @@ func _show_row(i: int) -> void:
 		l.text = "%s %s %s" % [it.letter if it.letter != "" else " ", "+" if _selected[i] else "-", it.text]
 		_style(l, 18, PICKED if _selected[i] else TEXT)
 		l.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if i == _cursor:
+			var hl := StyleBoxFlat.new()
+			hl.bg_color = Color(0.35, 0.28, 0.1, 0.92) # RadialMenu.HOVER
+			l.add_theme_stylebox_override("normal", hl)
+		else:
+			l.remove_theme_stylebox_override("normal")
 	else:
 		l.text = it.text
 		_style(l, 18, HEADING if it.text != "" and _how != PICK_NONE else TEXT)

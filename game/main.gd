@@ -4,7 +4,7 @@ extends Node3D
 ## The right button, or a long press, opens the Command ring for the Tile
 ## under the pointer; a tap moves like a left click. A prompt the Core asks
 ## after a pointer Command gets a ring of its answers (PromptAnswers); after
-## a key, the keyboard answers it.
+## a key, the keyboard answers it. Gamepad buttons and sticks: see Pad.
 
 const DATA_FILES := ["nhdat", "symbols", "sysconf"]
 const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
@@ -25,6 +25,7 @@ var _snap := {} # the last Snapshot, for the Command ring
 var _pointer := false # the last Command came from a mouse, touch or gamepad, not a key
 var _prompt_ring := false # the ring open now answers the Core's prompt
 var _touch := {} # the finger down on the Level: {at, msec, moved}
+var _pad_next := 0 # msec when a held stick or d-pad steps again; 0: not held
 
 
 func _ready() -> void:
@@ -94,6 +95,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_pointer = false
 			_send_key(k)
 			get_viewport().set_input_as_handled()
+	elif e is InputEventJoypadButton and e.pressed:
+		_pad_button(e.button_index)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.device == InputEvent.DEVICE_ID_EMULATION:
 		return # made from a touch, which is handled as itself
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -115,7 +119,50 @@ func _unhandled_input(e: InputEvent) -> void:
 			_touch.moved = true
 
 
+func _pad_button(b: int) -> void:
+	if menu.is_open():
+		match b:
+			JOY_BUTTON_A: menu.press_cursor()
+			JOY_BUTTON_X, JOY_BUTTON_START: menu.confirm()
+			JOY_BUTTON_B: menu.cancel()
+		return
+	_pointer = true
+	match b:
+		JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_A:
+			if not _snap.is_empty():
+				var t: Vector2i = _snap.hero
+				_prompt_ring = false
+				ring.open(cam.unproject_position(level.hero_position()), TileCommands.for_tile(_snap, t),
+					TileCommands.describe(_snap, t), b == JOY_BUTTON_RIGHT_SHOULDER)
+		JOY_BUTTON_B: _send_key(27)
+		JOY_BUTTON_X: _send_key(",".unicode_at(0))
+		JOY_BUTTON_Y: _send_key("s".unicode_at(0))
+		JOY_BUTTON_START: _send_key("i".unicode_at(0))
+
+
+## A held stick or d-pad: steps the Hero (or a Menu's cursor), at once and
+## then every Pad.REPEAT seconds after a longer first pause.
+func _pad_step() -> void:
+	var v := Pad.move()
+	if v == Vector2.ZERO or ring.is_open():
+		_pad_next = 0
+		return
+	var now := Time.get_ticks_msec()
+	if _pad_next != 0 and now < _pad_next:
+		return
+	if menu.is_open():
+		if v.y != 0:
+			menu.move_cursor(1 if v.y > 0 else -1)
+	elif _awaiting:
+		return
+	else:
+		_pointer = true
+		_send_key(Pad.dir_key(v))
+	_pad_next = now + int(Pad.REPEAT * 1000 * (2.0 if _pad_next == 0 else 1.0))
+
+
 func _process(_delta: float) -> void:
+	_pad_step()
 	if not _touch.is_empty() and not _touch.moved and Time.get_ticks_msec() - _touch.msec >= LONG_PRESS * 1000:
 		var at: Vector2 = _touch.at
 		_touch = {} # the ring takes the finger from here

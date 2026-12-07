@@ -1,8 +1,8 @@
 class_name RadialMenu
 extends CanvasLayer
 ## The Command ring: entries in a circle round a point, picked by direction.
-## Two ways to use it, both from the same press (right button, or a long
-## press on a touch screen):
+## Two ways to use it, both from the same press (right button, a long
+## press on a touch screen, or RB on a gamepad, aimed with a stick):
 ##   hold, drag towards an entry, release: picks it (release in the middle,
 ##   or without moving, keeps the ring open);
 ##   open, then click or tap an entry; the middle or outside, or Esc, closes.
@@ -121,6 +121,9 @@ func _input(e: InputEvent) -> void:
 			_back()
 		return
 	get_viewport().set_input_as_handled()
+	if e is InputEventJoypadMotion or e is InputEventJoypadButton:
+		_pad(e)
+		return
 	if e.device == InputEvent.DEVICE_ID_EMULATION:
 		return # a mouse event made from a touch: the touch itself counts
 	if e is InputEventMouseMotion or e is InputEventScreenDrag:
@@ -145,6 +148,35 @@ func _input(e: InputEvent) -> void:
 			_back()
 		else:
 			_dismiss()
+
+
+## Gamepad: a stick or the d-pad aims (the entry stays aimed when it is let
+## go), A picks (or the middle entry), B goes back or closes, letting go of
+## RB while held picks like releasing the right button.
+func _pad(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_RIGHT_SHOULDER and not e.pressed and _held:
+		_held = false
+		if _hover >= 0:
+			_pick(_hover)
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A:
+		if _hover >= 0:
+			_pick(_hover)
+		elif not _center_entry.is_empty() and _stack.is_empty():
+			close()
+			chosen.emit(_center_entry)
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B:
+		if _stack.is_empty():
+			_dismiss()
+		else:
+			_back()
+		return
+	var v := Pad.stick(false)
+	if v == Vector2.ZERO:
+		v = Pad.move()
+	if v != Vector2.ZERO:
+		_aim(_center + v.normalized() * (INNER + OUTER) / 2)
 
 
 func _aim(p: Vector2) -> void:
