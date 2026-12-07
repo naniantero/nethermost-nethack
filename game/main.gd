@@ -1,6 +1,6 @@
 extends Node3D
 ## Wires the Bridge to the view: Snapshots in, Commands out. Messages and
-## prompts show in the MessageLog over the 3D view.
+## prompts show in the MessageLog over the 3D view, menus in the MenuOverlay.
 
 const DATA_FILES := ["nhdat", "symbols", "sysconf"]
 const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
@@ -9,6 +9,7 @@ const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
 @onready var level: LevelView = $Level
 @onready var cam: FollowCamera = $Camera
 @onready var messages: MessageLog = $Messages
+@onready var menu: MenuOverlay = $Menu
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
@@ -18,6 +19,8 @@ var _awaiting := false # a Command is sent and its Snapshot hasn't arrived
 func _ready() -> void:
 	bridge.snapshot.connect(_on_snapshot)
 	bridge.game_ended.connect(_on_game_ended)
+	menu.chosen.connect(_send_menu)
+	menu.cancelled.connect(_send_key.bind(27))
 	_start()
 
 
@@ -45,6 +48,7 @@ func _prepare_runtime() -> String:
 func _on_snapshot(s: Dictionary) -> void:
 	_awaiting = false
 	messages.apply(s)
+	menu.apply(s)
 	level.apply(s)
 	cam.follow(level.hero_position())
 
@@ -56,7 +60,11 @@ func _on_game_ended(status: int) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed:
+	if e is InputEventKey and e.pressed and menu.is_open():
+		if not e.echo:
+			menu.handle_key(e)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed:
 		if e.echo and _awaiting:
 			return # key repeat: don't queue moves faster than the Core answers
 		var k := _key_to_command(e)
@@ -69,6 +77,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			_awaiting = true
 			bridge.send_click(t.x, t.y)
 			get_viewport().set_input_as_handled()
+
+
+func _send_menu(picks: PackedInt32Array) -> void:
+	_awaiting = true
+	bridge.send_menu(picks)
 
 
 func _send_key(k: int) -> void:

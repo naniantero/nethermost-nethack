@@ -99,6 +99,25 @@ void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
     }
 }
 
+int nhb_any_size(void)
+{
+    return (int) sizeof(anything);
+}
+
+void *nhb_menu_alloc(int n)
+{
+    return alloc((unsigned) (n * sizeof(menu_item)));
+}
+
+void nhb_menu_set(void *list, int i, const void *identifier, long count)
+{
+    menu_item *m = (menu_item *) list + i;
+
+    memcpy(&m->item, identifier, sizeof(anything));
+    m->count = count;
+    m->itemflags = MENU_ITEMFLAGS_NONE;
+}
+
 const char *nhb_mon_name(int mon)
 {
     return (mon >= LOW_PM && mon < NUMMONS) ? mons[mon].pmnames[NEUTRAL] : "";

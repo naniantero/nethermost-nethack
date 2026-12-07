@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless smoke test of the Godot milestone, in a fresh runtime dir:
 ## the Core starts, a key moves the Hero, a click travels, lit areas get
-## lights, messages reach the on-screen log, quitting does a Background save.
+## lights, messages reach the on-screen log, menus open and answer, quitting
+## does a Background save.
 ## Run: godot --headless --path game -s res://tests/smoke_test.gd
 
 const RT := "user://test_runtime"
@@ -35,6 +36,14 @@ func next_snapshot(timeout := 5.0) -> bool:
 	while count == before and Time.get_ticks_msec() < end:
 		await process_frame
 	return count != before
+
+
+func _key(unicode: int, keycode := KEY_NONE) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.pressed = true
+	e.unicode = unicode
+	e.keycode = keycode
+	return e
 
 
 func _initialize() -> void:
@@ -110,6 +119,26 @@ func _run() -> void:
 		and shown == said.slice(-shown.size()) and shown.size() == mini(said.size(), MessageLog.MAX_LINES),
 		"%d sent, log %s" % [said.size(), shown])
 	check("the prompt shows until answered", main.messages.prompt_text() == asked, asked)
+
+	# Menu: `i` lists the Hero's items; a letter picks one (the Core answers
+	# with that item's actions, another menu); Esc closes it.
+	main.bridge.send_key("i".unicode_at(0))
+	await next_snapshot()
+	var inv: Array = main.menu.lines()
+	check("i opens a menu of the Hero's items", main.menu.is_open()
+		and inv.any(func(t): return "dagger" in t), str(inv))
+	var first := ""
+	for it in snap.get("menu", {}).get("items", []):
+		if it.selectable:
+			first = it.letter
+			break
+	root.push_input(_key(first.unicode_at(0) if first != "" else 0))
+	await next_snapshot()
+	var acts: Array = main.menu.lines()
+	check("a letter picks the item", main.menu.is_open() and acts != inv, str(acts))
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
+	check("Esc closes the menu", not main.menu.is_open() and snap.menu.is_empty(), str(snap.menu))
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

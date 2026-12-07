@@ -17,6 +17,7 @@
 #include <godot_cpp/variant/vector2i.hpp>
 #include <godot_cpp/variant/vector3i.hpp>
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdint>
@@ -42,9 +43,20 @@ using namespace godot;
 namespace {
 
 constexpr int COLS = NHB_COLS, ROWS = NHB_ROWS, N = COLS * ROWS;
-constexpr int NHW_MAP = 3; // include/wintype.h
+constexpr int NHW_MAP = 3, NHW_MENU = 4, NHW_TEXT = 5; // include/wintype.h
+constexpr int PICK_NONE = 0, PICK_ONE = 1;             // include/wintype.h
+constexpr unsigned MENU_SELECTED = 1;                   // MENU_ITEMFLAGS_SELECTED
+constexpr int MAX_WIN = 64;
 constexpr int CLICK_1 = 1; // include/wintype.h
 constexpr int MAX_LIGHTS = 64;
+
+// One line of a menu or text window. Not selectable: a heading or plain text.
+struct MenuLine {
+    std::string id; // the Core's `anything` identifier, raw bytes
+    int letter = 0;
+    std::string text;
+    bool selectable = false, selected = false;
+};
 
 struct Snapshot {
     uint64_t serial = 0;
@@ -58,12 +70,26 @@ struct Snapshot {
     int hero_x = 0, hero_y = 0, depth = 0;
     std::vector<std::string> messages;
     std::string prompt;
+    int menu_how = -1; // PICK_*; -1: no menu open
+    std::string menu_prompt;
+    std::vector<MenuLine> menu;
 };
 
 struct Command {
-    enum Kind { KEY, CLICK, SAVE } kind;
+    enum Kind { KEY, CLICK, SAVE, MENU } kind;
     int key, x, y;
+    std::vector<int> picks; // MENU: indexes of the chosen menu lines
 };
+
+// A menu or text window the Core is filling in.
+struct Window {
+    bool used = false;
+    int type = 0;
+    std::string prompt;
+    std::vector<MenuLine> lines;
+    int next_letter = 0; // index into LETTERS for items the Core gave none
+};
+const char LETTERS[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 // --- shared between threads, under mtx ---
 std::mutex mtx;
@@ -79,8 +105,7 @@ std::thread core_thread;
 // --- Core thread only ---
 Snapshot work;
 std::vector<std::string> pending_messages;
-int wintype[64];
-int next_win = 1;
+Window wins[MAX_WIN];
 bool saving = false; // after a Background save, answer every prompt with ESC
 
 void reset_work() {
@@ -92,8 +117,8 @@ void reset_work() {
         work.mon[i] = -1;
     }
     pending_messages.clear();
-    std::memset(wintype, 0, sizeof wintype);
-    next_win = 1;
+    for (Window &w : wins)
+        w = Window();
     saving = false;
 }
 
@@ -138,7 +163,7 @@ int wait_key(const char *prompt) {
 }
 
 void on_print_glyph(int win, int x, int y, const void *gi) {
-    if (win < 0 || win >= 64 || wintype[win] != NHW_MAP || !gi)
+    if (win < 0 || win >= MAX_WIN || wins[win].type != NHW_MAP || !gi)
         return;
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS)
         return;
@@ -155,6 +180,85 @@ void on_print_glyph(int win, int x, int y, const void *gi) {
         work.terrain[i] = NHB_T_FLOOR; // something stands here: ground under it
 }
 
+Window *menu_window(int win) {
+    if (win < 0 || win >= MAX_WIN || !wins[win].used)
+        return nullptr;
+    int t = wins[win].type;
+    return (t == NHW_MENU || t == NHW_TEXT) ? &wins[win] : nullptr;
+}
+
+void clear_window(Window &w) {
+    w.prompt.clear();
+    w.lines.clear();
+    w.next_letter = 0;
+}
+
+void on_add_menu(int win, const void *id, int ch, int itemflags, const char *str) {
+    Window *w = menu_window(win);
+    if (!w)
+        return;
+    MenuLine l;
+    int n = nhb_any_size();
+    l.id.assign((const char *)id, id ? n : 0);
+    l.selectable = id && l.id.find_first_not_of('\0') != std::string::npos;
+    l.letter = ch;
+    if (l.selectable && !ch && w->next_letter < (int)sizeof LETTERS - 1)
+        l.letter = LETTERS[w->next_letter++];
+    l.text = str ? str : "";
+    l.selected = l.selectable && (itemflags & MENU_SELECTED);
+    w->lines.push_back(std::move(l));
+}
+
+// Show a window as a menu and block until the player answers. Returns the
+// count chosen, 0 for none, -1 for cancelled; *out gets the Core's list.
+int run_menu(int win, int how, void **out) {
+    if (out)
+        *out = nullptr;
+    Window *w = menu_window(win);
+    if (saving || !w)
+        return -1;
+    work.menu_how = how;
+    work.menu_prompt = w->prompt;
+    work.menu = w->lines;
+    publish(nullptr);
+    int result = -1;
+    for (;;) {
+        Command c = wait_command();
+        if (c.kind == Command::SAVE) {
+            nh_request_save();
+            saving = true;
+            break;
+        }
+        if (c.kind == Command::KEY && (c.key == '\033' || how == PICK_NONE)) {
+            result = c.key == '\033' ? -1 : 0;
+            break;
+        }
+        if (c.kind != Command::MENU)
+            continue;
+        std::vector<int> chosen;
+        for (int i : c.picks)
+            if (i >= 0 && i < (int)w->lines.size() && w->lines[i].selectable
+                && std::find(chosen.begin(), chosen.end(), i) == chosen.end())
+                chosen.push_back(i);
+        if (how == PICK_NONE)
+            chosen.clear();
+        else if (how == PICK_ONE && chosen.size() > 1)
+            chosen.resize(1);
+        result = (int)chosen.size();
+        if (result && out) {
+            void *list = nhb_menu_alloc(result);
+            for (int i = 0; i < result; i++)
+                nhb_menu_set(list, i, w->lines[chosen[i]].id.data(), -1L);
+            *out = list;
+        }
+        break;
+    }
+    work.menu_how = -1;
+    work.menu_prompt.clear();
+    work.menu.clear();
+    return result;
+}
+
 void core_cb(const char *name, void *ret, const char *fmt, ...) {
     va_list ap;
     int iv[8] = {0};
@@ -163,6 +267,21 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     char rt = fmt[0];
 
     va_start(ap, fmt);
+    if (!std::strcmp(name, "shim_add_menu")) {
+        // Its format "vipi00iisi" calls the identifier an int; it is a pointer.
+        int win = va_arg(ap, int);
+        (void)va_arg(ap, void *); // glyphinfo
+        const void *id = va_arg(ap, void *);
+        int ch = va_arg(ap, int);
+        (void)va_arg(ap, int); // group accelerator
+        (void)va_arg(ap, int); // attr
+        (void)va_arg(ap, int); // colour
+        const char *str = va_arg(ap, const char *);
+        int itemflags = va_arg(ap, int);
+        va_end(ap);
+        on_add_menu(win, id, (unsigned char)ch, itemflags, str);
+        return;
+    }
     for (const char *f = fmt + 1; *f; f++) {
         if (*f == 's' || *f == 'p')
             pv[np++ & 7] = va_arg(ap, void *);
@@ -173,12 +292,31 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
 
     if (!std::strcmp(name, "shim_print_glyph")) {
         on_print_glyph(iv[0], iv[1], iv[2], pv[0]);
+    } else if (!std::strcmp(name, "shim_putstr") && menu_window(iv[0])) {
+        MenuLine l;
+        l.text = pv[0] ? (const char *)pv[0] : "";
+        menu_window(iv[0])->lines.push_back(std::move(l));
+    } else if (!std::strcmp(name, "shim_start_menu")) {
+        if (Window *w = menu_window(iv[0]))
+            clear_window(*w);
+    } else if (!std::strcmp(name, "shim_end_menu")) {
+        if (Window *w = menu_window(iv[0]))
+            w->prompt = pv[0] ? (const char *)pv[0] : "";
+    } else if (!std::strcmp(name, "shim_display_nhwindow")) {
+        Window *w = menu_window(iv[0]);
+        if (w && !w->lines.empty())
+            run_menu(iv[0], PICK_NONE, nullptr);
+    } else if (!std::strcmp(name, "shim_destroy_nhwindow")) {
+        if (iv[0] >= 0 && iv[0] < MAX_WIN)
+            wins[iv[0]] = Window();
     } else if (!std::strcmp(name, "shim_putstr") || !std::strcmp(name, "shim_raw_print")
                || !std::strcmp(name, "shim_raw_print_bold")) {
         if (pv[0])
             pending_messages.emplace_back((const char *)pv[0]);
     } else if (!std::strcmp(name, "shim_clear_nhwindow")) {
-        if (iv[0] >= 0 && iv[0] < 64 && wintype[iv[0]] == NHW_MAP) {
+        if (Window *w = menu_window(iv[0])) {
+            clear_window(*w);
+        } else if (iv[0] >= 0 && iv[0] < MAX_WIN && wins[iv[0]].type == NHW_MAP) {
             for (int i = 0; i < N; i++) {
                 work.terrain[i] = NHB_T_STONE;
                 work.gclass[i] = NHB_G_UNEXPLORED;
@@ -186,9 +324,14 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
             }
         }
     } else if (!std::strcmp(name, "shim_create_nhwindow")) {
-        int id = next_win++;
-        if (id < 64)
-            wintype[id] = iv[0];
+        int id = 1; // reuse destroyed windows: menus come and go all game
+        while (id < MAX_WIN && wins[id].used)
+            id++;
+        if (id < MAX_WIN) {
+            wins[id] = Window();
+            wins[id].used = true;
+            wins[id].type = iv[0];
+        }
         *(int *)ret = id;
     } else if (!std::strcmp(name, "shim_nh_poskey")) {
         int ch = 0;
@@ -242,8 +385,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         }
         *(char *)ret = answer;
     } else if (!std::strcmp(name, "shim_select_menu")) {
-        *(int *)ret = 0; // menus not built yet: nothing selected
-        if (pv[0]) *(void **)pv[0] = nullptr;
+        *(int *)ret = run_menu(iv[0], iv[1], (void **)pv[0]);
     } else if (!std::strcmp(name, "shim_player_selection_or_tty")) {
         *(unsigned char *)ret = 1; // role/race come from NETHACKOPTIONS
     } else if (!std::strcmp(name, "shim_getlin")) {
@@ -289,6 +431,7 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("monster_name", "mon"), &NetHackBridge::monster_name);
     ClassDB::bind_method(D_METHOD("send_key", "key"), &NetHackBridge::send_key);
     ClassDB::bind_method(D_METHOD("send_click", "x", "y"), &NetHackBridge::send_click);
+    ClassDB::bind_method(D_METHOD("send_menu", "picks"), &NetHackBridge::send_menu);
     ClassDB::bind_method(D_METHOD("request_save"), &NetHackBridge::request_save);
     ClassDB::bind_method(D_METHOD("save_and_stop"), &NetHackBridge::save_and_stop);
     ADD_SIGNAL(MethodInfo("snapshot", PropertyInfo(Variant::DICTIONARY, "snapshot")));
@@ -357,6 +500,14 @@ void NetHackBridge::send_click(int x, int y) {
     cmd_cv.notify_one();
 }
 
+void NetHackBridge::send_menu(const PackedInt32Array &picks) {
+    Command c{Command::MENU, 0, 0, 0};
+    c.picks.assign(picks.ptr(), picks.ptr() + picks.size());
+    std::lock_guard<std::mutex> lk(mtx);
+    commands.push_back(std::move(c));
+    cmd_cv.notify_one();
+}
+
 void NetHackBridge::request_save() {
     std::lock_guard<std::mutex> lk(mtx);
     if (!game_running)
@@ -419,6 +570,22 @@ void NetHackBridge::_process(double) {
             msgs.push_back(String::utf8(m.c_str()));
         d["messages"] = msgs;
         d["prompt"] = String::utf8(s.prompt.c_str());
+        Dictionary menu;
+        if (s.menu_how >= 0) {
+            menu["how"] = s.menu_how;
+            menu["prompt"] = String::utf8(s.menu_prompt.c_str());
+            Array items;
+            for (const MenuLine &l : s.menu) {
+                Dictionary it;
+                it["letter"] = l.letter ? String::chr(l.letter) : String();
+                it["text"] = String::utf8(l.text.c_str());
+                it["selectable"] = l.selectable;
+                it["selected"] = l.selected;
+                items.push_back(it);
+            }
+            menu["items"] = items;
+        }
+        d["menu"] = menu;
         emit_signal("snapshot", d);
     }
     if (ended) {

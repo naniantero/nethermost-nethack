@@ -70,6 +70,14 @@ const char *nhb_mon_name(int mon);
 /* Decode the glyph_info pointer the window port passes to print_glyph. */
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out);
 
+/* Menus. An add_menu identifier is an opaque `anything` of nhb_any_size()
+ * bytes; all zero means the line is not selectable (a heading or text).
+ * select_menu answers with a list from nhb_menu_alloc() (the Core frees it),
+ * filled by nhb_menu_set(); count -1 means "all of them". */
+int nhb_any_size(void);
+void *nhb_menu_alloc(int n);
+void nhb_menu_set(void *list, int i, const void *identifier, long count);
+
 /* Fill out[NHB_ROWS][NHB_COLS] with NHB_* flags. */
 void nhb_fill_tiles(unsigned char *out);
 /* Copy up to max active light sources; returns the total count. */

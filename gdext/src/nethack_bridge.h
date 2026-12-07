@@ -28,6 +28,7 @@ public:
     // Commands: a key (NetHack character code) or a click on a Tile.
     void send_key(int key);
     void send_click(int x, int y);
+    void send_menu(const PackedInt32Array &picks);
     // Background save: the Core saves and the game ends (game_ended follows).
     void request_save();
     // Background save and wait for the Core thread to finish. Used on quit.
