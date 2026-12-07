@@ -88,6 +88,8 @@ upstream `ca3c89bf113b` (NetHack-5.0). The submodule pins the branch tip; one co
   from a copy, since `parseoptions()` splits the `getenv()` buffer in place (`cfgfiles.c`).
 - `freedynamicdata()` frees the status buffers after a hangup too (`save.c`): hup window procs
   have `wincap2 == 0`, which hid `VIA_WINDOWPORT()`.
+- `MAGICCHECK` (`decl.c`) calls `nethack_exit()`, not `exit(1)`; `raw_printf()` before
+  `choose_windows()` goes to stderr instead of a NULL window proc (`pline.c`).
 New patch: commit on `nethack-godot` inside `third_party/NetHack`, push to the fork, commit the new
 submodule pointer here. New upstream: rebase the branch, check old saves still load (ADR 0004).
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
@@ -96,4 +98,3 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
 - Menus (`select_menu`) are stubbed to "nothing selected", so inventory/pickup/menu commands do nothing yet.
 - Role/race are fixed via `NETHACKOPTIONS`.
-- `MAGICCHECK` in `decl.c` still calls `exit(1)` (startup sanity check only).
