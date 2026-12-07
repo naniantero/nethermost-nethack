@@ -26,6 +26,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
 | Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |
 | Lights: wall torches in lit rooms, inner fills, flicker, cold blue fill (spec 2026-12-07) | done, verified by tests + developer look; phones follow-up |
+| Soft light edges: blurred view/lit mask sampled in the block shader, fade between Snapshots (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
 | Fog of war, always-on inventory panel, animation from diffs | not started |
 
 ## Plan
