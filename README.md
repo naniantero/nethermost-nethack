@@ -19,8 +19,9 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Rough models for early-level monsters (ADR 0006) | done for difficulty ≤ 3 body plans, verified by preview |
 | Wall cutaway: walls south of open ground drawn low (`LevelView._is_front_wall`) | done, verified by preview + smoke test |
 | Messages and Core Menus over the 3D view (letters, clicks, Enter, Esc) | done, verified by smoke test |
-| Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done (mouse), verified by smoke test + `tests/tile_commands_test.gd` |
-| Fog of war, touch (long press opens the Command ring), gamepad, inventory panel, animation from diffs | not started |
+| Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `tests/tile_commands_test.gd` |
+| Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
+| Fog of war, gamepad, inventory panel, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -51,13 +52,16 @@ Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned 
 ./gdext/build.sh                 # bridge + godot-cpp + libnethack dylib into game/bin, Core data into game/nethack_data
 godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
+                                 # touch: tap moves, long press opens the ring
 godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
 godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.
 Messages, prompts and Core Menus show over the 3D view; y/n prompts and directions wait for a key.
-Commands the ring sends that need a direction or an item ask for it like the keyboard ones do.
+Commands the ring sends that need a direction or an item ask for it like the keyboard ones do;
+after a pointer Command a direction or y/n prompt opens a ring of its answers (`PromptAnswers`),
+after a key the keyboard answers it.
 Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a

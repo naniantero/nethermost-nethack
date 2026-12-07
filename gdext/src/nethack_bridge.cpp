@@ -70,6 +70,7 @@ struct Snapshot {
     int hero_x = 0, hero_y = 0, depth = 0;
     std::vector<std::string> messages;
     std::string prompt;
+    std::string choices; // a yn_function prompt's answer keys ("ynq"); hidden ones after ESC
     int menu_how = -1; // PICK_*; -1: no menu open
     std::string menu_prompt;
     std::vector<MenuLine> menu;
@@ -123,7 +124,7 @@ void reset_work() {
 }
 
 // Called on the Core thread while the Core waits for input: Core state is valid.
-void publish(const char *prompt) {
+void publish(const char *prompt, const char *choices = nullptr) {
     nhb_fill_tiles(work.flags);
     nhb_hero(&work.hero_x, &work.hero_y, &work.depth);
     nhb_light buf[MAX_LIGHTS];
@@ -132,6 +133,7 @@ void publish(const char *prompt) {
     std::lock_guard<std::mutex> lk(mtx);
     work.serial = published.serial + 1;
     work.prompt = prompt ? prompt : "";
+    work.choices = prompt && choices ? choices : "";
     published = work;
     published.messages = std::move(pending_messages);
     pending_messages.clear();
@@ -148,8 +150,8 @@ Command wait_command() {
 }
 
 // One key for a prompt or a plain getch. Clicks are ignored here.
-int wait_key(const char *prompt) {
-    publish(prompt);
+int wait_key(const char *prompt, const char *choices = nullptr) {
+    publish(prompt, choices);
     for (;;) {
         Command c = wait_command();
         if (c.kind == Command::SAVE) {
@@ -367,7 +369,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         char answer = def ? def : '\033';
         if (!saving) {
             for (;;) {
-                int k = wait_key(q);
+                int k = wait_key(q, choices);
                 if (saving) break;
                 if (k == '\033') {
                     answer = (choices && std::strchr(choices, 'q')) ? 'q'
@@ -570,6 +572,7 @@ void NetHackBridge::_process(double) {
             msgs.push_back(String::utf8(m.c_str()));
         d["messages"] = msgs;
         d["prompt"] = String::utf8(s.prompt.c_str());
+        d["choices"] = String::utf8(s.choices.c_str());
         Dictionary menu;
         if (s.menu_how >= 0) {
             menu["how"] = s.menu_how;

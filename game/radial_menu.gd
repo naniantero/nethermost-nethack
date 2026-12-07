@@ -1,19 +1,25 @@
 class_name RadialMenu
 extends CanvasLayer
 ## The Command ring: entries in a circle round a point, picked by direction.
-## Two ways to use it, both from the same right-button press:
+## Two ways to use it, both from the same press (right button, or a long
+## press on a touch screen):
 ##   hold, drag towards an entry, release: picks it (release in the middle,
 ##   or without moving, keeps the ring open);
-##   open, then click an entry; click the middle or outside, or Esc, to close.
-## Resting on a "more" entry while holding opens its ring; clicking it does
-## too. Esc in a sub-ring goes back one ring. Entries are TileCommands'.
+##   open, then click or tap an entry; the middle or outside, or Esc, closes.
+## Resting on a "more" entry while holding opens its ring; picking it does
+## too. Esc in a sub-ring goes back one ring. A ring may have a `center`
+## entry, picked in the middle instead of closing. Any other key closes the
+## ring and goes on to the game: the keyboard always works.
+## Entries are TileCommands' or PromptAnswers'.
 
 signal chosen(entry: Dictionary)
+signal cancelled # closed by the player without a pick
 
 const INNER := 46.0
 const OUTER := 150.0
 const GAP := 0.03 # radians between segments
 const DWELL := 0.35 # seconds resting on "more" while holding opens it
+const STILL := 12.0 # a release this near the press counts as not moved
 const FILL := Color(0.04, 0.04, 0.06, 0.82)
 const HOVER := Color(0.35, 0.28, 0.1, 0.92)
 const TEXT := Color(0.92, 0.92, 0.88)
@@ -29,6 +35,7 @@ var _hover := -1
 var _held := false # the right button is still down since the ring opened
 var _dwell := 0.0
 var _pressed_at := Vector2.ZERO # near the screen edge the ring opens away from it
+var _center_entry := {}
 
 
 func _ready() -> void:
@@ -45,8 +52,8 @@ func is_open() -> bool:
 	return _canvas.visible
 
 
-## Open at a screen point; `held` when the right button is down now.
-func open(at: Vector2, entries: Array, title := "", held := true) -> void:
+## Open at a screen point; `held` when the button or finger is down now.
+func open(at: Vector2, entries: Array, title := "", held := true, center := {}) -> void:
 	var size := _canvas.get_viewport_rect().size
 	_center = Vector2(clampf(at.x, OUTER, maxf(OUTER, size.x - OUTER)),
 		clampf(at.y, OUTER, maxf(OUTER, size.y - OUTER)))
@@ -54,6 +61,7 @@ func open(at: Vector2, entries: Array, title := "", held := true) -> void:
 	_show(entries, title)
 	_held = held
 	_pressed_at = at
+	_center_entry = center
 	_canvas.show()
 
 
@@ -100,32 +108,56 @@ func _index_at(p: Vector2) -> int:
 func _input(e: InputEvent) -> void:
 	if not is_open():
 		return
+	if e is InputEventKey:
+		if not e.pressed:
+			return
+		if e.keycode != KEY_ESCAPE:
+			close() # not handled: the key goes on to the game
+			return
+		get_viewport().set_input_as_handled()
+		if _stack.is_empty():
+			_dismiss()
+		else:
+			_back()
+		return
 	get_viewport().set_input_as_handled()
-	if e is InputEventMouseMotion:
-		var h := _index_at(e.position)
-		if h != _hover:
-			_hover = h
-			_dwell = 0.0
-			_canvas.queue_redraw()
-	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed and _held:
+	if e.device == InputEvent.DEVICE_ID_EMULATION:
+		return # a mouse event made from a touch: the touch itself counts
+	if e is InputEventMouseMotion or e is InputEventScreenDrag:
+		_aim(e.position)
+	elif (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventScreenTouch) \
+			and not e.pressed and _held:
 		_held = false
-		_hover = -1 if e.position.distance_to(_pressed_at) < 6 else _index_at(e.position)
+		_hover = -1 if e.position.distance_to(_pressed_at) < STILL else _index_at(e.position)
 		_canvas.queue_redraw()
 		if _hover >= 0:
 			_pick(_hover)
-	elif e is InputEventMouseButton and e.pressed and not _held:
+	elif (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and not _held:
+		var left: bool = e is InputEventScreenTouch or e.button_index == MOUSE_BUTTON_LEFT
 		var k := _index_at(e.position)
-		if e.button_index == MOUSE_BUTTON_LEFT and k >= 0:
+		var middle: bool = (e.position - _center).length() < INNER
+		if left and k >= 0:
 			_pick(k)
-		elif e.button_index == MOUSE_BUTTON_LEFT and (e.position - _center).length() < INNER and not _stack.is_empty():
+		elif left and middle and not _center_entry.is_empty() and _stack.is_empty():
+			close()
+			chosen.emit(_center_entry)
+		elif left and middle and not _stack.is_empty():
 			_back()
 		else:
-			close()
-	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
-		if _stack.is_empty():
-			close()
-		else:
-			_back()
+			_dismiss()
+
+
+func _aim(p: Vector2) -> void:
+	var h := _index_at(p)
+	if h != _hover:
+		_hover = h
+		_dwell = 0.0
+		_canvas.queue_redraw()
+
+
+func _dismiss() -> void:
+	close()
+	cancelled.emit()
 
 
 func _process(delta: float) -> void:

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Headless smoke test of the Godot milestone, in a fresh runtime dir:
 ## the Core starts, a key moves the Hero, a click travels, lit areas get
-## lights, messages reach the on-screen log, menus open and answer, quitting
-## does a Background save.
+## lights, messages reach the on-screen log, menus open and answer, the
+## Command ring answers mouse and touch, quitting does a Background save.
 ## Run: godot --headless --path game -s res://tests/smoke_test.gd
 
 const RT := "user://test_runtime"
@@ -51,6 +51,19 @@ func _mouse(at: Vector2, button: int, pressed: bool) -> InputEventMouseButton:
 	e.position = at
 	e.button_index = button
 	e.pressed = pressed
+	return e
+
+
+func _touch(at: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.position = at
+	e.pressed = pressed
+	return e
+
+
+func _drag(at: Vector2) -> InputEventScreenDrag:
+	var e := InputEventScreenDrag.new()
+	e.position = at
 	return e
 
 
@@ -196,12 +209,51 @@ func _run() -> void:
 	root.push_input(_mouse(ring.entry_point(ring.labels().find("Pray")), MOUSE_BUTTON_LEFT, true))
 	await next_snapshot()
 	check("Pray sends Meta-p: the Core asks to confirm", "pray" in asked, asked)
-	main.bridge.send_key("n".unicode_at(0))
+	check("a y/n prompt after a pointer Command gets a Yes/No ring", ring.is_open()
+		and ring.labels().slice(0, 2) == ["Yes", "No"], str(ring.labels()))
+	root.push_input(_mouse(ring.entry_point(ring.labels().find("No")), MOUSE_BUTTON_LEFT, true))
 	await next_snapshot()
+	check("No answers the prompt", asked == "" and not ring.is_open(), asked)
 	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, true))
 	root.push_input(_mouse(me, MOUSE_BUTTON_RIGHT, false))
 	root.push_input(_key(0, KEY_ESCAPE))
 	check("Esc closes the ring", not ring.is_open())
+
+	# Touch: a long press opens the ring, drag and lift picks.
+	root.push_input(_touch(me, true))
+	await create_timer(0.6).timeout
+	check("long press opens the ring", ring.is_open() and "Search" in ring.labels(), str(ring.labels()))
+	root.push_input(_drag(ring.entry_point(ring.labels().find("More…"))))
+	await create_timer(0.5).timeout # resting on More… opens it
+	check("resting on More… while held opens it", ring.labels() == ["Items", "Wear", "Actions", "Info"],
+		str(ring.labels()))
+	root.push_input(_drag(ring.entry_point(ring.labels().find("Actions"))))
+	await create_timer(0.5).timeout
+	at = ring.entry_point(ring.labels().find("Kick"))
+	root.push_input(_drag(at))
+	root.push_input(_touch(at, false))
+	await next_snapshot()
+	check("Kick asks for a direction: a compass ring", ring.is_open() and ring.labels() == ["N", "NE", "E",
+		"SE", "S", "SW", "W", "NW"] and "direction" in asked, "%s %s" % [asked, ring.labels()])
+	root.push_input(_key(0, KEY_ESCAPE))
+	await next_snapshot()
+	check("Esc on a prompt ring answers Esc", not ring.is_open() and asked == "", asked)
+	# A tap moves like a left click: to a free floor Tile next to the Hero.
+	var step := Vector2i(-1, -1)
+	for d in TileCommands.DIRS:
+		var p: Vector2i = snap.hero + d
+		var i := p.y * 80 + p.x
+		if snap.terrain[i] == LevelView.T_FLOOR and snap.monsters[i] < 0 and snap.gclass[i] == LevelView.G_TERRAIN:
+			step = p
+			break
+	if step.x < 0:
+		check("a tap moves the Hero", false, "no free floor next to the Hero")
+	else:
+		var tap: Vector2 = main.cam.unproject_position(Vector3(step.x, 0, step.y))
+		root.push_input(_touch(tap, true))
+		root.push_input(_touch(tap, false))
+		await next_snapshot()
+		check("a tap moves the Hero", snap.hero == step and not ring.is_open(), "%s -> %s" % [step, snap.hero])
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

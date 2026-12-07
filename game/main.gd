@@ -1,10 +1,15 @@
 extends Node3D
 ## Wires the Bridge to the view: Snapshots in, Commands out. Messages and
 ## prompts show in the MessageLog over the 3D view, menus in the MenuOverlay.
-## The right button opens the Command ring for the Tile under the cursor.
+## The right button, or a long press, opens the Command ring for the Tile
+## under the pointer; a tap moves like a left click. A prompt the Core asks
+## after a pointer Command gets a ring of its answers (PromptAnswers); after
+## a key, the keyboard answers it.
 
 const DATA_FILES := ["nhdat", "symbols", "sysconf"]
 const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
+const LONG_PRESS := 0.45 # seconds a finger rests before the ring opens
+const TAP_SLOP := 16.0 # pixels a finger may drift and still tap
 
 @onready var bridge: NetHackBridge = $Bridge
 @onready var level: LevelView = $Level
@@ -17,6 +22,9 @@ const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
 var runtime_dir := "user://nethack"
 var _awaiting := false # a Command is sent and its Snapshot hasn't arrived
 var _snap := {} # the last Snapshot, for the Command ring
+var _pointer := false # the last Command came from a mouse, touch or gamepad, not a key
+var _prompt_ring := false # the ring open now answers the Core's prompt
+var _touch := {} # the finger down on the Level: {at, msec, moved}
 
 
 func _ready() -> void:
@@ -25,6 +33,7 @@ func _ready() -> void:
 	menu.chosen.connect(_send_menu)
 	menu.cancelled.connect(_send_key.bind(27))
 	ring.chosen.connect(_on_ring_chosen)
+	ring.cancelled.connect(_on_ring_cancelled)
 	_start()
 
 
@@ -56,6 +65,14 @@ func _on_snapshot(s: Dictionary) -> void:
 	menu.apply(s)
 	level.apply(s)
 	cam.follow(level.hero_position())
+	var answers := PromptAnswers.for_prompt(s)
+	if _pointer and not answers.is_empty():
+		_prompt_ring = true
+		ring.open(cam.unproject_position(level.hero_position()), answers.entries, answers.title, false,
+			answers.center)
+	elif _prompt_ring:
+		_prompt_ring = false
+		ring.close()
 
 
 func _on_game_ended(status: int) -> void:
@@ -74,28 +91,73 @@ func _unhandled_input(e: InputEvent) -> void:
 			return # key repeat: don't queue moves faster than the Core answers
 		var k := _key_to_command(e)
 		if k > 0:
+			_pointer = false
 			_send_key(k)
 			get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.device == InputEvent.DEVICE_ID_EMULATION:
+		return # made from a touch, which is handled as itself
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var t: Variant = level.tile_at(cam, e.position)
-		if t != null:
-			_awaiting = true
-			bridge.send_click(t.x, t.y)
+		if _click(e.position):
 			get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and not _snap.is_empty():
-		var t: Variant = level.tile_at(cam, e.position)
-		if t != null:
-			ring.open(e.position, TileCommands.for_tile(_snap, t), TileCommands.describe(_snap, t))
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		if _open_ring(e.position):
 			get_viewport().set_input_as_handled()
+	elif e is InputEventScreenTouch and e.index == 0 and not menu.is_open():
+		if e.pressed:
+			_touch = {"at": e.position, "msec": Time.get_ticks_msec(), "moved": false}
+		elif not _touch.is_empty():
+			if not _touch.moved:
+				_click(e.position) # a tap
+			_touch = {}
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag and e.index == 0 and not _touch.is_empty():
+		if e.position.distance_to(_touch.at) > TAP_SLOP:
+			_touch.moved = true
+
+
+func _process(_delta: float) -> void:
+	if not _touch.is_empty() and not _touch.moved and Time.get_ticks_msec() - _touch.msec >= LONG_PRESS * 1000:
+		var at: Vector2 = _touch.at
+		_touch = {} # the ring takes the finger from here
+		_open_ring(at)
+
+
+## Move or travel to the Tile at a screen point; false when there is none.
+func _click(at: Vector2) -> bool:
+	var t: Variant = level.tile_at(cam, at)
+	if t == null:
+		return false
+	_pointer = true
+	_awaiting = true
+	bridge.send_click(t.x, t.y)
+	return true
+
+
+## The Command ring for the Tile at a screen point, held open by the press.
+func _open_ring(at: Vector2) -> bool:
+	var t: Variant = level.tile_at(cam, at)
+	if t == null or _snap.is_empty():
+		return false
+	_prompt_ring = false
+	ring.open(at, TileCommands.for_tile(_snap, t), TileCommands.describe(_snap, t))
+	return true
 
 
 func _on_ring_chosen(entry: Dictionary) -> void:
+	_pointer = true
+	_prompt_ring = false
 	if entry.has("travel"):
 		_awaiting = true
 		bridge.send_click(entry.travel.x, entry.travel.y)
 		return
 	for k in entry.keys:
 		_send_key(k)
+
+
+func _on_ring_cancelled() -> void:
+	if _prompt_ring: # the Core still waits for an answer: Esc is "never mind"
+		_prompt_ring = false
+		_send_key(27)
 
 
 func _send_menu(picks: PackedInt32Array) -> void:
