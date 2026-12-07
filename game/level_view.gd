@@ -21,6 +21,26 @@ const WALL_H := 1.2
 const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
 const ROOM_LIGHT_SPACING := 4
 const ROOM_LIGHT_HEIGHT := 2.4
+## Fog of war: blocks glow a little by themselves, so the Tiles the Hero sees
+## right now read clearly even in a dark corridor, and remembered ones stay
+## visible but dimmer. A tint, not light: nothing else is lit by it.
+const GLOW_IN_VIEW := 0.45
+const GLOW_REMEMBERED := 0.12
+const REMEMBERED_SHADE := 0.55
+const BLOCK_SHADER := """
+shader_type spatial;
+uniform vec3 base : source_color;
+uniform float glow_in_view;
+uniform float glow_remembered;
+uniform float remembered_shade;
+varying float in_view; // instance colour r: 1 in view, 0 remembered
+void vertex() { in_view = COLOR.r; }
+void fragment() {
+	ALBEDO = base * mix(remembered_shade, 1.0, in_view);
+	ROUGHNESS = 0.9;
+	EMISSION = base * mix(glow_remembered, glow_in_view, in_view);
+}
+"""
 
 # NetHack CLR_* 0..15
 const PALETTE := [
@@ -31,6 +51,7 @@ const PALETTE := [
 ]
 
 var _blocks := {} # name -> MultiMeshInstance3D
+var _block_shader: Shader
 var _cards: Array[Label3D] = []
 var _model_scenes := {} # species id -> PackedScene, or null when it has no model
 var _models := {} # species id -> Array[Node3D], pooled instances
@@ -86,59 +107,61 @@ func apply(s: Dictionary) -> void:
 	var terrain: PackedByteArray = s.terrain
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
-	_build_blocks(terrain)
+	_build_blocks(terrain, flags)
 	_build_cards(s)
 	_build_lights(terrain, flags, s.lights)
 	_hero.visible = true
 	_hero.position = Vector3(_hero_tile.x, 0.55, _hero_tile.y)
 
 
-func _build_blocks(terrain: PackedByteArray) -> void:
+func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
 	var xf := {}
 	for k in _blocks:
 		xf[k] = []
 	for y in ROWS:
 		for x in COLS:
 			var t := terrain[y * COLS + x]
+			var c := Color.WHITE if flags[y * COLS + x] & F_CANSEE else Color.BLACK
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
 			match t:
 				T_WALL:
-					(xf.front_wall if _is_front_wall(terrain, x, y) else xf.wall).append(at)
+					(xf.front_wall if _is_front_wall(terrain, x, y) else xf.wall).append([at, c])
 				T_FLOOR:
-					xf.floor.append(at)
+					xf.floor.append([at, c])
 				T_CORRIDOR:
-					xf.corridor.append(at)
+					xf.corridor.append([at, c])
 				T_DOORWAY:
-					xf.floor.append(at)
+					xf.floor.append([at, c])
 				T_DOOR_OPEN, T_DOOR_CLOSED:
-					xf.floor.append(at)
+					xf.floor.append([at, c])
 					var dk := "front_door" if _is_front_door(terrain, x, y) else "door"
-					xf[dk].append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
+					xf[dk].append([_door_transform(terrain, x, y, t == T_DOOR_OPEN), c])
 				T_STAIRS_UP:
-					xf.floor.append(at)
-					xf.stairs_up.append(at)
+					xf.floor.append([at, c])
+					xf.stairs_up.append([at, c])
 				T_STAIRS_DOWN:
-					xf.floor.append(at)
-					xf.stairs_down.append(at)
+					xf.floor.append([at, c])
+					xf.stairs_down.append([at, c])
 				T_FEATURE:
-					xf.floor.append(at)
-					xf.feature.append(at)
+					xf.floor.append([at, c])
+					xf.feature.append([at, c])
 				T_TREE:
-					xf.floor.append(at)
-					xf.tree.append(at)
+					xf.floor.append([at, c])
+					xf.tree.append([at, c])
 				T_BARS:
-					xf.floor.append(at)
-					xf.bars.append(_door_transform(terrain, x, y, false))
+					xf.floor.append([at, c])
+					xf.bars.append([_door_transform(terrain, x, y, false), c])
 				T_WATER:
-					xf.water.append(at)
+					xf.water.append([at, c])
 				T_LAVA:
-					xf.lava.append(at)
+					xf.lava.append([at, c])
 	for k in _blocks:
 		var mm: MultiMesh = _blocks[k].multimesh
 		var list: Array = xf[k]
 		mm.instance_count = list.size()
 		for i in list.size():
-			mm.set_instance_transform(i, list[i])
+			mm.set_instance_transform(i, list[i][0])
+			mm.set_instance_color(i, list[i][1])
 
 
 ## A closed door fills the gap in its wall; an open one stands across it.
@@ -393,10 +416,11 @@ func _light(i: int) -> OmniLight3D:
 func _add_block(block_name: String, mesh: Mesh, color: Color, y: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = mesh
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
-	inst.material_override = _material(color)
+	inst.material_override = _block_material(color)
 	inst.position.y = y
 	add_child(inst)
 	_blocks[block_name] = inst
@@ -413,6 +437,19 @@ func _cylinder(r: float, h: float) -> CylinderMesh:
 	m.top_radius = r * 0.4
 	m.bottom_radius = r
 	m.height = h
+	return m
+
+
+func _block_material(color: Color) -> ShaderMaterial:
+	if _block_shader == null:
+		_block_shader = Shader.new()
+		_block_shader.code = BLOCK_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _block_shader
+	m.set_shader_parameter("base", color)
+	m.set_shader_parameter("glow_in_view", GLOW_IN_VIEW)
+	m.set_shader_parameter("glow_remembered", GLOW_REMEMBERED)
+	m.set_shader_parameter("remembered_shade", REMEMBERED_SHADE)
 	return m
 
 
