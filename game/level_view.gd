@@ -46,6 +46,7 @@ func _ready() -> void:
 	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05)
 	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04)
 	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65)
+	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2)
 	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
 	_add_block("stairs_down", _box(Vector3(0.7, 0.02, 0.7)), Color(0.03, 0.03, 0.03), 0.01)
 	_add_block("feature", _box(Vector3(0.5, 0.5, 0.5)), Color(0.7, 0.7, 0.8), 0.25)
@@ -111,7 +112,8 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 					xf.floor.append(at)
 				T_DOOR_OPEN, T_DOOR_CLOSED:
 					xf.floor.append(at)
-					xf.door.append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
+					var dk := "front_door" if _is_front_door(terrain, x, y) else "door"
+					xf[dk].append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
 				T_STAIRS_UP:
 					xf.floor.append(at)
 					xf.stairs_up.append(at)
@@ -164,6 +166,21 @@ func _is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
 			if _is_ground(terrain, x + dx, y + dy):
 				return false
 	return true
+
+
+## A door in a front wall run is cut down with it, open or closed.
+func _is_front_door(terrain: PackedByteArray, x: int, y: int) -> bool:
+	for dx in [-1, 1]:
+		var t := _terrain_at(terrain, x + dx, y)
+		if t == T_WALL and _is_front_wall(terrain, x + dx, y):
+			return true
+	return false
+
+
+func _terrain_at(terrain: PackedByteArray, x: int, y: int) -> int:
+	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
+		return T_NONE
+	return terrain[y * COLS + x]
 
 
 func _is_ground(terrain: PackedByteArray, x: int, y: int) -> bool:
