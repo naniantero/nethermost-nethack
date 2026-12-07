@@ -40,6 +40,10 @@ const SOURCE_ENERGY := 3.0
 const GLOW_IN_VIEW := 0.45
 const GLOW_REMEMBERED := 0.12
 const REMEMBERED_SHADE := 0.55
+## Seen, lit Tiles get a cold blue fill in the block shader, so the shadow
+## between torch pools reads blue, not black. Dark areas stay as they are.
+const COLD_FILL := Color(0.3, 0.4, 0.7)
+const COLD_FILL_STRENGTH := 0.15
 ## Surface kinds of the block shader: procedural masonry from world position.
 enum { SURF_FLAT, SURF_FLOOR, SURF_WALL, SURF_CORRIDOR, SURF_DOOR }
 const BLOCK_SHADER := """
@@ -48,10 +52,12 @@ uniform vec3 base : source_color;
 uniform float glow_in_view;
 uniform float glow_remembered;
 uniform float remembered_shade;
+uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
 uniform int surface = 0; // LevelView.SURF_*
 uniform float wall_height = 1.2; // LevelView.WALL_H
 const float JOINT_DEPTH = 0.015;
 varying float in_view; // instance colour r: 1 in view, 0 remembered
+varying float lit; // instance colour g: 1 on a seen, lit Tile
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -107,6 +113,7 @@ vec3 surf_door(vec2 uv, bool top) {
 
 void vertex() {
 	in_view = COLOR.r;
+	lit = COLOR.g;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -138,6 +145,7 @@ void fragment() {
 	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 	ROUGHNESS = 0.9;
 	EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
+	EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 }
 """
 
@@ -221,7 +229,7 @@ func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
 	for y in ROWS:
 		for x in COLS:
 			var t := terrain[y * COLS + x]
-			var c := Color.WHITE if flags[y * COLS + x] & F_CANSEE else Color.BLACK
+			var c := block_color(flags[y * COLS + x])
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
 			match t:
 				T_WALL:
@@ -262,6 +270,12 @@ func _build_blocks(terrain: PackedByteArray, flags: PackedByteArray) -> void:
 		for i in list.size():
 			mm.set_instance_transform(i, list[i][0])
 			mm.set_instance_color(i, list[i][1])
+
+
+## Instance colour of a block: r 1 when in view, g 1 on a seen, lit Tile.
+static func block_color(flag: int) -> Color:
+	var lit := flag & F_LIT and flag & F_SEEN
+	return Color(1.0 if flag & F_CANSEE else 0.0, 1.0 if lit else 0.0, 0.0, 1.0)
 
 
 ## A closed door fills the gap in its wall; an open one stands across it.
@@ -577,6 +591,8 @@ func _block_material(color: Color, surface: int) -> ShaderMaterial:
 	m.set_shader_parameter("glow_in_view", GLOW_IN_VIEW)
 	m.set_shader_parameter("glow_remembered", GLOW_REMEMBERED)
 	m.set_shader_parameter("remembered_shade", REMEMBERED_SHADE)
+	var fill := COLD_FILL * COLD_FILL_STRENGTH
+	m.set_shader_parameter("cold_fill", Vector3(fill.r, fill.g, fill.b))
 	return m
 
 
