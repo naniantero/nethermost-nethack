@@ -94,10 +94,20 @@ static func more() -> Array:
 
 
 ## The name of what the Tile holds, from its Glyph, for the middle of the ring.
+## Nothing for an unexplored Tile: whatever Glyph it kept is not on this Level.
 static func describe(s: Dictionary, tile: Vector2i) -> String:
 	if tile == s.hero:
 		return "You"
-	return NetHackBridge.glyph_name(s.glyphs[tile.y * LevelView.COLS + tile.x])
+	var i := tile.y * LevelView.COLS + tile.x
+	if s.gclass[i] == LevelView.G_UNEXPLORED:
+		return ""
+	return NetHackBridge.glyph_name(s.glyphs[i])
+
+
+## What a Tile that deserves no name is called: the bare map, by the Glyph's own name
+## (the terrain bucket also holds traps, engravings, ice, drawbridges...).
+const PLAIN_NAMES := ["", "stone", "wall", "floor of a room", "dark part of a room",
+	"corridor", "lit corridor"]
 
 
 ## True if the Tile is unexplored, bare stone, wall, floor or corridor: nothing
@@ -109,6 +119,4 @@ static func is_plain(s: Dictionary, tile: Vector2i) -> bool:
 	var g: int = s.gclass[i]
 	if g == LevelView.G_UNEXPLORED:
 		return true
-	return g == LevelView.G_TERRAIN and s.terrain[i] in [
-		LevelView.T_NONE, LevelView.T_STONE, LevelView.T_WALL,
-		LevelView.T_FLOOR, LevelView.T_CORRIDOR]
+	return g == LevelView.G_TERRAIN and NetHackBridge.glyph_name(s.glyphs[i]) in PLAIN_NAMES

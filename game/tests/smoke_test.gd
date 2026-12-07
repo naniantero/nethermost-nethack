@@ -102,6 +102,13 @@ func _pad_aim(ring: RadialMenu, k: int) -> void:
 	await _pad_stick((ring.entry_point(k) - ring._center).normalized())
 
 
+func _glyph_named(name: String) -> int:
+	for g in 20000:
+		if NetHackBridge.glyph_name(g) == name:
+			return g
+	return -1
+
+
 func _motion(at: Vector2) -> InputEventMouseMotion:
 	var e := InputEventMouseMotion.new()
 	e.position = at
@@ -456,6 +463,33 @@ func _run() -> void:
 		main._unhandled_input(_motion(main.cam.unproject_position(Vector3(plain.x, 0, plain.y))))
 		await create_timer(0.4).timeout
 		check("a plain floor Tile gets no Tip", main.tip.shown() == "", main.tip.shown())
+	# Plainness comes from the name: traps and engravings share the floor/corridor/wall buckets.
+	var ts := snap.duplicate()
+	var tgc := PackedByteArray(snap.gclass); var tg := PackedInt32Array(snap.glyphs)
+	var ti: int = (snap.hero.y + 1) * LevelView.COLS + snap.hero.x
+	var tq := Vector2i(snap.hero.x, snap.hero.y + 1)
+	tgc[ti] = LevelView.G_TERRAIN
+	ts.gclass = tgc; ts.glyphs = tg
+	for nm in ["stone", "wall", "floor of a room", "dark part of a room", "corridor", "lit corridor"]:
+		tg[ti] = _glyph_named(nm)
+		check("plain by name: " + nm, tg[ti] >= 0 and TileCommands.is_plain(ts, tq))
+	for nm in ["arrow trap", "engraving", "ice", "raised drawbridge"]:
+		tg[ti] = _glyph_named(nm)
+		check("not plain by name: " + nm, tg[ti] >= 0 and not TileCommands.is_plain(ts, tq))
+	var stale := 0
+	for i in snap.glyphs.size():
+		if snap.gclass[i] == LevelView.G_UNEXPLORED and snap.glyphs[i] != -1:
+			stale += 1
+	check("an unexplored Tile holds no Glyph", stale == 0, "%d stale" % stale)
+	# A ring or Menu opened without the mouse ends hovering; so does the pointer leaving the window.
+	main._hover_at = Vector2(5, 5)
+	main.ring.open(Vector2(30, 30), TileCommands.for_tile(snap, snap.hero), "You")
+	main._refresh_tip()
+	check("an open ring forgets the hover point", main._hover_at == null)
+	main.ring.close()
+	main._hover_at = Vector2(5, 5)
+	main.notification(Node.NOTIFICATION_WM_MOUSE_EXIT)
+	check("the pointer leaving the window forgets the hover point", main._hover_at == null and main.tip.shown() == "")
 	# Tip timing: the same name keeps the wait running; another restarts it.
 	main._hover_at = null # main would re-evaluate the Tip every frame
 	var tp: TileTip = main.tip

@@ -337,6 +337,8 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
                 work.terrain[i] = NHB_T_STONE;
                 work.gclass[i] = NHB_G_UNEXPLORED;
                 work.ch[i] = ' ';
+                work.glyph[i] = -1; // Tiles that stay unexplored are never printed again
+                work.mon[i] = -1;
             }
         }
     } else if (!std::strcmp(name, "shim_create_nhwindow")) {
@@ -493,12 +495,12 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
     return true;
 }
 
-// Species name for a Snapshot "monsters" entry; mons[] is constant data.
 String NetHackBridge::glyph_name(int glyph) {
     char buf[128];
     return String::utf8(nhb_glyph_name(glyph, buf, sizeof buf));
 }
 
+// Species name for a Snapshot "monsters" entry; mons[] is constant data.
 String NetHackBridge::monster_name(int mon) {
     return String::utf8(nhb_mon_name(mon));
 }

@@ -69,8 +69,9 @@ const char *nhb_mon_name(int mon);
 
 /* Name of what a glyph shows ("tame little dog", "staircase up", "dagger"),
  * written into buf (len bytes, NUL-terminated); "" for effects, unexplored,
- * nothing and out-of-range glyphs. Reads only constant tables, so it is safe
- * to call from another thread while the Core runs. Returns buf. */
+ * nothing and out-of-range glyphs. Reads only tables the Core sets at game
+ * start; no allocation, no shared buffer, so it is safe to call from another
+ * thread while the Core runs (but not before a game has started). Returns buf. */
 const char *nhb_glyph_name(int glyph, char *buf, int len);
 
 /* Decode the glyph_info pointer the window port passes to print_glyph. */

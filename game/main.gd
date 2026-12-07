@@ -85,6 +85,12 @@ func _on_game_ended(status: int) -> void:
 	_start()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_hover_at = null
+		tip.hide_tip()
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		if e.device != InputEvent.DEVICE_ID_EMULATION:
@@ -131,7 +137,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Shows, moves or hides the Tip for the Tile under the last mouse point.
 func _refresh_tip() -> void:
-	if _hover_at == null or menu.is_open() or ring.is_open() or _snap.is_empty():
+	if menu.is_open() or ring.is_open():
+		_hover_at = null # no Tip until the mouse moves again, wherever it went meanwhile
+	if _hover_at == null or _snap.is_empty():
 		tip.hide_tip()
 		return
 	var t: Variant = level.tile_at(cam, _hover_at)

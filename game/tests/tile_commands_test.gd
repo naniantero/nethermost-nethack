@@ -73,12 +73,16 @@ func _initialize() -> void:
 	s.gclass[5 * W + 11] = LevelView.G_MONSTER
 	check("is_plain: not a monster", not TileCommands.is_plain(s, Vector2i(11, 5)))
 	s.gclass[5 * W + 11] = LevelView.G_TERRAIN
-	s.terrain[5 * W + 11] = LevelView.T_DOOR_OPEN
-	check("is_plain: not an open door", not TileCommands.is_plain(s, Vector2i(11, 5)))
 	s.terrain[5 * W + 11] = LevelView.T_WALL
 	check("is_plain: wall", TileCommands.is_plain(s, Vector2i(11, 5)))
 	s.gclass[5 * W + 11] = LevelView.G_UNEXPLORED
 	s.terrain[5 * W + 11] = LevelView.T_DOOR_OPEN
 	check("is_plain: unexplored", TileCommands.is_plain(s, Vector2i(11, 5)))
+	# A stale Glyph on an unexplored Tile (left from the previous Level) names nothing.
+	# 5000 is never looked up: the bridge's tables exist only once a game runs.
+	s = snapshot()
+	s.gclass[5 * W + 11] = LevelView.G_UNEXPLORED
+	s.glyphs[5 * W + 11] = 5000
+	check("describe: unexplored Tile is nameless even with a stale Glyph", TileCommands.describe(s, Vector2i(11, 5)) == "")
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
