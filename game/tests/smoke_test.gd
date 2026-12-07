@@ -412,6 +412,54 @@ func _run() -> void:
 		await _pad_button(b, false)
 		check("the d-pad walks", snap.hero == from + free, "%s -> %s" % [from, snap.hero])
 
+	# Tip: the name of the Tile under a resting mouse.
+	var pet := Vector2i(-1, -1)
+	for i in snap.glyphs.size():
+		var pt := Vector2i(i % 80, i / 80)
+		if snap.monsters[i] >= 0 and pt != snap.hero and NetHackBridge.glyph_name(snap.glyphs[i]).begins_with("tame "):
+			pet = pt
+	if pet.x < 0:
+		check("the Tip names the pet after a pause", false, "no pet in view")
+	else:
+		var pet_at: Vector2 = main.cam.unproject_position(Vector3(pet.x, 0, pet.y))
+		var pet_name := TileCommands.describe(snap, pet)
+		main._unhandled_input(_motion(pet_at))
+		check("the Tip waits before showing", main.tip.shown() == "")
+		await create_timer(0.4).timeout
+		check("the Tip names the pet after a pause", main.tip.shown() == pet_name,
+			"'%s' vs '%s'" % [main.tip.shown(), pet_name])
+		main._unhandled_input(_mouse(pet_at, MOUSE_BUTTON_LEFT, true))
+		check("a click hides the Tip", main.tip.shown() == "")
+		await next_snapshot()
+		main._unhandled_input(_motion(pet_at))
+		await create_timer(0.4).timeout
+		var shown_before: String = main.tip.shown()
+		main._unhandled_input(_key("s".unicode_at(0)))
+		await next_snapshot()
+		var now := "" if TileCommands.is_plain(snap, pet) else TileCommands.describe(snap, pet)
+		var after: String = main.tip.shown()
+		check("a new Snapshot keeps or drops the Tip by the Tile's name",
+			after == now or after == "", "'%s' -> '%s', now '%s'" % [shown_before, after, now])
+		main.tip.hide_tip()
+	var plain := Vector2i(-1, -1)
+	for i in snap.glyphs.size():
+		var pt := Vector2i(i % 80, i / 80)
+		if snap.terrain[i] == LevelView.T_FLOOR and snap.monsters[i] < 0 and TileCommands.is_plain(snap, pt):
+			plain = pt
+			break
+	if plain.x < 0:
+		check("a plain floor Tile gets no Tip", false, "no floor")
+	else:
+		main._unhandled_input(_motion(main.cam.unproject_position(Vector3(plain.x, 0, plain.y))))
+		await create_timer(0.4).timeout
+		check("a plain floor Tile gets no Tip", main.tip.shown() == "", main.tip.shown())
+	main.tip.hover(Vector2(10000, 10000), Vector2i(1, 1), "x")
+	await create_timer(0.4).timeout
+	var tip_rect: Rect2 = main.tip._panel.get_global_rect()
+	check("the Tip stays inside the viewport", main.tip.shown() == "x"
+		and Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(tip_rect), str(tip_rect))
+	main.tip.hide_tip()
+
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")
 	check("quit does a Background save", saves.size() > 0, str(saves))

@@ -17,6 +17,7 @@ const TAP_SLOP := 16.0 # pixels a finger may drift and still tap
 @onready var messages: MessageLog = $Messages
 @onready var menu: MenuOverlay = $Menu
 @onready var ring: RadialMenu = $Ring
+@onready var tip: TileTip = $Tip
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
@@ -25,6 +26,7 @@ var _snap := {} # the last Snapshot, for the Command ring
 var _pointer := false # the last Command came from a mouse, touch or gamepad, not a key
 var _prompt_ring := false # the ring open now answers the Core's prompt
 var _touch := {} # the finger down on the Level: {at, msec, moved}
+var _hover_at: Variant = null # the last mouse point over the Level, or null
 var _pad_next := 0 # msec when a held stick or d-pad steps again; 0: not held
 
 
@@ -65,6 +67,7 @@ func _on_snapshot(s: Dictionary) -> void:
 	messages.apply(s)
 	menu.apply(s)
 	level.apply(s)
+	_refresh_tip()
 	cam.follow(level.hero_position())
 	var answers := PromptAnswers.for_prompt(s)
 	if _pointer and not answers.is_empty():
@@ -83,7 +86,11 @@ func _on_game_ended(status: int) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and menu.is_open():
+	if e is InputEventMouseMotion:
+		if e.device != InputEvent.DEVICE_ID_EMULATION:
+			_hover_at = e.position
+			_refresh_tip()
+	elif e is InputEventKey and e.pressed and menu.is_open():
 		if not e.echo:
 			menu.handle_key(e)
 		get_viewport().set_input_as_handled()
@@ -100,12 +107,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.device == InputEvent.DEVICE_ID_EMULATION:
 		return # made from a touch, which is handled as itself
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if _click(e.position):
-			get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-		if _open_ring(e.position):
-			get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton:
+		_hover_at = null # no Tip until the mouse moves again
+		tip.hide_tip()
+		if e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			if _click(e.position):
+				get_viewport().set_input_as_handled()
+		elif e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			if _open_ring(e.position):
+				get_viewport().set_input_as_handled()
 	elif e is InputEventScreenTouch and e.index == 0 and not menu.is_open():
 		if e.pressed:
 			_touch = {"at": e.position, "msec": Time.get_ticks_msec(), "moved": false}
@@ -117,6 +127,18 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and e.index == 0 and not _touch.is_empty():
 		if e.position.distance_to(_touch.at) > TAP_SLOP:
 			_touch.moved = true
+
+
+## Shows, moves or hides the Tip for the Tile under the last mouse point.
+func _refresh_tip() -> void:
+	if _hover_at == null or menu.is_open() or ring.is_open() or _snap.is_empty():
+		tip.hide_tip()
+		return
+	var t: Variant = level.tile_at(cam, _hover_at)
+	var text := ""
+	if t != null and not TileCommands.is_plain(_snap, t):
+		text = TileCommands.describe(_snap, t)
+	tip.hover(_hover_at, t, text)
 
 
 func _pad_button(b: int) -> void:
@@ -132,6 +154,7 @@ func _pad_button(b: int) -> void:
 			if not _snap.is_empty():
 				var t: Vector2i = _snap.hero
 				_prompt_ring = false
+				tip.hide_tip()
 				ring.open(cam.unproject_position(level.hero_position()), TileCommands.for_tile(_snap, t),
 					TileCommands.describe(_snap, t), b == JOY_BUTTON_RIGHT_SHOULDER)
 		JOY_BUTTON_B: _send_key(27)
