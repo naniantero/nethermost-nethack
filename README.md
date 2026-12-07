@@ -100,13 +100,15 @@ upstream `ca3c89bf113b` (NetHack-5.0). The submodule pins the branch tip; one co
   have `wincap2 == 0`, which hid `VIA_WINDOWPORT()`.
 - `MAGICCHECK` (`decl.c`) calls `nethack_exit()`, not `exit(1)`; `raw_printf()` before
   `choose_windows()` goes to stderr instead of a NULL window proc (`pline.c`).
+- `savemonchn()` frees monsters' inventories in a free-only pass too (`save.c`): it called
+  `saveobjchn()` on `minvent` only when writing, so a game ended without a save leaked them.
 New patch: commit on `nethack-godot` inside `third_party/NetHack`, push to the fork, commit the new
 submodule pointer here. New upstream: rebase the branch, check old saves still load (ADR 0004).
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
 
 ## Known problems
-- `host/test.sh` leak check fails now and then (about 1 run in 5): 3 objects (384 bytes) leaked
-  in the Core's `restobjchn` after restoring a Background save; depends on the random game.
+- Smoke test failed once in 12 runs: "the d-pad walks" (hero stayed put beside free floor), plus
+  one more ❌ not captured; depends on the random game.
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
 - Extended commands (`#…`) have no text entry: `get_ext_cmd` answers "none". The ring uses the
   default Meta keys instead (M-p pray, M-c chat, M-l loot…).

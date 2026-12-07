@@ -46,13 +46,15 @@ a="$(grep '^hero=' "$TMP/3.out" | sed -n 1p)"; b="$(grep '^hero=' "$TMP/3.out" |
 [ $st -eq 0 ] && grep -q "Restoring save file" "$TMP/3.out" && [ -n "$a" ] && [ "$a" = "$b" ]
 check "same process restores its own Background save ($a / $b)" $? "$TMP/3.out"
 
-# 5: a Background save then a second game leaks nothing (status buffers were
-# skipped by freedynamicdata() once the hang-up window procs were installed).
+# 5: a Background save then more games leak nothing (status buffers were
+# skipped by freedynamicdata() once the hang-up window procs were installed;
+# monsters' inventories were skipped when freeing without a save: each quit
+# game is another chance to have a monster carrying something).
 if command -v leaks >/dev/null 2>&1; then
     RT="$TMP/rt4"; fresh_runtime "$RT"
-    MallocStackLogging=1 leaks --atExit -- "$HOST" "$RT" "lljj@S" "@Q" >"$TMP/4.out" 2>&1
+    MallocStackLogging=1 leaks --atExit -- "$HOST" "$RT" "lljj@S" "@Q" "@Q" "@Q" "@Q" "@Q" >"$TMP/4.out" 2>&1
     grep -E "leaks? for|ROOT LEAK" "$TMP/4.out" | head -20 >"$TMP/4.sum"
-    grep -q ": 0 leaks for" "$TMP/4.sum"; check "no leaks after Background save + second game" $? "$TMP/4.sum"
+    grep -q ": 0 leaks for" "$TMP/4.sum"; check "no leaks after Background save + more games" $? "$TMP/4.sum"
 else
     echo "skipped: leak check (no leaks tool)"
 fi
