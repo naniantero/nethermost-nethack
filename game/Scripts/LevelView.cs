@@ -706,9 +706,12 @@ void fragment() {
     public Node3D Hero => _hero;
     public Node3D HeroBody => _heroBody;
     public AnimationPlayer? HeroAnim => _heroAnim;
+    public Vector2I HeroTile => _heroTile;
     public float FogBlend => _fogBlend;
     public Vector2I LevelKey => _level;
     public byte[] KnownTerrain => _knownField;
+    public float GetLightBaseEnergy(int index) => _lightStates[index].BaseEnergy;
+    public float GetLightUp(int index) => _lightStates[index].Up;
 
     // GDScript-compatible accessors for remaining GDScript tests during transition
     public Node3D _hero_body => _heroBody;

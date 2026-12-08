@@ -79,6 +79,9 @@ public partial class Main : Node3D
 
     public Snapshot? CurrentSnapshot => _snap;
     public Dictionary CurrentRawSnapshot => _rawSnap;
+    public bool HasHover => _hoverAt.HasValue;
+    public void SetHoverForTest(Vector2? at) => _hoverAt = at;
+    public bool HasPendingThen => _then.HasValue;
 
     private bool _awaiting;
     private Snapshot? _snap;

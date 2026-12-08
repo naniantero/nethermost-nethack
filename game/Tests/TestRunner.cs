@@ -1,0 +1,48 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// Headless C# test runner for Godot scene/rendering/integration tests.
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke]
+/// </summary>
+public partial class TestRunner : SceneTree
+{
+    public override void _Initialize()
+    {
+        Callable.From(RunAsync).CallDeferred();
+    }
+
+    private async void RunAsync()
+    {
+        string suite = "all";
+        var userArgs = OS.GetCmdlineUserArgs();
+        if (userArgs.Length > 0)
+            suite = userArgs[0].ToLowerInvariant();
+
+        var ctx = new TestContext(this);
+        try
+        {
+            if (suite is "all" or "mesh")
+                await MeshAndFogTests.RunAll(ctx);
+            if (suite is "all" or "level")
+                await LevelViewTests.RunAll(ctx);
+            if (suite is "all" or "travel")
+                await TravelAnimTest.Run(ctx);
+            if (suite is "all" or "smoke")
+                await SmokeTest.Run(ctx);
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"Unhandled test exception: {ex}");
+            ctx.Check("no unhandled exception", false, ex.Message);
+        }
+
+        GD.Print(ctx.Fails == 0
+            ? $"ALL PASSED ({ctx.Passes} checks)"
+            : $"{ctx.Fails} FAILED ({ctx.Passes} passed)");
+        Quit(ctx.Fails == 0 ? 0 : 1);
+    }
+}
