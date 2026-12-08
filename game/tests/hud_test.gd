@@ -1,5 +1,5 @@
 extends SceneTree
-## The Hero's HP bar, the status panel and the "-N" over the Hero when HP drops.
+## The Hero's HP bar, the vitals, the level info and the "-N" over the Hero when HP drops.
 ## Run: godot --headless --path game -s res://tests/hud_test.gd
 
 const C := LevelView.COLS
@@ -56,20 +56,8 @@ func _run() -> void:
 	check("bar sits centred over the point", absf(bar.position.x + HeroHpBar.WIDTH / 2 - 200) < 0.5 and bar.position.y < 100,
 		str(bar.position))
 
-	var lines := StatusPanel.lines({"title": "Hero the Stripling", "str": "St:17", "dx": "Dx:12",
-		"align": "Neutral", "leveldesc": "Dlvl:1", "gold": "$:0", "hp": "HP:14", "hpmax": "(16)",
-		"ene": "Pw:2", "enemax": "(2)", "ac": "AC:6", "xp": "Xp:1", "exp": "", "time": "", "condition": "Stun"})
-	check("status: two lines", lines.size() == 2, str(lines))
-	check("status line 1 as tty", lines.size() == 2 and lines[0].begins_with("Hero the Stripling  St:17  Dx:12  Neutral"), lines[0] if lines.size() else "")
-	check("status line 2 as tty", lines.size() == 2 and "Dlvl:1" in lines[1] and "HP:14(16)" in lines[1]
-		and "Pw:2(2)" in lines[1] and "Stun" in lines[1] and not "   " in lines[1], lines[1] if lines.size() == 2 else "")
-	var panel := StatusPanel.new()
-	root.add_child(panel)
-	await process_frame
-	panel.apply({"status": {"title": "Hero", "hp": "HP:3", "hpmax": "(16)"}})
-	check("panel shows the lines", panel.text().contains("HP:3(16)"), panel.text())
-	panel.apply({})
-	check("a Snapshot without status keeps the panel", panel.text().contains("HP:3(16)"))
+	await _vitals()
+	await _level_info()
 
 	var view := LevelView.new()
 	root.add_child(view)
@@ -93,6 +81,64 @@ func _run() -> void:
 	quit(1 if fails else 0)
 
 
+## The Core's status fields as it formats them, for a level 3 Valkyrie.
+func status(over := {}) -> Dictionary:
+	var st := {"hp": "HP:9", "hpmax": "(16)", "ene": "Pw:3", "enemax": "(7)", "xp": "Xp:3", "exp": "/45",
+		"gold": "$:12", "ac": "AC:6", "time": "T:812", "leveldesc": "Dlvl:2", "hunger": "", "cap": ""}
+	st.merge(over, true)
+	return st
+
+
+func _vitals() -> void:
+	var v := Vitals.new()
+	root.add_child(v)
+	await process_frame
+	v.apply({"status": status()})
+	check("vitals: HP fill from the Core's text", absf(v.hp_fraction() - 9.0 / 16) < 0.001, str(v.hp_fraction()))
+	check("vitals: HP text", v.hp_text() == "9 / 16", v.hp_text())
+	check("vitals: Pw fill and text", absf(v.pw_fraction() - 3.0 / 7) < 0.001 and v.pw_text() == "3 / 7",
+		"%s %s" % [v.pw_fraction(), v.pw_text()])
+	check("vitals: Lvl", v.level() == 3, str(v.level()))
+	check("vitals: no percent sent, XP bar empty", v.xp_fraction() == 0.0, str(v.xp_fraction()))
+	v.apply({"status": status(), "status_info": {"exp": {"color": 11, "percent": 60, "change": 0}}})
+	check("vitals: XP fill from the Core's percent", absf(v.xp_fraction() - 0.6) < 0.001, str(v.xp_fraction()))
+	v.apply({})
+	check("vitals: a Snapshot without status keeps them", v.hp_text() == "9 / 16" and absf(v.xp_fraction() - 0.6) < 0.001)
+	v.apply({"status": status({"hp": "HP:0", "hpmax": "(0)", "ene": "", "enemax": ""})})
+	check("vitals: zero or missing max, empty bars", v.hp_fraction() == 0.0 and v.pw_fraction() == 0.0)
+
+	v.apply({"status": status({"hunger": "Weak", "cap": "Burdened"}),
+		"conditions": PackedStringArray(["Stone", "Conf", "Glorp"])})
+	var names: Array = v.icons().map(func(i): return i.name)
+	check("icons: hunger, burden, then the Core's conditions", names == ["Weak", "Burdened", "Stone", "Conf", "Glorp"], str(names))
+	var tips: Array = v.icons().map(func(i): return i.tip)
+	check("icons: tooltip says what it is and how to fix it", tips[0].begins_with("Weak") and "Eat" in tips[0]
+		and "Stoning" in tips[2] and "lizard" in tips[2], str(tips))
+	check("icons: an unknown condition still gets a tooltip", tips[4] == "Glorp", str(tips))
+	check("icons: deadly ones stand out", v.icons()[2].kind == "deadly" and v.icons()[3].kind == "bad"
+		and v.icons()[1].kind == "info", str(v.icons()))
+	v.apply({"status": status({"hunger": "Not Hungry"}), "conditions": PackedStringArray()})
+	check("icons: nothing to show, no icons", v.icons().is_empty(), str(v.icons()))
+	v.apply({"status": status({"hunger": "Hungry"})})
+	check("icons: a Snapshot without conditions keeps none", v.icons().map(func(i): return i.name) == ["Hungry"], str(v.icons()))
+	v.queue_free()
+
+
+func _level_info() -> void:
+	var info := LevelInfo.new()
+	root.add_child(info)
+	await process_frame
+	info.apply({"status": status()})
+	check("level info: Dlvl, gold, turn, AC", info.values() == {"dlvl": "Dlvl 2", "gold": "12", "turn": "812", "ac": "6"},
+		str(info.values()))
+	info.apply({"status": status({"leveldesc": "Home 1", "ac": "AC:-3", "time": ""})})
+	check("level info: other places, negative AC, no turn", info.values() == {"dlvl": "Home 1", "gold": "12", "turn": "",
+		"ac": "-3"}, str(info.values()))
+	info.apply({})
+	check("level info: a Snapshot without status keeps it", info.values().dlvl == "Home 1")
+	info.queue_free()
+
+
 ## Main without a Core: the runtime dir can't be made, so no game starts and
 ## Snapshots are fed by hand.
 func _death() -> void:
@@ -100,6 +146,14 @@ func _death() -> void:
 	main.runtime_dir = "/nonexistent-hud-test/nethack"
 	root.add_child(main)
 	await process_frame
+	var alive := snap(9)
+	alive.merge({"status": status(), "conditions": PackedStringArray(["Conf"]), "messages": PackedStringArray(),
+		"prompt": "", "choices": "", "menu": {}}, true)
+	main._on_snapshot(alive)
+	check("main: the Snapshot reaches the vitals", main.vitals.hp_text() == "9 / 16"
+		and main.vitals.icons().size() == 1, main.vitals.hp_text())
+	check("main: the Snapshot reaches the level info", main.level_info.values().dlvl == "Dlvl 2", str(main.level_info.values()))
+	check("main: the status text is gone", main.get_node_or_null("Hud/Status") == null)
 	var s := snap(0)
 	s.merge({"messages": PackedStringArray(["You die..."]), "prompt": "Do you want your possessions identified?",
 		"choices": "ynq", "menu": {}, "status": {}, "serial": 1,

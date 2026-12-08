@@ -147,7 +147,8 @@ func _run() -> void:
 		"%s/%s" % [snap.get("hp"), snap.get("hp_max")])
 	check("snapshot has events", snap.get("events") is Array, str(snap.get("events")))
 	check("HP bar shows", main.hud_hp.visible)
-	check("status panel shows the status line", main.status_panel.text().contains("HP:"), main.status_panel.text())
+	check("vitals show the Hero's HP", main.vitals.hp_text() == "%d / %d" % [snap.hp, snap.hp_max], main.vitals.hp_text())
+	check("level info shows the Dlvl", main.level_info.values().dlvl == "Dlvl 1", str(main.level_info.values()))
 	var st: Dictionary = snap.get("status", {})
 	check("status line reaches the Snapshot", st.get("hp", "").begins_with("HP:") and st.get("str", "").begins_with("St:") and st.get("leveldesc", "").begins_with("Dlvl"), str(st))
 	# HUD data (phase 1): the Valkyrie's wielded spear, spells, status details.
@@ -162,6 +163,10 @@ func _run() -> void:
 	check("status_info keeps colour, percent, change", hp_info.get("color") is int and hp_info.get("percent") is int
 		and hp_info.get("change") is int, str(hp_info))
 	check("conditions is a list", snap.get("conditions") is PackedStringArray, str(snap.get("conditions")))
+	# HUD phase 2: the XP bar needs the Core's progress percent, sent only with a percent rule.
+	var exp_info: Dictionary = snap.get("status_info", {}).get("exp", {})
+	check("experience shows with its progress percent", st.get("exp", "") != "" and exp_info.get("percent") is int
+		and exp_info.percent >= 0 and exp_info.percent <= 100 and exp_info.get("color", -1) >= 0, "%s %s" % [st, exp_info])
 	var corpses_ok := NetHackBridge.corpse_species(-1) == -1
 	for g in snap.glyphs:
 		if NetHackBridge.glyph_name(g).ends_with(" corpse") and NetHackBridge.corpse_species(g) < 0:

@@ -20,7 +20,8 @@ const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar 
 @onready var ring: RadialMenu = $Ring
 @onready var tip: TileTip = $Tip
 @onready var hud_hp: HeroHpBar = $Hud/HpBar
-@onready var status_panel: StatusPanel = $Hud/Status
+@onready var vitals: Vitals = $Hud/Vitals
+@onready var level_info: LevelInfo = $Hud/LevelInfo
 ## Black over the 3D view and the HUD, under the messages and menus: the
 ## Hero's death fades to it before the end-of-game questions.
 @onready var fade: ColorRect = $Fade/Black
@@ -78,7 +79,8 @@ func _on_snapshot(s: Dictionary) -> void:
 	if s.has("hp"):
 		hud_hp.set_hp(s.hp, s.hp_max)
 		hud_hp.visible = true
-	status_panel.apply(s)
+	vitals.apply(s)
+	level_info.apply(s)
 	if s.get("events", []).any(func(e): return e.kind == "hero_die"):
 		death.start(cam, fade, _show_questions.bind(s)) # the Hero falls first
 	else:

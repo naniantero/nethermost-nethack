@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="Script" path="res://level_view.gd" id="2"]
@@ -8,7 +8,8 @@
 [ext_resource type="Script" path="res://radial_menu.gd" id="6"]
 [ext_resource type="Script" path="res://tile_tip.gd" id="7"]
 [ext_resource type="Script" path="res://hero_hp_bar.gd" id="8"]
-[ext_resource type="Script" path="res://status_panel.gd" id="9"]
+[ext_resource type="Script" path="res://vitals.gd" id="9"]
+[ext_resource type="Script" path="res://level_info.gd" id="11"]
 [ext_resource type="Script" path="res://death_stage.gd" id="10"]
 
 [sub_resource type="Environment" id="env"]
@@ -41,8 +42,11 @@ script = ExtResource("3")
 visible = false
 script = ExtResource("8")
 
-[node name="Status" type="PanelContainer" parent="Hud"]
+[node name="Vitals" type="Control" parent="Hud"]
 script = ExtResource("9")
+
+[node name="LevelInfo" type="PanelContainer" parent="Hud"]
+script = ExtResource("11")
 
 [node name="Fade" type="CanvasLayer" parent="."]
 

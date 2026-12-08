@@ -5,3 +5,7 @@ OPTIONS=!autopickup,!tutorial,!legacy,!news,!mail
 OPTIONS=force_invmenu
 # Left click: move next to the Hero, travel farther (the default opens a menu).
 BINDINGS=mouse1:mouseaction
+# HUD vitals: experience points and turns on the status, and a percent rule on
+# experience so the Core sends the progress to the next level (the XP bar).
+OPTIONS=showexp,time,statushilites:10
+OPTIONS=hilite_status:experience/<=100%/yellow
