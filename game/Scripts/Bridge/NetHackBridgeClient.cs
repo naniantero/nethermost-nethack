@@ -50,8 +50,8 @@ public sealed class NetHackBridgeClient
     public static string GlyphName(int glyph) =>
         ClassDB.ClassCallStatic(ClassName, MethodGlyphName, glyph).AsString();
 
-    public static string CorpseSpecies(int glyph) =>
-        ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsString();
+    public static int CorpseSpecies(int glyph) =>
+        ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsInt32();
 
     private void OnSnapshot(Dictionary raw)
     {

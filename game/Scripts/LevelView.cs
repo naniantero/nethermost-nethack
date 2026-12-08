@@ -1,0 +1,1889 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using NetHack3D.Bridge;
+using NetHack3D.Core;
+
+namespace NetHack3D;
+
+/// <summary>
+/// Draws one Snapshot: the Level as blocks, Cards/3D meshes for monsters and objects,
+/// the Hero, and light only where the Core has Light sources (carried or placed lights,
+/// and lit areas such as lit rooms).
+/// Tile (x, y) is centred at world (x, 0, y), one unit per Tile.
+/// </summary>
+[GlobalClass]
+public partial class LevelView : Node3D
+{
+    public const int Cols = MapConstants.Cols;
+    public const int Rows = MapConstants.Rows;
+    public const float WallH = 1.6f;
+    public const int WallCourses = 5;
+    public const float FrontWallH = 0.25f;
+
+    public static readonly Color RockColor = new(0.24f, 0.22f, 0.2f);
+    public static readonly Color TorchColor = new(1.0f, 0.62f, 0.3f);
+    public const float TorchEnergy = 1.5f;
+    public const float TorchRange = 4.5f;
+    public const float TorchAttenuation = 1.6f;
+    public const float TorchFlameY = 0.9f;
+    public const int TorchShadows = 2;
+    public const float FlickerAmp = LightLayout.FlickerAmplitude;
+
+    public static readonly Color HeroLightColor = new(1.0f, 0.85f, 0.7f);
+    public const float HeroLightEnergy = 0.8f;
+    public const float HeroLightRange = 2.0f;
+    public const float HeroLightY = 1.4f;
+    public const float HeroLightTowardCamera = 0.25f;
+    public static readonly Color SourceColor = new(1.0f, 0.72f, 0.42f);
+    public const float SourceEnergy = 3.0f;
+
+    public const float GlowInView = 0.08f;
+    public const float GlowRemembered = 0.12f;
+    public const float FogFade = 0.4f;
+
+    public const float HeroStep = 0.16f;
+    public const float HeroWalkMax = 1.5f;
+    public const float HeroIdleAfter = 0.15f;
+    public const string HeroModel = "res://models/monsters/valkyrie.glb";
+
+    public const float LightFade = 0.5f;
+    public const float RememberedShade = 0.55f;
+    public static readonly Color ColdFill = new(0.3f, 0.4f, 0.7f);
+    public const float ColdFillStrength = 0.05f;
+
+    public const int SurfFlat = 0;
+    public const int SurfFloor = 1;
+    public const int SurfWall = 2;
+    public const int SurfCorridor = 3;
+    public const int SurfDoor = 4;
+    public const int SurfRock = 5;
+
+    public static readonly Color HpDropColor = new(1, 0.25f, 0.2f);
+    public const float ItemY = 0.03f;
+    public const float ItemOrbY = 0.23f;
+    public const float ItemOrbRadius = 0.30f;
+
+    public const float DashMaxDist = 14.0f;
+    public const float DyingReach = 3.0f;
+    public const float VanishTrailLen = 1.4f;
+    public static readonly Color VanishTrailColor = new(0.62f, 0.80f, 1.0f);
+
+    // GDScript-compatible constant getters
+    public static float hero_step() => HeroStep;
+
+    private static readonly Dictionary<string, Vector2> FlatFinish = new()
+    {
+        ["tree"] = new Vector2(0.92f, 0.2f),
+        ["water"] = new Vector2(0.12f, 0.6f),
+        ["lava"] = new Vector2(0.5f, 0.4f),
+    };
+
+    private const string BlockShaderCode = """
+shader_type spatial;
+uniform vec3 base : source_color;
+uniform float glow_in_view;
+uniform float glow_remembered;
+uniform float remembered_shade;
+uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
+uniform int surface = 0; // LevelView.SURF_*
+uniform float wall_height = 1.6; // LevelView.WALL_H
+uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
+uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
+uniform float rock_height = 1.6; // rock: the box height; the top wobble fades to 0 at y = 0
+uniform float rock_round_max = 0.7; // rock: furthest a corner moves onto the rounded contour
+uniform float rock_blur = 0.7; // rock: Gaussian blur of open ground, in Tiles; wider rounds bolder
+uniform float rock_level = 0.4; // rock: its face sits where the blurred ground falls to this
+uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
+uniform float flat_specular = 0.35;
+uniform bool is_front_door = false;
+global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
+global uniform sampler2D fog_was; // the previous Snapshot's mask
+global uniform float fog_blend; // 0 shows fog_was, 1 fog_now
+global uniform sampler2D vis_mask : filter_nearest; // per-Tile: r open seen ground, g closed door axis
+varying vec3 wpos;
+varying vec3 wnrm;
+varying float local_y;
+varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
+
+float hash(vec2 c) {
+	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Sporadic hairline cracks from domain-warped ridged noise.
+float crack_mask(vec3 wp) {
+	vec2 p = wp.xz + vec2(wp.y * 1.13, -wp.y * 0.87);
+	float region = noise(p * 0.85 + vec2(3.1, 7.4));
+	if (region < 0.52) return 0.0;
+	vec2 warp = vec2(noise(p * 4.5), noise(p * 4.5 + vec2(5.2, 1.3))) * 0.45;
+	float ridge = abs(noise((p + warp) * 2.8) - 0.5) * 2.0;
+	float line = 1.0 - smoothstep(0.012, 0.055, ridge);
+	return line * smoothstep(0.52, 0.72, region);
+}
+
+// Patchy damp moss/mold in crevices, lower walls, and occasional floor spots.
+float mold_mask(vec3 wp, float ao, bool is_wall) {
+	vec2 p = wp.xz + vec2(wp.y * 0.6, wp.y * 0.4);
+	float patch_n = noise(p * 0.9 + vec2(11.3, 4.7)) * noise(p * 2.7 + vec2(2.1, 8.9));
+	float crevice = clamp(1.15 - ao, 0.0, 1.0);
+	float damp = is_wall ? (1.0 - smoothstep(0.0, wall_height * 0.65, wp.y)) * 0.55 + 0.25 : 0.45;
+	return smoothstep(0.24, 0.52, patch_n + crevice * 0.22) * damp;
+}
+
+// Wet patches on room floors: puddles that darken the stone and turn glossy.
+float wet_at(vec3 wp) {
+	return smoothstep(0.64, 0.7, noise(wp.xz * 0.7 + 11.0));
+}
+
+// 0..1 per stone: the mesh's stone id (vertex alpha) on this Tile.
+float stone_hash(vec4 vc) {
+	return hash(tile_c * vec2(1.31, 2.17) + vec2(vc.a * 97.0, vc.a * 53.0));
+}
+
+// Subtle warm/cool mineral tint per stone.
+vec3 stone_tint(vec3 base_c, float cell_h) {
+	vec3 warm = vec3(1.07, 1.01, 0.92);
+	vec3 cool = vec3(0.92, 0.96, 1.06);
+	return base_c * mix(cool, warm, cell_h);
+}
+
+// One plane of rock: lumpy stone with dark cracks; (factor, height).
+vec2 rock_plane(vec2 q) {
+	float n = noise(q * 2.3) * 0.55 + noise(q * 5.7 + 3.1) * 0.3 + noise(q * 13.0 + 9.4) * 0.15;
+	vec2 warp = vec2(noise(q * 3.1 + 1.7), noise(q * 3.1 + 5.3)) - 0.5;
+	float crack = 1.0 - smoothstep(0.0, 0.03, abs(noise(q * 1.4 + warp * 0.9 + 7.0) - 0.5));
+	crack *= smoothstep(0.35, 0.6, noise(q * 0.8 + 2.0)); // cracks break off
+	float f = (0.62 + 0.55 * n) * (1.0 - 0.65 * crack);
+	return vec2(f, 0.03 * n - 0.02 * crack);
+}
+
+// Rock has no Tile-aligned uv: its faces wobble, so blend three world planes by the normal.
+vec2 surf_rock(vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	return rock_plane(p.zy) * w.x + rock_plane(p.xz) * w.y + rock_plane(p.xy) * w.z;
+}
+
+// Returns (shade, bump_height, grain).
+vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+	float grain = noise(wp.xz * 9.5) * 0.6 + noise(wp.xz * 23.0 + vec2(4.1, 1.7)) * 0.4;
+	cell_h = stone_hash(vc);
+	crack = crack_mask(wp) * vc.r;
+	mold = mold_mask(wp, vc.g, false);
+	float stone_shade = mix(vc.b, 0.8 + 0.36 * cell_h, 0.45) * vc.g * (0.86 + 0.28 * grain);
+	float mortar_shade = 0.28 * (0.85 + 0.3 * grain);
+	float f = mix(mortar_shade, stone_shade, vc.r);
+	f *= 1.0 - 0.55 * crack;
+	float h = 0.008 * grain - 0.016 * crack;
+	// Wear: about one stone in ten is gone, packed dirt shows in its place.
+	float missing = step(0.9, hash(vec2(cell_h * 91.7, 3.3))) * vc.r;
+	f = mix(f, 0.42 * (0.8 + 0.35 * noise(wp.xz * 3.0)), missing);
+	h = mix(h, -0.02 + 0.006 * noise(wp.xz * 20.0), missing);
+	float wet = wet_at(wp);
+	f *= 1.0 - 0.35 * wet;
+	h *= 1.0 - 0.8 * wet;
+	return vec3(f, h, grain);
+}
+
+vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+	float grain = noise(wp.xz * 10.0 + wp.y * 6.3) * 0.6 + noise(wp.xy * 21.0 + wp.z * 13.7) * 0.4;
+	cell_h = stone_hash(vc);
+	crack = crack_mask(wp) * vc.r;
+	mold = mold_mask(wp, vc.g, !top);
+	float stone_shade = mix(vc.b, 0.78 + 0.4 * cell_h, 0.45) * vc.g * (0.85 + 0.3 * grain);
+	float mortar_shade = 0.30 * (0.85 + 0.3 * grain);
+	float f = mix(mortar_shade, stone_shade, vc.r);
+	f *= 1.0 - 0.55 * crack;
+	if (!top) f *= 0.68 + 0.32 * clamp(wp.y / wall_height, 0.0, 1.0);
+	float h = 0.008 * grain - 0.016 * crack;
+	return vec3(f, h, grain);
+}
+
+// Corridor ground: continuous packed earth with uneven, gravelly rock margins.
+vec2 surf_corridor(vec2 wp_xz, float wall_d) {
+	float broad = noise(wp_xz * 1.4 + vec2(2.3, 5.1));
+	float mid = noise(wp_xz * 4.5 + vec2(7.7, 1.9));
+	float grain = noise(wp_xz * 14.0 + vec2(3.1, 8.4));
+	float f = 0.76 + 0.18 * broad + 0.14 * mid + 0.08 * grain;
+	float edge_n = (noise(wp_xz * 3.2 + vec2(4.1, 9.3)) - 0.5) * 0.22
+		+ (noise(wp_xz * 8.5 + vec2(1.7, 6.2)) - 0.5) * 0.08;
+	float edge = 1.0 - smoothstep(0.0, 0.34, wall_d + edge_n);
+	f *= mix(1.0, 0.74 + 0.12 * mid, edge);
+	vec2 g = wp_xz * 20.0;
+	vec2 cell = floor(g);
+	float peb_h = hash(cell);
+	float thresh = mix(0.94, 0.80, edge);
+	float peb = 0.0;
+	if (peb_h > thresh) { // a round pebble, off-centre in its cell
+		vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.4 + 0.3;
+		float r = mix(0.16, 0.24, hash(cell + 13.3));
+		peb = 1.0 - smoothstep(r * 0.65, r, length(fract(g) - at));
+		f *= mix(1.0, mix(1.18, 1.48, hash(cell + 5.1)), peb);
+	}
+	float h = 0.006 * mid + 0.004 * grain + 0.012 * peb - 0.008 * edge * (1.0 - mid);
+	return vec2(f, h);
+}
+
+// 3D planked door: vc.r = plank, vc.g = cavity AO, vc.b = iron band/rivet.
+vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
+	float plank = floor(uv.x * 4.0);
+	float wood = (0.8 + 0.25 * hash(vec2(plank, floor(wp.x + wp.z))))
+		* (0.84 + 0.32 * noise(vec2(uv.x * 2.5, uv.y * 16.0)));
+	float iron_grain = 0.85 + 0.3 * noise(wp.xz * 18.0 + wp.y * 14.0);
+	mold = mold_mask(wp, vc.g, true) * (1.0 - vc.b) * 0.6;
+	float body = mix(wood * vc.g, 0.48 * iron_grain * vc.g, vc.b);
+	float f = mix(0.32, body, vc.r);
+	float h = mix(0.006 * wood, 0.004 * iron_grain, vc.b);
+	return vec3(f, h, wood);
+}
+
+vec3 vis_at(vec2 t) {
+	vec2 ti = floor(t + 0.5);
+	if (ti.x < 0.0 || ti.x >= 80.0 || ti.y < 0.0 || ti.y >= 21.0) return vec3(0.0);
+	return texture(vis_mask, (ti + 0.5) / vec2(80.0, 21.0)).rgb;
+}
+
+bool tile_open(vec2 t) {
+	return vis_at(t).r > 0.5;
+}
+
+bool tile_unexplored(vec2 t) {
+	return vis_at(t).b > 0.5;
+}
+
+// Open ground (and doors) blurred by a Gaussian over Tile squares: (value, d/dx, d/dz).
+// Its rock_level contour follows straight Tile edges a little inside the rock and turns
+// every corner and zigzag in a wide curve, so rock moved onto it rounds corridors.
+float phi(float x) { return 0.5 + 0.5 * tanh(0.7978846 * (x + 0.044715 * x * x * x)); }
+float gpdf(float x) { return 0.3989423 * exp(-0.5 * x * x); }
+vec2 tile_weight(float u) { // weight of a Tile at offset u, and its d/du
+	float a = (u + 0.5) / rock_blur, b = (u - 0.5) / rock_blur;
+	return vec2(phi(a) - phi(b), (gpdf(a) - gpdf(b)) / rock_blur);
+}
+bool field_open(vec2 t) {
+	vec3 v = vis_at(t);
+	return v.r > 0.5 || v.g > 0.25;
+}
+// 1 open (or unexplored orthogonally beside open, so tunnels don't curve shut into fog);
+// 0.5 a closed corner of a diagonal step, so the blur keeps the step a channel.
+float field_w(vec2 t) {
+	if (field_open(t)) return 1.0;
+	if (tile_unexplored(t)) {
+		if (tile_open(t + vec2(1.0, 0.0)) || tile_open(t + vec2(-1.0, 0.0))
+				|| tile_open(t + vec2(0.0, 1.0)) || tile_open(t + vec2(0.0, -1.0))) {
+			return 1.0;
+		}
+		return 0.0;
+	}
+	for (int k = 0; k < 4; k++) {
+		vec2 d = vec2(k < 2 ? 1.0 : -1.0, (k & 1) == 0 ? 1.0 : -1.0);
+		if (field_open(t + vec2(d.x, 0.0)) && field_open(t + vec2(0.0, d.y)) && !field_open(t + d)) return 0.5;
+	}
+	return 0.0;
+}
+vec3 ground_field(vec2 p) {
+	vec2 c = floor(p + 0.5);
+	vec2 wx[5], wz[5];
+	for (int i = 0; i < 5; i++) {
+		wx[i] = tile_weight(p.x - (c.x + float(i - 2)));
+		wz[i] = tile_weight(p.y - (c.y + float(i - 2)));
+	}
+	vec3 f = vec3(0.0);
+	for (int j = 0; j < 5; j++) {
+		for (int i = 0; i < 5; i++) {
+			float w = field_w(c + vec2(float(i - 2), float(j - 2)));
+			f += w * vec3(wx[i].x * wz[j].x, wx[i].y * wz[j].x, wx[i].x * wz[j].y);
+		}
+	}
+	return f;
+}
+
+// How far p is from the nearest open Tile square (2.0 when none is near).
+float open_dist(vec2 p) {
+	vec2 c = floor(p + 0.5);
+	float d = 2.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 t = c + vec2(float(i), float(j));
+			if (field_open(t)) d = min(d, length(max(abs(p - t) - 0.5, 0.0)));
+		}
+	}
+	return d;
+}
+
+// Moves a rock point so the blocky rock face lands on the field's rock_level contour:
+// a point on the Tile edge goes onto the curve, a point deeper in keeps its depth
+// behind it, and from a Tile in the rock stays put, so faces never fold.
+vec2 round_rock(vec2 p) {
+	float depth = open_dist(p);
+	float keep = smoothstep(0.5, 1.1, depth);
+	if (keep >= 1.0) return p;
+	vec2 q = p;
+	vec2 n = vec2(0.0);
+	for (int k = 0; k < 4; k++) {
+		vec3 g = ground_field(q);
+		float gl2 = dot(g.yz, g.yz);
+		if (gl2 < 1e-5) return p;
+		n = -g.yz * inversesqrt(gl2); // into the rock
+		vec2 s = -(g.x - rock_level) * g.yz / gl2;
+		float sl = length(s);
+		if (sl > 0.3) s *= 0.3 / sl;
+		q += s;
+	}
+	vec2 m = q + n * depth - p;
+	float ml = length(m);
+	if (ml > rock_round_max) m *= rock_round_max / ml;
+	return p + m * (1.0 - keep);
+}
+
+// Corridor ground: about how far p is from the rounded rock face, 0 under rock.
+float rock_wall_dist(vec2 p) {
+	vec3 g = ground_field(p);
+	return max(g.x - rock_level, 0.0) * inversesqrt(max(dot(g.yz, g.yz), 0.04));
+}
+
+// True when a point belongs to an open seen Tile or the seen half of a closed door Tile.
+bool face_visible(vec2 t, vec3 wp) {
+	vec3 v = vis_at(t);
+	if (v.r > 0.5) return true;
+	if (v.g > 0.25) {
+		vec2 ti = floor(t + 0.5);
+		if (v.g < 0.75) {
+			return tile_open(ti + vec2(0.0, wp.z < ti.y ? -1.0 : 1.0));
+		}
+		return tile_open(ti + vec2(wp.x < ti.x ? -1.0 : 1.0, 0.0));
+	}
+	return false;
+}
+
+bool is_hidden(vec3 wp, vec3 n_base, float ly) {
+	if (surface == 2) {
+		if (ly >= wall_height * 0.5 - 0.03 && n_base.y > 0.1) return true;
+		vec2 p = (wp.xz - tile_c) + n_base.xz * 0.05;
+		vec2 dir = abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+		return !face_visible(tile_c + dir, wp);
+	}
+	if (surface == 5) {
+		if (n_base.y > 0.5) return true;
+		vec2 dir = abs(n_base.x) > abs(n_base.z) ? vec2(sign(n_base.x), 0.0) : vec2(0.0, sign(n_base.z));
+		return !face_visible(tile_c + dir, wp);
+	}
+	if (surface == 1) {
+		return !face_visible(tile_c, wp);
+	}
+	if (surface == 3) {
+		if (tile_open(tile_c)) return false;
+		vec2 d = wp.xz - tile_c;
+		vec2 sd = vec2(abs(d.x) > 0.3 ? sign(d.x) : 0.0, abs(d.y) > 0.3 ? sign(d.y) : 0.0);
+		if (sd.x != 0.0 && tile_open(tile_c + vec2(sd.x, 0.0))) return false;
+		if (sd.y != 0.0 && tile_open(tile_c + vec2(0.0, sd.y))) return false;
+		if (sd.x != 0.0 && sd.y != 0.0 && tile_open(tile_c + sd)) return false;
+		return ground_field(wp.xz).x < rock_level - 0.1; // where rounded rock pulls back
+	}
+	if (surface == 4 && !is_front_door) {
+		vec3 tv = vis_at(tile_c);
+		if (tv.r > 0.5) return false;
+		if (tv.g > 0.25) {
+			if (n_base.y > 0.5) return true;
+			if (tv.g < 0.75 && abs(n_base.z) > 0.3) return !tile_open(tile_c + vec2(0.0, sign(n_base.z)));
+			if (tv.g >= 0.75 && abs(n_base.x) > 0.3) return !tile_open(tile_c + vec2(sign(n_base.x), 0.0));
+		}
+	}
+	return false;
+}
+
+bool is_solid_cutaway(vec2 t) {
+	vec3 v = vis_at(t);
+	return v.r < 0.5 && v.g < 0.25;
+}
+
+bool is_front_cutaway(vec2 t) {
+	return is_solid_cutaway(t) && !is_solid_cutaway(t - vec2(0.0, 1.0));
+}
+
+// Continuous world-space distance from p to matching Tile squares (exact for d < 0.5).
+float cutaway_dist(vec2 p, bool front_only) {
+	vec2 base_t = floor(p);
+	float d = 1.0;
+	for (int dy = 0; dy <= 1; dy++) {
+		for (int dx = 0; dx <= 1; dx++) {
+			vec2 q = base_t + vec2(float(dx), float(dy));
+			bool hit = front_only ? is_front_cutaway(q) : is_solid_cutaway(q);
+			if (hit) {
+				float dx_q = max(abs(p.x - q.x) - 0.5, 0.0);
+				float dy_q = front_only
+					? max(abs(p.y - (q.y - 0.35)) - 0.15, 0.0)
+					: max(abs(p.y - q.y) - 0.5, 0.0);
+				d = min(d, length(vec2(dx_q, dy_q)));
+			}
+		}
+	}
+	return d;
+}
+
+// Continuous world-space distance from p to unexplored Tile squares (exact for d < 0.5).
+float unexplored_dist(vec2 p) {
+	vec2 base_t = floor(p);
+	float d = 1.0;
+	for (int dy = 0; dy <= 1; dy++) {
+		for (int dx = 0; dx <= 1; dx++) {
+			vec2 q = base_t + vec2(float(dx), float(dy));
+			if (tile_unexplored(q)) {
+				vec2 dq = max(abs(p - q) - 0.5, 0.0);
+				d = min(d, length(dq));
+			}
+		}
+	}
+	return d;
+}
+
+// Soft fade-to-black near cutaway boundaries (top of walls/rock, south cutaway edge of ground,
+// and edges meeting unexplored Tiles).
+float cutaway_fade(vec3 wp) {
+	float fade = 1.0;
+	if (surface == 2 || surface == 5 || (surface == 4 && !is_front_door)) {
+		float h = (surface == 5) ? rock_height : wall_height;
+		float n = (noise(wp.xz * 1.8) - 0.5) * 0.14;
+		fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
+	}
+	if (surface == 1 || surface == 3) {
+		float d = cutaway_dist(wp.xz, true);
+		if (surface == 3 && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
+		if (d < 0.55) {
+			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
+			fade *= smoothstep(0.0, 0.40 + n, d);
+		}
+	}
+	if (surface == 1 || surface == 3 || surface == 5) {
+		float ud = unexplored_dist(wp.xz);
+		if (ud < 0.6) {
+			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
+			fade *= smoothstep(0.0, 0.45 + n, ud);
+		}
+	}
+	return fade;
+}
+
+// Grime over the finished colour: broad tone drift; on ground, dirt drifts against
+// closed Tiles and rubble specks gather there; on wall faces, soot streaks up top
+// and a dark base.
+vec3 grime(vec3 c, vec3 wp, bool top) {
+	float tone = noise(wp.xz * 0.35 + 2.0);
+	c *= mix(vec3(0.85, 0.88, 0.92), vec3(1.08, 1.0, 0.9), tone);
+	if (surface == 1 || surface == 3) {
+		float near = 0.0;
+		if (surface == 3) { // against the rounded rock, not the Tile grid
+			near = 1.0 - smoothstep(0.0, 0.45, rock_wall_dist(wp.xz));
+		} else {
+			vec2 d = fract(wp.xz + 0.5) - 0.5;
+			vec2 t = floor(wp.xz + 0.5);
+			if (!tile_open(t + vec2(1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, d.x));
+			if (!tile_open(t + vec2(-1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, -d.x));
+			if (!tile_open(t + vec2(0.0, 1.0))) near = max(near, smoothstep(0.05, 0.5, d.y));
+			if (!tile_open(t + vec2(0.0, -1.0))) near = max(near, smoothstep(0.05, 0.5, -d.y));
+		}
+		near *= 0.55 + 0.45 * noise(wp.xz * 4.0);
+		c = mix(c, vec3(0.16, 0.13, 0.1), near * 0.75);
+		vec2 g = wp.xz * 14.0;
+		vec2 cell = floor(g);
+		if (hash(cell + 31.0) > 0.975 - 0.12 * near) {
+			vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.5 + 0.25;
+			float pb = 1.0 - smoothstep(0.1, 0.25, length(fract(g) - at));
+			c = mix(c, c * (0.45 + 0.2 * hash(cell)), pb); // dark pebbles, never brighter than the ground
+		}
+	}
+	if (surface == 2 && !top) {
+		float streak = noise(vec2((wp.x + wp.z) * 6.0, wp.y * 0.6));
+		float upper = smoothstep(wall_height * 0.45, wall_height, wp.y);
+		c *= 1.0 - 0.6 * upper * smoothstep(0.3, 0.75, streak);
+		float lower = 1.0 - smoothstep(0.0, 0.35, wp.y);
+		c = mix(c, vec3(0.14, 0.12, 0.1), lower * 0.5);
+	}
+	return c;
+}
+
+void vertex() {
+	local_y = VERTEX.y;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	tile_c = MODEL_MATRIX[3].xz;
+	if (surface == 5) {
+		// A world-space field: the offset depends on where a vertex is, never on its
+		// face, so shared corners and neighbouring blocks move together. Blocks sit
+		// on y = 0, so the top wobble scales with height above the ground.
+		vec3 w = wpos;
+		vec3 d = vec3(0.0);
+		// Nudged toward its own block first: a corner two blocks share across a diagonal
+		// step then goes to its own side instead of stretching rock across the step.
+		// Only where the field is flat (the saddle mid-step); elsewhere shared corners
+		// must move as one.
+		vec3 g = ground_field(w.xz);
+		vec2 own = dot(g.yz, g.yz) < 0.01 ? w.xz + (tile_c - w.xz) * 0.15 : w.xz;
+		w.xz = round_rock(own) + (w.xz - own);
+		d.xz = w.xz - wpos.xz;
+		d.xz += rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
+		float up = clamp(w.y / max(rock_height, 0.001), 0.0, 1.0);
+		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
+		VERTEX += d;
+		wpos += d;
+	}
+}
+
+void fragment() {
+	if (is_hidden(wpos, wnrm, local_y)) {
+		ALBEDO = vec3(0.0);
+		EMISSION = vec3(0.0);
+		SPECULAR = 0.0;
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
+	} else {
+		vec3 n_world = wnrm;
+		if (surface == 5) { // wobbled faces: rebuild the normal from the moved geometry
+			vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			if (dot(n, NORMAL) < 0.0) n = -n;
+			NORMAL = n;
+			n_world = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		}
+		bool top = abs(n_world.y) > 0.5;
+		vec2 uv = top ? wpos.xz + 0.5
+			: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
+		vec3 fhg = vec3(COLOR.g, 0.0, 0.5);
+		float iron = 0.0;
+		float crack = 0.0;
+		float mold = 0.0;
+		float cell_h = 0.5;
+		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
+		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
+		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, rock_wall_dist(wpos.xz)), 0.5);
+		else if (surface == 4) {
+			fhg = surf_door(uv, wpos, COLOR, mold);
+			iron = COLOR.b;
+		}
+		else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
+		if (surface >= 1 && surface <= 5) { // surfaces with height
+			float h = fhg.y;
+			vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+			float hx = dFdx(h), hy = dFdy(h);
+			vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+			float det = dot(dpdx, r1);
+			if (abs(det) > 1e-6) {
+				NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+			}
+		}
+		vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
+		float in_view = smoothstep(0.15, 0.85, fog.r);
+		float lit = fog.g;
+		vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+		tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
+		vec3 c = tint * fhg.x;
+		c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
+		c = grime(c, wpos, top);
+		ALBEDO = c * mix(remembered_shade, 1.0, in_view);
+		if (surface == 1 || surface == 2) {
+			float stone_r = mix(0.58, 0.82, fhg.z);
+			ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
+			SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
+		} else if (surface == 3 || surface == 5) {
+			ROUGHNESS = 0.9;
+		} else if (surface == 4) {
+			METALLIC = 0.65 * iron;
+			ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
+			SPECULAR = mix(0.35, 0.55, iron);
+		} else {
+			ROUGHNESS = flat_roughness;
+			SPECULAR = flat_specular;
+		}
+		if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.12, wet_at(wpos));
+		EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
+		EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
+		float fade = cutaway_fade(wpos);
+		ALBEDO *= fade;
+		EMISSION *= fade;
+		SPECULAR *= fade;
+	}
+}
+""";
+
+    private const string ItemShaderCode = """
+shader_type spatial;
+varying flat vec4 icust;
+varying vec4 vcol;
+void vertex() {
+	icust = INSTANCE_CUSTOM;
+	vcol = COLOR;
+}
+void fragment() {
+	vec3 cork = vec3(0.46, 0.29, 0.15);
+	vec3 paper = vec3(0.87, 0.81, 0.66);
+	vec3 steel = vec3(0.78, 0.80, 0.85);
+	vec3 neutral = vcol.b < 0.25 ? cork : (vcol.b < 0.75 ? paper : steel);
+	vec3 base = mix(neutral, icust.rgb, vcol.r) * vcol.g;
+	float seen = icust.a;
+	ALBEDO = base * mix(0.45, 1.0, seen);
+	METALLIC = vcol.a * 0.72;
+	ROUGHNESS = mix(0.76, 0.18, vcol.a);
+	SPECULAR = mix(0.35, 0.85, vcol.a);
+	EMISSION = base * mix(0.10, 0.22, seen);
+}
+""";
+
+    private const string ItemOrbShaderCode = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+varying flat vec4 icust;
+varying flat float phase;
+void vertex() {
+	icust = INSTANCE_CUSTOM;
+	vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	phase = w.x * 1.7 + w.z * 2.3;
+}
+void fragment() {
+	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, 2.0);
+	float pulse = 0.88 + 0.12 * sin(TIME * 2.2 + phase);
+	float seen = icust.a;
+	ALBEDO = mix(vec3(1.0), icust.rgb, 0.80);
+	ALPHA = (0.04 + 0.22 * rim) * pulse * mix(0.32, 1.0, seen);
+}
+""";
+
+    private struct LightState
+    {
+        public Color BaseColor;
+        public float BaseEnergy;
+        public float Phase;
+        public float Up;
+        public bool Flicker;
+    }
+
+    private readonly record struct ItemSpot(int X, int Y, int ColorIdx, bool Seen);
+
+    private bool _animateMovement = true;
+    public bool AnimateMovement
+    {
+        get => _animateMovement;
+        set
+        {
+            _animateMovement = value;
+            if (!value && _heroTween != null)
+            {
+                if (IsInstanceValid(_heroTween))
+                    _heroTween.Kill();
+                _heroTween = null;
+                if (_hero != null)
+                    _hero.Position = new Vector3(_heroTile.X, 0, _heroTile.Y);
+                PlayAnim(_heroAnim, "idle");
+            }
+        }
+    }
+
+    // GDScript-compatible property alias
+    public bool animate_movement { get => AnimateMovement; set => AnimateMovement = value; }
+
+    public CombatFx Fx { get; private set; } = null!;
+    public CombatFx fx => Fx;
+
+    public Dictionary<string, MultiMeshInstance3D> Blocks { get; } = new();
+    public List<Label3D> Cards { get; } = new();
+    public Dictionary<string, PackedScene?> ModelScenes { get; } = new();
+    public Dictionary<string, List<Node3D>> Models { get; } = new();
+    public Dictionary<string, List<Node3D>> Corpses { get; } = new();
+    public Dictionary<Vector2I, Node3D> Dying { get; } = new();
+    public Dictionary<string, MultiMeshInstance3D> Items { get; } = new();
+    public MultiMeshInstance3D ItemOrbs { get; private set; } = null!;
+    public List<OmniLight3D> Lights { get; } = new();
+    public List<Node3D> Torches { get; } = new();
+    public Node3D Hero => _hero;
+    public Node3D HeroBody => _heroBody;
+    public AnimationPlayer? HeroAnim => _heroAnim;
+    public float FogBlend => _fogBlend;
+    public Vector2I LevelKey => _level;
+    public byte[] KnownTerrain => _knownField;
+
+    // GDScript-compatible accessors for remaining GDScript tests during transition
+    public Node3D _hero_body => _heroBody;
+    public byte[] _known => _knownField;
+
+    private Shader? _blockShader;
+    private Shader? _itemShader;
+    private readonly List<LightState> _lightStates = new();
+    private double _time;
+    private Node3D _hero = null!;
+    private Node3D _heroBody = null!;
+    private AnimationPlayer? _heroAnim;
+    private Vector2I _heroTile = new(-1, -1);
+    private Tween? _heroTween;
+    private HashSet<Vector3> _litSpots = new();
+    private HashSet<Vector3> _nowLit = new();
+    private ImageTexture? _fogNow;
+    private ImageTexture? _fogWas;
+    private Image? _fogImg;
+    private float _fogBlend = 1.0f;
+    private ImageTexture? _visMask;
+    private Vector2I _level = new(-1, -1);
+    private byte[] _knownField = Array.Empty<byte>();
+    private readonly Dictionary<Vector2I, byte[]> _knownByLevel = new();
+    private bool _sameLevel;
+    private readonly Dictionary<Vector2I, Node3D> _tileModels = new();
+    private readonly HashSet<Vector2I> _corpseTiles = new();
+    private int _lastHp = -1;
+
+    // Reusable per-apply scratch collections
+    private readonly Dictionary<string, List<Transform3D>> _blockTransforms = new();
+    private readonly Dictionary<string, List<ItemSpot>> _itemSpots = new();
+    private readonly List<ItemSpot> _orbSpots = new();
+    private readonly Dictionary<string, int> _modelsUsed = new();
+    private readonly Dictionary<string, int> _corpsesUsed = new();
+    private readonly HashSet<Vector2I> _killedTiles = new();
+
+    public override void _Ready()
+    {
+        Fx = new CombatFx { Name = "CombatFx" };
+        AddChild(Fx);
+
+        AddBlock("wall", WallMesh.Build(WallH, WallCourses), new Color(0.55f, 0.52f, 0.48f), WallH / 2.0f, SurfWall);
+        AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), new Color(0.55f, 0.52f, 0.48f), FrontWallH / 2.0f, SurfWall);
+        ((ShaderMaterial)Blocks["front_wall"].MaterialOverride).SetShaderParameter("wall_height", FrontWallH);
+        AddBlock("floor", EnvMesh.Floor(), new Color(0.42f, 0.4f, 0.37f), -0.05f, SurfFloor);
+        AddBlock("corridor", MakeBox(new Vector3(1, 0.08f, 1)), new Color(0.3f, 0.27f, 0.22f), -0.04f, SurfCorridor);
+        AddBlock("rock", MakeBox(new Vector3(1, WallH, 1), new Vector3I(5, 2, 5)), RockColor, WallH / 2.0f, SurfRock);
+        AddBlock("front_rock", MakeBox(new Vector3(1, FrontWallH, 1), new Vector3I(5, 1, 5)), RockColor, FrontWallH / 2.0f, SurfRock);
+        ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_top_wobble", 0.03f);
+        ((ShaderMaterial)Blocks["rock"].MaterialOverride).SetShaderParameter("rock_height", WallH);
+        ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_height", FrontWallH);
+        AddBlock("door", EnvMesh.Door(1.3f, 2), new Color(0.45f, 0.28f, 0.12f), 0.65f, SurfDoor);
+        AddBlock("front_door", EnvMesh.Door(FrontWallH + 0.05f, 1), new Color(0.45f, 0.28f, 0.12f), (FrontWallH + 0.05f) / 2.0f, SurfDoor);
+        ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
+        AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.8f, 0.78f, 0.7f), 0.21f);
+        AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.42f, 0.4f, 0.38f), 0.01f);
+        AddBlock("feature", EnvMesh.Feature(), new Color(0.7f, 0.7f, 0.8f), 0.27f);
+        AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
+        AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
+        AddBlock("water", MakeBox(new Vector3(1, 0.05f, 1)), new Color(0.1f, 0.25f, 0.6f), -0.15f);
+        AddBlock("lava", MakeBox(new Vector3(1, 0.05f, 1)), new Color(0.9f, 0.3f, 0.05f), -0.15f);
+
+        foreach (var kv in FlatFinish)
+        {
+            var mat = (ShaderMaterial)Blocks[kv.Key].MaterialOverride;
+            mat.SetShaderParameter("flat_roughness", kv.Value.X);
+            mat.SetShaderParameter("flat_specular", kv.Value.Y);
+        }
+        InitItems();
+
+        _hero = new Node3D { Visible = false };
+        AddChild(_hero);
+        if (ResourceLoader.Exists(HeroModel))
+        {
+            _heroBody = GD.Load<PackedScene>(HeroModel).Instantiate<Node3D>();
+            _heroAnim = _heroBody.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+            PlayAnim(_heroAnim, "idle");
+        }
+        else
+        {
+            var mi = new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = 0.25f, Height = 1.1f },
+                MaterialOverride = MakeMaterial(new Color(0.85f, 0.85f, 0.95f)),
+                Position = new Vector3(0, 0.55f, 0),
+            };
+            _heroBody = mi;
+        }
+        _hero.AddChild(_heroBody);
+
+        var hl = new OmniLight3D
+        {
+            LightColor = HeroLightColor,
+            LightEnergy = HeroLightEnergy,
+            OmniRange = HeroLightRange,
+            OmniAttenuation = 1.0f,
+            ShadowEnabled = false,
+            Position = new Vector3(0, HeroLightY, HeroLightTowardCamera),
+        };
+        _hero.AddChild(hl);
+    }
+
+    public Vector3 HeroPosition() => new(_heroTile.X, 0, _heroTile.Y);
+    public Vector3 hero_position() => HeroPosition();
+
+    public Vector3 HeroDrawnPosition() => _hero.Position;
+    public Vector3 hero_drawn_position() => HeroDrawnPosition();
+
+    public Vector2I? TileAt(Camera3D cam, Vector2 screen)
+    {
+        var o = cam.ProjectRayOrigin(screen);
+        var d = cam.ProjectRayNormal(screen);
+        if (Mathf.Abs(d.Y) < 0.0001f)
+            return null;
+        var p = o + d * (-o.Y / d.Y);
+        var t = new Vector2I(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
+        if (t.X < 0 || t.X >= Cols || t.Y < 0 || t.Y >= Rows)
+            return null;
+        return t;
+    }
+
+    public Variant tile_at(Camera3D cam, Vector2 screen)
+    {
+        var t = TileAt(cam, screen);
+        return t.HasValue ? Variant.From(t.Value) : default;
+    }
+
+    public void Apply(Godot.Collections.Dictionary s, float stepTime = HeroStep)
+    {
+        var terrain = s["terrain"].AsByteArray();
+        var flags = s["flags"].AsByteArray();
+        _heroTile = s["hero"].AsVector2I();
+        bool changed = LevelChanged(s);
+        _sameLevel = !changed;
+
+        var events = s.TryGetValue("events", out var evVal) ? evVal.AsGodotArray() : new Godot.Collections.Array();
+        if (changed)
+        {
+            ForgetEffects();
+        }
+        else
+        {
+            var monsters = s["monsters"].AsInt32Array();
+            TakeDying(events, monsters);
+        }
+
+        byte[] prevKnown = changed
+            ? (_knownByLevel.TryGetValue(_level, out var saved) ? saved : Array.Empty<byte>())
+            : _known;
+        _knownField = MergeTerrain(prevKnown, terrain);
+        ClearHeroTile();
+        _knownByLevel[_level] = _known;
+
+        BuildBlocks(_known, flags);
+        ApplyFog(_known, flags, changed);
+        BuildCards(s, events);
+        var lights = s.TryGetValue("lights", out var ltVal) ? ltVal.AsGodotArray() : new Godot.Collections.Array();
+        BuildLights(_known, flags, lights);
+        PlaceHero(changed, stepTime);
+
+        if (_sameLevel && s.TryGetValue("vanishes", out var vanVal))
+            PlayVanishes(vanVal.AsGodotArray());
+
+        Fx.Play(events, this);
+        ShowHpDrop(s);
+    }
+
+    public void apply(Godot.Collections.Dictionary s, float stepTime) => Apply(s, stepTime);
+
+    private void ShowHpDrop(Godot.Collections.Dictionary s)
+    {
+        if (!s.TryGetValue("hp", out var hpVal))
+            return;
+        int hp = hpVal.AsInt32();
+        if (_sameLevel && _lastHp >= 0 && hp < _lastHp)
+            Fx.Word(new Vector3(_heroTile.X, 0, _heroTile.Y), $"-{_lastHp - hp}", HpDropColor);
+        _lastHp = hp;
+    }
+
+    public void CollapseHero()
+    {
+        if (_heroTween != null)
+        {
+            if (IsInstanceValid(_heroTween))
+                _heroTween.Kill();
+            _heroTween = null;
+        }
+        var tw = _heroBody.CreateTween();
+        tw.TweenProperty(_heroBody, "rotation:z", Mathf.Pi / 2.0f, CombatFx.FallTime)
+            .SetEase(Tween.EaseType.In)
+            .SetTrans(Tween.TransitionType.Quad);
+    }
+
+    public void collapse_hero() => CollapseHero();
+
+    private void PlayVanishes(Godot.Collections.Array vanishes)
+    {
+        foreach (var item in vanishes)
+        {
+            var v = item.AsGodotDictionary();
+            float fx0 = v["from_x"].AsSingle();
+            float fy0 = v["from_y"].AsSingle();
+            float tx = v["x"].AsSingle();
+            float ty = v["y"].AsSingle();
+            var from = new Vector3(fx0, 0, fy0);
+            var delta = new Vector3(tx - fx0, 0, ty - fy0);
+            float dist = delta.Length();
+            if (dist < 0.05f || dist > DashMaxDist)
+                continue;
+            var tip = from + delta * (Mathf.Min(dist, VanishTrailLen) / dist);
+            DashTrail.Spawn(this, from, tip, VanishTrailColor);
+        }
+    }
+
+    public Node3D? ModelAt(Vector2I tile)
+    {
+        if (tile == _heroTile)
+            return _hero;
+        if (_tileModels.TryGetValue(tile, out var m))
+            return m;
+        return Dying.TryGetValue(tile, out var d) ? d : null;
+    }
+
+    public Node3D? model_at(Vector2I tile) => ModelAt(tile);
+
+    public Node3D BodyOf(Node3D model) => model == _hero ? _heroBody : CombatFx.RigOf(model);
+    public Node3D body_of(Node3D model) => BodyOf(model);
+
+    public bool CorpseFollows(Vector2I tile) => _corpseTiles.Contains(tile);
+    public bool corpse_follows(Vector2I tile) => CorpseFollows(tile);
+
+    private void TakeDying(Godot.Collections.Array events, int[] monsters)
+    {
+        foreach (var item in events)
+        {
+            var e = item.AsGodotDictionary();
+            if (e["kind"].AsString() != "kill")
+                continue;
+            var tile = new Vector2I(e["x"].AsInt32(), e["y"].AsInt32());
+            int mon = e.TryGetValue("mon", out var mv) ? mv.AsInt32() : -1;
+            var m = DyingModel(tile, mon, monsters);
+            if (m == null)
+                continue;
+
+            foreach (var pool in Models.Values)
+                pool.Remove(m);
+
+            Vector2I? foundKey = null;
+            foreach (var kv in _tileModels)
+            {
+                if (kv.Value == m)
+                {
+                    foundKey = kv.Key;
+                    break;
+                }
+            }
+            if (foundKey.HasValue)
+                _tileModels.Remove(foundKey.Value);
+
+            if (m.HasMeta("tween") && m.GetMeta("tween").AsGodotObject() is Tween walkTw && IsInstanceValid(walkTw))
+                walkTw.Kill();
+
+            m.Position = new Vector3(tile.X, 0, tile.Y);
+            if (Dying.TryGetValue(tile, out var old) && IsInstanceValid(old))
+                old.QueueFree();
+            Dying[tile] = m;
+            var capturedTile = tile;
+            var capturedM = m;
+            m.TreeExiting += () => ForgetDying(capturedTile, capturedM);
+        }
+    }
+
+    private Node3D? DyingModel(Vector2I tile, int mon, int[] monsters)
+    {
+        if (_tileModels.TryGetValue(tile, out var m) && (mon < 0 || m.GetMeta("mon", -1).AsInt32() == mon))
+            return m;
+        Node3D? best = null;
+        float bestD = DyingReach + 0.01f;
+        var tileV = new Vector2(tile.X, tile.Y);
+        foreach (var kv in _tileModels)
+        {
+            var t = kv.Key;
+            var c = kv.Value;
+            if (c.GetMeta("mon", -1).AsInt32() != mon || monsters[t.Y * Cols + t.X] == mon)
+                continue;
+            float d = new Vector2(t.X, t.Y).DistanceTo(tileV);
+            if (d < bestD)
+            {
+                best = c;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    private void ForgetDying(Vector2I tile, Node3D m)
+    {
+        if (Dying.TryGetValue(tile, out var cur) && cur == m)
+            Dying.Remove(tile);
+    }
+
+    private void ForgetEffects()
+    {
+        Fx.Clear();
+        foreach (var m in Dying.Values)
+        {
+            if (IsInstanceValid(m))
+                m.QueueFree();
+        }
+        Dying.Clear();
+        foreach (var pool in Corpses.Values)
+        {
+            foreach (var c in pool)
+                HideCorpse(c);
+        }
+    }
+
+    private static void HideCorpse(Node3D c)
+    {
+        if (c.HasMeta("reveal"))
+        {
+            if (c.GetMeta("reveal").AsGodotObject() is Tween tw && IsInstanceValid(tw))
+                tw.Kill();
+            c.RemoveMeta("reveal");
+        }
+        c.Visible = false;
+    }
+
+    private void PlaceHero(bool changed, float stepTime)
+    {
+        var to = new Vector3(_heroTile.X, 0, _heroTile.Y);
+        var from = _hero.Position;
+        if (_heroTween != null)
+        {
+            if (IsInstanceValid(_heroTween))
+                _heroTween.Kill();
+            _heroTween = null;
+        }
+        if (!_animateMovement || changed || !_hero.Visible || from.DistanceTo(to) > HeroWalkMax)
+        {
+            _hero.Position = to;
+            if (from.DistanceTo(to) > 0.001f && !changed && _hero.Visible)
+                _heroBody.LookAt(_heroBody.GlobalPosition + (to - from), Vector3.Up, true);
+            PlayAnim(_heroAnim, "idle");
+        }
+        else if (from.DistanceTo(to) > 0.001f)
+        {
+            _heroBody.LookAt(_heroBody.GlobalPosition + (to - from), Vector3.Up, true);
+            PlayAnim(_heroAnim, "walk");
+            _heroTween = CreateTween();
+            _heroTween.TweenProperty(_hero, "position", to, stepTime);
+            _heroTween.TweenInterval(HeroIdleAfter);
+            _heroTween.TweenCallback(Callable.From(() => PlayAnim(_heroAnim, "idle")));
+        }
+        _hero.Visible = true;
+    }
+
+    private void BuildBlocks(byte[] terrain, byte[] flags)
+    {
+        foreach (var list in _blockTransforms.Values)
+            list.Clear();
+
+        for (int y = 0; y < Rows; y++)
+        {
+            for (int x = 0; x < Cols; x++)
+            {
+                var t = (TerrainKind)terrain[y * Cols + x];
+                var at = new Transform3D(Basis.Identity, new Vector3(x, 0, y));
+                long h = ((long)x * 73856093L) ^ ((long)y * 19349663L);
+                var tileRot = new Basis(Vector3.Up, (h & 3) * (Mathf.Pi * 0.5f));
+                var rotated = new Transform3D(tileRot, at.Origin);
+
+                switch (t)
+                {
+                    case TerrainKind.Wall:
+                        _blockTransforms[IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
+                        break;
+                    case TerrainKind.Floor:
+                    case TerrainKind.Doorway:
+                        _blockTransforms["floor"].Add(rotated);
+                        break;
+                    case TerrainKind.Corridor:
+                        _blockTransforms["corridor"].Add(rotated);
+                        break;
+                    case TerrainKind.DoorOpen:
+                    case TerrainKind.DoorClosed:
+                        _blockTransforms["floor"].Add(rotated);
+                        string dk = IsFrontDoor(terrain, x, y) ? "front_door" : "door";
+                        _blockTransforms[dk].Add(DoorTransform(terrain, x, y, t == TerrainKind.DoorOpen));
+                        break;
+                    case TerrainKind.StairsUp:
+                        _blockTransforms["floor"].Add(rotated);
+                        _blockTransforms["stairs_up"].Add(at);
+                        break;
+                    case TerrainKind.StairsDown:
+                        _blockTransforms["floor"].Add(rotated);
+                        _blockTransforms["stairs_down"].Add(at);
+                        break;
+                    case TerrainKind.Feature:
+                        _blockTransforms["floor"].Add(rotated);
+                        _blockTransforms["feature"].Add(at);
+                        break;
+                    case TerrainKind.Tree:
+                        _blockTransforms["floor"].Add(rotated);
+                        _blockTransforms["tree"].Add(at);
+                        break;
+                    case TerrainKind.Bars:
+                        _blockTransforms["floor"].Add(rotated);
+                        _blockTransforms["bars"].Add(DoorTransform(terrain, x, y, false));
+                        break;
+                    case TerrainKind.Stone:
+                        string rk = RockKind(terrain, x, y, flags);
+                        if (rk.Length > 0)
+                        {
+                            _blockTransforms[rk].Add(at);
+                            _blockTransforms["corridor"].Add(at);
+                        }
+                        break;
+                    case TerrainKind.Water:
+                        _blockTransforms["water"].Add(at);
+                        break;
+                    case TerrainKind.Lava:
+                        _blockTransforms["lava"].Add(at);
+                        break;
+                }
+            }
+        }
+
+        foreach (var kv in Blocks)
+        {
+            var mm = kv.Value.Multimesh;
+            var list = _blockTransforms[kv.Key];
+            mm.InstanceCount = list.Count;
+            for (int i = 0; i < list.Count; i++)
+                mm.SetInstanceTransform(i, list[i]);
+        }
+    }
+
+    private void ClearHeroTile()
+    {
+        var h = _heroTile;
+        if (h.X >= 0 && h.X < Cols && h.Y >= 0 && h.Y < Rows && (TerrainKind)_known[h.Y * Cols + h.X] == TerrainKind.Stone)
+            _known[h.Y * Cols + h.X] = (byte)TerrainKind.None;
+    }
+
+    public void Reset()
+    {
+        ForgetEffects();
+        _lastHp = -1;
+        var rot = _heroBody.Rotation;
+        rot.Z = 0.0f;
+        _heroBody.Rotation = rot;
+        _level = new Vector2I(-1, -1);
+        _knownField = Array.Empty<byte>();
+        _knownByLevel.Clear();
+    }
+
+    public void reset() => Reset();
+
+    public static byte[] MergeTerrain(byte[] known, byte[] terrain)
+    {
+        var outArr = (byte[])terrain.Clone();
+        if (known.Length != terrain.Length)
+            return outArr;
+        for (int i = 0; i < outArr.Length; i++)
+        {
+            if (outArr[i] == (byte)TerrainKind.None)
+                outArr[i] = known[i];
+        }
+        return outArr;
+    }
+
+    private bool LevelChanged(Godot.Collections.Dictionary s)
+    {
+        int dnum = s.TryGetValue("dnum", out var dv) ? dv.AsInt32() : 0;
+        int depth = s.TryGetValue("depth", out var dpv) ? dpv.AsInt32() : 0;
+        var key = new Vector2I(dnum, depth);
+        bool changed = key != _level;
+        _level = key;
+        return changed;
+    }
+
+    private void ApplyFog(byte[] terrain, byte[] flags, bool changed)
+    {
+        var img = FogMask.Build(terrain, flags);
+        if (_fogNow == null)
+        {
+            _fogNow = ImageTexture.CreateFromImage(img);
+            _fogWas = ImageTexture.CreateFromImage(img);
+            _fogBlend = 1.0f;
+        }
+        else if (changed)
+        {
+            _fogNow.Update(img);
+            _fogWas!.Update(img);
+            _fogBlend = 1.0f;
+        }
+        else
+        {
+            _fogWas!.Update(_fogImg!);
+            _fogNow.Update(img);
+            _fogBlend = 0.0f;
+        }
+        _fogImg = img;
+
+        var visImg = FogMask.BuildVisibility(terrain, flags);
+        if (_visMask == null)
+            _visMask = ImageTexture.CreateFromImage(visImg);
+        else
+            _visMask.Update(visImg);
+
+        RenderingServer.GlobalShaderParameterSet("fog_now", _fogNow);
+        RenderingServer.GlobalShaderParameterSet("fog_was", _fogWas!);
+        RenderingServer.GlobalShaderParameterSet("fog_blend", _fogBlend);
+        RenderingServer.GlobalShaderParameterSet("vis_mask", _visMask);
+    }
+
+    private static Transform3D DoorTransform(byte[] terrain, int x, int y, bool open)
+    {
+        bool inRowWall = MapConstants.IsWall(terrain, x - 1, y) || MapConstants.IsWall(terrain, x + 1, y);
+        bool alongX = inRowWall != open;
+        var b = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2.0f);
+        var pos = new Vector3(x, 0, y);
+        if (open)
+            pos += !alongX ? new Vector3(-0.42f, 0, 0) : new Vector3(0, 0, -0.42f);
+        return new Transform3D(b, pos);
+    }
+
+    public static bool IsFrontWall(byte[] terrain, int x, int y) => MapConstants.IsFrontWall(terrain, x, y);
+
+    public static string RockKind(byte[] terrain, int x, int y, byte[]? flags = null)
+    {
+        if (MapConstants.TerrainAt(terrain, x, y) != TerrainKind.Stone)
+            return "";
+        if (flags != null && flags.Length == Cols * Rows && (flags[y * Cols + x] & ((byte)TileFlags.Seen | (byte)TileFlags.CanSee)) == 0)
+            return "";
+        bool near = false;
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (MapConstants.TerrainAt(terrain, x + dx, y + dy) == TerrainKind.Corridor)
+                    near = true;
+            }
+        }
+        if (!near)
+            return "";
+        if (IsFrontWall(terrain, x, y))
+            return "front_rock";
+        for (int dy = -1; dy <= 1; dy += 2)
+        {
+            for (int dx = -1; dx <= 1; dx += 2)
+            {
+                if (MapConstants.TerrainAt(terrain, x + dx, y) == TerrainKind.Corridor
+                    && MapConstants.TerrainAt(terrain, x, y + dy) == TerrainKind.Corridor
+                    && MapConstants.TerrainAt(terrain, x + dx, y + dy) != TerrainKind.Corridor)
+                    return "front_rock";
+            }
+        }
+        return "rock";
+    }
+
+    private static bool IsFrontDoor(byte[] terrain, int x, int y)
+    {
+        for (int dx = -1; dx <= 1; dx += 2)
+        {
+            if (MapConstants.TerrainAt(terrain, x + dx, y) == TerrainKind.Wall && IsFrontWall(terrain, x + dx, y))
+                return true;
+        }
+        return false;
+    }
+
+    private void BuildCards(Godot.Collections.Dictionary s, Godot.Collections.Array events)
+    {
+        var chars = s["chars"].AsInt32Array();
+        var gclass = s["gclass"].AsByteArray();
+        var colors = s["color"].AsByteArray();
+        var flags = s["flags"].AsByteArray();
+        var terrain = s["terrain"].AsByteArray();
+        var monsters = s["monsters"].AsInt32Array();
+        var glyphs = s.TryGetValue("glyphs", out var gv) ? gv.AsInt32Array() : Array.Empty<int>();
+
+        int used = 0;
+        _modelsUsed.Clear();
+        _corpsesUsed.Clear();
+        foreach (var list in _itemSpots.Values)
+            list.Clear();
+        _orbSpots.Clear();
+        _killedTiles.Clear();
+
+        foreach (var item in events)
+        {
+            var e = item.AsGodotDictionary();
+            if (e["kind"].AsString() == "kill")
+                _killedTiles.Add(new Vector2I(e["x"].AsInt32(), e["y"].AsInt32()));
+        }
+
+        _tileModels.Clear();
+        _corpseTiles.Clear();
+
+        for (int y = 0; y < Rows; y++)
+        {
+            for (int x = 0; x < Cols; x++)
+            {
+                int i = y * Cols + x;
+                var g = (GlyphClass)gclass[i];
+                var t = (TerrainKind)terrain[i];
+                bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
+                    || (g == GlyphClass.Terrain && (t is TerrainKind.StairsUp or TerrainKind.StairsDown or TerrainKind.Feature || chars[i] == 94));
+                var pos2 = new Vector2I(x, y);
+                if (!card || pos2 == _heroTile)
+                    continue;
+
+                if (monsters[i] >= 0 && PlaceModel(monsters[i], x, y))
+                    continue;
+
+                bool isCorpse = false;
+                if (g == GlyphClass.Object && i < glyphs.Length)
+                {
+                    int sp = NetHackBridgeClient.CorpseSpecies(glyphs[i]);
+                    isCorpse = sp >= 0;
+                    if (isCorpse && PlaceCorpse(sp, x, y, (flags[i] & (byte)TileFlags.CanSee) != 0, _killedTiles.Contains(pos2)))
+                        continue;
+                }
+
+                if (g == GlyphClass.Object && !isCorpse)
+                {
+                    if (ItemMesh.ItemChars.TryGetValue(chars[i], out var kind))
+                    {
+                        var spot = new ItemSpot(x, y, colors[i], (flags[i] & (byte)TileFlags.CanSee) != 0);
+                        if (!_itemSpots.TryGetValue(kind, out var list))
+                        {
+                            list = new List<ItemSpot>();
+                            _itemSpots[kind] = list;
+                        }
+                        list.Add(spot);
+                        _orbSpots.Add(spot);
+                        continue;
+                    }
+                }
+
+                var l = GetCard(used);
+                used++;
+                l.Text = char.ConvertFromUtf32(chars[i]);
+                var c = NetHackPalette.At(colors[i]);
+                l.Modulate = (flags[i] & (byte)TileFlags.CanSee) != 0 ? c : c.Darkened(0.6f);
+                l.Position = new Vector3(x, g != GlyphClass.Terrain ? 0.6f : 0.9f, y);
+                l.Visible = true;
+            }
+        }
+
+        for (int j = used; j < Cards.Count; j++)
+            Cards[j].Visible = false;
+
+        foreach (var kv in Models)
+        {
+            int count = _modelsUsed.GetValueOrDefault(kv.Key, 0);
+            var pool = kv.Value;
+            for (int j = count; j < pool.Count; j++)
+                pool[j].Visible = false;
+        }
+
+        foreach (var kv in Corpses)
+        {
+            int count = _corpsesUsed.GetValueOrDefault(kv.Key, 0);
+            var pool = kv.Value;
+            for (int j = count; j < pool.Count; j++)
+                HideCorpse(pool[j]);
+        }
+
+        FillItems();
+    }
+
+    private bool PlaceModel(int mon, int x, int y)
+    {
+        string id = SpeciesId(mon);
+        var scene = ModelScenes[id];
+        if (scene == null)
+            return false;
+
+        var pool = Models[id];
+        int j = _modelsUsed.GetValueOrDefault(id, 0);
+        _modelsUsed[id] = j + 1;
+        var to = new Vector3(x, 0, y);
+
+        if (j >= pool.Count)
+        {
+            var m = scene.Instantiate<Node3D>();
+            AddChild(m);
+            m.Position = to;
+            m.Visible = false;
+            pool.Add(m);
+        }
+
+        var model = pool[j];
+        var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+        var hero = new Vector3(_heroTile.X, 0, _heroTile.Y);
+        var from = model.Position;
+        float dist = from.DistanceTo(to);
+
+        if (model.Visible && _sameLevel && dist > 0.01f && dist < 2.0f)
+        {
+            model.LookAt(from + (to - from), Vector3.Up, true);
+            PlayAnim(anim, "walk");
+            KillMetaTween(model);
+            var tw = model.CreateTween();
+            model.SetMeta("tween", tw);
+            tw.TweenProperty(model, "position", to, 0.25f);
+            tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
+        }
+        else if (model.Visible && _sameLevel && dist >= 2.0f && dist <= DashMaxDist)
+        {
+            model.LookAt(from + (to - from), Vector3.Up, true);
+            PlayAnim(anim, "walk");
+            KillMetaTween(model);
+            var tw = model.CreateTween();
+            model.SetMeta("tween", tw);
+            tw.TweenProperty(model, "position", to, 0.12f)
+                .SetTrans(Tween.TransitionType.Expo)
+                .SetEase(Tween.EaseType.Out);
+            tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
+            DashTrail.Spawn(this, from, to, DashTrail.DefaultColor);
+        }
+        else if (dist > 0.01f || !model.Visible)
+        {
+            KillMetaTween(model);
+            model.Position = to;
+            if (hero.DistanceTo(to) > 0.01f)
+                model.LookAt(hero, Vector3.Up, true);
+            PlayAnim(anim, "idle");
+        }
+
+        model.Visible = true;
+        model.SetMeta("mon", mon);
+        _tileModels[new Vector2I(x, y)] = model;
+        return true;
+    }
+
+    private static void KillMetaTween(Node3D node)
+    {
+        if (node.HasMeta("tween") && node.GetMeta("tween").AsGodotObject() is Tween tw && IsInstanceValid(tw))
+            tw.Kill();
+    }
+
+    private string SpeciesId(int mon)
+    {
+        string id = NetHackBridgeClient.MonsterName(mon).Replace(' ', '_');
+        if (!ModelScenes.ContainsKey(id))
+        {
+            string path = $"res://models/monsters/{id}.glb";
+            ModelScenes[id] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
+        }
+        if (!Models.ContainsKey(id))
+            Models[id] = new List<Node3D>();
+        return id;
+    }
+
+    private bool PlaceCorpse(int mon, int x, int y, bool seen, bool afterFall)
+    {
+        string id = SpeciesId(mon);
+        var scene = ModelScenes[id];
+        if (scene == null)
+            return false;
+
+        if (!Corpses.TryGetValue(id, out var pool))
+        {
+            pool = new List<Node3D>();
+            Corpses[id] = pool;
+        }
+        int j = _corpsesUsed.GetValueOrDefault(id, 0);
+        _corpsesUsed[id] = j + 1;
+        if (j >= pool.Count)
+            pool.Add(NewCorpse(scene));
+
+        var c = pool[j];
+        c.Position = new Vector3(x, 0, y);
+        var rot = c.Rotation;
+        rot.Y = Mathf.PosMod(x * 2.3f + y * 1.1f, Mathf.Tau);
+        c.Rotation = rot;
+        var shade = (StandardMaterial3D)c.GetMeta("shade").AsGodotObject();
+        shade.AlbedoColor = seen ? CombatFx.CorpseShade : new Color(0, 0, 0, 0.65f);
+        _corpseTiles.Add(new Vector2I(x, y));
+
+        if (afterFall && !c.Visible)
+        {
+            if (!c.HasMeta("reveal"))
+            {
+                var tw = c.CreateTween();
+                tw.TweenInterval(CombatFx.FallTime);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    c.RemoveMeta("reveal");
+                    c.Show();
+                }));
+                c.SetMeta("reveal", tw);
+            }
+        }
+        else
+        {
+            if (c.HasMeta("reveal"))
+            {
+                if (c.GetMeta("reveal").AsGodotObject() is Tween tw && IsInstanceValid(tw))
+                    tw.Kill();
+                c.RemoveMeta("reveal");
+            }
+            c.Visible = true;
+        }
+        return true;
+    }
+
+    private Node3D NewCorpse(PackedScene scene)
+    {
+        var c = scene.Instantiate<Node3D>();
+        c.Visible = false;
+        AddChild(c);
+        if (c.FindChild("AnimationPlayer", true, false) is AnimationPlayer anim)
+            anim.Stop();
+
+        var body = CombatFx.RigOf(c);
+        var rot = body.Rotation;
+        rot.Z = Mathf.Pi / 2.0f;
+        body.Rotation = rot;
+
+        float low = float.PositiveInfinity;
+        var inv = c.GlobalTransform.AffineInverse();
+        var meshes = CombatFx.Meshes(c);
+        foreach (var mi in meshes)
+        {
+            var box = (inv * mi.GlobalTransform) * mi.GetAabb();
+            low = Mathf.Min(low, box.Position.Y);
+        }
+        if (!float.IsPositiveInfinity(low))
+        {
+            var pos = body.Position;
+            pos.Y -= low;
+            body.Position = pos;
+        }
+
+        var shade = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = CombatFx.CorpseShade,
+        };
+        foreach (var mi in meshes)
+            mi.MaterialOverlay = shade;
+        c.SetMeta("shade", shade);
+        return c;
+    }
+
+    public AnimationPlayer? AnimOf(Node3D model) =>
+        model == _hero ? _heroAnim : model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+
+    public AnimationPlayer? anim_of(Node3D model) => AnimOf(model);
+
+    private static void PlayAnim(AnimationPlayer? anim, string name)
+    {
+        if (anim == null || !anim.HasAnimation(name))
+            return;
+        anim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+        if (anim.CurrentAnimation != name)
+            anim.Play(name, 0.15);
+    }
+
+    private Label3D GetCard(int i)
+    {
+        while (Cards.Count <= i)
+        {
+            var l = new Label3D
+            {
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                FontSize = 96,
+                PixelSize = 0.008f,
+                OutlineSize = 16,
+                OutlineModulate = new Color(0, 0, 0, 0.8f),
+                NoDepthTest = false,
+            };
+            AddChild(l);
+            Cards.Add(l);
+        }
+        return Cards[i];
+    }
+
+    private void BuildLights(byte[] terrain, byte[] flags, Godot.Collections.Array sources)
+    {
+        if (!_sameLevel)
+            _litSpots.Clear();
+        _nowLit.Clear();
+
+        int used = 0;
+        foreach (var srcVal in sources)
+        {
+            var src = srcVal.AsVector3();
+            int idx = used++;
+            EnsureLight(idx);
+            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Z + 2.0f, 0.8f, true);
+        }
+
+        var torches = LightLayout.Torches(terrain, flags);
+        var hero = new Vector2(_heroTile.X, _heroTile.Y);
+        var order = new int[torches.Count];
+        for (int k = 0; k < torches.Count; k++)
+            order[k] = k;
+        Array.Sort(order, (a, b) =>
+        {
+            var ta = torches[a];
+            var tb = torches[b];
+            float da = hero.DistanceSquaredTo(new Vector2(ta.Tile.X + ta.Facing.X * 0.8f, ta.Tile.Y + ta.Facing.Y * 0.8f));
+            float db = hero.DistanceSquaredTo(new Vector2(tb.Tile.X + tb.Facing.X * 0.8f, tb.Tile.Y + tb.Facing.Y * 0.8f));
+            return da.CompareTo(db);
+        });
+
+        var shadowed = new HashSet<int>();
+        for (int k = 0; k < Math.Min(TorchShadows, order.Length); k++)
+            shadowed.Add(order[k]);
+
+        for (int k = 0; k < torches.Count; k++)
+        {
+            var w = torches[k].Tile;
+            var d = torches[k].Facing;
+            var t = GetTorch(k);
+            var into = new Vector3(d.X, 0, d.Y);
+            t.Transform = new Transform3D(new Basis(Vector3.Up.Cross(into), Vector3.Up, into),
+                new Vector3(w.X, TorchFlameY, w.Y) + into * 0.5f);
+            t.Visible = true;
+            int idx = used++;
+            EnsureLight(idx);
+            SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
+                TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k));
+        }
+
+        for (int j = torches.Count; j < Torches.Count; j++)
+            Torches[j].Visible = false;
+        for (int j = 0; j < Lights.Count; j++)
+            Lights[j].Visible = j < used;
+
+        (_litSpots, _nowLit) = (_nowLit, _litSpots);
+    }
+
+    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation, bool shadows)
+    {
+        var l = Lights[idx];
+        l.Position = at;
+        l.LightColor = color;
+        l.LightEnergy = energy;
+        l.OmniRange = reach;
+        l.OmniAttenuation = attenuation;
+        l.ShadowEnabled = shadows;
+        _lightStates[idx] = new LightState
+        {
+            BaseColor = color,
+            BaseEnergy = energy,
+            Phase = Mathf.PosMod(at.X * 12.9898f + at.Z * 78.233f, Mathf.Tau),
+            Up = _litSpots.Contains(at) ? 1.0f : 0.0f,
+            Flicker = true,
+        };
+        _nowLit.Add(at);
+    }
+
+    public static float EaseFog(float t) => Mathf.SmoothStep(0.0f, 1.0f, t);
+
+    public static float Flicker(float t, float phase) => LightLayout.Flicker(t, phase);
+
+    public override void _Process(double delta)
+    {
+        _time += delta;
+        float dt = (float)delta;
+        if (_fogBlend < 1.0f)
+        {
+            _fogBlend = Mathf.Min(1.0f, _fogBlend + dt / FogFade);
+            RenderingServer.GlobalShaderParameterSet("fog_blend", EaseFog(_fogBlend));
+        }
+        float timeF = (float)_time;
+        for (int i = 0; i < Lights.Count; i++)
+        {
+            var l = Lights[i];
+            if (!l.Visible)
+                continue;
+            var st = _lightStates[i];
+            if (!st.Flicker)
+                continue;
+            st.Up = Mathf.Min(1.0f, st.Up + dt / LightFade);
+            _lightStates[i] = st;
+            float m = Flicker(timeF, st.Phase);
+            l.LightEnergy = st.BaseEnergy * m * Mathf.SmoothStep(0.0f, 1.0f, st.Up);
+            var c = st.BaseColor;
+            c.G *= 1.0f + (m - 1.0f) * 0.4f;
+            l.LightColor = c;
+        }
+    }
+
+    private void EnsureLight(int i)
+    {
+        while (Lights.Count <= i)
+        {
+            var l = new OmniLight3D();
+            AddChild(l);
+            Lights.Add(l);
+            _lightStates.Add(default);
+        }
+    }
+
+    private Node3D GetTorch(int i)
+    {
+        while (Torches.Count <= i)
+        {
+            var t = new Node3D();
+            var bracket = new MeshInstance3D
+            {
+                Mesh = MakeBox(new Vector3(0.08f, 0.28f, 0.14f)),
+                Position = new Vector3(0, -0.12f, 0.07f),
+                MaterialOverride = MakeMaterial(new Color(0.12f, 0.1f, 0.09f)),
+            };
+            t.AddChild(bracket);
+
+            var cone = MakeCylinder(0.07f, 0.2f);
+            cone.TopRadius = 0.0f;
+            var fm = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                AlbedoColor = TorchColor,
+                EmissionEnabled = true,
+                Emission = TorchColor,
+                EmissionEnergyMultiplier = 2.0f,
+            };
+            var flame = new MeshInstance3D
+            {
+                Mesh = cone,
+                Position = new Vector3(0, 0.1f, 0.1f),
+                MaterialOverride = fm,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            t.AddChild(flame);
+            AddChild(t);
+            Torches.Add(t);
+        }
+        return Torches[i];
+    }
+
+    private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = mesh,
+        };
+        var inst = new MultiMeshInstance3D
+        {
+            Multimesh = mm,
+            MaterialOverride = MakeBlockMaterial(color, surface),
+            Position = new Vector3(0, y, 0),
+        };
+        AddChild(inst);
+        Blocks[blockName] = inst;
+        _blockTransforms[blockName] = new List<Transform3D>();
+    }
+
+    private static BoxMesh MakeBox(Vector3 size, Vector3I subdiv = default) => new()
+    {
+        Size = size,
+        SubdivideWidth = subdiv.X,
+        SubdivideHeight = subdiv.Y,
+        SubdivideDepth = subdiv.Z,
+    };
+
+    private static CylinderMesh MakeCylinder(float r, float h) => new()
+    {
+        TopRadius = r * 0.4f,
+        BottomRadius = r,
+        Height = h,
+        RadialSegments = 12,
+        Rings = 0,
+    };
+
+    private ShaderMaterial MakeBlockMaterial(Color color, int surface)
+    {
+        _blockShader ??= new Shader { Code = BlockShaderCode };
+        var m = new ShaderMaterial { Shader = _blockShader };
+        m.SetShaderParameter("base", color);
+        m.SetShaderParameter("surface", surface);
+        m.SetShaderParameter("wall_height", WallH);
+        m.SetShaderParameter("glow_in_view", GlowInView);
+        m.SetShaderParameter("glow_remembered", GlowRemembered);
+        m.SetShaderParameter("remembered_shade", RememberedShade);
+        var fill = ColdFill * ColdFillStrength;
+        m.SetShaderParameter("cold_fill", new Vector3(fill.R, fill.G, fill.B));
+        return m;
+    }
+
+    private static StandardMaterial3D MakeMaterial(Color color) => new()
+    {
+        AlbedoColor = color,
+        Roughness = 0.9f,
+    };
+
+    private void InitItems()
+    {
+        _itemShader = new Shader { Code = ItemShaderCode };
+        var itemMat = new ShaderMaterial { Shader = _itemShader };
+        foreach (var kind in ItemMesh.ItemChars.Values)
+        {
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseCustomData = true,
+                Mesh = ItemMesh.Build(kind),
+            };
+            var inst = new MultiMeshInstance3D
+            {
+                Multimesh = mm,
+                MaterialOverride = itemMat,
+                Position = new Vector3(0, ItemY, 0),
+            };
+            AddChild(inst);
+            Items[kind] = inst;
+        }
+
+        var orbMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = new SphereMesh
+            {
+                Radius = ItemOrbRadius,
+                Height = ItemOrbRadius * 2.0f,
+                RadialSegments = 16,
+                Rings = 8,
+            },
+        };
+        var orbShader = new Shader { Code = ItemOrbShaderCode };
+        var orbMat = new ShaderMaterial { Shader = orbShader };
+        ItemOrbs = new MultiMeshInstance3D
+        {
+            Multimesh = orbMm,
+            MaterialOverride = orbMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0, ItemOrbY, 0),
+        };
+        AddChild(ItemOrbs);
+    }
+
+    public static Color ItemCustomData(int colorIdx, bool seen)
+    {
+        var c = NetHackPalette.At(colorIdx).SrgbToLinear();
+        return new Color(c.R, c.G, c.B, seen ? 1.0f : 0.0f);
+    }
+
+    private void FillItems()
+    {
+        foreach (var kv in Items)
+        {
+            var mm = kv.Value.Multimesh;
+            if (!_itemSpots.TryGetValue(kv.Key, out var spots) || spots.Count == 0)
+            {
+                mm.InstanceCount = 0;
+                continue;
+            }
+            mm.InstanceCount = spots.Count;
+            for (int j = 0; j < spots.Count; j++)
+            {
+                var sp = spots[j];
+                float yaw = Mathf.Lerp(-0.55f, 0.55f, Mathf.PosMod(sp.X * 0.37f + sp.Y * 0.61f, 1.0f));
+                mm.SetInstanceTransform(j, new Transform3D(Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)), new Vector3(sp.X, 0.0f, sp.Y)));
+                mm.SetInstanceCustomData(j, ItemCustomData(sp.ColorIdx, sp.Seen));
+            }
+        }
+
+        var omm = ItemOrbs.Multimesh;
+        omm.InstanceCount = _orbSpots.Count;
+        for (int j = 0; j < _orbSpots.Count; j++)
+        {
+            var sp = _orbSpots[j];
+            omm.SetInstanceTransform(j, new Transform3D(Basis.Identity, new Vector3(sp.X, 0.0f, sp.Y)));
+            omm.SetInstanceCustomData(j, ItemCustomData(sp.ColorIdx, sp.Seen));
+        }
+    }
+}

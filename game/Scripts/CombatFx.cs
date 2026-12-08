@@ -53,7 +53,7 @@ public partial class CombatFx : Node3D
     /// <summary>
     /// Schedules each event i * EventStagger seconds from now. Returns at once.
     /// </summary>
-    public void Play(Godot.Collections.Array events, Node3D view)
+    public void Play(Godot.Collections.Array events, LevelView view)
     {
         int gen = _gen;
         for (int i = 0; i < events.Count; i++)
@@ -71,7 +71,7 @@ public partial class CombatFx : Node3D
         }
     }
 
-    public void play(Godot.Collections.Array events, Node3D view) => Play(events, view);
+    public void play(Godot.Collections.Array events, LevelView view) => Play(events, view);
 
     /// <summary>
     /// Frees every effect (words, dust, blood) and drops scheduled events: the
@@ -87,15 +87,15 @@ public partial class CombatFx : Node3D
 
     public void clear() => Clear();
 
-    private void Fire(Godot.Collections.Dictionary e, Node3D view, int gen)
+    private void Fire(Godot.Collections.Dictionary e, LevelView view, int gen)
     {
         if (gen != _gen || !IsInstanceValid(view))
             return;
 
         var at = new Vector2I(e["x"].AsInt32(), e["y"].AsInt32());
         var from = new Vector2I(e["from_x"].AsInt32(), e["from_y"].AsInt32());
-        var target = view.Call("model_at", at).AsGodotObject() as Node3D;
-        var attacker = from != at ? view.Call("model_at", from).AsGodotObject() as Node3D : null;
+        var target = view.ModelAt(at);
+        var attacker = from != at ? view.ModelAt(from) : null;
         var at3 = new Vector3(at.X, 0, at.Y);
         var from3 = new Vector3(from.X, 0, from.Y);
         string kind = e["kind"].AsString();
@@ -107,8 +107,8 @@ public partial class CombatFx : Node3D
                 if (target != null)
                 {
                     Flash(target);
-                    PlayOnce(view.Call("anim_of", target).AsGodotObject() as AnimationPlayer, "hurt");
-                    Knock(view.Call("body_of", target).AsGodotObject() as Node3D, at3 - from3);
+                    PlayOnce(view.AnimOf(target), "hurt");
+                    Knock(view.BodyOf(target), at3 - from3);
                 }
                 if (attacker != null)
                     Attack(view, attacker, at3 - from3);
@@ -126,23 +126,22 @@ public partial class CombatFx : Node3D
                 break;
 
             case "hero_die":
-                view.Call("collapse_hero");
+                view.CollapseHero();
                 break;
 
             case "kill":
-                var dyingDict = view.Get("_dying").AsGodotDictionary();
-                if (dyingDict.TryGetValue(at, out var dyingVal) && dyingVal.AsGodotObject() is Node3D dying)
-                    Fall(dying, view.Call("corpse_follows", at).AsBool());
+                if (view.Dying.TryGetValue(at, out var dying))
+                    Fall(dying, view.CorpseFollows(at));
                 Blood(at3);
                 Word(at3, "Killed", KillColor);
                 break;
         }
     }
 
-    private void Attack(Node3D view, Node3D attacker, Vector3 toward)
+    private void Attack(LevelView view, Node3D attacker, Vector3 toward)
     {
-        PlayOnce(view.Call("anim_of", attacker).AsGodotObject() as AnimationPlayer, "attack");
-        Lunge(view.Call("body_of", attacker).AsGodotObject() as Node3D, toward);
+        PlayOnce(view.AnimOf(attacker), "attack");
+        Lunge(view.BodyOf(attacker), toward);
     }
 
     /// <summary>

@@ -1,0 +1,694 @@
+using System.Collections.Generic;
+using Godot;
+using Godot.Collections;
+using NetHack3D.Bridge;
+using NetHack3D.Core;
+
+namespace NetHack3D;
+
+/// <summary>
+/// Wires the Bridge to the view: Snapshots in, Commands out. Messages and
+/// prompts show in the MessageLog over the 3D view, menus in the MenuOverlay.
+/// The right button, or a long press, opens the Command ring for the Tile
+/// under the pointer; a tap moves like a left click. A prompt the Core asks
+/// after a pointer Command gets a ring of its answers (PromptAnswers); after
+/// a key, the keyboard answers it. Gamepad buttons and sticks: see PadInput.
+/// </summary>
+[GlobalClass]
+public partial class Main : Node3D
+{
+    private static readonly string[] DataFiles = { "nhdat", "symbols", "sysconf" };
+    private static readonly string[] EmptyFiles = { "perm", "record", "logfile", "xlogfile", "livelog" };
+
+    public const double LongPress = 0.45;
+    public const float TapSlop = 16.0f;
+    public const float HpBarHeight = 1.7f;
+    public const float TravelStep = 0.12f;
+
+    private static readonly System.Collections.Generic.Dictionary<Key, char> DirKeys = new()
+    {
+        [Key.Left] = 'h', [Key.Down] = 'j', [Key.Up] = 'k', [Key.Right] = 'l',
+        [Key.Home] = 'y', [Key.Pageup] = 'u', [Key.End] = 'b', [Key.Pagedown] = 'n',
+        [Key.Kp4] = 'h', [Key.Kp2] = 'j', [Key.Kp8] = 'k', [Key.Kp6] = 'l',
+        [Key.Kp7] = 'y', [Key.Kp9] = 'u', [Key.Kp1] = 'b', [Key.Kp3] = 'n', [Key.Kp5] = '.',
+    };
+
+    private struct TouchState
+    {
+        public bool Active;
+        public Vector2 At;
+        public ulong Msec;
+        public bool Moved;
+    }
+
+    private readonly record struct QueuedStep(Snapshot Snap, Dictionary Raw);
+
+    public Node BridgeNode { get; private set; } = null!;
+    public NetHackBridgeClient Bridge { get; private set; } = null!;
+    public LevelView Level { get; private set; } = null!;
+    public FollowCamera Cam { get; private set; } = null!;
+    public MessageLog Messages { get; private set; } = null!;
+    public MenuOverlay Menu { get; private set; } = null!;
+    public RadialMenu Ring { get; private set; } = null!;
+    public TileTip Tip { get; private set; } = null!;
+    public HeroHpBar HudHp { get; private set; } = null!;
+    public Vitals Vitals { get; private set; } = null!;
+    public LevelInfo LevelInfo { get; private set; } = null!;
+    public InventoryColumn Inventory { get; private set; } = null!;
+    public Hotbar Hotbar { get; private set; } = null!;
+    public ColorRect Fade { get; private set; } = null!;
+    public DeathStage Death { get; private set; } = null!;
+
+    /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
+    public string RuntimeDir { get; set; } = "user://nethack";
+
+    private bool _animateMovement = true;
+    /// <summary>Animate Hero movement tile-by-tile (including point-and-click travel).</summary>
+    public bool AnimateMovement
+    {
+        get => _animateMovement;
+        set
+        {
+            _animateMovement = value;
+            if (IsNodeReady())
+                Level.AnimateMovement = value;
+            if (!value && IsStepping())
+                FlushSteps();
+        }
+    }
+
+    public Snapshot? CurrentSnapshot => _snap;
+    public Dictionary CurrentRawSnapshot => _rawSnap;
+
+    private bool _awaiting;
+    private Snapshot? _snap;
+    private Dictionary _rawSnap = new();
+    private bool _pointer;
+    private bool _promptRing;
+    private TouchState _touch;
+    private Vector2? _hoverAt;
+    private ulong _padNext;
+    private string _pick = "";
+    private (TilePos Tile, int[] Keys)? _then;
+    private readonly Queue<QueuedStep> _stepQueue = new();
+    private double _stepTimer;
+
+    public override void _Ready()
+    {
+        BridgeNode = GetNode("Bridge");
+        Bridge = new NetHackBridgeClient(BridgeNode);
+        Level = GetNode<LevelView>("Level");
+        Cam = GetNode<FollowCamera>("Camera");
+        Messages = GetNode<MessageLog>("Messages");
+        Menu = GetNode<MenuOverlay>("Menu");
+        Ring = GetNode<RadialMenu>("Ring");
+        Tip = GetNode<TileTip>("Tip");
+        HudHp = GetNode<HeroHpBar>("Hud/HpBar");
+        Vitals = GetNode<Vitals>("Hud/Vitals");
+        LevelInfo = GetNode<LevelInfo>("Hud/LevelInfo");
+        Inventory = GetNode<InventoryColumn>("Hud/Inventory");
+        Hotbar = GetNode<Hotbar>("Hud/Hotbar");
+        Fade = GetNode<ColorRect>("Fade/Black");
+        Death = GetNode<DeathStage>("Death");
+
+        Level.AnimateMovement = _animateMovement;
+        Bridge.SnapshotReceived += OnSnapshot;
+        Bridge.GameEnded += OnGameEnded;
+        Menu.chosen += SendMenu;
+        Menu.cancelled += OnMenuCancelled;
+        Ring.chosen += OnRingChosen;
+        Ring.cancelled += OnRingCancelled;
+        Inventory.chosen += OnItemVerb;
+        Hotbar.chosen += OnItemVerb;
+        StartGame();
+    }
+
+    private void StartGame()
+    {
+        if (!Bridge.StartGame(PrepareRuntime()))
+            GD.PushError("NetHack did not start");
+    }
+
+    private string PrepareRuntime()
+    {
+        DirAccess.MakeDirRecursiveAbsolute(RuntimeDir + "/save");
+        foreach (var f in DataFiles)
+        {
+            var err = DirAccess.CopyAbsolute("res://nethack_data/" + f, RuntimeDir + "/" + f);
+            if (err != Error.Ok)
+                GD.PushError($"copy {f} failed: {err} (run gdext/build.sh)");
+        }
+        DirAccess.CopyAbsolute("res://nethackrc", RuntimeDir + "/nethackrc");
+        foreach (var f in EmptyFiles)
+        {
+            string path = RuntimeDir + "/" + f;
+            if (!Godot.FileAccess.FileExists(path))
+            {
+                using var fa = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write);
+            }
+        }
+        return ProjectSettings.GlobalizePath(RuntimeDir);
+    }
+
+    private void OnSnapshot(Snapshot snap, Dictionary raw)
+    {
+        if (!_animateMovement)
+        {
+            if (snap.Step)
+            {
+                Messages.Apply(raw);
+                return;
+            }
+            ApplySnapshot(snap, raw, false);
+            return;
+        }
+        if (snap.Step || _stepQueue.Count > 0 || _stepTimer > 0.0)
+        {
+            _stepQueue.Enqueue(new QueuedStep(snap, raw));
+            if (_stepTimer <= 0.0)
+                AdvanceStep();
+        }
+        else
+        {
+            ApplySnapshot(snap, raw, false);
+        }
+    }
+
+    public bool IsStepping() => _stepQueue.Count > 0 || _stepTimer > 0.0;
+
+    /// <summary>Finish any queued travel animation immediately, preserving intermediate messages.</summary>
+    public void FlushSteps()
+    {
+        if (_stepQueue.Count == 0)
+        {
+            _stepTimer = 0.0;
+            return;
+        }
+        while (_stepQueue.Count > 1)
+            Messages.Apply(_stepQueue.Dequeue().Raw);
+        var last = _stepQueue.Dequeue();
+        _stepTimer = 0.0;
+        ApplySnapshot(last.Snap, last.Raw, false);
+    }
+
+    private void AdvanceStep()
+    {
+        if (_stepQueue.Count == 0)
+        {
+            _stepTimer = 0.0;
+            return;
+        }
+        var step = _stepQueue.Dequeue();
+        ApplySnapshot(step.Snap, step.Raw, true);
+        _stepTimer = (step.Snap.Step || _stepQueue.Count > 0) ? TravelStep : 0.0;
+    }
+
+    private void ApplySnapshot(Snapshot snap, Dictionary raw, bool travelling)
+    {
+        if (!snap.Step)
+            _awaiting = false;
+        _snap = snap;
+        _rawSnap = raw;
+
+        Level.Apply(raw, travelling ? TravelStep : LevelView.HeroStep);
+        Cam.Follow(Level.HeroPosition());
+        if (raw.ContainsKey("hp"))
+        {
+            HudHp.SetHp(snap.Hp, snap.HpMax);
+            HudHp.Visible = true;
+        }
+        Vitals.Apply(raw);
+        LevelInfo.Apply(raw);
+        Inventory.Apply(raw);
+        Hotbar.Apply(raw);
+        if (snap.Step)
+        {
+            Messages.Apply(raw);
+            return;
+        }
+
+        bool heroDied = false;
+        foreach (var ev in snap.Events)
+        {
+            if (ev.Kind == "hero_die")
+            {
+                heroDied = true;
+                break;
+            }
+        }
+        if (heroDied)
+            Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap, raw)));
+        else
+            ShowQuestions(snap, raw);
+    }
+
+    public bool Staging() => Death.Staging();
+
+    private void ShowQuestions(Snapshot snap, Dictionary raw)
+    {
+        Messages.Apply(raw);
+        if (PickItem(snap) || AfterTravel(snap))
+            return;
+        Menu.Apply(raw);
+        var answers = PromptAnswers.ForPrompt(snap);
+        if (_pointer && answers != null)
+        {
+            _promptRing = true;
+            Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
+                ToEntryArray(answers.Entries),
+                answers.Title,
+                false,
+                answers.Center != null ? ToEntryDict(answers.Center) : null);
+        }
+        else if (_promptRing)
+        {
+            _promptRing = false;
+            Ring.Close();
+        }
+        RefreshTip();
+    }
+
+    private bool PickItem(Snapshot snap)
+    {
+        string letter = _pick;
+        _pick = "";
+        if (letter.Length == 0 || snap.Menu == null)
+            return false;
+        var items = snap.Menu.Items;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i].Selectable && items[i].Letter == letter)
+            {
+                SendMenu(new[] { i });
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool AfterTravel(Snapshot snap)
+    {
+        var then = _then;
+        _then = null;
+        if (then == null || snap.Hero != then.Value.Tile || snap.Prompt.Length > 0 || snap.Menu != null)
+            return false;
+        foreach (int k in then.Value.Keys)
+            SendKey(k);
+        return true;
+    }
+
+    private void OnGameEnded(int status)
+    {
+        GD.Print($"game ended (status {status}), starting a new one");
+        GetTree().CreateTimer(1.0).Timeout += () =>
+        {
+            if (!IsInsideTree())
+                return;
+            ResetForNewGame();
+            StartGame();
+        };
+    }
+
+    public void ResetForNewGame()
+    {
+        _stepQueue.Clear();
+        _stepTimer = 0.0;
+        Level.Reset();
+        Death.Reset(Cam, Fade);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMMouseExit)
+        {
+            _hoverAt = null;
+            Tip.HideTip();
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is InputEventMouseMotion mm)
+        {
+            if (mm.Device != InputEvent.DeviceIdEmulation)
+            {
+                _hoverAt = mm.Position;
+                RefreshTip();
+            }
+        }
+        else if (e is InputEventKey keyMenu && keyMenu.Pressed && Menu.IsOpen())
+        {
+            if (!keyMenu.Echo)
+                Menu.HandleKey(keyMenu);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyTab && keyTab.Pressed && keyTab.Keycode == Key.Tab && !keyTab.Echo)
+        {
+            Inventory.Toggle();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyHbEdit && keyHbEdit.Pressed && Hotbar.EditOpen())
+        {
+            Hotbar.CloseEdit();
+            if (keyHbEdit.Keycode == Key.Escape)
+                GetViewport().SetInputAsHandled();
+            else
+                _UnhandledInput(e);
+        }
+        else if (e is InputEventKey keyHb && Hotbar.HandleKey(keyHb))
+        {
+            _pointer = false;
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyInv && keyInv.Pressed && Inventory.VerbsOpen())
+        {
+            Inventory.CloseVerbs();
+            if (keyInv.Keycode == Key.Escape)
+                GetViewport().SetInputAsHandled();
+            else
+                _UnhandledInput(e);
+        }
+        else if (e is InputEventKey key && key.Pressed)
+        {
+            if (key.Echo && _awaiting)
+                return;
+            int k = KeyToCommand(key);
+            if (k > 0)
+            {
+                _pointer = false;
+                SendKey(k);
+                GetViewport().SetInputAsHandled();
+            }
+        }
+        else if (e is InputEventJoypadButton jb && jb.Pressed)
+        {
+            PadButton(jb.ButtonIndex);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventMouseButton mbEmu && mbEmu.Device == InputEvent.DeviceIdEmulation)
+        {
+            return;
+        }
+        else if (e is InputEventMouseButton mb)
+        {
+            _hoverAt = null;
+            Tip.HideTip();
+            if (mb.Pressed)
+            {
+                Inventory.CloseVerbs();
+                Hotbar.CloseEdit();
+            }
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+            {
+                if (Click(mb.Position))
+                    GetViewport().SetInputAsHandled();
+            }
+            else if (mb.Pressed && mb.ButtonIndex == MouseButton.Right)
+            {
+                if (OpenRing(mb.Position))
+                    GetViewport().SetInputAsHandled();
+            }
+        }
+        else if (e is InputEventScreenTouch st && st.Index == 0 && !Menu.IsOpen())
+        {
+            if (st.Pressed)
+            {
+                _touch = new TouchState { Active = true, At = st.Position, Msec = Time.GetTicksMsec(), Moved = false };
+            }
+            else if (_touch.Active)
+            {
+                if (!_touch.Moved)
+                    Click(st.Position);
+                _touch = default;
+            }
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventScreenDrag sd && sd.Index == 0 && _touch.Active)
+        {
+            if (sd.Position.DistanceTo(_touch.At) > TapSlop)
+                _touch.Moved = true;
+        }
+    }
+
+    public void RefreshTip()
+    {
+        if (Menu.IsOpen() || Ring.IsOpen())
+            _hoverAt = null;
+        if (_hoverAt == null || _snap == null || GetViewport().GuiGetHoveredControl() != null)
+        {
+            Tip.HideTip();
+            return;
+        }
+        var t = Level.TileAt(Cam, _hoverAt.Value);
+        string text = "";
+        if (t.HasValue)
+        {
+            var tp = new TilePos(t.Value.X, t.Value.Y);
+            if (!TileCommands.IsPlain(_snap, tp, NetHackBridgeClient.GlyphName))
+            {
+                text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName);
+                var hint = TileCommands.Hint(_snap, tp);
+                if (hint.Count > 0)
+                    text += "\n🖱 right: " + string.Join(" · ", hint);
+            }
+        }
+        Tip.Hover(_hoverAt.Value, t.HasValue ? Variant.From(t.Value) : default, text);
+    }
+
+    private void PadButton(JoyButton b)
+    {
+        if (Menu.IsOpen())
+        {
+            switch (b)
+            {
+                case JoyButton.A: Menu.PressCursor(); break;
+                case JoyButton.X:
+                case JoyButton.Start: Menu.Confirm(); break;
+                case JoyButton.B: Menu.Cancel(); break;
+            }
+            return;
+        }
+        _pointer = true;
+        switch (b)
+        {
+            case JoyButton.RightShoulder:
+            case JoyButton.A:
+                if (_snap != null)
+                {
+                    var t = _snap.Hero;
+                    _promptRing = false;
+                    Tip.HideTip();
+                    Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
+                        ToEntryArray(TileCommands.ForTile(_snap, t)),
+                        TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName),
+                        b == JoyButton.RightShoulder);
+                }
+                break;
+            case JoyButton.B: SendKey(27); break;
+            case JoyButton.X: SendKey(','); break;
+            case JoyButton.Y: SendKey('s'); break;
+            case JoyButton.Start: SendKey('i'); break;
+        }
+    }
+
+    private void PadStep()
+    {
+        var v = PadInput.Move();
+        if (v == Vector2.Zero || Ring.IsOpen())
+        {
+            _padNext = 0;
+            return;
+        }
+        ulong now = Time.GetTicksMsec();
+        if (_padNext != 0 && now < _padNext)
+            return;
+        if (Menu.IsOpen())
+        {
+            var dir = Mathf.Abs(v.X) > Mathf.Abs(v.Y)
+                ? new Vector2I(Mathf.Sign(v.X), 0)
+                : new Vector2I(0, Mathf.Sign(v.Y));
+            Menu.MoveCursor(dir);
+        }
+        else if (_awaiting)
+        {
+            return;
+        }
+        else
+        {
+            _pointer = true;
+            SendKey(PadInput.DirKey(v));
+        }
+        _padNext = now + (ulong)(PadInput.RepeatSeconds * 1000.0 * (_padNext == 0 ? 2.0 : 1.0));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_stepTimer > 0.0)
+        {
+            _stepTimer -= delta;
+            if (_stepTimer <= 0.0)
+                AdvanceStep();
+        }
+        PadStep();
+        if (HudHp.Visible)
+            HudHp.Place(Cam.UnprojectPosition(Level.HeroDrawnPosition() + new Vector3(0, HpBarHeight, 0)));
+        if (_hoverAt.HasValue)
+            RefreshTip();
+        if (_touch.Active && !_touch.Moved && Time.GetTicksMsec() - _touch.Msec >= (ulong)(LongPress * 1000.0))
+        {
+            var at = _touch.At;
+            _touch = default;
+            OpenRing(at);
+        }
+    }
+
+    private bool Click(Vector2 at)
+    {
+        var t = Level.TileAt(Cam, at);
+        if (!t.HasValue)
+            return false;
+        if (IsStepping())
+            FlushSteps();
+        if (Staging() || Menu.IsOpen() || _promptRing)
+            return true;
+        _pointer = true;
+        _awaiting = true;
+        Bridge.SendClick(t.Value.X, t.Value.Y);
+        return true;
+    }
+
+    private bool OpenRing(Vector2 at)
+    {
+        if (IsStepping())
+            FlushSteps();
+        var t = Level.TileAt(Cam, at);
+        if (!t.HasValue || _snap == null)
+            return false;
+        var tp = new TilePos(t.Value.X, t.Value.Y);
+        _promptRing = false;
+        Ring.Open(at,
+            ToEntryArray(TileCommands.ForTile(_snap, tp)),
+            TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName),
+            true);
+        return true;
+    }
+
+    public void OnRingChosen(Dictionary entry)
+    {
+        if (IsStepping())
+            FlushSteps();
+        _pointer = true;
+        _promptRing = false;
+        if (entry.TryGetValue("travel", out var tv))
+        {
+            if (Staging() || Menu.IsOpen())
+                return;
+            _awaiting = true;
+            var target = tv.AsVector2I();
+            if (entry.TryGetValue("then", out var thenVal))
+            {
+                var arr = thenVal.AsGodotArray();
+                var keys = new int[arr.Count];
+                for (int i = 0; i < arr.Count; i++)
+                    keys[i] = arr[i].AsInt32();
+                _then = (new TilePos(target.X, target.Y), keys);
+            }
+            Bridge.SendClick(target.X, target.Y);
+            return;
+        }
+        if (entry.TryGetValue("keys", out var kv))
+        {
+            foreach (var k in kv.AsGodotArray())
+                SendKey(k.AsInt32());
+        }
+    }
+
+    public void OnItemVerb(Dictionary entry)
+    {
+        _pick = entry.TryGetValue("pick", out var pv) ? pv.AsString() : "";
+        OnRingChosen(entry);
+    }
+
+    private void OnRingCancelled()
+    {
+        if (_promptRing)
+        {
+            _promptRing = false;
+            SendKey(27);
+        }
+    }
+
+    private void OnMenuCancelled() => SendKey(27);
+
+    public void SendMenu(int[] picks)
+    {
+        if (IsStepping())
+            FlushSteps();
+        if (Staging())
+            return;
+        _awaiting = true;
+        Bridge.SendMenu(picks);
+    }
+
+    public void SendKey(int k)
+    {
+        if (IsStepping())
+            FlushSteps();
+        if (Staging())
+            return;
+        _awaiting = true;
+        Bridge.SendKey(k);
+    }
+
+    public static int KeyToCommand(InputEventKey e)
+    {
+        if (DirKeys.TryGetValue(e.Keycode, out char d))
+            return e.ShiftPressed ? char.ToUpperInvariant(d) : d;
+        switch (e.Keycode)
+        {
+            case Key.Escape: return 27;
+            case Key.Enter:
+            case Key.KpEnter: return 13;
+            case Key.Backspace: return 8;
+        }
+        if (e.CtrlPressed && e.Keycode >= Key.A && e.Keycode <= Key.Z)
+            return (int)e.Keycode - (int)Key.A + 1;
+        if (e.Unicode > 0 && e.Unicode < 128)
+            return (int)e.Unicode;
+        return 0;
+    }
+
+    public static Godot.Collections.Array ToEntryArray(IReadOnlyList<CommandEntry> entries)
+    {
+        var arr = new Godot.Collections.Array();
+        foreach (var e in entries)
+            arr.Add(ToEntryDict(e));
+        return arr;
+    }
+
+    public static Dictionary ToEntryDict(CommandEntry e)
+    {
+        var d = new Dictionary { ["label"] = e.Label };
+        if (e.Keys != null)
+        {
+            var keys = new Godot.Collections.Array();
+            foreach (int k in e.Keys)
+                keys.Add(k);
+            d["keys"] = keys;
+        }
+        if (e.Travel.HasValue)
+            d["travel"] = new Vector2I(e.Travel.Value.X, e.Travel.Value.Y);
+        if (e.Then != null)
+        {
+            var then = new Godot.Collections.Array();
+            foreach (int k in e.Then)
+                then.Add(k);
+            d["then"] = then;
+        }
+        if (e.More != null)
+            d["more"] = ToEntryArray(e.More);
+        if (e.Pick != null)
+            d["pick"] = e.Pick;
+        return d;
+    }
+}
