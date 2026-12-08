@@ -20,7 +20,7 @@ public partial class MessageLog : CanvasLayer
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
-    private readonly System.Collections.Generic.Dictionary<Label, float> _age = new();
+    private readonly List<(Label Label, float Age)> _entries = new();
 
     public override void _Ready()
     {
@@ -37,6 +37,7 @@ public partial class MessageLog : CanvasLayer
         Style(_prompt, 22, new Color(1.0f, 0.85f, 0.4f));
         _prompt.Hide();
         AddChild(_prompt);
+        SetProcess(false);
     }
 
     /// <summary>
@@ -80,27 +81,38 @@ public partial class MessageLog : CanvasLayer
         var l = new Label { Text = text };
         Style(l, 18, new Color(0.92f, 0.92f, 0.88f));
         _lines.AddChild(l);
-        _age[l] = 0.0f;
+        _entries.Add((l, 0.0f));
         while (_lines.GetChildCount() > MAX_LINES)
         {
             var old = (Label)_lines.GetChild(0);
-            _age.Remove(old);
+            _entries.RemoveAt(0);
             _lines.RemoveChild(old);
             old.QueueFree();
         }
+        SetProcess(true);
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        foreach (var l in new List<Label>(_age.Keys))
+        bool anyVisible = false;
+        for (int i = 0; i < _entries.Count; i++)
         {
-            float age = _age[l] + dt;
-            _age[l] = age;
+            var (l, age) = _entries[i];
+            age += dt;
+            _entries[i] = (l, age);
+            float a = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
             var mod = l.Modulate;
-            mod.A = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
-            l.Modulate = mod;
+            if (mod.A != a)
+            {
+                mod.A = a;
+                l.Modulate = mod;
+            }
+            if (a > 0.0f)
+                anyVisible = true;
         }
+        if (!anyVisible)
+            SetProcess(false);
     }
 
     private static void Style(Label l, int size, Color color)

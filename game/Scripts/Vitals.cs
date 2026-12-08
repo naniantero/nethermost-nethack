@@ -193,29 +193,32 @@ public partial class Vitals : Control
         return sb;
     }
 
-    public static StyleBoxFlat frame_box(Color bg, int border = 1) => FrameBox(bg, border);
-    public static Color frame_color() => FRAME;
-    public static Color text_color() => TEXT;
-    public static Dictionary kind_color() => new()
+    private static readonly Dictionary KindColorsDict = new()
     {
         ["deadly"] = KindColors["deadly"],
         ["bad"] = KindColors["bad"],
         ["info"] = KindColors["info"],
     };
+
+    public static StyleBoxFlat frame_box(Color bg, int border = 1) => FrameBox(bg, border);
+    public static Color frame_color() => FRAME;
+    public static Color text_color() => TEXT;
+    public static Dictionary kind_color() => KindColorsDict;
     public static string icon_kind(string name) =>
         IconDefs.TryGetValue(name, out var def) ? def.Kind : "info";
+
+    private static readonly SystemFont SerifFont = new()
+    {
+        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+    };
 
     /// <summary>
     /// A label in the HUD's serif face, outlined so it reads over the 3D view.
     /// </summary>
     public static Label TextLabel(int px, Color color)
     {
-        var serif = new SystemFont
-        {
-            FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-        };
         var l = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        l.AddThemeFontOverride("font", serif);
+        l.AddThemeFontOverride("font", SerifFont);
         l.AddThemeFontSizeOverride("font_size", px);
         l.AddThemeColorOverride("font_color", color);
         l.AddThemeConstantOverride("outline_size", 4);
