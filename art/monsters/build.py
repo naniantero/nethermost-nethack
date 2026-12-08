@@ -8,7 +8,8 @@
 little_dog), the name the view looks the model up by.
 
 A body plan ("quadruped") turns the JSON's sizes into low-poly parts, each
-skinned rigidly to one bone, and keys the loop animations (idle, walk). One
+skinned rigidly to one bone, and keys the loop animations (idle, walk); the
+"beast" plan instead grows one continuous skin with soft weights. One
 Blender unit is one Tile; the model stands on z 0 and faces -Y, which glTF
 turns into +Z (Godot's model front).
 """
@@ -654,169 +655,326 @@ def _tube(name, bone, pts, radii, mat, verts=6, closed=False):
     return _obj(name, bone, bm, mat)
 
 
-def _ear(name, bone, r, h, flat, at, mat, rot=(0, 0, 0)):
-    """A pointed ear: a cone flattened front to back (flat scales y), tip up."""
+# ---------- one continuous skin ----------
+# "beast" builds the body as one implicit surface (Blender metaballs): balls,
+# ellipsoids and tapered chains of balls whose fields add, so the chest flows
+# into the neck, the shoulder into the leg, with no seams or lumps where parts
+# meet. The same field, evaluated in Python, gives each vertex its bone
+# weights (a soft blend at the joints) and each face its colour.
+
+MB_STIFF, MB_THRESH = 2.0, 0.6
+
+
+def _mb_reach(spacing):
+    """Visible radius / element radius for an element alone (spacing 0) or in
+    a long chain of elements `spacing` element radii apart."""
+    def f(rho):
+        ks = range(-40, 41) if spacing else (0,)
+        return sum(MB_STIFF * max(0.0, 1 - rho * rho - (k * spacing) ** 2) ** 3 for k in ks)
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if f(mid) > MB_THRESH else (lo, mid)
+    return lo
+
+
+class Skin:
+    """Elements of one implicit surface. A ball's `r` is its visible radius."""
+    CHAIN_STEP = 0.45  # chain spacing, in element radii
+
+    def __init__(self):
+        self.els = []  # dict(co, R, scale, rot (Matrix 3x3), mat, bones {name: w}, neg)
+        self.solo = _mb_reach(0)
+        self.chain_k = _mb_reach(self.CHAIN_STEP)
+
+    def ball(self, at, r, mat, bones, scale=(1, 1, 1), rot=(0, 0, 0), neg=False, alone=True, paint=1.0):
+        """paint weighs the element's colour against its neighbours' (thin parts need more)."""
+        R = r / (self.solo if alone else self.chain_k)
+        self.els.append(dict(co=Vector(at), R=R, scale=Vector(scale), mat=mat, neg=neg, paint=paint,
+                             rot=Euler([math.radians(a) for a in rot]).to_matrix(),
+                             bones=bones if isinstance(bones, dict) else {bones: 1.0}))
+
+    def chain(self, pts, radii, mat, bones, scale=(1, 1, 1), rot=(0, 0, 0), bones_end=None, paint=1.0):
+        """Balls along a polyline, radius tapering through `radii` (one per point).
+        bones_end blends the weights from `bones` at the start to it at the end."""
+        pts = [Vector(p) for p in pts]
+        segs = list(zip(pts, pts[1:], radii, radii[1:]))
+        total = sum((b - a).length for a, b, _, _ in segs)
+        run = 0.0
+        for i, (a, b, ra, rb) in enumerate(segs):
+            seg = (b - a).length
+            t = 0.0
+            while t < seg or (i == len(segs) - 1 and t <= seg + 1e-9):
+                f = t / seg if seg else 0.0
+                r = ra + (rb - ra) * f
+                w = bones
+                if bones_end:
+                    g = (run + t) / total if total else 0.0
+                    w = {k: v * (1 - g) for k, v in _w(bones).items()}
+                    for k, v in _w(bones_end).items():
+                        w[k] = w.get(k, 0.0) + v * g
+                self.ball(a.lerp(b, f), r, mat, w, scale, rot, alone=False, paint=paint)
+                t += max(r / self.chain_k * self.CHAIN_STEP * min(scale), 1e-4)
+            run += seg
+
+    def field(self, co):
+        """Per element contribution at points co (N x 3 numpy array): E x N."""
+        import numpy as np
+        out = np.zeros((len(self.els), len(co)), np.float32)
+        for i, e in enumerate(self.els):
+            m = np.array(e["rot"].transposed(), np.float32)
+            d = (co - np.array(e["co"], np.float32)) @ m.T
+            d /= np.array(e["scale"], np.float32)
+            q = 1 - (d * d).sum(1) / (e["R"] ** 2)
+            out[i] = np.where(q > 0, MB_STIFF * q ** 3, 0.0) * (-1 if e["neg"] else 1)
+        return out
+
+    def reach(self, at, direction, far=1.0):
+        """Distance from `at` along `direction` to the surface."""
+        import numpy as np
+        d = Vector(direction).normalized()
+        ts = np.linspace(0, far, 2000, dtype=np.float32)
+        pts = np.array(at, np.float32) + ts[:, None] * np.array(d, np.float32)
+        inside = self.field(pts).sum(0) > MB_THRESH
+        out = np.nonzero(~inside)[0]
+        return float(ts[out[0]]) if len(out) else far
+
+    def build(self, name, res, tris):
+        mb = bpy.data.metaballs.new(name)
+        mb.resolution = mb.render_resolution = res
+        mb.threshold = MB_THRESH
+        mb.update_method = "UPDATE_ALWAYS"
+        for e in self.els:
+            el = mb.elements.new(type="ELLIPSOID")
+            el.co, el.radius, el.stiffness = e["co"], e["R"], MB_STIFF
+            el.size_x, el.size_y, el.size_z = e["scale"]
+            el.rotation = e["rot"].to_quaternion()
+            el.use_negative = e["neg"]
+        ob = bpy.data.objects.new(name, mb)
+        scene.collection.objects.link(ob)
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.convert(target="MESH")
+        ob = bpy.context.active_object
+        n = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        if n > tris:
+            m = ob.modifiers.new("dec", "DECIMATE")
+            m.ratio = tris / n
+            with bpy.context.temp_override(object=ob, active_object=ob):
+                bpy.ops.object.modifier_apply(modifier="dec")
+        self._skin(ob)
+        parts.append(ob)
+        return ob
+
+    def _skin(self, ob):
+        import numpy as np
+        me = ob.data
+        me.materials.clear()
+        for m in MATS.values():
+            me.materials.append(m)
+        co = np.array([v.co for v in me.vertices], np.float32)
+        f = np.maximum(self.field(co), 0.0)
+        names = sorted({b for e in self.els for b in e["bones"]})
+        W = np.zeros((len(names), len(co)), np.float32)
+        for i, e in enumerate(self.els):
+            if not e["neg"]:
+                for b, w in e["bones"].items():
+                    W[names.index(b)] += f[i] * w
+        W /= np.maximum(W.sum(0), 1e-9)
+        for j, b in enumerate(names):
+            vg = ob.vertex_groups.new(name=b)
+            for vi in np.nonzero(W[j] > 0.02)[0]:
+                vg.add([int(vi)], float(W[j, vi]), "REPLACE")
+        cen = np.array([p.center for p in me.polygons], np.float32)
+        fc = np.maximum(self.field(cen), 0.0)
+        mats = sorted({e["mat"] for e in self.els})
+        M = np.zeros((len(mats), len(cen)), np.float32)
+        for i, e in enumerate(self.els):
+            if not e["neg"]:
+                M[mats.index(e["mat"])] += fc[i] * e["paint"]
+        pick = M.argmax(0)
+        for p, k in zip(me.polygons, pick):
+            p.material_index = MAT_INDEX.get(mats[k], 0)
+            p.use_smooth = True
+
+
+def _w(b):
+    return b if isinstance(b, dict) else {b: 1.0}
+
+
+def _sphere(name, bone, r, at, mat, segs=16, rings=10):
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=r, radius2=0.0, depth=h)
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
     for v in bm.verts:
-        v.co.y *= flat
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(at)) @ Euler(
-        [math.radians(a) for a in rot]).to_matrix().to_4x4(), verts=bm.verts)
+        v.co = Vector((v.co.x * r[0], v.co.y * r[1], v.co.z * r[2])) + Vector(at)
     ob = _obj(name, bone, bm, mat)
-    ob["keep_sharp"] = True
+    for p in ob.data.polygons:
+        p.use_smooth = True
     return ob
 
 
-def pet(d):
-    """A rounder, detailed quadruped for the starting pets: egg-shaped body and
-    haunch, a big head (`head` is its width), eyes with iris, pupil and
-    catch-light, tapered legs on paws with toes, a curved tail. Same bones as
-    "quadruped", so its loops and fight clips fit. `kind` "cat" gets cheek
-    tufts, slit pupils and pointed ears with pink insides; "dog" a snout,
-    round pupils and, with ear_shape "flop", hanging ears. `collar` [degrees]
-    puts a collar with a tag on the neck, `brows` light spots over the eyes.
-    The parts are smooth-shaded and subdivided `subdiv` times."""
+def _paw(sk, x, y, lw, bone):
+    """A paw: a flattened pad with four toes fanned round its front."""
+    sk.ball((x, y + lw * 0.06, lw * 0.18), 1.0, "paw", bone, scale=(lw * 0.3, lw * 0.36, lw * 0.19))
+    for k, a in enumerate((-1.5, -0.5, 0.5, 1.5)):
+        ang = math.radians(a * 22)
+        sk.ball((x + math.sin(ang) * lw * 0.24, y - math.cos(ang) * lw * 0.26 + abs(a) * lw * 0.03, lw * 0.11),
+                lw * 0.12, "paw", bone, paint=2.0)
+
+
+def beast(d):
+    """A lifelike four-legged animal as one continuous skin: ribcage, a tucked
+    waist and croup; a neck flowing into the skull; legs with shoulder blade,
+    elbow, wrist and pastern in front, thigh, stifle and hock behind; paws; a
+    tapering tail. `kind` "cat" gets a round skull, a short face, slit pupils
+    and upright ears; "dog" a stop and muzzle and, with ear_shape "flop",
+    hanging ears. Eyes, nose and collar are separate glossy parts. Same bones
+    as "quadruped", so its loops and fight clips fit."""
     L, W, H = d["body"]
     leg, lw = d["leg"], d["leg_width"]
-    z = leg + H / 2
-    hs = d["head"]
+    hs, mz = d["head"], d.get("muzzle", 0.0)
     cat = d.get("kind") == "cat"
-    hy, hz = -L / 2 - hs * 0.05, z + H / 2 + hs * 0.3 + d.get("head_lift", 0)
-    t, ta = d["tail"], math.radians(d.get("tail_angle", 40))
-    tail_root = (0, L / 2 - 0.01, z + H * 0.2)
+    z = leg + H / 2
+    sk = Skin()
+
+    # torso: ribcage, withers, forechest, loin (the waist tucks up), croup
+    sk.ball((0, -L * 0.17, z - H * 0.04), 1.0, "fur", "body", scale=(W * 0.5, L * 0.27, H * 0.5))
+    sk.ball((0, -L * 0.3, z + H * 0.2), H * 0.3, "fur", "body")
+    sk.ball((0, -L * 0.41, z - H * 0.06), H * 0.3, "belly", "body")
+    sk.ball((0, L * 0.14, z + H * 0.1), 1.0, "fur", "body", scale=(W * 0.36, L * 0.22, H * 0.34))
+    sk.ball((0, L * 0.34, z + H * 0.08), 1.0, "fur", "body", scale=(W * 0.43, L * 0.18, H * 0.39))
+    sk.ball((0, -L * 0.12, z - H * 0.3), 1.0, "belly", "body", scale=(W * 0.32, L * 0.2, H * 0.2))
+
+    # neck into head
+    lift = d.get("head_lift", 0.0)
+    sw, sl, sh = d.get("head_shape", [1.0, 1.0, 1.0])
+    sx_, sy_, sz_ = hs * 0.34 * sw, hs * 0.36 * sl, hs * 0.3 * sh
+    hy, hz = -L / 2 - hs * 0.2, z + H * 0.85 + lift
+    neck = [(0, -L * 0.3, z + H * 0.05), (0, -L * 0.43, z + H * 0.45), (0, hy + sy_ * 0.55, hz - sz_ * 0.25)]
+    sk.chain(neck, [H * 0.34, H * 0.26, sz_ * 0.62], "fur", "body", bones_end="head")
+    sk.ball((0, hy, hz), 1.0, "fur", "head", scale=(sx_, sy_, sz_))
+    face = hy - sy_
+    if cat:
+        for s in (1, -1):
+            sk.ball((s * sx_ * 0.55, hy - sy_ * 0.35, hz - sz_ * 0.45), sx_ * 0.42, "fur", "head")
+            sk.ball((s * sx_ * 0.18, face + sy_ * 0.1, hz - sz_ * 0.42), sx_ * 0.24, "muzzle", "head")
+        sk.ball((0, face + sy_ * 0.22, hz - sz_ * 0.65), sx_ * 0.2, "muzzle", "head")
+        nose = (0, face - sy_ * 0.02, hz - sz_ * 0.18)
+        nose_r = (hs * 0.045, hs * 0.03, hs * 0.03)
+    else:
+        top = (0, face + sy_ * 0.35, hz - sz_ * 0.1)
+        tip = (0, face - mz, hz - sz_ * 0.32)
+        sk.chain([top, tip], [hs * 0.2, hs * 0.15], "muzzle", "head")
+        sk.chain([(0, hy - sy_ * 0.2, hz - sz_ * 0.55), (0, face - mz * 0.8, hz - sz_ * 0.62)],
+                 [hs * 0.13, hs * 0.07], "muzzle", "head")
+        for s in (1, -1):
+            sk.ball((s * sx_ * 0.5, hy - sy_ * 0.5, hz - sz_ * 0.3), sx_ * 0.38, "muzzle", "head")
+        nose = (tip[0], tip[1] - hs * 0.07, tip[2] + hs * 0.03)
+        nose_r = (hs * 0.065, hs * 0.05, hs * 0.05)
+    _sphere("nose", "head", nose_r, nose, "nose")
+
+    # eyes in sockets
+    er = hs * d.get("eye", 1.0) * (0.072 if cat else 0.06)
+    for s in (1, -1):
+        n_ = Vector((s * 0.5, -(0.8 if cat else 0.84), 0.22 if cat else 0.2)).normalized()
+        e = Vector((0, hy, hz)) + Vector((n_.x * sx_, n_.y * sy_, n_.z * sz_)) - n_ * er * (0.5 if cat else 0.35)
+        sk.ball(e + Vector((0, -er * 0.3, 0)), er * 1.05, "fur", "head", neg=True)
+        sk.ball(e + Vector((s * er * 0.1, er * 0.5, er * 0.9)), er * 0.75, "fur", "head")  # brow
+        _sphere("eye", "head", (er, er, er), e, "eye")
+        pr = (er * 0.18, er * 0.3, er * 0.75) if cat else (er * 0.55, er * 0.3, er * 0.55)
+        _sphere("pupil", "head", pr, e + Vector((s * er * 0.1, -er * 0.8, 0)), "pupil", segs=10, rings=6)
+        _sphere("glint", "head", (er * 0.16,) * 3, e + Vector((s * er * 0.3, -er * 0.95, er * 0.35)), "glint",
+                segs=6, rings=4)
+
+    # ears
+    ex = d["ear"]
+    for s in (1, -1):
+        if d.get("ear_shape") == "flop":
+            base = Vector((s * sx_ * 0.72, hy + sy_ * 0.2, hz + sz_ * 0.72))
+            fold = base + Vector((s * ex * 0.2, -ex * 0.04, -ex * 0.08))
+            tip = fold + Vector((s * ex * 0.06, -ex * 0.08, -ex * 0.7))
+            sk.chain([base, fold, tip], [ex * 0.22, ex * 0.3, ex * 0.17], "ear", "head", scale=(0.2, 1, 1),
+                     rot=(0, s * -12, 0), paint=6.0)
+        else:
+            base = Vector((s * sx_ * 0.55, hy + sy_ * 0.05, hz + sz_ * 0.6))
+            tip = base + Vector((s * ex * 0.3, ex * 0.05, ex * 0.95))
+            sk.chain([base, tip], [ex * 0.42, ex * 0.05], "ear_out" if "ear_out" in MATS else "ear", "head",
+                     scale=(1, 0.28, 1), paint=6.0)
+
+    # legs
     bones = {
         "body": ((0, L / 2, z), (0, -L / 2, z), None),
-        "head": ((0, -L / 2 + 0.02, z + H / 3), (0, hy, hz + hs / 2), "body"),
-        "tail": (tail_root, (0, L / 2 + t * math.cos(ta), z + H * 0.2 + t * math.sin(ta)), "body"),
+        "head": ((0, -L * 0.42, z + H * 0.35), (0, hy, hz + sz_), "body"),
     }
-    legs = {}
-    for side, sx in (("l", 1), ("r", -1)):
-        for end, sy in (("f", -1), ("b", 1)):
-            x, y = sx * (W / 2 - lw * 0.6), sy * (L / 2 - lw * 1.1)
-            name = "leg_%s%s" % (end, side)
-            bones[name] = ((x, y, z), (x, y, 0), "body")
-            legs[name] = (x, y, end, sx)
+    for s, side in ((1, "l"), (-1, "r")):
+        x = s * W * 0.32
+        n = "leg_f" + side
+        sh_ = (x, -L * 0.4, z - H * 0.12)
+        elbow = (x, -L * 0.3, z - H * 0.58)
+        wrist = (x, -L * 0.31, lw * 0.55)
+        paw = (x, -L * 0.34, lw * 0.22)
+        bones[n] = (sh_, (x, -L * 0.33, 0), "body")
+        sk.ball((x * 0.8, -L * 0.33, z + H * 0.08), 1.0, "fur", {"body": 0.6, n: 0.4},
+                scale=(W * 0.16, L * 0.1, H * 0.4), rot=(-25, 0, 0))
+        sk.chain([sh_, elbow], [lw * 0.55, lw * 0.36], "fur", {"body": 0.3, n: 0.7}, bones_end=n)
+        sk.chain([elbow, wrist, paw], [lw * 0.34, lw * 0.22, lw * 0.22], "fur", n)
+        _paw(sk, x, -L * 0.35, lw, n)
 
-    # body: chest egg, haunch egg, a pale belly and bib
-    _egg("chest", "body", (W / 2, L * 0.34, H / 2), (0, -L * 0.15, z + H * 0.03), "fur", segs=12, rings=8)
-    _egg("haunch", "body", (W * 0.52, L * 0.3, H * 0.5), (0, L * 0.2, z - H * 0.02), "fur", segs=12, rings=8)
-    _egg("belly", "body", (W * 0.36, L * 0.3, H * 0.3), (0, -L * 0.12, z - H * 0.22), "belly")
-    _egg("bib", "body", (W * 0.36, H * 0.25, H * 0.36), (0, -L * 0.42, z + H * 0.08), "belly")
-    for x, y, r in d.get("spots", []):
-        _egg("spot", "body", (W * r * 0.55, L * r * 0.5, H * 0.1), (W * x, L * y, z + H * 0.45), "spot",
-             segs=8, rings=5)
+        n = "leg_b" + side
+        x = s * W * 0.34
+        hip = (x, L * 0.34, z)
+        stifle = (x * 1.05, L * 0.25, leg * 0.72)
+        hock = (x, L * 0.45, leg * 0.3)
+        paw = (x, L * 0.42, lw * 0.22)
+        bones[n] = (hip, (x, L * 0.42, 0), "body")
+        sk.ball((x * 0.85, L * 0.32, z - H * 0.12), 1.0, "fur", {"body": 0.4, n: 0.6},
+                scale=(W * 0.2, L * 0.14, H * 0.46), rot=(-25, 0, 0))
+        sk.chain([hip, stifle], [lw * 0.6, lw * 0.42], "fur", {"body": 0.3, n: 0.7}, bones_end=n)
+        sk.chain([stifle, hock, paw], [lw * 0.4, lw * 0.22, lw * 0.21], "fur", n)
+        _paw(sk, x, L * 0.41, lw, n)
 
-    # head
-    sw, sl, sh = d.get("head_shape", [1.0, 0.9, 0.85])
-    hr = (hs * sw / 2, hs * sl / 2, hs * sh / 2)
-    _egg("skull", "head", hr, (0, hy, hz), "fur", segs=14, rings=10)
-    front = hy - hr[1]
-    mz = d.get("muzzle", 0)
-    if cat:
-        for sx in (1, -1):   # cheek tufts and whisker pads
-            _egg("cheek", "head", (hr[0] * 0.42, hr[1] * 0.45, hr[2] * 0.34),
-                 (sx * hr[0] * 0.72, hy - hr[1] * 0.02, hz - hr[2] * 0.42), "fur", segs=8, rings=5)
-            _egg("pad", "head", (hr[0] * 0.2, hr[1] * 0.16, hr[2] * 0.17),
-                 (sx * hr[0] * 0.17, front + hr[1] * 0.12, hz - hr[2] * 0.4), "muzzle", segs=8, rings=5)
-        _egg("chin", "head", (hr[0] * 0.18, hr[1] * 0.2, hr[2] * 0.12),
-             (0, front + hr[1] * 0.25, hz - hr[2] * 0.6), "muzzle", segs=6, rings=4)
-        nose_at = (0, front + hr[1] * 0.02, hz - hr[2] * 0.2)
-        nose_r = hs * 0.04
-    else:
-        _egg("muzzle", "head", (hs * 0.22, mz * 0.6 + hr[1] * 0.3, hs * 0.18),
-             (0, front - mz * 0.45, hz - hr[2] * 0.35), "muzzle", segs=10, rings=7, front=0.85)
-        _egg("jaw", "head", (hs * 0.15, mz * 0.5 + hr[1] * 0.2, hs * 0.07),
-             (0, front - mz * 0.25, hz - hr[2] * 0.62), "muzzle", segs=8, rings=5)
-        nose_at = (0, front - mz * 1.0 - hr[1] * 0.2, hz - hr[2] * 0.2)
-        nose_r = hs * 0.06
-    _egg("nose", "head", (nose_r, nose_r * 0.7, nose_r * 0.65), nose_at, "nose", segs=8, rings=5, front=0.7)
-    es = d.get("eye", 1.0) * hs
-    for sx in (1, -1):
-        ex_, ey_, ez_ = sx * hr[0] * 0.48, front + hr[1] * (0.33 if cat else 0.3), hz + hr[2] * 0.08
-        _egg("eye", "head", (es * 0.1, es * 0.06, es * 0.12 * (1.0 if cat else 0.95)), (ex_, ey_, ez_), "eye",
-             segs=10, rings=7)
-        pr = (es * 0.025, es * 0.03, es * 0.09) if cat else (es * 0.065, es * 0.03, es * 0.075)
-        _egg("pupil", "head", pr, (ex_ + sx * es * 0.006, ey_ - es * 0.04, ez_), "pupil", segs=8, rings=6)
-        _egg("glint", "head", (es * 0.03,) * 3, (ex_ + sx * es * 0.025, ey_ - es * 0.065, ez_ + es * 0.05),
-             "glint", segs=6, rings=4)
-        if d.get("brows"):
-            _egg("brow", "head", (es * 0.06, es * 0.035, es * 0.04),
-                 (ex_ * 0.85, ey_ + es * 0.01, ez_ + es * 0.17), "brow", segs=6, rings=4)
-        ex, tilt = d["ear"], d.get("ear_tilt", 12)
-        if d.get("ear_shape") == "flop":
-            _egg("ear", "head", (ex * 0.1, ex * 0.34, ex * 0.55),
-                 (sx * hr[0] * 0.98, hy - hr[1] * 0.05, hz + hr[2] * 0.05), "ear", segs=10, rings=6,
-                 rot=(0, sx * -12, 0))
-        else:
-            ez = hz + hr[2] * 0.72 + ex * 0.4
-            ax = sx * hr[0] * 0.55
-            _ear("ear", "head", ex * 0.5, ex, 0.5, (ax, hy + hr[1] * 0.05, ez), "ear_out" if "ear_out" in MATS else "fur",
-                 rot=(-8, sx * tilt, 0))
-            _ear("ear_in", "head", ex * 0.33, ex * 0.75, 0.3, (ax * 1.02, hy + hr[1] * 0.05 - ex * 0.1, ez - ex * 0.07),
-                 "ear", rot=(-8, sx * tilt, 0))
-
-    # collar: a ring at the neck, a tag hanging at the front
-    if "collar" in d:
-        a = math.radians(d["collar"])
-        c = Vector((0, -L * 0.42, z + H * 0.36))
-        ax_ = Vector((0, -math.cos(a), math.sin(a)))
-        u, v = Vector((1, 0, 0)), ax_.cross(Vector((1, 0, 0))).normalized()
-        rx, rz = W * 0.4, H * 0.36
-        ring = [c + u * math.cos(k * math.tau / 16) * rx + v * math.sin(k * math.tau / 16) * rz for k in range(16)]
-        _tube("collar", "head", ring, [lw * 0.16] * 16, "collar", verts=6, closed=True)
-        low = min(ring, key=lambda p: p.z + p.y)
-        _egg("tag", "head", (lw * 0.18, lw * 0.06, lw * 0.18), low + Vector((0, -lw * 0.1, -lw * 0.15)), "tag",
-             segs=8, rings=5)
-
-    # legs: a taper to the ankle, a paw with three toes
-    for name, (x, y, end, sx) in legs.items():
-        top = leg + H * 0.15
-        back = end == "b"
-        _egg(name + "_thigh", name, (lw * (0.62 if back else 0.52), lw * (0.95 if back else 0.72), H * (0.4 if back else 0.34)),
-             (x * 0.97, y + (lw * 0.15 if back else -lw * 0.05), leg + H * (0.08 if back else 0.12)), "fur", segs=10, rings=7)
-        _tube(name, name, [(x, y, top), (x, y, leg * 0.55), (x, y, lw * 0.4)],
-              [lw * (0.72 if end == "b" else 0.6), lw * 0.45, lw * 0.4], "fur", verts=8)
-        _egg(name + "_paw", name, (lw * 0.55, lw * 0.62, lw * 0.38), (x, y - lw * 0.1, lw * 0.36), "paw",
-             segs=10, rings=6)
-        for k in (-1, 0, 1):
-            _egg(name + "_toe", name, (lw * 0.2, lw * 0.22, lw * 0.2),
-                 (x + k * lw * 0.3, y - lw * 0.58 + abs(k) * lw * 0.08, lw * 0.2), "paw", segs=6, rings=4)
-
-    # tail: a curve up from the rump, thick at the root, a darker tip
+    # tail
+    t, ta = d["tail"], math.radians(d.get("tail_angle", 40))
     curl = math.radians(d.get("tail_curl", 40))
-    n = 9
-    pts, radii = [], []
+    root = Vector((0, L * 0.46, z + H * 0.22))
     tw = lw * d.get("tail_width", 1.0)
-    for i in range(n):
-        f = i / (n - 1)
+    pts, radii = [root], []
+    for i in range(1, 9):
+        f = i / 8
         a = ta + curl * f * f
-        pts.append(Vector(tail_root) + Vector((0, math.cos(a) * t * f, math.sin(a) * t * f)))
-        radii.append(tw * (0.45 - 0.2 * f))
+        pts.append(pts[-1] + Vector((0, math.cos(a), math.sin(a))) * (t / 8))
+    radii = [tw * (0.32 - 0.22 * (i / 8)) for i in range(9)]
+    tip_from = int(9 * (1 - d.get("tail_tip", 0))) if "tail_tip" in d else 9
     tm = "tail" if "tail" in MATS else "fur"
-    _tube("tail", "tail", pts, radii, "fur" if "tail_tip" in d else tm, verts=8)
-    if "tail_tip" in d:
-        k = int(n * (1 - d["tail_tip"]))
-        _tube("tail_tip", "tail", pts[k - 1:], [r * 1.08 for r in radii[k - 1:]], tm, verts=8)
+    sk.chain(pts[:tip_from + 1], radii[:tip_from + 1], "fur", {"body": 0.5, "tail": 0.5}, bones_end="tail")
+    if tip_from < 9:
+        sk.chain(pts[tip_from:], radii[tip_from:], tm, "tail")
+    bones["tail"] = (tuple(root), tuple(pts[-1]), "body")
 
-    _smooth_parts(d.get("subdiv", 1))
+    # collar round the neck's middle
+    if "collar" in d:
+        a, b = Vector(neck[2]), Vector(neck[0])
+        c = Vector(neck[1]).lerp(a, 0.25)
+        ax_ = (a - b).normalized()
+        u = Vector((1, 0, 0))
+        v = ax_.cross(u).normalized()
+        ring = []
+        for k in range(20):
+            dk = u * math.cos(k * math.tau / 20) + v * math.sin(k * math.tau / 20)
+            ring.append(c + dk * (sk.reach(c, dk, H) + lw * 0.04))
+        col = _tube("collar", "head", ring, [lw * 0.12] * 20, "collar", verts=8, closed=True)
+        for p in col.data.polygons:
+            p.use_smooth = True
+        low = min(ring, key=lambda p: p.z)
+        _sphere("tag", "head", (lw * 0.16, lw * 0.05, lw * 0.16), low + Vector((0, -lw * 0.08, -lw * 0.18)), "tag",
+                segs=10, rings=6)
+
+    sk.build("skin", d.get("res", 0.003), d.get("tris", 18000))
     return bones
 
 
-def _smooth_parts(levels):
-    """Smooth-shade every part and subdivide it, except ones marked keep_sharp."""
-    for ob in parts:
-        sharp = ob.get("keep_sharp", False)
-        for p in ob.data.polygons:
-            p.use_smooth = True
-        if sharp or not levels:
-            continue
-        m = ob.modifiers.new("subd", "SUBSURF")
-        m.levels = m.render_levels = levels
-        with bpy.context.temp_override(object=ob, active_object=ob):
-            bpy.ops.object.modifier_apply(modifier="subd")
-
-
-BODY_PLANS = {"pet": pet, "quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
+BODY_PLANS = {"beast": beast, "quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
               "serpent": serpent}
 
 # Loops each plan gets unless the JSON brings its own "anims".
@@ -909,7 +1067,7 @@ DEFAULT_ANIMS = {
             {"bone": "body", "loc": ["z", 0.03], "phase": 0.25}]},
     },
 }
-DEFAULT_ANIMS["pet"] = DEFAULT_ANIMS["quadruped"]
+DEFAULT_ANIMS["beast"] = DEFAULT_ANIMS["quadruped"]
 
 # One-shot clips for fights, added to every model whose JSON doesn't define them.
 # "rate": 0.5 is half a sine: 0 -> peak -> 0 (attack, hurt); "rate": 0.25 is a
@@ -963,7 +1121,7 @@ ONESHOT_ANIMS = {
             {"bone": "head", "rot": ["x", 30], "rate": 0.25}]},
     },
 }
-ONESHOT_ANIMS["pet"] = ONESHOT_ANIMS["quadruped"]
+ONESHOT_ANIMS["beast"] = ONESHOT_ANIMS["quadruped"]
 
 # Named loops a JSON can pick with "anims": "<name>" instead of spelling them
 # out. "off" holds a pose: the channel swings round it.
