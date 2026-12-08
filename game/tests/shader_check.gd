@@ -12,6 +12,7 @@ func _initialize() -> void:
 	var t := PackedByteArray(); t.resize(n); t.fill(3)
 	for x in 80: t[x] = 2
 	t[5*80+5] = 4; t[5*80+6] = 7; t[3*80+8]=2
+	t[4*80+5] = 1; t[6*80+5] = 1 # stone beside the corridor: rock and front_rock
 	var f := PackedByteArray(); f.resize(n); f.fill(1)
 	var c := Camera3D.new(); root.add_child(c); c.position = Vector3(6,6,10); c.rotation_degrees = Vector3(-50,0,0)
 	var g := PackedByteArray(); g.resize(n)

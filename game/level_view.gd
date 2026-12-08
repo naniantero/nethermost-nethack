@@ -59,6 +59,8 @@ uniform float remembered_shade;
 uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
 uniform int surface = 0; // LevelView.SURF_*
 uniform float wall_height = 1.2; // LevelView.WALL_H
+uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
+uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 const float JOINT_DEPTH = 0.015;
 global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
 global uniform sampler2D fog_was; // the previous Snapshot's mask
@@ -106,6 +108,23 @@ vec2 surf_corridor(vec2 uv) {
 	return vec2(f, 0.0);
 }
 
+// One plane of rock: lumpy stone with dark cracks; (factor, height).
+vec2 rock_plane(vec2 q) {
+	float n = noise(q * 2.3) * 0.55 + noise(q * 5.7 + 3.1) * 0.3 + noise(q * 13.0 + 9.4) * 0.15;
+	vec2 warp = vec2(noise(q * 3.1 + 1.7), noise(q * 3.1 + 5.3)) - 0.5;
+	float crack = 1.0 - smoothstep(0.0, 0.03, abs(noise(q * 1.4 + warp * 0.9 + 7.0) - 0.5));
+	crack *= smoothstep(0.35, 0.6, noise(q * 0.8 + 2.0)); // cracks break off
+	float f = (0.62 + 0.55 * n) * (1.0 - 0.65 * crack);
+	return vec2(f, 0.03 * n - 0.02 * crack);
+}
+
+// Rock has no Tile-aligned uv: its faces wobble, so blend three world planes by the normal.
+vec2 surf_rock(vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	return rock_plane(p.zy) * w.x + rock_plane(p.xz) * w.y + rock_plane(p.xy) * w.z;
+}
+
 // (factor, height, iron): planks with soft gaps, two iron bands on the faces.
 vec3 surf_door(vec2 uv, bool top) {
 	float gap = smoothstep(0.035, 0.07, fract(uv.x * 4.0));
@@ -119,10 +138,29 @@ vec3 surf_door(vec2 uv, bool top) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (surface == 5) {
+		// A world-space field: the offset depends on where a vertex is, never on its
+		// face, so shared corners and neighbouring blocks move together. Blocks sit
+		// on y = 0 unrotated and unscaled, so the box height is twice the origin's y.
+		vec3 w = wpos;
+		vec3 d = vec3(0.0);
+		d.xz = rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
+		float up = clamp(w.y / max(2.0 * MODEL_MATRIX[3].y, 0.001), 0.0, 1.0);
+		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
+		VERTEX += d;
+		wpos += d;
+	}
 }
 
 void fragment() {
-	bool top = abs(wnrm.y) > 0.5;
+	vec3 n_world = wnrm;
+	if (surface == 5) { // wobbled faces: rebuild the normal from the moved geometry
+		vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		if (dot(n, NORMAL) < 0.0) n = -n;
+		NORMAL = n;
+		n_world = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
+	bool top = abs(n_world.y) > 0.5;
 	vec2 uv = top ? wpos.xz + 0.5
 		: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
 	vec2 fh = vec2(1.0, 0.0);
@@ -135,7 +173,8 @@ void fragment() {
 		fh = d.xy;
 		iron = d.z;
 	}
-	if (surface == 1 || surface == 2 || surface == 4) { // surfaces with height
+	else if (surface == 5) fh = surf_rock(wpos, n_world);
+	if (surface == 1 || surface == 2 || surface == 4 || surface == 5) { // surfaces with height
 		float h = fh.y;
 		vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
 		float hx = dFdx(h), hy = dFdy(h);
@@ -189,8 +228,9 @@ func _ready() -> void:
 	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
 	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
 	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
-	_add_block("rock", _box(Vector3(1, WALL_H, 1)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
-	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
+	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(4, 4, 4)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
+	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(4, 1, 4)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
+	_blocks.front_rock.material_override.set_shader_parameter("rock_top_wobble", 0.03)
 	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
 	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
 	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
@@ -649,9 +689,12 @@ func _add_block(block_name: String, mesh: Mesh, color: Color, y: float, surface 
 	_blocks[block_name] = inst
 
 
-func _box(size: Vector3) -> BoxMesh:
+func _box(size: Vector3, subdiv := Vector3i.ZERO) -> BoxMesh:
 	var m := BoxMesh.new()
 	m.size = size
+	m.subdivide_width = subdiv.x
+	m.subdivide_height = subdiv.y
+	m.subdivide_depth = subdiv.z
 	return m
 
 
