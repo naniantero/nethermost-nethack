@@ -41,7 +41,27 @@ public static class SnapshotParser
             Prompt = GetOrDefault(d, "prompt", "").AsString(),
             Choices = GetOrDefault(d, "choices", "").AsString(),
             Menu = ParseMenu(d),
+            TextInput = ParseTextInput(d),
         };
+    }
+
+    private static TextInputRequest? ParseTextInput(Dictionary d)
+    {
+        if (!d.TryGetValue("text_input", out var v) || v.VariantType != Variant.Type.Dictionary)
+            return null;
+        var t = v.AsGodotDictionary();
+        if (!t.ContainsKey("kind"))
+            return null;
+        var cmds = new List<ExtCommand>();
+        if (t.TryGetValue("commands", out var cv))
+        {
+            foreach (var pair in cv.AsGodotArray())
+            {
+                var p = pair.AsGodotArray();
+                cmds.Add(new ExtCommand(p[0].AsString(), p[1].AsString()));
+            }
+        }
+        return new TextInputRequest(t["kind"].AsString(), GetOrDefault(t, "prompt", "").AsString(), cmds);
     }
 
     private static Variant GetOrDefault(Dictionary d, string key, Variant fallback) =>

@@ -72,20 +72,6 @@ public partial class Hotbar : Control
     private static readonly GradientTexture2D SlotActiveGrad = MakeGradient(new Color(0.2f, 0.15f, 0.09f), new Color(0.06f, 0.05f, 0.03f));
 
     private readonly HotbarStore _coreStore;
-    private GodotObject? _gdStore; // optional GDScript HotbarStore injected by legacy tests
-
-    /// <summary>
-    /// Allows GDScript tests to inject a custom HotbarStore; production uses NetHack3D.Core.HotbarStore.
-    /// </summary>
-    public GodotObject? store
-    {
-        get => _gdStore;
-        set
-        {
-            _gdStore = value;
-            DrawBar();
-        }
-    }
 
     private readonly Dictionary _snap = new();
     private Snapshot _coreSnap = new();
@@ -548,57 +534,18 @@ public partial class Hotbar : Control
 
     public string character() => Character();
 
-    private IReadOnlyList<string> GetCommon()
-    {
-        if (_gdStore is not null)
-        {
-            var arr = _gdStore.Call("common").AsGodotArray();
-            var list = new List<string>(arr.Count);
-            for (int i = 0; i < arr.Count; i++)
-                list.Add(arr[i].AsString());
-            return list;
-        }
-        return _coreStore.Common();
-    }
+    private IReadOnlyList<string> GetCommon() => _coreStore.Common();
 
     private System.Collections.Generic.Dictionary<int, string> GetPins()
     {
         if (_tab == "common")
             return new System.Collections.Generic.Dictionary<int, string>();
-        if (_gdStore is not null)
-        {
-            var gdDict = _gdStore.Call("pins", Character(), _tab).AsGodotDictionary();
-            var result = new System.Collections.Generic.Dictionary<int, string>(gdDict.Count);
-            foreach (var kv in gdDict)
-                result[kv.Key.AsInt32()] = kv.Value.AsString();
-            return result;
-        }
         return _coreStore.Pins(Character(), _tab);
     }
 
-    private void SetCommonStore(int n, string label)
-    {
-        if (_gdStore is not null)
-            _gdStore.Call("set_common", n, label);
-        else
-            _coreStore.SetCommon(n, label);
-    }
-
-    private void SetPinStore(string ch, string tab, int n, string letter)
-    {
-        if (_gdStore is not null)
-            _gdStore.Call("set_pin", ch, tab, n, letter);
-        else
-            _coreStore.SetPin(ch, tab, n, letter);
-    }
-
-    private void UnpinStore(string ch, string tab, int n)
-    {
-        if (_gdStore is not null)
-            _gdStore.Call("unpin", ch, tab, n);
-        else
-            _coreStore.Unpin(ch, tab, n);
-    }
+    private void SetCommonStore(int n, string label) => _coreStore.SetCommon(n, label);
+    private void SetPinStore(string ch, string tab, int n, string letter) => _coreStore.SetPin(ch, tab, n, letter);
+    private void UnpinStore(string ch, string tab, int n) => _coreStore.Unpin(ch, tab, n);
 
     private void DrawBar()
     {

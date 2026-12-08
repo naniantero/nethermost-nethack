@@ -2,6 +2,7 @@
  * include path as libnh.a (see bridge/build.sh). */
 #include "hack.h"
 #include "nhbridge.h"
+#include "func_tab.h"
 
 void nhb_fill_tiles(unsigned char *out)
 {
@@ -415,4 +416,23 @@ int nhb_condition_names(long bits, const char **out, int max)
 void nhb_test_blind(long turns)
 {
     make_blinded(turns, FALSE);
+}
+
+int nhb_ext_commands(nhb_ext_cmd *out, int max)
+{
+    int n = 0;
+    struct ext_func_tab *ec;
+
+    for (ec = extcmdlist; ec->ef_txt && n < max; ec++) {
+        if (ec->flags & (INTERNALCMD | CMD_NOT_AVAILABLE))
+            continue;
+        if ((ec->flags & WIZMODECMD) && !wizard)
+            continue;
+        if (strlen(ec->ef_txt) < 2)
+            continue;
+        out[n].name = ec->ef_txt;
+        out[n].desc = ec->ef_desc ? ec->ef_desc : "";
+        n++;
+    }
+    return n;
 }

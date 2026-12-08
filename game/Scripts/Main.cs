@@ -58,6 +58,8 @@ public partial class Main : Node3D
     public Hotbar Hotbar { get; private set; } = null!;
     public ColorRect Fade { get; private set; } = null!;
     public DeathStage Death { get; private set; } = null!;
+    public MessageHistoryWindow History { get; private set; } = null!;
+    public TextPrompt TextInput { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
@@ -113,6 +115,10 @@ public partial class Main : Node3D
         Hotbar = GetNode<Hotbar>("Hud/Hotbar");
         Fade = GetNode<ColorRect>("Fade/Black");
         Death = GetNode<DeathStage>("Death");
+        History = new MessageHistoryWindow { Name = "History" };
+        AddChild(History);
+        TextInput = new TextPrompt { Name = "TextInput" };
+        AddChild(TextInput);
 
         Level.AnimateMovement = _animateMovement;
         Bridge.SnapshotReceived += OnSnapshot;
@@ -123,6 +129,9 @@ public partial class Main : Node3D
         Ring.cancelled += OnRingCancelled;
         Inventory.chosen += OnItemVerb;
         Hotbar.chosen += OnItemVerb;
+        History.Toggled += open => Messages.Visible = !open;
+        TextInput.Submitted += text => Bridge.SendText(text);
+        TextInput.Cancelled += () => SendKey(27);
         StartGame();
     }
 
@@ -250,6 +259,10 @@ public partial class Main : Node3D
     private void ShowQuestions(Snapshot snap, Dictionary raw)
     {
         Messages.Apply(raw);
+        if (snap.TextInput != null)
+            TextInput.Open(snap.TextInput);
+        else if (TextInput.IsOpen())
+            TextInput.Close();
         if (PickItem(snap) || AfterTravel(snap))
             return;
         Menu.Apply(raw);
@@ -318,6 +331,9 @@ public partial class Main : Node3D
         _stepTimer = 0.0;
         Level.Reset();
         Death.Reset(Cam, Fade);
+        Messages.ClearHistory();
+        History.Close();
+        TextInput.Close();
     }
 
     public override void _Notification(int what)
@@ -338,6 +354,27 @@ public partial class Main : Node3D
                 _hoverAt = mm.Position;
                 RefreshTip();
             }
+        }
+        else if (TextInput.IsOpen())
+        {
+            if (e is InputEventJoypadButton tjb && tjb.Pressed)
+                TextPadButton(tjb.ButtonIndex);
+            GetViewport().SetInputAsHandled(); // the field has the keys
+        }
+        else if (e is InputEventKey keyHist && keyHist.Pressed && IsHistoryKey(keyHist))
+        {
+            History.Toggle(Messages.History);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyHistOpen && keyHistOpen.Pressed && History.IsOpen())
+        {
+            if (!History.HandleKey(keyHistOpen) && keyHistOpen.Keycode != Key.Escape)
+            {
+                History.Close();
+                _UnhandledInput(e);
+                return;
+            }
+            GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyMenu && keyMenu.Pressed && Menu.IsOpen())
         {
@@ -635,12 +672,35 @@ public partial class Main : Node3D
 
     public void SendKey(int k)
     {
+        if (k == 16) // Ctrl-P from the ring or the hotbar: our history window
+        {
+            History.Toggle(Messages.History);
+            return;
+        }
         if (IsStepping())
             FlushSteps();
         if (Staging())
             return;
         _awaiting = true;
         Bridge.SendKey(k);
+    }
+
+    /// <summary>Ctrl-P or Cmd-P: our history window, never the Core's (its getmsghistory is stubbed).</summary>
+    public static bool IsHistoryKey(InputEventKey e) =>
+        e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
+
+    private void TextPadButton(JoyButton b)
+    {
+        switch (b)
+        {
+            case JoyButton.DpadUp: TextInput.MoveHot(-1); break;
+            case JoyButton.DpadDown: TextInput.MoveHot(1); break;
+            case JoyButton.A: TextInput.Submit(); break;
+            case JoyButton.B:
+                TextInput.Close();
+                SendKey(27);
+                break;
+        }
     }
 
     public static int KeyToCommand(InputEventKey e)

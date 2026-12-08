@@ -19,6 +19,7 @@ public sealed class NetHackBridgeClient
     private static readonly StringName MethodSendKey = new("send_key");
     private static readonly StringName MethodSendClick = new("send_click");
     private static readonly StringName MethodSendMenu = new("send_menu");
+    private static readonly StringName MethodSendText = new("send_text");
     private static readonly StringName MethodRequestSave = new("request_save");
     private static readonly StringName MethodSaveAndStop = new("save_and_stop");
     private static readonly StringName SignalSnapshot = new("snapshot");
@@ -41,6 +42,8 @@ public sealed class NetHackBridgeClient
     public void SendKey(int key) => _node.Call(MethodSendKey, key);
     public void SendClick(int x, int y) => _node.Call(MethodSendClick, x, y);
     public void SendMenu(int[] picks) => _node.Call(MethodSendMenu, picks);
+    /// <summary>Answer the Core's open getlin or `#` command question.</summary>
+    public void SendText(string text) => _node.Call(MethodSendText, text);
     public void RequestSave() => _node.Call(MethodRequestSave);
     public void SaveAndStop() => _node.Call(MethodSaveAndStop);
 

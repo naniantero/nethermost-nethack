@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Godot.Collections;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -21,6 +22,11 @@ public partial class MessageLog : CanvasLayer
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
     private readonly List<(Label Label, float Age)> _entries = new();
+
+    /// <summary>Every message this game, for the history window.</summary>
+    public MessageHistory History { get; private set; } = new();
+
+    public void ClearHistory() => History = new MessageHistory();
 
     public override void _Ready()
     {
@@ -78,6 +84,7 @@ public partial class MessageLog : CanvasLayer
 
     private void AddMessage(string text)
     {
+        History.Add(new[] { text });
         var l = new Label { Text = text };
         Style(l, 18, new Color(0.92f, 0.92f, 0.88f));
         _lines.AddChild(l);

@@ -34,6 +34,7 @@ extern "C" {
 #include "nhbridge.h"
 int nhmain(int argc, char *argv[]);
 void nh_request_save(void);
+int extcmds_match(const char *findstr, int ecmflags, int **matchlist);
 typedef void (*shim_callback_t)(const char *name, void *ret_ptr, const char *fmt, ...);
 void shim_graphics_set_callback(shim_callback_t cb);
 }
@@ -52,7 +53,11 @@ constexpr int MAX_LIGHTS = 64;
 constexpr int MAX_EVENTS = 64;
 constexpr int BL_FIELDS = 27; // include/botl.h MAXBLSTATS
 constexpr int BL_CONDITION = 22; // include/botl.h
-constexpr int MAX_ITEMS = 128, MAX_SPELLS = 52, MAX_CONDITIONS = 64;
+constexpr int MAX_ITEMS = 128, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
+constexpr int ECM_EXACTMATCH = 0x02; // include/func_tab.h
+constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
+// A text question the Core waits on (Snapshot "text_input").
+enum InputKind { INPUT_NONE, INPUT_GETLIN, INPUT_EXT_CMD };
 // Snapshot "status" keys, by BL_* index (include/botl.h).
 const char *const STATUS_KEYS[BL_FIELDS] = {
     "title", "str", "dx", "co", "in", "wi", "ch", "align", "score", "cap", "gold",
@@ -97,12 +102,16 @@ struct Snapshot {
     std::string menu_prompt;
     std::vector<MenuLine> menu;
     bool step = false; // intermediate step during travel/run; Core is not waiting for input
+    int input_kind = INPUT_NONE;
+    std::string input_prompt;            // getlin's question
+    std::vector<nhb_ext_cmd> ext_cmds;   // INPUT_EXT_CMD: what the Hero can type
 };
 
 struct Command {
-    enum Kind { KEY, CLICK, SAVE, MENU } kind;
+    enum Kind { KEY, CLICK, SAVE, MENU, TEXT } kind;
     int key, x, y;
     std::vector<int> picks; // MENU: indexes of the chosen menu lines
+    std::string text;       // TEXT: the answer to a getlin or get_ext_cmd
 };
 
 // A menu or text window the Core is filling in.
@@ -246,6 +255,41 @@ int wait_key(const char *prompt, const char *choices = nullptr) {
         if (c.kind == Command::KEY)
             return c.key;
     }
+}
+
+// Publish a text question and block for its answer. True with the typed
+// text; false for ESC or a Background save. Other keys and clicks are
+// ignored while the question is open.
+bool wait_text(int kind, const char *prompt, std::string &answer) {
+    if (saving)
+        return false;
+    work.input_kind = kind;
+    work.input_prompt = prompt ? prompt : "";
+    if (kind == INPUT_EXT_CMD) {
+        nhb_ext_cmd cmds[MAX_EXT_CMDS];
+        work.ext_cmds.assign(cmds, cmds + nhb_ext_commands(cmds, MAX_EXT_CMDS));
+    }
+    publish(nullptr);
+    bool ok = false;
+    for (;;) {
+        Command c = wait_command();
+        if (c.kind == Command::SAVE) {
+            nh_request_save();
+            saving = true;
+            break;
+        }
+        if (c.kind == Command::KEY && c.key == '\033')
+            break;
+        if (c.kind == Command::TEXT) {
+            answer = c.text;
+            ok = true;
+            break;
+        }
+    }
+    work.input_kind = INPUT_NONE;
+    work.input_prompt.clear();
+    work.ext_cmds.clear();
+    return ok;
 }
 
 void on_print_glyph(int win, int x, int y, const void *gi) {
@@ -510,9 +554,25 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         *(unsigned char *)ret = 1; // role/race come from NETHACKOPTIONS
     } else if (!std::strcmp(name, "shim_getlin")) {
         char *buf = (char *)pv[1];
-        if (buf) { buf[0] = '\033'; buf[1] = 0; }
+        std::string text;
+        if (buf) {
+            if (wait_text(INPUT_GETLIN, (const char *)pv[0], text)) {
+                size_t n = std::min(text.size(), (size_t)GETLIN_MAX);
+                std::memcpy(buf, text.data(), n);
+                buf[n] = 0;
+            } else {
+                buf[0] = '\033'; // the Core's "cancelled"
+                buf[1] = 0;
+            }
+        }
     } else if (!std::strcmp(name, "shim_get_ext_cmd")) {
-        *(int *)ret = -1;
+        std::string text;
+        int idx = -1;
+        int *m = nullptr;
+        if (wait_text(INPUT_EXT_CMD, nullptr, text) && !text.empty()
+            && extcmds_match(text.c_str(), ECM_EXACTMATCH, &m) == 1)
+            idx = m[0];
+        *(int *)ret = idx;
     } else if (!std::strcmp(name, "shim_get_color_string")) {
         *(const char **)ret = "";
     } else if (!std::strcmp(name, "shim_getmsghistory")) {
@@ -554,6 +614,7 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("send_key", "key"), &NetHackBridge::send_key);
     ClassDB::bind_method(D_METHOD("send_click", "x", "y"), &NetHackBridge::send_click);
     ClassDB::bind_method(D_METHOD("send_menu", "picks"), &NetHackBridge::send_menu);
+    ClassDB::bind_method(D_METHOD("send_text", "text"), &NetHackBridge::send_text);
     ClassDB::bind_method(D_METHOD("request_save"), &NetHackBridge::request_save);
     ClassDB::bind_method(D_METHOD("save_and_stop"), &NetHackBridge::save_and_stop);
     ADD_SIGNAL(MethodInfo("snapshot", PropertyInfo(Variant::DICTIONARY, "snapshot")));
@@ -629,6 +690,14 @@ void NetHackBridge::send_click(int x, int y) {
         return;
     std::lock_guard<std::mutex> lk(mtx);
     commands.push_back({Command::CLICK, 0, x, y});
+    cmd_cv.notify_one();
+}
+
+void NetHackBridge::send_text(const String &text) {
+    Command c{Command::TEXT, 0, 0, 0};
+    c.text = text.utf8().get_data();
+    std::lock_guard<std::mutex> lk(mtx);
+    commands.push_back(std::move(c));
     cmd_cv.notify_one();
 }
 
@@ -803,6 +872,20 @@ void NetHackBridge::_process(double) {
             menu["items"] = items;
         }
         d["menu"] = menu;
+        Dictionary input;
+        if (s.input_kind != INPUT_NONE) {
+            input["kind"] = String(s.input_kind == INPUT_GETLIN ? "getlin" : "ext_cmd");
+            input["prompt"] = String::utf8(s.input_prompt.c_str());
+            Array cmds;
+            for (const nhb_ext_cmd &e : s.ext_cmds) {
+                Array pair;
+                pair.push_back(String::utf8(e.name));
+                pair.push_back(String::utf8(e.desc));
+                cmds.push_back(pair);
+            }
+            input["commands"] = cmds;
+        }
+        d["text_input"] = input;
         emit_signal("snapshot", d);
     }
     if (ended) {

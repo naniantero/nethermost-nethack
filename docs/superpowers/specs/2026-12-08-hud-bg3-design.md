@@ -98,9 +98,13 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 
 ### Message log
 - The fading log stays as today.
-- Ctrl-P opens a history window: scrollable, lines coloured by type (combat, item, system). On a
-  gamepad it's in the Command ring's "More…".
-- History is kept in GDScript from the messages in each Snapshot; `getmsghistory` stays stubbed.
+- Ctrl-P (Cmd-P on a Mac) opens a history window: scrollable, lines coloured by type (combat,
+  item, system). On a gamepad it's in the Command ring's "More…". The Core never gets Ctrl-P.
+- History is kept in C# (`MessageHistory`) from the messages in each Snapshot; `getmsghistory`
+  stays stubbed. The type comes from the text (`f - …` and "You see here" are items; hit, miss,
+  bite, kill are combat).
+- Look (phase 5 variants, picked B): a column down the left edge, newest line at the bottom, a
+  colour marker per line, tabs All / Combat / Items / System. The fading log hides while it's open.
 
 ### Minimap (top-right)
 - Shows the whole level (80×21): explored areas, hero, stairs, altars, fountains.
@@ -123,7 +127,14 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 ### Text input and `#` commands
 - `getlin` gets a text field, with an on-screen keyboard for gamepad and touch. This enables
   naming, engraving, wishing and #-typed text.
-- `get_ext_cmd` gets a `#` command list with autocomplete.
+- `get_ext_cmd` gets a `#` command list with autocomplete. Names that start with the typed text
+  come first, then names that contain it. Tab completes to what the names starting with the text
+  share. Enter runs the highlighted command.
+- Look (phase 5 variants, picked A): a centred bronze box over a dimmed view, with the question
+  (or "Extended command"), the field and the matching commands with their descriptions.
+- The Bridge publishes `text_input` (kind, prompt, and for `#` the Core's command list) and waits
+  for `send_text` or ESC. No fork change: `extcmds_match()` turns the name into the Core's index.
+- Open: an on-screen keyboard for gamepad. Touch gets the OS keyboard from the field.
 
 ### getpos
 - A cursor mode on the map, moved by mouse hover, the gamepad stick or the keys.
@@ -162,3 +173,4 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 Hotbar grilling (phase 4): ring and hotbar both stay · floor objects get the hint · hint line, not a
 hover strip · inventory keeps its list · "Go and pick up" with guard · look B · pins by letter ·
 pages over 12 · `user://hotbar.cfg` · Items classes as above.
+Phase 5: history look B · text input look A · Ctrl-P and Cmd-P open our window.

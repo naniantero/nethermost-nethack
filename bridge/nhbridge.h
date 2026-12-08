@@ -152,6 +152,12 @@ typedef struct {
 } nhb_spell;
 /* Copy up to max known spells in menu order; returns the number copied. */
 int nhb_spells(nhb_spell *out, int max);
+/* The extended (#) commands the Hero can type now, in the Core's order:
+ * no internal or unavailable ones, wizard-mode ones only in wizard mode,
+ * none of one character ("#", "?"). Strings are the Core's constant data.
+ * Returns the number copied. Core thread only (reads the wizard flag). */
+typedef struct { const char *name, *desc; } nhb_ext_cmd;
+int nhb_ext_commands(nhb_ext_cmd *out, int max);
 
 /* Colour of a status_update colour argument: 0..15 (CLR_*), -1 for none
  * (NO_COLOR or out of range). The attribute byte is dropped. */

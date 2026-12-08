@@ -31,6 +31,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, per-stone tint (stone id in vertex alpha) in the block shader. Per instance: wall 538 tris, rock 160, floor 58 | done, verified by `tests/wall_mesh_test.gd` + preview screenshot; developer look pending |
 | HUD phase 2 (spec 2026-12-08): vitals (HP/Pw bars, Lvl + XP bar, condition icons with tooltips) at the bottom, Dlvl/gold/turn/AC box top-right; status text removed | done, verified by `tests/hud_test.gd` + smoke test + screenshot; a more graphic look later |
 | HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | done, verified by `tests/inventory_test.gd` + smoke test + screenshot |
+| HUD phase 5 (spec 2026-12-08): message history window (Ctrl-P / Cmd-P, left column, tabs by type), getlin text field, `#` command list with autocomplete (the Bridge waits for the UI's answer) | done, verified by `TextInputTest` + `MessageHistoryTests` / `ExtCommandMatcherTests` + screenshot |
 | Fog of war, animation from diffs | not started |
 
 ## Plan
@@ -60,17 +61,17 @@ Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned 
 `godot-4.5-stable` (extensions built against 4.5 load in later 4.x).
 ```sh
 ./gdext/build.sh                 # bridge + godot-cpp + libnethack dylib into game/bin, Core data into game/nethack_data
-godot --path game                # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
+godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
-                                 # gamepad: see game/pad.gd
+                                 # gamepad: see game/Scripts/PadInput.cs
                                  # inventory column: click/tap an item for its verbs, Tab hides it
                                  # hotbar: F1–F12 or click/tap a slot, PgUp/PgDn pages; right click
                                  # (long press) a slot to pin it or change a Common Command
-godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
-godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
-godot --headless --path game -s res://tests/inventory_test.gd   # item verbs, tips, the inventory column
-godot --headless --path game -s res://tests/hotbar_test.gd   # hotbar slots, pins, pages, input, saved settings
+                                 # Ctrl-P / Cmd-P: message history; # opens the command list
+(cd game && dotnet build)        # after C# changes, before running Godot from the command line
+godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text
+dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.
@@ -125,6 +126,8 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 - Smoke test failed once in 12 runs: "the d-pad walks" (hero stayed put beside free floor), plus
   one more ❌ not captured; depends on the random game.
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
-- Extended commands (`#…`) have no text entry: `get_ext_cmd` answers "none". The ring uses the
-  default Meta keys instead (M-p pray, M-c chat, M-l loot…).
+- `TestRunner -- all` aborts after the travel suite (seen 2026-12-08, also on 9c83d1e): the Core
+  panics in `nh_uncompress` while restoring a save as the smoke test starts its game. Each suite
+  passes on its own. Likely the travel game's Background save makes the next game in the same
+  process try to restore, in another runtime dir.
 - Role/race are fixed via `NETHACKOPTIONS`.

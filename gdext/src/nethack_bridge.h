@@ -31,6 +31,7 @@ public:
     void send_key(int key);
     void send_click(int x, int y);
     void send_menu(const PackedInt32Array &picks);
+    void send_text(const String &text); // answer to a getlin or get_ext_cmd
     // Background save: the Core saves and the game ends (game_ended follows).
     void request_save();
     // Background save and wait for the Core thread to finish. Used on quit.

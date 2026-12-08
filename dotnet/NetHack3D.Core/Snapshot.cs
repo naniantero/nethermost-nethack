@@ -39,6 +39,12 @@ public sealed record MenuLine(
 
 public sealed record MenuData(int How, string Prompt, IReadOnlyList<MenuLine> Items);
 
+/// <summary>
+/// A text question the Core waits on: "getlin" (its Prompt asks for a line of
+/// text) or "ext_cmd" (a `#` command name; Commands lists what can be typed).
+/// </summary>
+public sealed record TextInputRequest(string Kind, string Prompt, IReadOnlyList<ExtCommand> Commands);
+
 public sealed class Snapshot
 {
     public long Serial { get; init; }
@@ -67,4 +73,5 @@ public sealed class Snapshot
     public string Prompt { get; init; } = string.Empty;
     public string Choices { get; init; } = string.Empty;
     public MenuData? Menu { get; init; }
+    public TextInputRequest? TextInput { get; init; }
 }

@@ -1,0 +1,135 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// Message history, getlin text input and the `#` command list, end to end
+/// with the real Core through the Bridge.
+/// </summary>
+public static class TextInputTest
+{
+    private const string Rt = "user://test_runtime_text";
+
+    private static InputEventKey Key(uint unicode, Godot.Key keycode = Godot.Key.None, bool ctrl = false, bool meta = false) => new()
+    {
+        Pressed = true,
+        Unicode = unicode,
+        Keycode = keycode,
+        CtrlPressed = ctrl,
+        MetaPressed = meta,
+    };
+
+    public static async Task Run(TestContext ctx)
+    {
+        TestContext.WipeDir(Rt);
+        ctx.Root.Size = new Vector2I(1600, 900);
+        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+        main.RuntimeDir = Rt;
+        ctx.Root.AddChild(main);
+
+        Snapshot? snap = null;
+        int count = 0;
+        main.Bridge.SnapshotReceived += (s, _) =>
+        {
+            snap = s;
+            count++;
+        };
+
+        async Task<bool> NextSnap(double timeout = 5.0)
+        {
+            int before = count;
+            ulong end = Time.GetTicksMsec() + (ulong)(timeout * 1000.0);
+            while ((count == before || (snap != null && snap.Step) || main.IsStepping()) && Time.GetTicksMsec() < end)
+                await ctx.WaitFrame();
+            await ctx.WaitFrame();
+            return count != before && snap != null && !snap.Step;
+        }
+
+        async Task Type(string text)
+        {
+            foreach (char c in text)
+                ctx.Root.PushInput(Key(c, (Godot.Key)char.ToUpperInvariant(c)));
+            await ctx.WaitFrame();
+        }
+
+        ctx.Check("text: Core starts", await NextSnap());
+
+        // Ctrl-P and Cmd-P open our history window; the Core never sees the key.
+        int before = count;
+        ctx.Root.PushInput(Key(0, Godot.Key.P, ctrl: true));
+        await ctx.WaitSeconds(0.4);
+        ctx.Check("text: Ctrl-P opens the history window", main.History.IsOpen());
+        ctx.Check("text: history has the welcome message",
+            main.History.Texts().Any(t => t.Contains("welcome", StringComparison.OrdinalIgnoreCase)),
+            string.Join(" | ", main.History.Texts()));
+        ctx.Check("text: Ctrl-P is not sent to the Core", count == before);
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("text: Esc closes the history window", !main.History.IsOpen());
+        ctx.Check("text: that Esc is not sent to the Core", count == before);
+        ctx.Root.PushInput(Key(0, Godot.Key.P, meta: true));
+        await ctx.WaitFrame();
+        ctx.Check("text: Cmd-P opens it too", main.History.IsOpen());
+        ctx.Root.PushInput(Key(0, Godot.Key.P, meta: true));
+        await ctx.WaitFrame();
+        ctx.Check("text: Cmd-P again closes it", !main.History.IsOpen());
+
+        // `#` asks for an extended command: the list with autocomplete.
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        ctx.Check("text: # gives the ext_cmd input state", snap?.TextInput?.Kind == "ext_cmd", $"{snap?.TextInput}");
+        ctx.Check("text: the Core's commands come with it",
+            snap?.TextInput?.Commands.Any(c => c.Name == "enhance" && c.Description.Length > 0) == true);
+        ctx.Check("text: the # list opens", main.TextInput.IsOpen());
+        await Type("enh");
+        ctx.Check("text: typing filters the list", main.TextInput.Matches().FirstOrDefault() == "enhance",
+            string.Join(",", main.TextInput.Matches()));
+        ctx.Root.PushInput(Key(0, Godot.Key.Enter));
+        await NextSnap();
+        ctx.Check("text: Enter runs #enhance: the Core's skills Menu",
+            snap?.Menu != null && snap.Menu.Items.Any(i => i.Text.Contains("Skills", StringComparison.OrdinalIgnoreCase)),
+            snap?.Menu?.Prompt ?? "no menu");
+        ctx.Check("text: the # list closed", !main.TextInput.IsOpen());
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+
+        // getlin: #annotate asks for a name for this level; Ctrl-O shows it.
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        await Type("annotate");
+        ctx.Root.PushInput(Key(0, Godot.Key.Enter));
+        await NextSnap();
+        ctx.Check("text: #annotate gives a getlin state", snap?.TextInput?.Kind == "getlin", $"{snap?.TextInput}");
+        ctx.Check("text: the text field opens with the Core's question",
+            main.TextInput.IsOpen() && main.TextInput.PromptText().Length > 0, main.TextInput.PromptText());
+        await Type("Sting");
+        ctx.Root.PushInput(Key(0, Godot.Key.Enter));
+        await NextSnap();
+        ctx.Check("text: the field closes after Enter", !main.TextInput.IsOpen());
+        ctx.Root.PushInput(Key(0, Godot.Key.O, ctrl: true));
+        await NextSnap();
+        ctx.Check("text: the typed name reached the Core (overview shows it)",
+            snap?.Menu != null && snap.Menu.Items.Any(i => i.Text.Contains("Sting")),
+            snap?.Menu == null ? "no menu" : string.Join(" | ", snap.Menu.Items.Select(i => i.Text)));
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+
+        // Esc cancels a getlin; the Core goes on waiting for a command.
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        await Type("annotate");
+        ctx.Root.PushInput(Key(0, Godot.Key.Enter));
+        await NextSnap();
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        bool got = await NextSnap();
+        ctx.Check("text: Esc cancels the getlin", got && snap?.TextInput == null && !main.TextInput.IsOpen(), $"{snap?.TextInput}");
+
+        main.Bridge.SaveAndStop();
+        main.QueueFree();
+        await ctx.WaitFrame();
+    }
+}
