@@ -1,0 +1,70 @@
+namespace NetHack3D.Core;
+
+public readonly record struct LightSource(int X, int Y, int Radius);
+
+public readonly record struct CombatEvent(string Kind, int X, int Y, int FromX, int FromY, int Mon);
+
+public readonly record struct MonsterVanish(int FromX, int FromY, int X, int Y, int Mon);
+
+public readonly record struct StatusFieldInfo(int Color, int Percent, int Change);
+
+public sealed record InventoryItem(
+    string Letter,
+    string ItemClass,
+    int Glyph,
+    string GlyphCh,
+    int GlyphColor,
+    long Quantity,
+    string Buc,
+    string Slot,
+    string Name);
+
+public sealed record SpellEntry(
+    string Letter,
+    string Name,
+    int Level,
+    string School,
+    int Pw,
+    int Fail,
+    string Retention);
+
+public sealed record MenuLine(
+    string Letter,
+    string Text,
+    bool Selectable,
+    bool Selected,
+    string GlyphCh,
+    int GlyphColor,
+    bool IsObject);
+
+public sealed record MenuData(int How, string Prompt, IReadOnlyList<MenuLine> Items);
+
+public sealed class Snapshot
+{
+    public long Serial { get; init; }
+    public bool Step { get; init; }
+    public byte[] Terrain { get; init; } = Array.Empty<byte>();
+    public byte[] Flags { get; init; } = Array.Empty<byte>();
+    public byte[] GClass { get; init; } = Array.Empty<byte>();
+    public byte[] Color { get; init; } = Array.Empty<byte>();
+    public int[] Chars { get; init; } = Array.Empty<int>();
+    public int[] Monsters { get; init; } = Array.Empty<int>();
+    public int[] Glyphs { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<LightSource> Lights { get; init; } = Array.Empty<LightSource>();
+    public TilePos Hero { get; init; }
+    public int Depth { get; init; }
+    public int Dnum { get; init; }
+    public int Hp { get; init; }
+    public int HpMax { get; init; }
+    public IReadOnlyList<CombatEvent> Events { get; init; } = Array.Empty<CombatEvent>();
+    public IReadOnlyList<MonsterVanish> Vanishes { get; init; } = Array.Empty<MonsterVanish>();
+    public IReadOnlyDictionary<string, string> Status { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, StatusFieldInfo> StatusInfo { get; init; } = new Dictionary<string, StatusFieldInfo>();
+    public IReadOnlyList<string> Conditions { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<InventoryItem> Invent { get; init; } = Array.Empty<InventoryItem>();
+    public IReadOnlyList<SpellEntry> Spells { get; init; } = Array.Empty<SpellEntry>();
+    public IReadOnlyList<string> Messages { get; init; } = Array.Empty<string>();
+    public string Prompt { get; init; } = string.Empty;
+    public string Choices { get; init; } = string.Empty;
+    public MenuData? Menu { get; init; }
+}

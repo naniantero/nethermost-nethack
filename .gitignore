@@ -5,3 +5,5 @@ build-*.log
 runtime/
 gdext/build-*/
 art/monsters/out/
+dotnet/**/bin/
+dotnet/**/obj/
