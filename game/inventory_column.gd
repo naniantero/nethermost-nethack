@@ -73,7 +73,8 @@ func _init() -> void:
 	_tab = Button.new()
 	_tab.text = "◂ Pack"
 	_tab.tooltip_text = "Show the inventory (Tab)"
-	_style_button(_tab, 14)
+	style_button(_tab, 14)
+	_tab.add_theme_stylebox_override("normal", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82)))
 	_tab.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_tab.grow_horizontal = GROW_DIRECTION_BEGIN
 	_tab.offset_right = -12
@@ -177,7 +178,7 @@ func open_verbs(letter: String) -> void:
 		var b := Button.new()
 		b.text = _verbs[i].label
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_style_button(b, 16)
+		style_button(b, 16)
 		b.pressed.connect(pick_verb.bind(i))
 		_menu_box.add_child(b)
 	_menu.reset_size()
@@ -386,7 +387,8 @@ static func _short(name: String) -> String:
 	return n
 
 
-func _style_button(b: Button, px: int) -> void:
+## A list button in the HUD's look: serif, no frame, gold on hover. Shared with the Hotbar.
+static func style_button(b: Button, px: int) -> void:
 	var serif := SystemFont.new()
 	serif.font_names = PackedStringArray(["Palatino", "Georgia", "DejaVu Serif", "serif"])
 	b.add_theme_font_override("font", serif)
@@ -404,8 +406,6 @@ func _style_button(b: Button, px: int) -> void:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	if b == _tab:
-		b.add_theme_stylebox_override("normal", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82)))
 
 
 ## An item tile whose hover tip is drawn in the HUD's look.

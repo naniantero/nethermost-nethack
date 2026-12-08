@@ -504,8 +504,9 @@ func _run() -> void:
 		main._unhandled_input(_motion(pet_at))
 		check("the Tip waits before showing", main.tip.shown() == "")
 		await create_timer(0.4).timeout
-		check("the Tip names a named Tile after a pause", main.tip.shown() == pet_name,
-			"'%s' vs '%s'" % [main.tip.shown(), pet_name])
+		var with_hint := pet_name + "\n🖱 right: " + " · ".join(TileCommands.hint(snap, named))
+		check("the Tip names a named Tile after a pause, with the ring's first Commands", main.tip.shown() == with_hint,
+			"'%s' vs '%s'" % [main.tip.shown(), with_hint])
 		main._unhandled_input(_mouse(pet_at, MOUSE_BUTTON_LEFT, true))
 		check("a click hides the Tip", main.tip.shown() == "")
 		await next_snapshot()
@@ -513,12 +514,12 @@ func _run() -> void:
 		# The pointer may now sit over a different Tile than the named Tile; name the one under it.
 		main._unhandled_input(_motion(pet_at))
 		await create_timer(0.4).timeout
-		var shown_before: String = main.tip.shown()
+		var shown_before: String = main.tip.shown().get_slice("\n", 0) # the name, not the hint
 		main._unhandled_input(_key("s".unicode_at(0)))
 		await next_snapshot()
 		var under: Variant = main.level.tile_at(main.cam, pet_at)
 		var now := "" if under == null or TileCommands.is_plain(snap, under) else TileCommands.describe(snap, under)
-		var after: String = main.tip.shown()
+		var after: String = main.tip.shown().get_slice("\n", 0)
 		# same name keeps the Tip; a changed name hides it for a new wait
 		var want: String = shown_before if shown_before != "" and now == shown_before else ""
 		check("a new Snapshot keeps the Tip for the same name, drops it for another",
@@ -626,6 +627,75 @@ func _run() -> void:
 	check("Tab collapses or shows the inventory column", col.is_collapsed() != was)
 	main._unhandled_input(_key(9, KEY_TAB))
 	check("Tab again flips it back", col.is_collapsed() == was)
+
+	# HUD phase 4: the hotbar's slots are the Core's keys; F-keys press them.
+	var hb: Hotbar = main.hotbar
+	hb.set_tab("common")
+	var turn_was := String(snap.status.get("time", ""))
+	main._unhandled_input(_key(0, KEY_F1))
+	await _until(func(): return String(snap.status.get("time", "")) != turn_was)
+	check("F1 on Common searches: a turn passes", String(snap.status.get("time", "")) != turn_was,
+		"%s -> %s" % [turn_was, snap.status.get("time", "")])
+	var pickup: int = hb.slots().map(func(e): return e.get("label", "")).find("Pick up")
+	var had: int = snap.invent.size()
+	main._unhandled_input(_key(0, KEY_F1 + pickup))
+	await _until(func(): return snap.invent.size() > had)
+	check("the Pick up slot picks up what Drop left here", snap.invent.size() > had,
+		"%d items; prompt '%s'" % [snap.invent.size(), snap.prompt])
+	hb.set_tab("items")
+	var food: int = hb.slots().map(func(e): return e.get("label", "")).find("Eat")
+	if food < 0:
+		check("an Items slot eats through the item Menu", false, "no Eat slot in %s" % [hb.slots()])
+	else:
+		var letter: String = hb.slots()[food].pick
+		var gone := func(): return not snap.invent.any(func(it): return it.letter == letter and "partly" not in it.name)
+		main._unhandled_input(_key(0, KEY_F1 + food))
+		await _until(gone, 10)
+		check("an Items slot eats through the item Menu", gone.call(),
+			"%s; menu %s" % [snap.invent.map(func(it): return it.name), main.menu.lines() if main.menu.is_open() else []])
+	hb.set_tab("spells")
+	if snap.get("spells", []).is_empty():
+		print("skipped: Spells slot casts (this Hero knows no spells)")
+	else:
+		check("Spells slots show the spells", hb.slots()[0].get("pick", "") == snap.spells[0].letter)
+
+	# Go and pick up: travel to a far object, then `,` only if the Hero got there. Drop the
+	# dagger and walk two steps away so there is one.
+	var dagger: Array = snap.invent.filter(func(it): return it.letter == "b")
+	if not dagger.is_empty():
+		main._on_item_verb(ItemVerbs.for_item(dagger[0]).back()) # Drop
+		await _until(func(): return not snap.invent.any(func(it): return it.letter == "b"))
+		var drop_at: Vector2i = snap.hero
+		for d in TileCommands.DIRS:
+			for _n in 2:
+				main._unhandled_input(_key(TileCommands.DIRS[d].unicode_at(0)))
+				await next_snapshot()
+			if maxi(absi(snap.hero.x - drop_at.x), absi(snap.hero.y - drop_at.y)) > 1:
+				break
+	var far_obj: Variant = null
+	for i in snap.gclass.size():
+		var t := Vector2i(i % LevelView.COLS, i / LevelView.COLS)
+		if snap.gclass[i] == LevelView.G_OBJECT and maxi(absi(t.x - snap.hero.x), absi(t.y - snap.hero.y)) > 1:
+			far_obj = t
+			break
+	if far_obj == null:
+		print("skipped: Go and pick up (no object in sight)")
+	else:
+		var go: Array = TileCommands.for_tile(snap, far_obj).filter(func(e): return e.label == "Go and pick up")
+		var had_items: int = snap.invent.size()
+		main._on_ring_chosen(go[0])
+		await _until(func(): return snap.invent.size() > had_items or (snap.hero != far_obj
+			and main._then.is_empty()), 12)
+		await _until(func(): return snap.invent.size() > had_items, 2)
+		if snap.hero == far_obj:
+			check("Go and pick up: there, it picks up", snap.invent.size() > had_items or main.menu.is_open(),
+				"%d -> %d items; prompt '%s'" % [had_items, snap.invent.size(), snap.prompt])
+		else:
+			check("Go and pick up: stopped short, nothing picked up", snap.invent.size() == had_items,
+				"hero %s, object %s" % [snap.hero, far_obj])
+		if main.menu.is_open():
+			main._unhandled_input(_key(27, KEY_ESCAPE))
+			await next_snapshot()
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

@@ -65,9 +65,12 @@ godot --path game                # play: arrows/hjklyubn move (Shift runs), left
                                  # touch: tap moves, long press opens the ring
                                  # gamepad: see game/pad.gd
                                  # inventory column: click/tap an item for its verbs, Tab hides it
+                                 # hotbar: F1–F12 or click/tap a slot, PgUp/PgDn pages; right click
+                                 # (long press) a slot to pin it or change a Common Command
 godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
 godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
 godot --headless --path game -s res://tests/inventory_test.gd   # item verbs, tips, the inventory column
+godot --headless --path game -s res://tests/hotbar_test.gd   # hotbar slots, pins, pages, input, saved settings
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.

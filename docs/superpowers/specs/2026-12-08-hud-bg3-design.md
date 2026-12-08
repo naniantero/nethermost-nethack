@@ -59,6 +59,28 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
   tap.
 - A slot sends the Core's key sequence (for example `q` + item letter). Commands use `#` (see Text
   input) or a Meta mapping.
+- Look (phase 4 variants, picked B): one bronze-framed bar under the vitals, the three tabs
+  stacked inside its left end, square slots with the F-key, glyph, item letter, quantity and verb.
+- Pins: a pinned slot keeps its F-key place; auto-fill fills the free slots in pack order around
+  the pins. An item pin follows the item letter; while the letter is gone the slot shows faded.
+- More than 12 entries: the tab pages (▴ ▾ and "1/2" at the bar's end, PgUp/PgDn); F1–F12 act on the page
+  shown.
+- Items auto-fills potions, scrolls, spellbooks, wands, tools, food, rings and amulets; a slot's
+  action is the item's first ItemVerbs verb. Weapons and armour only by pinning.
+- Editing: right-click a slot (gamepad Y, touch long press) opens a list: Pin / Unpin and, in
+  Common, "Change to…" with the Command ring's "More…" commands. One command list for both.
+- Pins and Common edits are saved in `user://hotbar.cfg`, pins per character name; Common is
+  shared by all characters.
+
+### Hotbar and the Command ring
+- The ring is "what can I do here, now" (a Tile); the hotbar is "always at hand", tied to no
+  place. Both stay.
+- The Tile Tip gets a hint line: the first two entries of that Tile's ring (not More…/Travel),
+  with the button for the last input used ("🖱 right", "Ⓐ", "hold").
+- A far Tile with an object gets "Go and pick up" in its ring: travel, then `,` only if the next
+  Snapshot has the Hero on that Tile (an interrupted travel picks up nothing).
+- The inventory column keeps its context list (a ring would go off the screen's edge), in the
+  ring's look.
 
 ### Inventory column (right edge, always visible)
 - A 2-column grid of item tiles grouped by class with headings.
@@ -128,7 +150,7 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 2. Vitals and condition icons, status text removed. The look is settled from rendered variants
    first.
 3. Inventory column, item context list, tooltips.
-4. Hotbar: tabs, F-keys, auto-fill.
+4. Hotbar: tabs, F-keys, auto-fill, pins; then the Tip hint line and "Go and pick up".
 5. Message history, text input, `#` commands.
 6. Minimap and getpos.
 7. Character sheet and paper doll.
@@ -137,3 +159,6 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 ## Decisions (grilling Q-codes)
 1a (no portrait) · 2c · 3 yes · 4 yes · 6a · 7a · 8a · 9b · 10a · 11a · 12b · 13a · 14a · 15a ·
 16a · 17 yes · 18a · 19a · 20 yes · 21a · 22 order · 23 yes
+Hotbar grilling (phase 4): ring and hotbar both stay · floor objects get the hint · hint line, not a
+hover strip · inventory keeps its list · "Go and pick up" with guard · look B · pins by letter ·
+pages over 12 · `user://hotbar.cfg` · Items classes as above.

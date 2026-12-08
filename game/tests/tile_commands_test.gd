@@ -63,6 +63,16 @@ func _initialize() -> void:
 
 	var far := TileCommands.for_tile(s, Vector2i(20, 5))
 	check("far Tile: Travel to it", far[0].get("travel") == Vector2i(20, 5), str(far[0]))
+	check("far Tile, nothing there: no Go and pick up", "Go and pick up" not in labels(far))
+	s.gclass[5 * W + 20] = LevelView.G_OBJECT
+	var far_obj := TileCommands.for_tile(s, Vector2i(20, 5))
+	var go: Dictionary = far_obj.filter(func(e): return e.label == "Go and pick up").front() if "Go and pick up" in labels(far_obj) else {}
+	check("far object: Go and pick up travels there, then picks up", go.get("travel") == Vector2i(20, 5)
+		and "".join(Array(go.get("then", [])).map(func(k): return char(k))) == ",", str(labels(far_obj)))
+	check("hint: a far object's two first Commands", TileCommands.hint(s, Vector2i(20, 5)) == ["Go and pick up"],
+		str(TileCommands.hint(s, Vector2i(20, 5))))
+	check("hint: next to the Hero, no Travel or More", TileCommands.hint(s, Vector2i(10, 6)) == ["Step", "Step, pick up"],
+		str(TileCommands.hint(s, Vector2i(10, 6))))
 	var more: Array = far[-1].more
 	check("More holds Items, Wear, Actions, Info", labels(more) == ["Items", "Wear", "Actions", "Info"])
 	check("every ring fits 8", more.all(func(c): return c.more.size() <= 8))

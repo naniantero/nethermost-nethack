@@ -1,7 +1,7 @@
 class_name TileCommands
 ## What the Hero can do at a Tile, as Command ring entries. Each entry is
 ## {label, keys} (Command keys sent in order), {label, travel} (a click on
-## the Tile) or {label, more} (a ring of further entries). Only existing
+## the Tile; with `then`, keys sent once the Hero stands there) or {label, more} (a ring of further entries). Only existing
 ## NetHack Commands: the ring is a shortcut to keys, never a new rule.
 
 const ESC := 27
@@ -69,7 +69,19 @@ static func for_tile(s: Dictionary, tile: Vector2i) -> Array:
 			out.append(_k("Kick", [ctrl("d"), dir]))
 		else:
 			out.append({"label": "Travel", "travel": tile})
+			if g == LevelView.G_OBJECT:
+				# `then` goes out only if the travel ends on the Tile (main checks)
+				out.append({"label": "Go and pick up", "travel": tile, "then": _k("", [","]).keys})
 	out.append({"label": "More…", "more": more()})
+	return out
+
+
+## The Tip's hint: the first two Commands of the Tile's ring, not Travel or More….
+static func hint(s: Dictionary, tile: Vector2i) -> Array:
+	var out := []
+	for e in for_tile(s, tile):
+		if out.size() < 2 and e.label not in ["Travel", "More…"]:
+			out.append(e.label)
 	return out
 
 

@@ -80,6 +80,14 @@ _Avoid_: inventory panel, bag, backpack screen
 The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile; a pick sends the Core's key and picks the item in the Menu it opens.
 _Avoid_: action menu, item menu (that is the Core's Menu)
 
+**Hotbar**:
+The bar of 12 slots under the vitals, F1–F12, with the tabs Common (the player's Commands), Items (filled from the usable items) and Spells (filled from the spell list); a slot sends the Core's keys. Unlike the Command ring it is tied to no Tile.
+_Avoid_: action bar, quickbar, skill bar
+
+**Pin**:
+A Hotbar slot held for one item or spell letter, so auto-fill fills around it; it shows faded while the letter is gone.
+_Avoid_: lock, favourite
+
 **Card**:
 A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
 _Avoid_: placeholder, billboard, sprite

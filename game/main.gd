@@ -23,6 +23,7 @@ const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar 
 @onready var vitals: Vitals = $Hud/Vitals
 @onready var level_info: LevelInfo = $Hud/LevelInfo
 @onready var inventory: InventoryColumn = $Hud/Inventory
+@onready var hotbar: Hotbar = $Hud/Hotbar
 ## Black over the 3D view and the HUD, under the messages and menus: the
 ## Hero's death fades to it before the end-of-game questions.
 @onready var fade: ColorRect = $Fade/Black
@@ -38,6 +39,7 @@ var _touch := {} # the finger down on the Level: {at, msec, moved}
 var _hover_at: Variant = null # the last mouse point over the Level, or null
 var _pad_next := 0 # msec when a held stick or d-pad steps again; 0: not held
 var _pick := "" # an inventory verb's item letter: answers the item Menu its key opens next
+var _then := {} # keys to send once a travel ends on its Tile: {tile, keys} ("Go and pick up")
 
 
 func _ready() -> void:
@@ -48,6 +50,7 @@ func _ready() -> void:
 	ring.chosen.connect(_on_ring_chosen)
 	ring.cancelled.connect(_on_ring_cancelled)
 	inventory.chosen.connect(_on_item_verb)
+	hotbar.chosen.connect(_on_item_verb)
 	_start()
 
 
@@ -85,6 +88,7 @@ func _on_snapshot(s: Dictionary) -> void:
 	vitals.apply(s)
 	level_info.apply(s)
 	inventory.apply(s)
+	hotbar.apply(s)
 	if s.get("events", []).any(func(e): return e.kind == "hero_die"):
 		death.start(cam, fade, _show_questions.bind(s)) # the Hero falls first
 	else:
@@ -98,7 +102,7 @@ func staging() -> bool:
 ## The Snapshot's messages, menu and prompt.
 func _show_questions(s: Dictionary) -> void:
 	messages.apply(s)
-	if _pick_item(s):
+	if _pick_item(s) or _after_travel(s):
 		return
 	menu.apply(s)
 	var answers := PromptAnswers.for_prompt(s)
@@ -125,6 +129,18 @@ func _pick_item(s: Dictionary) -> bool:
 			_send_menu(PackedInt32Array([i]))
 			return true
 	return false
+
+
+## A "Go and pick up" travel ended: its keys go out only if the Hero stands on its Tile and the
+## Core asks nothing; an interrupted travel drops them.
+func _after_travel(s: Dictionary) -> bool:
+	var then := _then
+	_then = {}
+	if then.is_empty() or s.hero != then.tile or s.get("prompt", "") != "" or not s.get("menu", {}).is_empty():
+		return false
+	for k in then.keys:
+		_send_key(k)
+	return true
 
 
 func _on_game_ended(status: int) -> void:
@@ -157,6 +173,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.keycode == KEY_TAB and not e.echo:
 		inventory.toggle()
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and hotbar.edit_open():
+		hotbar.close_edit() # Esc only closes it; any other key goes on to the game
+		if e.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+		else:
+			_unhandled_input(e)
+	elif e is InputEventKey and hotbar.handle_key(e):
+		_pointer = false
+		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and inventory.verbs_open():
 		inventory.close_verbs() # Esc only closes it; any other key goes on to the game
 		if e.keycode == KEY_ESCAPE:
@@ -181,6 +206,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		tip.hide_tip()
 		if e.pressed:
 			inventory.close_verbs() # a click outside the context list
+			hotbar.close_edit()
 		if e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if _click(e.position):
 				get_viewport().set_input_as_handled()
@@ -211,6 +237,9 @@ func _refresh_tip() -> void:
 	var text := ""
 	if t != null and not TileCommands.is_plain(_snap, t):
 		text = TileCommands.describe(_snap, t)
+		var hint := TileCommands.hint(_snap, t)
+		if not hint.is_empty(): # the Tip shows only under a mouse: its button opens the ring
+			text += "\n🖱 right: " + " · ".join(hint)
 	tip.hover(_hover_at, t, text)
 
 
@@ -300,6 +329,8 @@ func _on_ring_chosen(entry: Dictionary) -> void:
 		if staging():
 			return
 		_awaiting = true
+		if entry.has("then"):
+			_then = {"tile": entry.travel, "keys": entry.then}
 		bridge.send_click(entry.travel.x, entry.travel.y)
 		return
 	for k in entry.keys:
