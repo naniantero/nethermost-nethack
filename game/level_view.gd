@@ -279,6 +279,8 @@ var _level := Vector2i(-1, -1)
 ## effect) gives T_NONE, and the ground under it must not vanish.
 var _known := PackedByteArray()
 var _same_level := false # this Snapshot is on the same Level as the last one
+## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
+const DASH_MAX_DIST := 14.0
 
 
 func _ready() -> void:
@@ -597,6 +599,16 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 		model.set_meta("tween", tw)
 		tw.tween_property(model, "position", to, 0.25)
 		tw.tween_callback(_play.bind(anim, "idle"))
+	elif model.visible and _same_level and dist >= 2.0 and dist <= DASH_MAX_DIST:
+		model.look_at(from + (to - from), Vector3.UP, true)
+		_play(anim, "walk")
+		if model.has_meta("tween"):
+			(model.get_meta("tween") as Tween).kill()
+		var tw := model.create_tween()
+		model.set_meta("tween", tw)
+		tw.tween_property(model, "position", to, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(_play.bind(anim, "idle"))
+		DashTrail.spawn(self, from, to)
 	elif dist > 0.01 or not model.visible:
 		if model.has_meta("tween"):
 			(model.get_meta("tween") as Tween).kill()
