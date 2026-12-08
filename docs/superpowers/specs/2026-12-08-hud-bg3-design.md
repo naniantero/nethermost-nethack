@@ -1,0 +1,139 @@
+# HUD redesign in the BG3 direction
+
+Plan step 5 (README). The HUD moves toward Baldur's Gate 3's layout: a hotbar at the bottom, vitals
+above it, an always-on inventory column, a minimap, a character sheet, and tooltips everywhere. We
+take the layout and interaction model only, not BG3's art. The look is settled from rendered
+variants before phase 2. Decided in a grilling session on 2026-12-08; ADR 0007 records the layout.
+
+## Why
+Today the HUD is a terminal copy. It has two lines of status text in the top-right, a fading
+6-line log with no history, and the item grid only while a Menu is open. There is no quick access
+for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, engraving, wishing,
+`;` and `_` don't work.
+
+## Goals / non-goals
+- Goal: all inputs are equal (mouse+keyboard, gamepad, touch). Every hover has a held-cursor and a
+  long-press equivalent.
+- Goal: NetHack keyboard habits keep working unchanged (`i`, verb-then-item, digit counts).
+- Non-goal: a hero portrait or party frames. Drag and drop is phase 8.
+- Anti-goal: any rule change (ADR 0003). Every UI action becomes the Core's own key sequence or
+  Menu pick.
+
+## Screen layout
+```
+┌───────────────────────────────────────────────┬──────────┐
+│ fading message log (as today)                 │ minimap  │
+│                                               │ Dlvl gold│
+│                                               │ turn  AC │
+│                    3D view                    ├──────────┤
+│                                               │ inventory│
+│                                               │  column  │
+│        [condition icons]                      │ (2-col   │
+│   [HP ███████][Lvl 5 ▬▬ XP][Pw █████]         │  tiles)  │
+│   [Common|Items|Spells] [F1][F2]…[F12]        │          │
+└───────────────────────────────────────────────┴──────────┘
+```
+- The top-right status text (`status_panel.gd`) is removed. The HP bar over the hero's head stays.
+  The Command ring stays.
+- Narrow screens (Steam Deck, mobile): the inventory column collapses automatically and the
+  minimap shrinks to an icon.
+
+## Elements
+
+### Vitals (bottom centre, above the hotbar)
+- HP bar on the left, Pw bar on the right, a thin XP bar between them with the Lvl number.
+- Above them, a row of condition icons (Hungry, Weak, Conf, Stun, Blind, Burdened, Stoned…), each
+  with a tooltip saying what it means and how to fix it ("Weak: eat").
+- Next to the minimap: Dlvl, gold, turn, AC.
+- Colours and percents come from `status_update` (the Bridge sends them; see Bridge below).
+
+### Hotbar (bottom centre)
+- Three tabs:
+  - Common: defaults are search, pray, kick, #force, #loot, #enhance, look, pick up, rest, travel.
+    Editable.
+  - Items: filled automatically from the usable items in inventory (potions, scrolls, wands,
+    tools, food).
+  - Spells: filled automatically from the spell list.
+  - Any slot can be pinned.
+- Keys F1–F12, so the digits stay NetHack's count prefix. Gamepad: LT/RT + face buttons. Touch:
+  tap.
+- A slot sends the Core's key sequence (for example `q` + item letter). Commands use `#` (see Text
+  input) or a Meta mapping.
+
+### Inventory column (right edge, always visible)
+- A 2-column grid of item tiles grouped by class with headings.
+- Each tile shows:
+  - the item letter
+  - the quantity
+  - a BUC-coloured border, only when BUC is known
+  - a worn/wielded badge
+- The Burdened state shows at the bottom.
+- Tab collapses the column. `i` still opens the Core's own Menu (today's grid).
+- Clicking a tile, pressing A on a gamepad, or tapping it opens a context list. The list has only
+  the verbs that fit the item's class (wear, take off, quaff, read, zap, apply, eat, drop, throw…).
+  A pick sends the key sequence.
+- Hovering shows the full name.
+
+### Message log
+- The fading log stays as today.
+- Ctrl-P opens a history window: scrollable, lines coloured by type (combat, item, system). On a
+  gamepad it's in the Command ring's "More…".
+- History is kept in GDScript from the messages in each Snapshot; `getmsghistory` stays stubbed.
+
+### Minimap (top-right)
+- Shows the whole level (80×21): explored areas, hero, stairs, altars, fountains.
+- Clicking it, or pointing at it and confirming, travels there using the getpos mechanism.
+- A key opens it full screen (like BG3's M).
+
+### Character sheet
+- A paper doll with these slots: weapon, off-hand/shield, alt weapon, quiver, helmet, cloak, body
+  armour, shirt, gloves, boots, amulet, left ring, right ring, blindfold/lenses. Empty slots show
+  faded. Filled from the worn/wielded flags in `invent`.
+- Stats: Str..Cha, AC, Lvl, XP, alignment, hunger, conditions.
+- The Ctrl-X attributes text: role, race, deity and luck hints. It already arrives as Menu text.
+
+### Tooltips
+- On map tiles (today's), items (full name, BUC, enchantment if known, the verbs), hotbar slots and
+  condition icons.
+- Mouse uses hover, gamepad holds the cursor still, touch uses long-press.
+- Newcomer hints (a NetHack tutorial layer) are on by default and can be turned off.
+
+### Text input and `#` commands
+- `getlin` gets a text field, with an on-screen keyboard for gamepad and touch. This enables
+  naming, engraving, wishing and #-typed text.
+- `get_ext_cmd` gets a `#` command list with autocomplete.
+
+### getpos
+- A cursor mode on the map, moved by mouse hover, the gamepad stick or the keys.
+- An info line shows what's under the cursor, with confirm and cancel buttons.
+- It serves `;`, `_`, jump, spell targets and minimap travel.
+
+### Gamepad focus
+- A shoulder button cycles focus: map → hotbar → inventory → minimap.
+- The D-pad moves within the focused area. A opens the context list.
+
+## Bridge
+- `invent` is sent in every Snapshot. Per item:
+  - letter, object class, glyph (ch, colour, index), quantity
+  - BUC, only if known
+  - worn/wielded slot
+  - the full name
+- Spells are sent: letter, name, level, school, Pw cost, fail %, retention.
+- `status_update` colour, percent and change arguments are kept, not dropped. Conditions are sent
+  as a list or bitmask.
+- getpos publishes a prompt state. `getlin` and `get_ext_cmd` wait for an answer from the UI.
+
+## Phases (each one playable on its own)
+1. Bridge: `invent`, spells, status colours and percents.
+2. Vitals and condition icons, status text removed. The look is settled from rendered variants
+   first.
+3. Inventory column, item context list, tooltips.
+4. Hotbar: tabs, F-keys, auto-fill.
+5. Message history, text input, `#` commands.
+6. Minimap and getpos.
+7. Character sheet and paper doll.
+8. Gamepad focus cycling, newcomer hints, drag and drop.
+
+## Decisions (grilling Q-codes)
+1a (no portrait) · 2c · 3 yes · 4 yes · 6a · 7a · 8a · 9b · 10a · 11a · 12b · 13a · 14a · 15a ·
+16a · 17 yes · 18a · 19a · 20 yes · 21a · 22 order · 23 yes
