@@ -178,6 +178,9 @@ var _fog_was: ImageTexture
 var _fog_img: Image # the mask in _fog_now
 var _fog_blend := 1.0
 var _level := Vector2i(-1, -1)
+## Each Tile's last known terrain on this Level: a glyph on top (monster, object,
+## effect) gives T_NONE, and the ground under it must not vanish.
+var _known := PackedByteArray()
 
 
 func _ready() -> void:
@@ -227,10 +230,11 @@ func apply(s: Dictionary) -> void:
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
 	var changed := _level_changed(s)
-	_build_blocks(terrain)
-	_apply_fog(terrain, flags, changed)
+	_known = terrain.duplicate() if changed else merge_terrain(_known, terrain)
+	_build_blocks(_known)
+	_apply_fog(_known, flags, changed)
 	_build_cards(s)
-	_build_lights(terrain, flags, s.lights)
+	_build_lights(_known, flags, s.lights)
 	_hero.visible = true
 	_hero.position = Vector3(_hero_tile.x, 0.55, _hero_tile.y)
 
@@ -281,6 +285,18 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+
+
+## The Snapshot's terrain, with each T_NONE Tile taking its known terrain instead.
+## Sizes differ (nothing known yet): the Snapshot's terrain alone.
+static func merge_terrain(known: PackedByteArray, terrain: PackedByteArray) -> PackedByteArray:
+	if known.size() != terrain.size():
+		return terrain.duplicate()
+	var out := terrain.duplicate()
+	for i in out.size():
+		if out[i] == T_NONE:
+			out[i] = known[i]
+	return out
 
 
 ## True on the first Snapshot and when the Level, keyed by (dungeon number, depth),
