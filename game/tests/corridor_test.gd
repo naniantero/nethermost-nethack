@@ -65,11 +65,28 @@ func _initialize() -> void:
 	check("apply remembers", view._known[i] == LevelView.T_CORRIDOR, str(view._known[i]))
 	view.apply(snap(t2, 2))
 	check("level change resets known", view._known[i] == LevelView.T_NONE, str(view._known[i]))
+	view.apply(snap(t2, 1))
+	check("coming back remembers the Level", view._known[i] == LevelView.T_CORRIDOR, str(view._known[i]))
+	view.apply(snap(t2, 1, 4))
+	check("dnum change alone resets known", view._known[i] == LevelView.T_NONE, str(view._known[i]))
 	view.apply(snap(t1, 2))
 	view.reset() # a new game in the same process: same (dnum, depth), different Level
 	view.apply(snap(t2, 2))
 	check("reset forgets the Level", view._known[i] == LevelView.T_NONE, str(view._known[i]))
 	check("reset snaps the fog", view._fog_blend == 1.0, str(view._fog_blend))
+	view.apply(snap(t2, 1))
+	check("reset forgets other Levels", view._known[i] == LevelView.T_NONE, str(view._known[i]))
+	# A teleport to the end of a corridor never seen: the Hero's Tile is known as stone.
+	var tt := filled(LevelView.T_STONE)
+	for x in range(10, 15):
+		tt[5 * C + x] = LevelView.T_CORRIDOR
+	var st := snap(tt, 5)
+	st.hero = Vector2i(15, 5)
+	view.apply(st)
+	var hk: int = view._known[5 * C + 15]
+	check("Hero Tile is never stone", hk == LevelView.T_NONE, str(hk))
+	check("no rock on the Hero", LevelView.rock_kind(view._known, 15, 5) == "")
+	check("rock south of the Hero is cut", LevelView.rock_kind(view._known, 15, 6) == "front_rock")
 	var tg := filled(LevelView.T_STONE)
 	for x in range(10, 15):
 		tg[5 * C + x] = LevelView.T_CORRIDOR
@@ -96,6 +113,10 @@ func _initialize() -> void:
 	t[11 * C + 31] = LevelView.T_CORRIDOR
 	t[10 * C + 31] = LevelView.T_CORRIDOR
 	kind("L-bend corner stays rock", t, 30, 10, "rock")
+	t = filled(LevelView.T_STONE)
+	t[6 * C + 13] = LevelView.T_CORRIDOR
+	t[5 * C + 12] = LevelView.T_NONE # a glyph on ground never seen
+	kind("stone south of a glyph is front_rock", t, 12, 6, "front_rock")
 	t = filled(LevelView.T_STONE)
 	for x in range(0, 4):
 		t[x] = LevelView.T_CORRIDOR

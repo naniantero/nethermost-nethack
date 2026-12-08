@@ -80,7 +80,7 @@ func _initialize() -> void:
 	check("same level fades", view._fog_blend == 0.0, str(view._fog_blend))
 	var sn := snap(2)
 	view.apply(sn)
-	check("missing dnum ok", view._fog_blend == 1.0, str(view._fog_blend))
+	check("missing dnum ok", view._fog_blend == 1.0 and view._level == Vector2i(0, 2), "%s %s" % [view._fog_blend, view._level])
 	var s := snap(2)
 	s.erase("depth")
 	view.apply(s)

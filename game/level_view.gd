@@ -61,6 +61,7 @@ uniform int surface = 0; // LevelView.SURF_*
 uniform float wall_height = 1.2; // LevelView.WALL_H
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
+uniform float rock_height = 1.2; // rock: the box height; the top wobble fades to 0 at y = 0
 const float JOINT_DEPTH = 0.015;
 global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
 global uniform sampler2D fog_was; // the previous Snapshot's mask
@@ -179,11 +180,11 @@ void vertex() {
 	if (surface == 5) {
 		// A world-space field: the offset depends on where a vertex is, never on its
 		// face, so shared corners and neighbouring blocks move together. Blocks sit
-		// on y = 0 unrotated and unscaled, so the box height is twice the origin's y.
+		// on y = 0, so the top wobble scales with height above the ground.
 		vec3 w = wpos;
 		vec3 d = vec3(0.0);
 		d.xz = rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
-		float up = clamp(w.y / max(2.0 * MODEL_MATRIX[3].y, 0.001), 0.0, 1.0);
+		float up = clamp(w.y / max(rock_height, 0.001), 0.0, 1.0);
 		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
 		VERTEX += d;
 		wpos += d;
@@ -278,6 +279,7 @@ var _level := Vector2i(-1, -1)
 ## Each Tile's last known terrain on this Level: a glyph on top (monster, object,
 ## effect) gives T_NONE, and the ground under it must not vanish.
 var _known := PackedByteArray()
+var _known_by_level := {} # Level key (dnum, depth) -> its _known, for coming back
 var _same_level := false # this Snapshot is on the same Level as the last one
 ## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
 const DASH_MAX_DIST := 14.0
@@ -291,6 +293,8 @@ func _ready() -> void:
 	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(4, 4, 4)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
 	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(4, 1, 4)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_top_wobble", 0.03)
+	_blocks.rock.material_override.set_shader_parameter("rock_height", WALL_H)
+	_blocks.front_rock.material_override.set_shader_parameter("rock_height", FRONT_WALL_H)
 	_add_block("door", EnvMesh.door(1.3, 2), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
 	_add_block("front_door", EnvMesh.door(FRONT_WALL_H + 0.05, 1), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
 	_add_block("stairs_up", EnvMesh.stairs_up(), Color(0.8, 0.78, 0.7), 0.21)
@@ -334,7 +338,9 @@ func apply(s: Dictionary) -> void:
 	_hero_tile = s.hero
 	var changed := _level_changed(s)
 	_same_level = not changed
-	_known = terrain.duplicate() if changed else merge_terrain(_known, terrain)
+	_known = merge_terrain(_known_by_level.get(_level, PackedByteArray()) if changed else _known, terrain)
+	_clear_hero_tile()
+	_known_by_level[_level] = _known
 	_build_blocks(_known)
 	_apply_fog(_known, flags, changed)
 	_build_cards(s)
@@ -398,11 +404,20 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 			mm.set_instance_transform(i, list[i])
 
 
-## Forget the Level: the next Snapshot counts as a new Level (a new game in the
+## The Hero stands on ground. Arriving somewhere never seen (a teleport) leaves
+## the Tile known as stone, which would build rock over the Hero: it becomes T_NONE.
+func _clear_hero_tile() -> void:
+	var h := _hero_tile
+	if h.x >= 0 and h.x < COLS and h.y >= 0 and h.y < ROWS and _known[h.y * COLS + h.x] == T_STONE:
+		_known[h.y * COLS + h.x] = T_NONE
+
+
+## Forget every Level: the next Snapshot counts as a new Level (a new game in the
 ## same process can start on the same dungeon number and depth).
 func reset() -> void:
 	_level = Vector2i(-1, -1)
 	_known = PackedByteArray()
+	_known_by_level.clear()
 
 
 ## The Snapshot's terrain, with each T_NONE Tile taking its known terrain instead.
@@ -513,11 +528,13 @@ static func terrain_at(terrain: PackedByteArray, x: int, y: int) -> int:
 	return terrain[y * COLS + x]
 
 
+## Walkable: a T_NONE Tile counts, since a glyph (the Hero, a monster, an object)
+## stands on ground; outside the map does not.
 static func is_ground(terrain: PackedByteArray, x: int, y: int) -> bool:
 	if x < 0 or x >= COLS or y < 0 or y >= ROWS:
 		return false
 	var t := terrain[y * COLS + x]
-	return t != T_NONE and t != T_STONE and t != T_WALL
+	return t != T_STONE and t != T_WALL
 
 
 static func is_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
