@@ -58,6 +58,10 @@ _Avoid_: frame, state, update
 One NetHack input (a key such as `h` or `s`) that a tap, click or key turns into.
 _Avoid_: action, input, move
 
+**Event**:
+A record in a Snapshot of something that happened in a fight the Hero could see (a hit, a miss, a kill, the Hero hit or killed); the view plays it, it never decides anything.
+_Avoid_: combat log, hit message
+
 **Menu**:
 A list the Core asks the player to pick from or read (inventory, pick-up, item actions), shown over the 3D view; the pick goes back to the Core as a Command.
 _Avoid_: dialog, popup, window
@@ -71,6 +75,10 @@ _Avoid_: radial menu (in docs), pie menu, action wheel
 **Card**:
 A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
 _Avoid_: placeholder, billboard, sprite
+
+**Corpse model**:
+A dead monster's model lying darkened on its side where the Core shows its corpse, instead of the `%` Card; it goes when the corpse does.
+_Avoid_: body, ragdoll
 
 **Background save**:
 The save the app forces when it goes to the background, so the OS killing it loses nothing.
