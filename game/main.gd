@@ -82,6 +82,7 @@ func _on_snapshot(s: Dictionary) -> void:
 func _on_game_ended(status: int) -> void:
 	print("game ended (status %d), starting a new one" % status)
 	await get_tree().create_timer(1.0).timeout
+	level.reset()
 	_start()
 
 

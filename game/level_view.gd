@@ -322,6 +322,7 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 					var rk := rock_kind(terrain, x, y)
 					if rk != "":
 						xf[rk].append(at)
+						xf.corridor.append(at) # ground where the wobble pulls the rock back
 				T_WATER:
 					xf.water.append(at)
 				T_LAVA:
@@ -332,6 +333,13 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+
+
+## Forget the Level: the next Snapshot counts as a new Level (a new game in the
+## same process can start on the same dungeon number and depth).
+func reset() -> void:
+	_level = Vector2i(-1, -1)
+	_known = PackedByteArray()
 
 
 ## The Snapshot's terrain, with each T_NONE Tile taking its known terrain instead.

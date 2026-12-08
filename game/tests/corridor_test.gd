@@ -65,6 +65,18 @@ func _initialize() -> void:
 	check("apply remembers", view._known[i] == LevelView.T_CORRIDOR, str(view._known[i]))
 	view.apply(snap(t2, 2))
 	check("level change resets known", view._known[i] == LevelView.T_NONE, str(view._known[i]))
+	view.apply(snap(t1, 2))
+	view.reset() # a new game in the same process: same (dnum, depth), different Level
+	view.apply(snap(t2, 2))
+	check("reset forgets the Level", view._known[i] == LevelView.T_NONE, str(view._known[i]))
+	check("reset snaps the fog", view._fog_blend == 1.0, str(view._fog_blend))
+	var tg := filled(LevelView.T_STONE)
+	for x in range(10, 15):
+		tg[5 * C + x] = LevelView.T_CORRIDOR
+	view.apply(snap(tg, 3))
+	var rock_n: int = view._blocks.rock.multimesh.instance_count + view._blocks.front_rock.multimesh.instance_count
+	var ground_n: int = view._blocks.corridor.multimesh.instance_count
+	check("rock Tiles get ground under them", rock_n > 0 and ground_n == 5 + rock_n, "%d ground, %d rock" % [ground_n, rock_n])
 
 	var t := filled(LevelView.T_STONE)
 	for x in range(10, 15):
