@@ -84,6 +84,9 @@ public partial class Hotbar : Control
         ["Discoveries"] = "Known", ["Attributes"] = "Attrib", ["Overview"] = "Overvw",
     };
 
+    /// <summary>The store file for a new Hotbar: the test runner points it away from the player's.</summary>
+    public static string StoreDefault { get; set; } = "user://hotbar.cfg";
+
     private readonly HotbarStore _coreStore;
 
     private readonly Dictionary _snap = new();
@@ -99,6 +102,9 @@ public partial class Hotbar : Control
     private readonly System.Collections.Generic.Dictionary<string, Panel> _tabNodes = new();
     private readonly System.Collections.Generic.Dictionary<string, ShaderMaterial> _tabMats = new();
     private int _pressSlot = -1;
+    private int _clickSlot = -1; // the slot a left button went down on; it acts on release
+    private Dictionary? _dragged; // a drag from a slot, until it ends
+    private Control? _dragSource;
     private ulong _pressMsec;
     private bool _pressOpened;
     private int _editSlot = -1; // the slot whose edit list is open, or -1
@@ -112,7 +118,7 @@ public partial class Hotbar : Control
 
     public Hotbar()
     {
-        _coreStore = new HotbarStore(ProjectSettings.GlobalizePath("user://hotbar.cfg"));
+        _coreStore = new HotbarStore(ProjectSettings.GlobalizePath(StoreDefault));
 
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
@@ -121,10 +127,11 @@ public partial class Hotbar : Control
         OffsetTop = -BELOW - HEIGHT;
         OffsetBottom = -BELOW;
 
-        var frame = new Panel
+        var frame = new DragTile
         {
             Size = new Vector2(WIDTH, HEIGHT),
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
+            Accepts = _ => true, // a drop between the slots cancels the drag
         };
         HudTheme.ApplyPanelShader(frame, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 4.0f, cornerAccent: 0.95f, margin: 0);
         AddChild(frame);
@@ -167,6 +174,9 @@ public partial class Hotbar : Control
             var slotMat = HudTheme.ApplySlotShader(s, HudTheme.BronzeMid, filled: false, borderPx: 1.5f, cornerRadius: 2.5f);
             HudTheme.AttachSlotJuice(s, slotMat);
             s.GuiInput += (e) => OnSlotInput(e, idx);
+            s.DragFrom = _ => DragFromSlot(idx);
+            s.Accepts = _ => true;
+            s.DropHere = d => DropOnSlot(idx, d);
             AddChild(s);
             _slotNodes.Add(s);
             _slotMats.Add(slotMat);
@@ -454,8 +464,144 @@ public partial class Hotbar : Control
         _menu.Show();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationDragBegin)
+        {
+            _clickSlot = -1; // the release ends a drag, not a click
+            _pressSlot = -1;
+            SetProcess(true);
+        }
+        else if (what == NotificationDragEnd)
+        {
+            if (_dragSource is not null)
+                _dragSource.Modulate = Colors.White;
+            if (_dragged is not null && !GetViewport().GuiIsDragSuccessful())
+                DropOffBar(_dragged);
+            _dragged = null;
+            _dragSource = null;
+            Highlight(-1);
+        }
+    }
+
+    /// <summary>What a drag from slot i carries, with its copy under the pointer; empty slots don't drag.</summary>
+    private Variant DragFromSlot(int i)
+    {
+        if (i >= _slots.Count)
+            return default;
+        var e = _slots[i].AsGodotDictionary();
+        if (e.Count == 0)
+            return default;
+        CloseEdit();
+        bool pinned = e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool();
+        var data = new Dictionary
+        {
+            ["kind"] = "slot",
+            ["tab"] = _tab,
+            ["n"] = _page * HotbarSlots.Slots + i,
+            ["pinned"] = pinned,
+            ["letter"] = "",
+        };
+
+        string glyph, letter = "";
+        Color color = HudTheme.GoldAccent;
+        if (e.TryGetValue("item", out var itemVar))
+        {
+            var it = itemVar.AsGodotDictionary();
+            letter = it["letter"].AsString();
+            glyph = it["glyph_ch"].AsString();
+            color = NetHackPalette.At(it["glyph_color"].AsInt32());
+        }
+        else if (e.TryGetValue("spell", out var spellVar))
+        {
+            var sp = spellVar.AsGodotDictionary();
+            letter = sp["letter"].AsString();
+            glyph = "✦";
+            color = SchoolColors.TryGetValue(sp["school"].AsString(), out var sc) ? sc : HudTheme.ParchmentText;
+        }
+        else
+        {
+            string label = e["label"].AsString();
+            glyph = Icons.TryGetValue(label, out var ic) ? ic : (label.Length > 0 ? label[..1] : "");
+            if (pinned)
+                letter = label; // a faded pin: its letter is the label
+        }
+        data["letter"] = letter;
+
+        bool removable = _tab == "common" || pinned;
+        Func<bool>? offBar = removable ? () => !GetGlobalRect().HasPoint(GetGlobalMousePosition()) : null;
+        if (GetViewport().GuiIsDragging())
+            SetDragPreview(new DragGhost(glyph, color, letter, offBar, _tab == "common" ? "✕ Empty" : "✕ Unpin"));
+        _dragged = data;
+        _dragSource = _slotNodes[i];
+        _dragSource.Modulate = new Color(1, 1, 1, 0.35f);
+        return data;
+    }
+
+    /// <summary>A drop on slot i: an item pins in Items, a slot moves (a pin there swaps back).</summary>
+    private void DropOnSlot(int i, Dictionary d)
+    {
+        string kind = d.TryGetValue("kind", out var k) ? k.AsString() : "";
+        if (kind == "item")
+        {
+            if (_tab != "items")
+                SetTab("items");
+            SetPinStore(Character(), "items", _page * HotbarSlots.Slots + i, d["letter"].AsString());
+        }
+        else if (kind == "slot" && d["tab"].AsString() == _tab)
+        {
+            int from = d["n"].AsInt32();
+            int to = _page * HotbarSlots.Slots + i;
+            if (from == to)
+                return;
+            if (_tab == "common")
+                _coreStore.MoveCommon(from, to);
+            else if (d["pinned"].AsBool())
+                _coreStore.MovePin(Character(), _tab, from, to);
+            else
+                SetPinStore(Character(), _tab, to, d["letter"].AsString());
+        }
+        DrawBar();
+    }
+
+    /// <summary>A slot dropped anywhere but the bar: a pin unpins, a Common slot empties.</summary>
+    private void DropOffBar(Dictionary d)
+    {
+        if (d["tab"].AsString() != _tab)
+            return;
+        int n = d["n"].AsInt32();
+        if (_tab == "common")
+            SetCommonStore(n, "");
+        else if (d["pinned"].AsBool())
+            UnpinStore(Character(), _tab, n);
+        DrawBar();
+    }
+
+    /// <summary>Lights slot i gold as a drop target (-1: none).</summary>
+    private void Highlight(int i)
+    {
+        for (int j = 0; j < _slotMats.Count; j++)
+            _slotMats[j].SetShaderParameter("active_t", j == i ? 1.0f : 0.0f);
+    }
+
     public override void _Process(double delta)
     {
+        if (GetViewport().GuiIsDragging())
+        {
+            int over = -1;
+            Variant data = GetViewport().GuiGetDragData();
+            if (data.VariantType == Variant.Type.Dictionary)
+            {
+                Vector2 m = GetGlobalMousePosition();
+                for (int j = 0; j < _slotNodes.Count; j++)
+                {
+                    if (_slotNodes[j].GetGlobalRect().HasPoint(m))
+                        over = j;
+                }
+            }
+            Highlight(over);
+            return;
+        }
         if (_pressSlot < 0 || _pressOpened)
         {
             SetProcess(false);
@@ -485,11 +631,19 @@ public partial class Hotbar : Control
     {
         if (e.Device == InputEvent.DeviceIdEmulation)
             return;
-        if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+        if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
-            CloseEdit();
-            Press(i);
+            if (mb.Pressed)
+            {
+                _clickSlot = i; // a drag may start from here: act on release
+            }
+            else if (_clickSlot == i)
+            {
+                _clickSlot = -1;
+                CloseEdit();
+                Press(i);
+            }
         }
         else if (e is InputEventMouseButton mbR && mbR.Pressed && mbR.ButtonIndex == MouseButton.Right)
         {
@@ -721,7 +875,7 @@ public partial class Hotbar : Control
 }
 
 /// <summary>A slot, holding its entry for the tip.</summary>
-public partial class HotbarSlotTile : Panel
+public partial class HotbarSlotTile : DragTile
 {
     public Dictionary Entry { get; set; } = new();
 

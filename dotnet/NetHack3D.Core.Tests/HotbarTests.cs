@@ -133,4 +133,50 @@ public class HotbarTests
                 File.Delete(path);
         }
     }
+
+    [Fact]
+    public void HotbarStore_MovePinGoesToFreeSlotOrSwaps()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hotbar_test_{Guid.NewGuid():N}.cfg");
+        try
+        {
+            var st = new HotbarStore(path);
+            st.SetPin("Agnes", "items", 0, "a");
+            st.SetPin("Agnes", "items", 2, "d");
+
+            st.MovePin("Agnes", "items", 0, 4); // to a free slot
+            Assert.Equal(new Dictionary<int, string> { [4] = "a", [2] = "d" }, st.Pins("Agnes", "items"));
+
+            st.MovePin("Agnes", "items", 4, 2); // onto another pin: they swap
+            Assert.Equal(new Dictionary<int, string> { [2] = "a", [4] = "d" }, new HotbarStore(path).Pins("Agnes", "items"));
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void HotbarStore_MoveCommonSwapsCommands()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hotbar_test_{Guid.NewGuid():N}.cfg");
+        try
+        {
+            var st = new HotbarStore(path);
+            st.MoveCommon(0, 2); // Search <-> Kick
+            var c = new HotbarStore(path).Common();
+            Assert.Equal(new[] { "Kick", "Pray", "Search" }, c.Take(3).ToArray());
+
+            st.MoveCommon(1, 11); // past the end: Pray goes there, slot 1 empties
+            c = new HotbarStore(path).Common();
+            Assert.Equal("", c[1]);
+            Assert.Equal("Pray", c[11]);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
 }

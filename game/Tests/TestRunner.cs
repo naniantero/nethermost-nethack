@@ -6,7 +6,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// Headless C# test runner for Godot scene/rendering/integration tests.
-/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|focus|hints]
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|focus|hints|dnd]
 /// </summary>
 public partial class TestRunner : SceneTree
 {
@@ -26,6 +26,7 @@ public partial class TestRunner : SceneTree
         // Other suites run without Newcomer hint cards (they take A on the map), and never touch the player's file.
         Main.HintsDefault = "user://test_hints_off.cfg";
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
+        Hotbar.StoreDefault = "user://test_hotbar.cfg";
         try
         {
             if (suite is "all" or "mesh")
@@ -46,6 +47,8 @@ public partial class TestRunner : SceneTree
                 await GamepadFocusTest.Run(ctx);
             if (suite is "all" or "hints")
                 await HintsTest.Run(ctx);
+            if (suite is "all" or "dnd")
+                await DragDropTest.Run(ctx);
         }
         catch (Exception ex)
         {

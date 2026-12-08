@@ -66,6 +66,33 @@ public sealed class HotbarStore
         Save();
     }
 
+    /// <summary>Moves the pin in slot `from` to slot `to`; a pin already there swaps into `from`.</summary>
+    public void MovePin(string character, string tab, int from, int to)
+    {
+        var map = GetOrCreatePinMap(character, tab);
+        if (from == to || !map.TryGetValue(from, out var letter))
+            return;
+        if (map.TryGetValue(to, out var other))
+            map[from] = other;
+        else
+            map.Remove(from);
+        map[to] = letter;
+        Save();
+    }
+
+    /// <summary>Swaps Common slots `from` and `to`.</summary>
+    public void MoveCommon(int from, int to)
+    {
+        if (from == to)
+            return;
+        var c = Common();
+        while (c.Count <= Math.Max(from, to))
+            c.Add(string.Empty);
+        (c[from], c[to]) = (c[to], c[from]);
+        _common = c;
+        Save();
+    }
+
     private Dictionary<int, string> GetOrCreatePinMap(string character, string tab)
     {
         if (!_pins.TryGetValue(character, out var byTab))

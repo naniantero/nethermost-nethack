@@ -71,6 +71,13 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
   Common, "Change to…" with the Command ring's "More…" commands. One command list for both.
 - Pins and Common edits are saved in `user://hotbar.cfg`, pins per character name; Common is
   shared by all characters.
+- Drag and drop (mouse and touch; the pad keeps the edit list): an inventory tile dropped on a slot
+  pins it in Items (the bar switches there; weapons and armour too). A slot dropped on another
+  slot moves its pin, and swaps with a pin already there (Common swaps Commands). A slot dropped off
+  the bar unpins it (Common: empties it); dropped on the bar's frame, nothing changes. The drag
+  copy is slot-sized with a gold border, the slot under it lights gold, and off the bar it shows a
+  red "✕ Unpin" / "✕ Empty" tag. Slots and inventory tiles act on release, so a drag never uses
+  them. The paper doll takes no drops: the sheet covers the inventory.
 
 ### Hotbar and the Command ring
 - The ring is "what can I do here, now" (a Tile); the hotbar is "always at hand", tied to no

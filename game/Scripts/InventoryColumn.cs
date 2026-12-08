@@ -105,6 +105,8 @@ public partial class InventoryColumn : Control
     private string _verbsFor = ""; // the letter whose context list is open, or ""
     private readonly List<Dictionary> _verbs = new();
     private string _pressLetter = "";
+    private string _clickLetter = ""; // the tile a left button went down on; it opens on release
+    private Control? _dragSource;
     private ulong _pressMsec;
 
     private readonly PanelContainer _panel;
@@ -459,6 +461,7 @@ public partial class InventoryColumn : Control
             mat.SetShaderParameter("active_t", 0.35f);
         HudTheme.AttachSlotJuice(t, mat);
         t.GuiInput += (e) => OnTileInput(e, letter);
+        t.DragFrom = _ => DragFromTile(t, coreItem);
 
         var glyphWell = new ColorRect
         {
@@ -538,10 +541,18 @@ public partial class InventoryColumn : Control
     {
         if (e.Device == InputEvent.DeviceIdEmulation)
             return; // a mouse event made from a touch: the touch itself counts
-        if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+        if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
-            OpenVerbs(letter);
+            if (mb.Pressed)
+            {
+                _clickLetter = letter; // a drag may start from here: open on release
+            }
+            else if (_clickLetter == letter)
+            {
+                _clickLetter = "";
+                OpenVerbs(letter);
+            }
         }
         else if (e is InputEventScreenTouch st && st.Pressed)
         {
@@ -560,6 +571,33 @@ public partial class InventoryColumn : Control
             if (tapped)
                 OpenVerbs(letter); // a tap; a long press only showed the tip
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationDragBegin)
+        {
+            _clickLetter = ""; // the release ends a drag, not a click
+            _pressLetter = "";
+            HideTip();
+        }
+        else if (what == NotificationDragEnd && _dragSource is not null)
+        {
+            if (IsInstanceValid(_dragSource))
+                _dragSource.Modulate = Colors.White;
+            _dragSource = null;
+        }
+    }
+
+    /// <summary>A drag from an item tile carries its letter, to pin it on the hotbar.</summary>
+    private Variant DragFromTile(Control tile, InventoryItem it)
+    {
+        CloseVerbs();
+        if (GetViewport().GuiIsDragging())
+            SetDragPreview(new DragGhost(it.GlyphCh, NetHackPalette.At(it.GlyphColor), it.Letter, null));
+        _dragSource = tile;
+        tile.Modulate = new Color(1, 1, 1, 0.35f);
+        return new Dictionary { ["kind"] = "item", ["letter"] = it.Letter };
     }
 
     public override void _Process(double delta)
@@ -697,7 +735,7 @@ public partial class InventoryColumn : Control
 }
 
 /// <summary>An item tile whose hover tip is drawn in the HUD's look.</summary>
-public partial class InventoryItemTile : Panel
+public partial class InventoryItemTile : DragTile
 {
     public Dictionary Item { get; set; } = new();
 
