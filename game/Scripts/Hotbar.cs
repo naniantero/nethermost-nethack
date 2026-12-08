@@ -98,6 +98,7 @@ public partial class Hotbar : Control
     private int _page;
     private Godot.Collections.Array _slots = new();
     private readonly List<HotbarSlotTile> _slotNodes = new();
+    private readonly List<Label> _badges = new();
     private readonly List<ShaderMaterial> _slotMats = new();
     private readonly System.Collections.Generic.Dictionary<string, Panel> _tabNodes = new();
     private readonly System.Collections.Generic.Dictionary<string, ShaderMaterial> _tabMats = new();
@@ -180,6 +181,14 @@ public partial class Hotbar : Control
             AddChild(s);
             _slotNodes.Add(s);
             _slotMats.Add(slotMat);
+        }
+
+        foreach (var s in _slotNodes)
+        {
+            var badge = MakeBadge();
+            badge.Position = s.Position + new Vector2((SLOT - 15) * 0.5f, -8);
+            AddChild(badge);
+            _badges.Add(badge);
         }
 
         float ax = TABS_W + 8 + HotbarSlots.Slots * (SLOT + GAP);
@@ -284,6 +293,51 @@ public partial class Hotbar : Control
     public Control next_arrow() => NextArrow();
 
     private int Pages() => HotbarSlots.Pages(_coreSnap, _tab, GetCommon(), GetPins());
+
+    public int PageCount() => Pages();
+    public int page_count() => PageCount();
+
+    /// <summary>Hotbar Chord badges: slot index → the face button ("A", "B", "X", "Y") that uses it.</summary>
+    public void ShowBadges(IReadOnlyDictionary<int, string> badges)
+    {
+        for (int i = 0; i < _badges.Count; i++)
+        {
+            string b = badges.TryGetValue(i, out var t) ? t : "";
+            _badges[i].Text = b;
+            _badges[i].Visible = b != "";
+            if (b != "")
+                ((StyleBoxFlat)_badges[i].GetThemeStylebox("normal")).BgColor = BadgeColors[b];
+        }
+    }
+
+    /// <summary>The face button shown on slot i, or "".</summary>
+    public string Badge(int i) => _badges[i].Visible ? _badges[i].Text : "";
+    public string badge(int i) => Badge(i);
+
+    private static readonly System.Collections.Generic.Dictionary<string, Color> BadgeColors = new()
+    {
+        ["A"] = new Color(0.30f, 0.62f, 0.22f),
+        ["B"] = new Color(0.72f, 0.22f, 0.18f),
+        ["X"] = new Color(0.22f, 0.42f, 0.78f),
+        ["Y"] = new Color(0.80f, 0.64f, 0.16f),
+    };
+
+    private static Label MakeBadge()
+    {
+        var l = Vitals.TextLabel(10, Colors.White);
+        l.AddThemeConstantOverride("outline_size", 3);
+        var sb = new StyleBoxFlat { BgColor = BadgeColors["A"] };
+        sb.SetCornerRadiusAll(7);
+        sb.SetBorderWidthAll(1);
+        sb.BorderColor = new Color(0.1f, 0.08f, 0.06f);
+        l.AddThemeStyleboxOverride("normal", sb);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.Size = new Vector2(15, 15);
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        l.Visible = false;
+        return l;
+    }
 
     public string Tab() => _tab;
     public string tab() => Tab();

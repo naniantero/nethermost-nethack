@@ -7,14 +7,23 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// Gamepad focus, end to end with the real Core: LB/RB step through map → hotbar → inventory →
 /// minimap, the D-pad moves inside the focused area, A acts on what is focused, B goes back.
+/// Hotbar Chords: a held trigger and a face button use a slot; trigger + D-pad turns the page.
 /// </summary>
 public static class GamepadFocusTest
 {
     private const string Rt = "user://test_runtime_focus";
+    private const string Store = "user://test_hotbar_focus.cfg";
 
     public static async Task Run(TestContext ctx)
     {
         TestContext.WipeDir(Rt);
+        string otherStore = Hotbar.StoreDefault;
+        Hotbar.StoreDefault = Store; // its own: harmless Commands, and a 13th gives Common a second page
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Store));
+        var store = new HotbarStore(ProjectSettings.GlobalizePath(Store));
+        store.SetCommon(2, "Look here"); // F3
+        store.SetCommon(5, "Pick up"); // F6
+        store.SetCommon(12, "Rest"); // page 2, F1
         ctx.Root.Size = new Vector2I(1600, 900);
         var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
         main.RuntimeDir = Rt;
@@ -28,7 +37,12 @@ public static class GamepadFocusTest
             count++;
         };
         int hotbarPicks = 0;
-        main.Hotbar.chosen += _ => hotbarPicks++;
+        string picked = "";
+        main.Hotbar.chosen += e =>
+        {
+            hotbarPicks++;
+            picked = e["label"].AsString();
+        };
         int itemVerbs = 0;
         main.Inventory.chosen += _ => itemVerbs++;
 
@@ -144,7 +158,55 @@ public static class GamepadFocusTest
         ctx.Check("focus: A on the map opens the Command ring", main.Ring.IsOpen());
         await Pad(JoyButton.B);
 
+        async Task Trigger(JoyAxis t, bool held)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = t, AxisValue = held ? 1f : 0f });
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+        }
+        var hb = main.Hotbar;
+        hb.SetTab("common");
+        await ctx.WaitFrame();
+        ctx.Check("chord: no badges with no trigger held", hb.Badge(0) == "" && hb.Badge(4) == "");
+        await Trigger(JoyAxis.TriggerLeft, true);
+        ctx.Check("chord: LT shows A B X Y on F1-F4",
+            (hb.Badge(0), hb.Badge(3), hb.Badge(4)) == ("A", "Y", ""), $"{hb.Badge(0)} {hb.Badge(3)} {hb.Badge(4)}");
+        picks = hotbarPicks;
+        await Pad(JoyButton.X);
+        ctx.Check("chord: LT+X uses F3", hotbarPicks == picks + 1 && picked == "Look here", picked);
+        await Pad(JoyButton.A);
+        ctx.Check("chord: LT+A uses F1, not the Command ring", picked == "Search" && !main.Ring.IsOpen(), picked);
+        await NextSnap(2.0);
+        var heroBefore = snap!.Hero;
+        await Pad(JoyButton.DpadRight);
+        ctx.Check("chord: LT+D-pad right turns to the next page", hb.Page() == 1, hb.Page().ToString());
+        await NextSnap(1.0);
+        ctx.Check("chord: a held trigger's D-pad does not walk", snap!.Hero == heroBefore, snap.Hero.ToString());
+        await Pad(JoyButton.A);
+        ctx.Check("chord: a chord uses the page shown", picked == "Rest", picked);
+        await Pad(JoyButton.DpadLeft);
+        ctx.Check("chord: LT+D-pad left turns back", hb.Page() == 0, hb.Page().ToString());
+        await Trigger(JoyAxis.TriggerRight, true);
+        ctx.Check("chord: LT+RT shows A on F9", hb.Badge(8) == "A" && hb.Badge(0) == "", hb.Badge(8));
+        await Trigger(JoyAxis.TriggerLeft, false);
+        ctx.Check("chord: RT shows Y on F8", hb.Badge(7) == "Y" && hb.Badge(8) == "", hb.Badge(7));
+        await Pad(JoyButton.B);
+        ctx.Check("chord: RT+B uses F6", picked == "Pick up", picked);
+        await Trigger(JoyAxis.TriggerRight, false);
+        ctx.Check("chord: badges go when the triggers are let go", hb.Badge(7) == "");
+
+        await Pad(JoyButton.RightShoulder);
+        for (int i = 0; i < 12; i++)
+            await Pad(JoyButton.DpadRight);
+        ctx.Check("focus: D-pad right past F12 turns to the next page's F1",
+            hb.Page() == 1 && main.Focus.Model.Slot == 0, $"page {hb.Page()} slot {main.Focus.Model.Slot}");
+        await Pad(JoyButton.DpadLeft);
+        ctx.Check("focus: D-pad left past F1 turns back to F12",
+            hb.Page() == 0 && main.Focus.Model.Slot == 11, $"page {hb.Page()} slot {main.Focus.Model.Slot}");
+        await Pad(JoyButton.B);
+
         main.QueueFree();
         await ctx.WaitFrame();
+        Hotbar.StoreDefault = otherStore;
     }
 }

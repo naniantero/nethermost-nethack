@@ -55,8 +55,10 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
     tools, food).
   - Spells: filled automatically from the spell list.
   - Any slot can be pinned.
-- Keys F1–F12, so the digits stay NetHack's count prefix. Gamepad: LT/RT + face buttons. Touch:
-  tap.
+- Keys F1–F12, so the digits stay NetHack's count prefix. Gamepad: Hotbar Chords, a held trigger
+  and a face button: LT + A/B/X/Y = F1–F4, RT + A/B/X/Y = F5–F8, LT+RT + A/B/X/Y = F9–F12. A held
+  trigger shows coloured A/B/X/Y badges on the slots it reaches, and its D-pad left/right turns the
+  page (it does not walk). Core: `HotbarChord`. Touch: tap.
 - A slot sends the Core's key sequence (for example `q` + item letter). Commands use `#` (see Text
   input) or a Meta mapping.
 - Look (phase 4 variants, picked B): one bronze-framed bar under the vitals, the three tabs
@@ -172,8 +174,9 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - RB steps focus forward, LB back, round the ring: map → hotbar → inventory → minimap. An area not
   shown (collapsed or empty inventory) is skipped. B goes back to the map (closing an open list
   first). Core model: `HudFocus`; Godot: `PadFocus`.
-- The D-pad moves within the focused area: hotbar slot (left/right) and tab (up/down), an inventory
-  tile in its grid, a cursor on the minimap. The left stick still walks.
+- The D-pad moves within the focused area: hotbar slot (left/right, past F12 or F1 onto the next or
+  previous page) and tab (up/down), an inventory tile in its grid, a cursor on the minimap. The left
+  stick still walks.
 - A acts on what is focused: map opens the Command ring, hotbar uses the slot, inventory opens the
   Context list (then the D-pad and A pick in it), minimap travels to the cursor. Y edits a hotbar
   slot.
@@ -212,6 +215,8 @@ hover strip · inventory keeps its list · "Go and pick up" with guard · look B
 pages over 12 · `user://hotbar.cfg` · Items classes as above.
 Phase 5: history look B · text input look A · Ctrl-P and Cmd-P open our window.
 Phase 8: LB/RB cycle focus, no focus ring · D-pad inside the area · focus look B · sheet via More….
+Hotbar Chords: LT, RT, LT+RT each reach four slots (A B X Y left to right) · badges while held ·
+trigger + D-pad turns the page · the focused D-pad runs on past F12 / F1 onto the next page.
 Phase 8 tooltips: a resting pad focus (0.5 s) shows the focused thing's own tip beside the frame.
 Newcomer hints: one hint the first time (start, low HP, hostile monster, item underfoot, hunger,
 stairs down, altar, fountain/sink, closed door) · look 1a: callout beside the Tile, banner at the

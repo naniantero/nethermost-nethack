@@ -10,6 +10,8 @@ namespace NetHack3D;
 /// slot, item or minimap tile, and the whole focused area faintly lit. LB/RB step through the
 /// areas, the D-pad moves inside one, A acts on what is focused, Y edits a hotbar slot, B goes
 /// back (closing an open list first). On the map nothing is drawn and the pad works as before.
+/// Hotbar Chords work from any area: a held trigger badges its slots, a face button uses one and
+/// the D-pad left/right turns the page.
 /// </summary>
 public partial class PadFocus : CanvasLayer
 {
@@ -33,6 +35,49 @@ public partial class PadFocus : CanvasLayer
     }
 
     public void Attach(Main main) => _main = main;
+
+    /// <summary>How far a trigger goes down before it counts as held.</summary>
+    public const float TriggerHeldAt = 0.5f;
+    private bool _lt;
+    private bool _rt;
+
+    public bool TriggerHeld() => _lt || _rt;
+
+    /// <summary>A trigger moved: track LT/RT and badge the slots they reach.</summary>
+    public void Trigger(InputEventJoypadMotion m)
+    {
+        if (m.Axis is not (JoyAxis.TriggerLeft or JoyAxis.TriggerRight))
+            return;
+        bool held = m.AxisValue >= TriggerHeldAt;
+        if (m.Axis == JoyAxis.TriggerLeft)
+            _lt = held;
+        else
+            _rt = held;
+        _main.Hotbar.ShowBadges(HotbarChord.Badges(_lt, _rt));
+    }
+
+    /// <summary>A pad button while a trigger is held; true when it was a Hotbar Chord.</summary>
+    public bool Chord(JoyButton b)
+    {
+        if (!TriggerHeld())
+            return false;
+        FaceButton? face = b switch
+        {
+            JoyButton.A => FaceButton.A,
+            JoyButton.B => FaceButton.B,
+            JoyButton.X => FaceButton.X,
+            JoyButton.Y => FaceButton.Y,
+            _ => null,
+        };
+        if (face is FaceButton f && HotbarChord.Slot(_lt, _rt, f) is int slot)
+            _main.Hotbar.Press(slot);
+        else if (b is JoyButton.DpadLeft or JoyButton.DpadRight)
+            _main.Hotbar.Turn(b == JoyButton.DpadRight ? 1 : -1);
+        else
+            return false;
+        Changed();
+        return true;
+    }
 
     /// <summary>How long the focus rests on one thing before its tip shows.</summary>
     public const double TipDelay = 0.5;
@@ -87,7 +132,9 @@ public partial class PadFocus : CanvasLayer
             sizes,
             !_main.Inventory.IsCollapsed(),
             _main.CurrentSnapshot?.Hero ?? new TilePos(0, 0),
-            HotbarTab: System.Array.IndexOf(Hotbar.TABS, _main.Hotbar.Tab()));
+            HotbarTab: System.Array.IndexOf(Hotbar.TABS, _main.Hotbar.Tab()),
+            HotbarPages: _main.Hotbar.PageCount(),
+            HotbarPage: _main.Hotbar.Page());
     }
 
     /// <summary>The letter of the focused Inventory tile, in the column's order.</summary>
@@ -188,6 +235,11 @@ public partial class PadFocus : CanvasLayer
             return false;
         if (_main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen())
             return true; // the list's buttons have the D-pad
+        if (TriggerHeld())
+        {
+            _dpadNext = 0;
+            return true; // a Hotbar Chord's D-pad turns the page
+        }
         var d = PadInput.Dpad();
         if (d == Vector2.Zero)
         {
@@ -203,6 +255,8 @@ public partial class PadFocus : CanvasLayer
         _focus.Move((int)d.X, (int)d.Y, layout);
         if (_focus.Area == HudArea.Hotbar && _focus.Tab != tab)
             _main.Hotbar.SetTab(Hotbar.TABS[_focus.Tab]);
+        else if (_focus.Area == HudArea.Hotbar && _focus.Page != _main.Hotbar.Page())
+            _main.Hotbar.Turn(_focus.Page - _main.Hotbar.Page());
         Changed();
         _dpadNext = now + (ulong)(PadInput.RepeatSeconds * 1000.0 * (_dpadNext == 0 ? 2.0 : 1.0));
         return true;

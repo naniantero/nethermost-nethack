@@ -435,6 +435,8 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (e is InputEventJoypadMotion jm)
+            Focus.Trigger(jm);
         if (e is InputEventMouseMotion mm)
         {
             if (mm.Device != InputEvent.DeviceIdEmulation)
@@ -658,6 +660,8 @@ public partial class Main : Node3D
                 SendKey(27);
             return;
         }
+        if (Focus.Chord(b))
+            return;
         if (Hints.IsOpen() && Focus.Area == HudArea.Map && b is JoyButton.A or JoyButton.X)
         {
             if (b == JoyButton.A)
@@ -694,7 +698,8 @@ public partial class Main : Node3D
     {
         // In a focused HUD area the D-pad moves there; the left stick still walks.
         bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && Focus.Poll();
-        var v = hudDpad ? PadInput.Stick(true) : PadInput.Move();
+        // A held trigger keeps the D-pad for Hotbar Chords (page turns).
+        var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
         {
             _padNext = 0;

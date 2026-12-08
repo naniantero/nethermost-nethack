@@ -22,11 +22,13 @@ public readonly record struct HudLayout(
     bool InventoryShown,
     TilePos Hero,
     int InventoryColumns = 2,
-    int HotbarTab = 0);
+    int HotbarTab = 0,
+    int HotbarPages = 1,
+    int HotbarPage = 0);
 
 /// <summary>
 /// The gamepad's focus on the HUD. LB/RB step through the areas shown; within the focused area the
-/// D-pad moves: the Hotbar slot (left/right) and tab (up/down), an Inventory tile in its grid,
+/// D-pad moves: the Hotbar slot (left/right, turning the page past either end) and tab (up/down), an Inventory tile in its grid,
 /// or a cursor on the Minimap.
 /// </summary>
 public sealed class HudFocus
@@ -34,6 +36,7 @@ public sealed class HudFocus
     public HudArea Area { get; private set; } = HudArea.Map;
     public int Slot { get; private set; }
     public int Tab { get; private set; }
+    public int Page { get; private set; }
     public int Tile { get; private set; }
     public TilePos Cursor { get; private set; }
 
@@ -51,7 +54,7 @@ public sealed class HudFocus
         if (area == HudArea.Minimap)
             Cursor = layout.Hero;
         if (area == HudArea.Hotbar)
-            Tab = layout.HotbarTab;
+            (Tab, Page) = (layout.HotbarTab, layout.HotbarPage);
     }
 
     /// <summary>The HUD changed: keep the focus on something that is still there.</summary>
@@ -68,8 +71,10 @@ public sealed class HudFocus
         switch (Area)
         {
             case HudArea.Hotbar:
-                Slot = Math.Clamp(Slot + dx, 0, Math.Max(0, layout.HotbarSlots - 1));
-                Tab = Math.Clamp(Tab + dy, 0, Math.Max(0, layout.HotbarTabs - 1));
+                HotbarStep(dx, layout);
+                int tab = Math.Clamp(Tab + dy, 0, Math.Max(0, layout.HotbarTabs - 1));
+                if (tab != Tab)
+                    (Tab, Page) = (tab, 0);
                 break;
             case HudArea.Inventory:
                 Tile = InventoryStep(Tile, dx, dy, GridCells(layout));
@@ -80,6 +85,18 @@ public sealed class HudFocus
                     Math.Clamp(Cursor.Y + dy, 0, MapConstants.Rows - 1));
                 break;
         }
+    }
+
+    private void HotbarStep(int dx, HudLayout layout)
+    {
+        int last = Math.Max(0, layout.HotbarSlots - 1);
+        int slot = Slot + dx;
+        Page = Math.Clamp(layout.HotbarPage, 0, Math.Max(0, layout.HotbarPages - 1));
+        if (slot > last && Page < layout.HotbarPages - 1)
+            (Page, slot) = (Page + 1, 0);
+        else if (slot < 0 && Page > 0)
+            (Page, slot) = (Page - 1, last);
+        Slot = Math.Clamp(slot, 0, last);
     }
 
     /// <summary>(row, column) of each Inventory tile, in tile order.</summary>

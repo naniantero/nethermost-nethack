@@ -51,6 +51,35 @@ public class HudFocusTests
     }
 
     [Fact]
+    public void Past_the_last_slot_the_dpad_turns_to_the_next_page_and_back_past_the_first()
+    {
+        var layout = Layout() with { HotbarPages = 2 };
+        var f = new HudFocus();
+        f.Focus(HudArea.Hotbar, layout);
+        for (int i = 0; i < 12; i++)
+            f.Move(1, 0, layout with { HotbarPage = f.Page });
+        Assert.Equal((0, 1), (f.Slot, f.Page));
+        f.Move(1, 0, layout with { HotbarPage = 1 });
+        f.Move(-1, 0, layout with { HotbarPage = 1 });
+        f.Move(-1, 0, layout with { HotbarPage = 1 });
+        Assert.Equal((11, 0), (f.Slot, f.Page));
+        for (int i = 0; i < 30; i++)
+            f.Move(1, 0, layout with { HotbarPage = f.Page });
+        Assert.Equal((11, 1), (f.Slot, f.Page));
+    }
+
+    [Fact]
+    public void The_hotbar_focus_takes_the_page_shown_and_a_new_tab_starts_on_its_first_page()
+    {
+        var layout = Layout() with { HotbarPages = 3, HotbarPage = 2 };
+        var f = new HudFocus();
+        f.Focus(HudArea.Hotbar, layout);
+        Assert.Equal(2, f.Page);
+        f.Move(0, 1, layout);
+        Assert.Equal(0, f.Page);
+    }
+
+    [Fact]
     public void In_the_inventory_the_dpad_walks_the_grid_where_each_class_group_starts_a_new_row()
     {
         // groups of 3 and 2 in 2 columns:  0 1 / 2 _ / 3 4

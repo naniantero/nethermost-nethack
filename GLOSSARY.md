@@ -88,6 +88,10 @@ _Avoid_: action menu, item menu (that is the Core's Menu)
 The bar of 12 slots under the vitals, F1–F12, with the tabs Common (the player's Commands), Items (filled from the usable items) and Spells (filled from the spell list); a slot sends the Core's keys. Unlike the Command ring it is tied to no Tile.
 _Avoid_: action bar, quickbar, skill bar
 
+**Hotbar Chord**:
+A held gamepad trigger and a face button using a Hotbar slot on the page shown: LT reaches F1–F4, RT F5–F8, both F9–F12, with A, B, X, Y left to right; trigger + D-pad turns the page.
+_Avoid_: combo, shortcut
+
 **Pin**:
 A Hotbar slot held for one item or spell letter, so auto-fill fills around it; it shows faded while the letter is gone.
 _Avoid_: lock, favourite
