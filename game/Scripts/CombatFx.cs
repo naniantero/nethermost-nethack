@@ -34,6 +34,89 @@ public partial class CombatFx : Node3D
     public const float BloodFade = 60.0f;
     public static readonly Color BloodColor = new(0.35f, 0.02f, 0.02f, 0.85f);
     public static readonly Color CorpseShade = new(0, 0, 0, 0.45f);
+    public static readonly Color HeroRimColor = new(1.0f, 0.88f, 0.65f);
+    public static readonly Color MonsterRimColor = new(0.92f, 0.46f, 0.38f);
+    public static readonly Color DeathDissolveColor = new(1.0f, 0.40f, 0.08f);
+    public const float VanishDissolveTime = 0.35f;
+
+    private const string RimShaderCode = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+
+uniform vec3 rim_color : source_color = vec3(0.65, 0.82, 1.0);
+uniform float rim_power : hint_range(1.0, 8.0) = 3.2;
+uniform float rim_strength : hint_range(0.0, 2.0) = 0.55;
+
+void fragment() {
+	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, rim_power);
+	ALBEDO = rim_color * (rim * rim_strength);
+}
+""";
+
+    private const string DissolveShaderCode = """
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform vec4 albedo_color : source_color = vec4(1.0);
+uniform sampler2D albedo_tex : source_color, hint_default_white;
+uniform float roughness : hint_range(0.0, 1.0) = 0.7;
+uniform float metallic : hint_range(0.0, 1.0) = 0.0;
+uniform float amount : hint_range(0.0, 1.0) = 0.0;
+uniform float edge_width : hint_range(0.01, 0.3) = 0.09;
+uniform vec3 edge_color : source_color = vec3(1.0, 0.40, 0.08);
+uniform float edge_energy : hint_range(0.0, 6.0) = 2.6;
+uniform float noise_scale = 5.5;
+
+varying vec3 local_pos;
+
+float hash3(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = hash3(i + vec3(0.0, 0.0, 0.0));
+	float n100 = hash3(i + vec3(1.0, 0.0, 0.0));
+	float n010 = hash3(i + vec3(0.0, 1.0, 0.0));
+	float n110 = hash3(i + vec3(1.0, 1.0, 0.0));
+	float n001 = hash3(i + vec3(0.0, 0.0, 1.0));
+	float n101 = hash3(i + vec3(1.0, 0.0, 1.0));
+	float n011 = hash3(i + vec3(0.0, 1.0, 1.0));
+	float n111 = hash3(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, f.x);
+	float nx10 = mix(n010, n110, f.x);
+	float nx01 = mix(n001, n101, f.x);
+	float nx11 = mix(n011, n111, f.x);
+	float nxy0 = mix(nx00, nx10, f.y);
+	float nxy1 = mix(nx01, nx11, f.y);
+	return mix(nxy0, nxy1, f.z);
+}
+
+void vertex() {
+	local_pos = VERTEX;
+}
+
+void fragment() {
+	float n = noise3(local_pos * noise_scale) * 0.65 + noise3(local_pos * (noise_scale * 2.1) + vec3(3.7, 1.9, 5.3)) * 0.35;
+	float h_bias = clamp(local_pos.y * 0.5, 0.0, 1.0);
+	float mask = clamp(mix(n, h_bias, 0.22), 0.0, 1.0);
+	float cut = amount * (1.0 + edge_width) - edge_width;
+	if (mask <= cut) {
+		discard;
+	}
+	float e = smoothstep(cut, cut + edge_width, mask);
+	vec3 tex = texture(albedo_tex, UV).rgb * albedo_color.rgb;
+	ALBEDO = mix(edge_color, tex, e);
+	ROUGHNESS = roughness;
+	METALLIC = metallic;
+	EMISSION = edge_color * (edge_energy * (1.0 - e));
+}
+""";
 
     // GDScript-compatible constant getters
     public static float event_stagger() => EventStagger;
@@ -46,6 +129,121 @@ public partial class CombatFx : Node3D
 
     private static ImageTexture? _bloodTex;
     private static SphereMesh? _dustMesh;
+    private static Shader? _rimShader;
+    private static Shader? _dissolveShader;
+    private static ShaderMaterial? _heroRimMat;
+    private static ShaderMaterial? _monsterRimMat;
+    private static readonly Dictionary<(Material, bool), Material> _rimmedCache = new();
+
+    public static Shader GetRimShader() => _rimShader ??= new Shader { Code = RimShaderCode };
+    public static Shader GetDissolveShader() => _dissolveShader ??= new Shader { Code = DissolveShaderCode };
+
+    /// <summary>
+    /// Attaches an additive Fresnel rim NextPass to every opaque surface of a live
+    /// character model without touching MaterialOverlay (so combat flashes still work).
+    /// </summary>
+    public static void ApplyRim(Node3D model, bool isHero)
+    {
+        var rimMat = isHero
+            ? (_heroRimMat ??= MakeRimMaterial(HeroRimColor, 3.0f, 0.55f))
+            : (_monsterRimMat ??= MakeRimMaterial(MonsterRimColor, 3.3f, 0.42f));
+
+        foreach (var mi in Meshes(model))
+        {
+            if (mi.Mesh == null)
+                continue;
+            int surfaces = mi.Mesh.GetSurfaceCount();
+            for (int s = 0; s < surfaces; s++)
+            {
+                var src = mi.GetActiveMaterial(s);
+                if (src == null)
+                    continue;
+                var key = (src, isHero);
+                if (!_rimmedCache.TryGetValue(key, out var wrapped))
+                {
+                    wrapped = (Material)src.Duplicate();
+                    wrapped.NextPass = rimMat;
+                    _rimmedCache[key] = wrapped;
+                }
+                mi.SetSurfaceOverrideMaterial(s, wrapped);
+            }
+        }
+    }
+
+    private static ShaderMaterial MakeRimMaterial(Color color, float power, float strength)
+    {
+        var m = new ShaderMaterial { Shader = GetRimShader() };
+        m.SetShaderParameter("rim_color", color);
+        m.SetShaderParameter("rim_power", power);
+        m.SetShaderParameter("rim_strength", strength);
+        return m;
+    }
+
+    /// <summary>
+    /// Replaces a model's surface materials with glowing noise-dissolve materials and
+    /// returns them so a Tween can drive their "amount" parameter from 0 to 1.
+    /// </summary>
+    public static List<ShaderMaterial> PrepareDissolve(Node3D model, Color edgeColor, float edgeEnergy = 2.6f)
+    {
+        var mats = new List<ShaderMaterial>();
+        var shader = GetDissolveShader();
+        foreach (var mi in Meshes(model))
+        {
+            if (mi.Mesh == null)
+                continue;
+            int surfaces = mi.Mesh.GetSurfaceCount();
+            for (int s = 0; s < surfaces; s++)
+            {
+                var src = mi.GetActiveMaterial(s);
+                var dm = new ShaderMaterial { Shader = shader };
+                dm.SetShaderParameter("edge_color", edgeColor);
+                dm.SetShaderParameter("edge_energy", edgeEnergy);
+                dm.SetShaderParameter("amount", 0.0f);
+                if (src is BaseMaterial3D bm)
+                {
+                    dm.SetShaderParameter("albedo_color", bm.AlbedoColor);
+                    if (bm.AlbedoTexture != null)
+                        dm.SetShaderParameter("albedo_tex", bm.AlbedoTexture);
+                    dm.SetShaderParameter("roughness", bm.Roughness);
+                    dm.SetShaderParameter("metallic", bm.Metallic);
+                }
+                mi.SetSurfaceOverrideMaterial(s, dm);
+                mats.Add(dm);
+            }
+        }
+        return mats;
+    }
+
+    /// <summary>
+    /// Spawns a short-lived dissolving echo of a scene at world position `at` (for
+    /// teleports and vanishes), freed automatically when the dissolve finishes.
+    /// </summary>
+    public Node3D SpawnDissolveEcho(PackedScene scene, Vector3 at, Vector3 faceToward, Color edgeColor, float duration = VanishDissolveTime)
+    {
+        var ghost = scene.Instantiate<Node3D>();
+        AddChild(ghost);
+        ghost.GlobalPosition = at;
+        if (faceToward.LengthSquared() > 0.0001f)
+            ghost.LookAt(at + new Vector3(faceToward.X, 0.0f, faceToward.Z), Vector3.Up, true);
+        if (ghost.FindChild("AnimationPlayer", true, false) is AnimationPlayer anim)
+            anim.Stop();
+
+        var mats = PrepareDissolve(ghost, edgeColor, 3.0f);
+        var tw = ghost.CreateTween();
+        if (mats.Count > 0)
+        {
+            foreach (var dm in mats)
+                tw.Parallel().TweenProperty(dm, "shader_parameter/amount", 1.0f, duration)
+                    .SetEase(Tween.EaseType.In)
+                    .SetTrans(Tween.TransitionType.Quad);
+        }
+        else
+        {
+            tw.TweenInterval(duration);
+        }
+        tw.Chain().TweenCallback(Callable.From(ghost.QueueFree));
+        return ghost;
+    }
 
     private readonly List<Decal> _blood = new();
     private int _gen;
@@ -237,9 +435,12 @@ public partial class CombatFx : Node3D
         }
         if (!corpseFollows)
         {
-            tw.TweenProperty(model, "position:y", model.Position.Y - SinkDepth, SinkTime);
-            foreach (var mi in Meshes(model))
-                tw.Parallel().TweenProperty(mi, "transparency", 1.0f, SinkTime);
+            var dissolveMats = PrepareDissolve(model, DeathDissolveColor);
+            tw.TweenProperty(model, "position:y", model.Position.Y - SinkDepth * 0.25f, SinkTime);
+            foreach (var dm in dissolveMats)
+                tw.Parallel().TweenProperty(dm, "shader_parameter/amount", 1.0f, SinkTime)
+                    .SetEase(Tween.EaseType.In)
+                    .SetTrans(Tween.TransitionType.Quad);
         }
         tw.TweenCallback(Callable.From(model.QueueFree));
     }

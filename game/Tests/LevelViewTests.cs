@@ -54,6 +54,8 @@ public static class LevelViewTests
         }
         var blockShader = ((ShaderMaterial)view.Blocks["water"].MaterialOverride).Shader;
         ctx.Check("block shader compiles", blockShader != null && blockShader.GetShaderUniformList().Count > 0);
+        ctx.Check("rim shader compiles", CombatFx.GetRimShader().GetShaderUniformList().Count > 0);
+        ctx.Check("dissolve shader compiles", CombatFx.GetDissolveShader().GetShaderUniformList().Count > 0);
 
         view.Apply(TestContext.MakeSnap(depth: 1));
         ctx.Check("first snapshot no fade", view.FogBlend == 1.0f);
@@ -288,6 +290,12 @@ public static class LevelViewTests
         var jm = view.ModelAt(jt);
         ctx.Check("combat: model_at finds jackal", jm != null && jm.Position.IsEqualApprox(new Vector3(20, 0, 10)));
         ctx.Check("combat: model_at finds Hero", view.ModelAt(hero) == view.Hero);
+        bool HasRim(Node3D model) => CombatFx.Meshes(model).Any(mi =>
+            mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0
+            && mi.GetActiveMaterial(0)?.NextPass is ShaderMaterial sm
+            && sm.Shader == CombatFx.GetRimShader());
+        ctx.Check("combat: hero has fresnel rim", HasRim(view.HeroBody));
+        ctx.Check("combat: monster has fresnel rim", HasRim(jm!));
 
         view.Apply(CombatSnap(new[] { jt }, new Godot.Collections.Array { Ev("hit", jt, hero) }));
         await ctx.WaitSeconds(0.05);
@@ -301,6 +309,11 @@ public static class LevelViewTests
 
         view.Apply(CombatSnap(System.Array.Empty<Vector2I>(), new Godot.Collections.Array { Ev("kill", jt, jt) }));
         ctx.Check("combat: killed monster falls at Tile", GodotObject.IsInstanceValid(jm) && jm!.Visible);
+        bool hasDissolve = CombatFx.Meshes(jm!).Any(mi =>
+            mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0
+            && mi.GetActiveMaterial(0) is ShaderMaterial sm
+            && sm.Shader == CombatFx.GetDissolveShader());
+        ctx.Check("combat: killed monster uses dissolve shader", hasDissolve);
         await ctx.WaitSeconds(CombatFx.FallTime + CombatFx.SinkTime + 0.2);
         ctx.Check("combat: killed monster freed after sink", !GodotObject.IsInstanceValid(jm));
         int decals = view.Fx.FindChildren("*", "Decal", true, false).OfType<Decal>().Count(d => d.Visible);

@@ -806,6 +806,7 @@ void fragment() {
     private double _time;
     private Node3D _hero = null!;
     private Node3D _heroBody = null!;
+    private PackedScene? _heroScene;
     private AnimationPlayer? _heroAnim;
     private Vector2I _heroTile = new(-1, -1);
     private Tween? _heroTween;
@@ -870,7 +871,8 @@ void fragment() {
         AddChild(_hero);
         if (ResourceLoader.Exists(HeroModel))
         {
-            _heroBody = GD.Load<PackedScene>(HeroModel).Instantiate<Node3D>();
+            _heroScene = GD.Load<PackedScene>(HeroModel);
+            _heroBody = _heroScene.Instantiate<Node3D>();
             _heroAnim = _heroBody.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
             PlayAnim(_heroAnim, "idle");
         }
@@ -884,6 +886,7 @@ void fragment() {
             };
             _heroBody = mi;
         }
+        CombatFx.ApplyRim(_heroBody, isHero: true);
         _hero.AddChild(_heroBody);
 
         var hl = new OmniLight3D
@@ -1011,6 +1014,16 @@ void fragment() {
                 continue;
             var tip = from + delta * (Mathf.Min(dist, VanishTrailLen) / dist);
             DashTrail.Spawn(this, from, tip, VanishTrailColor);
+            if (v.TryGetValue("mon", out var monVal))
+            {
+                int mon = monVal.AsInt32();
+                if (mon >= 0)
+                {
+                    string id = SpeciesId(mon);
+                    if (ModelScenes.TryGetValue(id, out var scene) && scene != null)
+                        Fx.SpawnDissolveEcho(scene, from, delta, VanishTrailColor);
+                }
+            }
         }
     }
 
@@ -1140,9 +1153,12 @@ void fragment() {
         }
         if (!_animateMovement || changed || !_hero.Visible || from.DistanceTo(to) > HeroWalkMax)
         {
+            bool teleported = !changed && _hero.Visible && from.DistanceTo(to) > HeroWalkMax;
             _hero.Position = to;
             if (from.DistanceTo(to) > 0.001f && !changed && _hero.Visible)
                 _heroBody.LookAt(_heroBody.GlobalPosition + (to - from), Vector3.Up, true);
+            if (teleported && _heroScene != null)
+                Fx.SpawnDissolveEcho(_heroScene, from, to - from, VanishTrailColor);
             PlayAnim(_heroAnim, "idle");
         }
         else if (from.DistanceTo(to) > 0.001f)
@@ -1492,6 +1508,7 @@ void fragment() {
         if (j >= pool.Count)
         {
             var m = scene.Instantiate<Node3D>();
+            CombatFx.ApplyRim(m, isHero: false);
             AddChild(m);
             m.Position = to;
             m.Visible = false;
