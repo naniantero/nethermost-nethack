@@ -513,6 +513,53 @@ const FLAT_FINISH := {
 	"water": Vector2(0.12, 0.6),
 	"lava": Vector2(0.5, 0.4),
 }
+const ITEM_Y := 0.03
+const ITEM_ORB_Y := 0.23
+const ITEM_ORB_RADIUS := 0.30
+const ITEM_SHADER := """
+shader_type spatial;
+varying flat vec4 icust;
+varying vec4 vcol;
+void vertex() {
+	icust = INSTANCE_CUSTOM;
+	vcol = COLOR;
+}
+void fragment() {
+	vec3 cork = vec3(0.46, 0.29, 0.15);
+	vec3 paper = vec3(0.87, 0.81, 0.66);
+	vec3 steel = vec3(0.78, 0.80, 0.85);
+	vec3 neutral = vcol.b < 0.25 ? cork : (vcol.b < 0.75 ? paper : steel);
+	vec3 base = mix(neutral, icust.rgb, vcol.r) * vcol.g;
+	float seen = icust.a;
+	ALBEDO = base * mix(0.45, 1.0, seen);
+	METALLIC = vcol.a * 0.72;
+	ROUGHNESS = mix(0.76, 0.18, vcol.a);
+	SPECULAR = mix(0.35, 0.85, vcol.a);
+	EMISSION = base * mix(0.10, 0.22, seen);
+}
+"""
+const ITEM_ORB_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+varying flat vec4 icust;
+varying flat float phase;
+void vertex() {
+	icust = INSTANCE_CUSTOM;
+	vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	phase = w.x * 1.7 + w.z * 2.3;
+}
+void fragment() {
+	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, 2.0);
+	float pulse = 0.88 + 0.12 * sin(TIME * 2.2 + phase);
+	float seen = icust.a;
+	ALBEDO = mix(vec3(1.0), icust.rgb, 0.80);
+	ALPHA = (0.04 + 0.22 * rim) * pulse * mix(0.32, 1.0, seen);
+}
+"""
+var _items := {} # item kind -> MultiMeshInstance3D
+var _item_shader: Shader
+var _item_orbs: MultiMeshInstance3D
 ## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
 const DASH_MAX_DIST := 14.0
 ## A monster can move and die in one turn: its kill finds it this many Tiles
@@ -550,6 +597,7 @@ func _ready() -> void:
 	for k in FLAT_FINISH:
 		_blocks[k].material_override.set_shader_parameter("flat_roughness", FLAT_FINISH[k].x)
 		_blocks[k].material_override.set_shader_parameter("flat_specular", FLAT_FINISH[k].y)
+	_init_items()
 
 	_hero = Node3D.new()
 	_hero.visible = false
@@ -990,6 +1038,8 @@ func _build_cards(s: Dictionary) -> void:
 	var used := 0
 	var models_used := {} # species id -> count
 	var corpses_used := {} # species id -> count
+	var item_spots := {} # item kind -> Array of [x, y, Color, seen_float]
+	var orb_spots := []
 	var killed := {} # Tiles of this Snapshot's kills: their corpses wait for the fall
 	for e in s.get("events", []):
 		if e.kind == "kill":
@@ -1012,6 +1062,13 @@ func _build_cards(s: Dictionary) -> void:
 				var sp := NetHackBridge.corpse_species(glyphs[i])
 				if sp >= 0 and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
 					continue
+			if g == G_OBJECT:
+				var kind: String = ItemMesh.PILOT_CHARS.get(chars[i], "")
+				if kind != "":
+					var spot := [x, y, colors[i], flags[i] & F_CANSEE != 0]
+					item_spots.get_or_add(kind, []).append(spot)
+					orb_spots.append(spot)
+					continue
 			var l := _card(used)
 			used += 1
 			l.text = char(chars[i])
@@ -1029,6 +1086,7 @@ func _build_cards(s: Dictionary) -> void:
 		var pool: Array = _corpses[id]
 		for j in range(corpses_used.get(id, 0), pool.size()):
 			_hide_corpse(pool[j])
+	_fill_items(item_spots, orb_spots)
 
 
 ## A monster with a model in models/monsters/<species>.glb stands there instead
@@ -1382,3 +1440,66 @@ func _material(color: Color) -> StandardMaterial3D:
 	m.albedo_color = color
 	m.roughness = 0.9
 	return m
+
+
+func _init_items() -> void:
+	_item_shader = Shader.new()
+	_item_shader.code = ITEM_SHADER
+	var item_mat := ShaderMaterial.new()
+	item_mat.shader = _item_shader
+	for kind: String in ItemMesh.PILOT_CHARS.values():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = ItemMesh.build(kind)
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = item_mat
+		inst.position.y = ITEM_Y
+		add_child(inst)
+		_items[kind] = inst
+
+	var orb_mm := MultiMesh.new()
+	orb_mm.transform_format = MultiMesh.TRANSFORM_3D
+	orb_mm.use_custom_data = true
+	var sph := SphereMesh.new()
+	sph.radius = ITEM_ORB_RADIUS
+	sph.height = ITEM_ORB_RADIUS * 2.0
+	sph.radial_segments = 16
+	sph.rings = 8
+	orb_mm.mesh = sph
+	var orb_shader := Shader.new()
+	orb_shader.code = ITEM_ORB_SHADER
+	var orb_mat := ShaderMaterial.new()
+	orb_mat.shader = orb_shader
+	_item_orbs = MultiMeshInstance3D.new()
+	_item_orbs.multimesh = orb_mm
+	_item_orbs.material_override = orb_mat
+	_item_orbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_item_orbs.position.y = ITEM_ORB_Y
+	add_child(_item_orbs)
+
+
+static func item_custom_data(color_idx: int, seen: bool) -> Color:
+	var c: Color = (PALETTE[color_idx & 15] as Color).srgb_to_linear()
+	return Color(c.r, c.g, c.b, 1.0 if seen else 0.0)
+
+
+func _fill_items(item_spots: Dictionary, orb_spots: Array) -> void:
+	for kind: String in _items:
+		var mm: MultiMesh = _items[kind].multimesh
+		var spots: Array = item_spots.get(kind, [])
+		mm.instance_count = spots.size()
+		for j in spots.size():
+			var sp: Array = spots[j]
+			var x: int = sp[0]
+			var y: int = sp[1]
+			var yaw := lerpf(-0.55, 0.55, fposmod(x * 0.37 + y * 0.61, 1.0))
+			mm.set_instance_transform(j, Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)), Vector3(x, 0.0, y)))
+			mm.set_instance_custom_data(j, item_custom_data(sp[2], sp[3]))
+	var omm: MultiMesh = _item_orbs.multimesh
+	omm.instance_count = orb_spots.size()
+	for j in orb_spots.size():
+		var sp: Array = orb_spots[j]
+		omm.set_instance_transform(j, Transform3D(Basis.IDENTITY, Vector3(sp[0], 0.0, sp[1])))
+		omm.set_instance_custom_data(j, item_custom_data(sp[2], sp[3]))
