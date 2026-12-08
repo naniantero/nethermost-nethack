@@ -38,6 +38,19 @@ public partial class CombatFx : Node3D
     public static readonly Color MonsterRimColor = new(0.92f, 0.46f, 0.38f);
     public static readonly Color DeathDissolveColor = new(1.0f, 0.40f, 0.08f);
     public const float VanishDissolveTime = 0.35f;
+    public const float SquashTime = 0.18f;
+    public const float SparkTime = 0.35f;
+    public static readonly Color HitSparkColor = new(1.0f, 0.88f, 0.55f);
+    public static readonly Color HeroHitSparkColor = new(1.0f, 0.38f, 0.22f);
+    public static readonly Color KillSparkColor = new(1.0f, 0.58f, 0.18f);
+    public static readonly Color HeroDieSparkColor = new(1.0f, 0.22f, 0.12f);
+
+    public enum FeedbackTier
+    {
+        Small,
+        Medium,
+        Large,
+    }
 
     private const string RimShaderCode = """
 shader_type spatial;
@@ -129,6 +142,7 @@ void fragment() {
 
     private static ImageTexture? _bloodTex;
     private static SphereMesh? _dustMesh;
+    private static BoxMesh? _sparkMesh;
     private static Shader? _rimShader;
     private static Shader? _dissolveShader;
     private static ShaderMaterial? _heroRimMat;
@@ -247,6 +261,20 @@ void fragment() {
 
     private readonly List<Decal> _blood = new();
     private int _gen;
+    private int _hitStopId;
+
+    /// <summary>Optional camera wired by Main for trauma-based shake.</summary>
+    public FollowCamera? Camera { get; set; }
+    public FollowCamera? camera { get => Camera; set => Camera = value; }
+
+    public override void _ExitTree()
+    {
+        if (_hitStopId > 0 && !Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f))
+        {
+            _hitStopId++;
+            Engine.TimeScale = 1.0;
+        }
+    }
 
     /// <summary>
     /// Schedules each event i * EventStagger seconds from now. Returns at once.
@@ -278,6 +306,8 @@ void fragment() {
     public void Clear()
     {
         _gen++;
+        _hitStopId++;
+        Engine.TimeScale = 1.0;
         foreach (var child in GetChildren())
             child.QueueFree();
         _blood.Clear();
@@ -302,16 +332,31 @@ void fragment() {
         {
             case "hit":
             case "hero_hit":
+                bool isHeroHit = kind == "hero_hit";
                 if (target != null)
                 {
+                    var targetBody = view.BodyOf(target);
                     Flash(target);
                     PlayOnce(view.AnimOf(target), "hurt");
-                    Knock(view.BodyOf(target), at3 - from3);
+                    Knock(targetBody, at3 - from3);
+                    SquashStretch(targetBody,
+                        isHeroHit ? new Vector3(1.28f, 0.72f, 1.28f) : new Vector3(1.25f, 0.75f, 1.25f),
+                        isHeroHit ? 0.20f : SquashTime);
                 }
                 if (attacker != null)
+                {
                     Attack(view, attacker, at3 - from3);
+                    SquashStretch(view.BodyOf(attacker), new Vector3(0.88f, 1.12f, 1.12f), 0.16f);
+                }
                 if (kind == "hit")
                     Word(at3, "Hit", HitColor);
+                ApplyFeedback(
+                    at3,
+                    trauma: isHeroHit ? 0.48f : 0.34f,
+                    hitStopDuration: isHeroHit ? 0.05f : 0.04f,
+                    hitStopSlow: isHeroHit ? 0.06f : 0.08f,
+                    sparkCount: isHeroHit ? 12 : 10,
+                    sparkColor: isHeroHit ? HeroHitSparkColor : HitSparkColor);
                 break;
 
             case "miss":
@@ -319,12 +364,23 @@ void fragment() {
                 if (kind == "miss")
                     Dust(at3);
                 if (attacker != null)
+                {
                     Attack(view, attacker, at3 - from3);
+                    SquashStretch(view.BodyOf(attacker), new Vector3(0.92f, 1.08f, 1.08f), 0.14f);
+                }
                 Word(at3, "Miss", MissColor);
+                Feedback(FeedbackTier.Small, at3);
                 break;
 
             case "hero_die":
                 view.CollapseHero();
+                ApplyFeedback(
+                    at3,
+                    trauma: 0.95f,
+                    hitStopDuration: 0.12f,
+                    hitStopSlow: 0.04f,
+                    sparkCount: 28,
+                    sparkColor: HeroDieSparkColor);
                 break;
 
             case "kill":
@@ -332,9 +388,89 @@ void fragment() {
                     Fall(dying, view.CorpseFollows(at));
                 Blood(at3);
                 Word(at3, "Killed", KillColor);
+                ApplyFeedback(
+                    at3,
+                    trauma: 0.72f,
+                    hitStopDuration: 0.09f,
+                    hitStopSlow: 0.05f,
+                    sparkCount: 22,
+                    sparkColor: KillSparkColor);
                 break;
         }
     }
+
+    /// <summary>
+    /// Fires a proportional feedback bundle for a discrete event tier.
+    /// </summary>
+    public void Feedback(FeedbackTier tier, Vector3 at, Color? sparkColor = null)
+    {
+        switch (tier)
+        {
+            case FeedbackTier.Small:
+                ApplyFeedback(at, trauma: 0.12f, hitStopDuration: 0.0f, hitStopSlow: 1.0f, sparkCount: 0, sparkColor: sparkColor ?? HitSparkColor);
+                break;
+            case FeedbackTier.Medium:
+                ApplyFeedback(at, trauma: 0.38f, hitStopDuration: 0.045f, hitStopSlow: 0.08f, sparkCount: 10, sparkColor: sparkColor ?? HitSparkColor);
+                break;
+            case FeedbackTier.Large:
+                ApplyFeedback(at, trauma: 0.75f, hitStopDuration: 0.10f, hitStopSlow: 0.05f, sparkCount: 24, sparkColor: sparkColor ?? KillSparkColor);
+                break;
+        }
+    }
+
+    private void ApplyFeedback(Vector3 at, float trauma, float hitStopDuration, float hitStopSlow, int sparkCount, Color sparkColor)
+    {
+        if (trauma > 0.0f && Camera != null && IsInstanceValid(Camera))
+            Camera.AddTrauma(trauma);
+        if (hitStopDuration > 0.0f)
+            HitStop(hitStopDuration, hitStopSlow);
+        if (sparkCount > 0)
+            Sparks(at, sparkCount, sparkColor);
+    }
+
+    /// <summary>
+    /// Slows Engine.TimeScale for `duration` real seconds and restores it to 1.0.
+    /// Overlapping calls advance _hitStopId so only the newest timer restores time.
+    /// </summary>
+    public void HitStop(float duration = 0.05f, float slow = 0.08f)
+    {
+        if (duration <= 0.0f || !IsInsideTree())
+            return;
+        int myId = ++_hitStopId;
+        Engine.TimeScale = Mathf.Clamp(slow, 0.01f, 1.0f);
+        var timer = GetTree().CreateTimer(duration, true, false, true);
+        timer.Timeout += () =>
+        {
+            if (myId == _hitStopId)
+                Engine.TimeScale = 1.0;
+        };
+    }
+
+    public void hit_stop(float duration = 0.05f, float slow = 0.08f) => HitStop(duration, slow);
+
+    /// <summary>
+    /// Eased squash-and-stretch pop on a body/rig: kills any prior scale tween
+    /// so overlapping hits always return cleanly to Vector3.One.
+    /// </summary>
+    public void SquashStretch(Node3D? body, Vector3 peakScale, float duration = SquashTime)
+    {
+        if (body == null || !IsInstanceValid(body))
+            return;
+        if (body.HasMeta("scale_tween"))
+        {
+            if (body.GetMeta("scale_tween").AsGodotObject() is Tween oldTw && IsInstanceValid(oldTw))
+                oldTw.Kill();
+        }
+        body.Scale = peakScale;
+        var tw = body.CreateTween();
+        body.SetMeta("scale_tween", tw);
+        tw.TweenProperty(body, "scale", Vector3.One, duration)
+            .SetTrans(Tween.TransitionType.Back)
+            .SetEase(Tween.EaseType.Out);
+    }
+
+    public void squash_stretch(Node3D? body, Vector3 peakScale, float duration = SquashTime) =>
+        SquashStretch(body, peakScale, duration);
 
     private void Attack(LevelView view, Node3D attacker, Vector3 toward)
     {
@@ -420,6 +556,12 @@ void fragment() {
             if (body.GetMeta("fx_tween").AsGodotObject() is Tween fxTw && IsInstanceValid(fxTw))
                 fxTw.Kill();
             body.Position = body.GetMeta("rest", body.Position).AsVector3();
+        }
+        if (body.HasMeta("scale_tween"))
+        {
+            if (body.GetMeta("scale_tween").AsGodotObject() is Tween scTw && IsInstanceValid(scTw))
+                scTw.Kill();
+            body.Scale = Vector3.One;
         }
         var tw = model.CreateTween();
         var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
@@ -564,6 +706,54 @@ void fragment() {
     }
 
     public void dust(Vector3 at) => Dust(at);
+
+    /// <summary>
+    /// Bright HDR impact spark burst at hit height, freed automatically when done.
+    /// </summary>
+    public CpuParticles3D Sparks(Vector3 at, int amount, Color color)
+    {
+        if (_sparkMesh == null)
+        {
+            _sparkMesh = new BoxMesh
+            {
+                Size = new Vector3(0.03f, 0.11f, 0.03f),
+                Material = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    VertexColorUseAsAlbedo = true,
+                    AlbedoColor = new Color(2.4f, 2.4f, 2.4f),
+                },
+            };
+        }
+        var p = new CpuParticles3D
+        {
+            OneShot = true,
+            Amount = Mathf.Max(amount, 1),
+            Lifetime = SparkTime,
+            Explosiveness = 1.0f,
+            ParticleFlagAlignY = true,
+            Direction = Vector3.Up,
+            Spread = 140.0f,
+            InitialVelocityMin = 1.8f,
+            InitialVelocityMax = 3.8f,
+            Gravity = new Vector3(0, -7.5f, 0),
+            DampingMin = 1.0f,
+            DampingMax = 2.0f,
+            ScaleAmountMin = 0.6f,
+            ScaleAmountMax = 1.2f,
+            Color = color,
+            Mesh = _sparkMesh,
+        };
+        AddChild(p);
+        p.GlobalPosition = at + new Vector3(0, 0.6f, 0);
+        p.Emitting = true;
+        var tw = p.CreateTween();
+        tw.TweenInterval(SparkTime + 0.2f);
+        tw.TweenCallback(Callable.From(p.QueueFree));
+        return p;
+    }
+
+    public CpuParticles3D sparks(Vector3 at, int amount, Color color) => Sparks(at, amount, color);
 
     private void OutAndBack(Node3D? body, Vector3 dir, float dist, float secs)
     {

@@ -137,6 +137,7 @@ public partial class Main : Node3D
         AddChild(Sheet);
 
         Level.AnimateMovement = _animateMovement;
+        Level.Fx.Camera = Cam;
         Bridge.SnapshotReceived += OnSnapshot;
         Bridge.GameEnded += OnGameEnded;
         Menu.chosen += SendMenu;
@@ -395,6 +396,7 @@ public partial class Main : Node3D
         _stepQueue.Clear();
         _stepTimer = 0.0;
         Level.Reset();
+        Cam.ResetShake();
         Death.Reset(Cam, Fade);
         Messages.ClearHistory();
         History.Close();

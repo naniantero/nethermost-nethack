@@ -17,6 +17,7 @@ public static class LevelViewTests
         await RunLevelLights(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
+        await RunCombatFeel(ctx);
     }
 
     public static async Task RunBlockSurface(TestContext ctx)
@@ -325,5 +326,80 @@ public static class LevelViewTests
         ctx.Check("combat: level change clears blood", decals == 0);
 
         view.QueueFree();
+    }
+
+    public static async Task RunCombatFeel(TestContext ctx)
+    {
+        async Task WaitReal(double seconds) =>
+            await ctx.Tree.ToSignal(ctx.Tree.CreateTimer(seconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
+
+        var fx = new CombatFx();
+        var cam = new FollowCamera();
+        var body = new Node3D();
+        ctx.Root.AddChild(fx);
+        ctx.Root.AddChild(cam);
+        fx.AddChild(body);
+        await ctx.WaitFrame();
+
+        // 1. Overlapping hit-stops: only the newest restores Engine.TimeScale to 1.0.
+        fx.HitStop(0.06f, 0.08f);
+        ctx.Check("feel: hit-stop slows time", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
+        await WaitReal(0.03);
+        fx.HitStop(0.08f, 0.05f);
+        await WaitReal(0.04); // past first stop (0.06s), still inside second (0.03 + 0.08 = 0.11s)
+        ctx.Check("feel: overlapping hit-stop holds until newest", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
+        await WaitReal(0.07);
+        ctx.Check("feel: overlapping hit-stop restores time scale to 1.0",
+            Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
+
+        // 2. Camera trauma: respects ShakeStrength, decays in real time during hit-stop, returns to rest pose.
+        cam.Follow(new Vector3(10, 0, 10));
+        cam._Process(0.016);
+        var restPos = cam.Position;
+        var restBasis = cam.Basis;
+
+        cam.ShakeStrength = 0.0f;
+        cam.AddTrauma(0.8f);
+        cam._Process(0.05);
+        ctx.Check("feel: ShakeStrength 0 keeps rest pose",
+            cam.Position.IsEqualApprox(restPos) && cam.Basis.IsEqualApprox(restBasis));
+        cam.ResetShake();
+        cam.ShakeStrength = 1.0f;
+
+        cam.AddTrauma(0.8f);
+        Engine.TimeScale = 0.05;
+        cam._Process(0.016 * 0.05); // scaled delta during hit-stop
+        Engine.TimeScale = 1.0;
+        ctx.Check("feel: trauma decays during hit-stop", cam.Trauma < 0.8f && cam.Trauma > 0.0f, $"{cam.Trauma}");
+        ctx.Check("feel: active trauma offsets camera", !cam.Position.IsEqualApprox(restPos));
+
+        int steps = Mathf.CeilToInt((1.0f / cam.ShakeDecay + 0.2f) / 0.1f);
+        for (int i = 0; i < steps; i++)
+            cam._Process(0.1);
+        ctx.Check("feel: trauma decays to 0", cam.Trauma == 0.0f, $"{cam.Trauma}");
+        ctx.Check("feel: camera returns to rest pose",
+            cam.Position.IsEqualApprox(restPos) && cam.Basis.IsEqualApprox(restBasis));
+
+        // 3. Overlapping squash-and-stretch tweens always settle at Vector3.One.
+        fx.SquashStretch(body, new Vector3(1.3f, 0.7f, 1.3f), 0.12f);
+        ctx.Check("feel: squash applies peak scale", !body.Scale.IsEqualApprox(Vector3.One));
+        await ctx.WaitSeconds(0.04);
+        fx.SquashStretch(body, new Vector3(1.25f, 0.75f, 1.25f), 0.12f);
+        await ctx.WaitSeconds(0.2);
+        ctx.Check("feel: overlapping squash ends at Vector3.One", body.Scale.IsEqualApprox(Vector3.One), body.Scale.ToString());
+
+        // 4. Tiered feedback bundle wires trauma, hit-stop, and spark particles together.
+        fx.Camera = cam;
+        fx.Feedback(CombatFx.FeedbackTier.Medium, Vector3.Zero);
+        int sparks = fx.GetChildren().OfType<CpuParticles3D>().Count();
+        ctx.Check("feel: medium bundle triggers trauma, hit-stop, sparks",
+            cam.Trauma > 0.0f && Engine.TimeScale < 1.0 && sparks >= 1,
+            $"trauma={cam.Trauma}, ts={Engine.TimeScale}, sparks={sparks}");
+        await WaitReal(0.1);
+        ctx.Check("feel: bundle hit-stop restores time scale",
+            Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
+
+        cam.QueueFree();
+        fx.QueueFree();
     }
 }

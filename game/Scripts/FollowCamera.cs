@@ -10,21 +10,31 @@ public partial class FollowCamera : Camera3D
 {
     [Export] public Vector3 Offset { get; set; } = new(0, 13, 6);
     [Export] public float Stiffness { get; set; } = 6.0f;
+    [Export] public float ShakeDecay { get; set; } = 1.6f;
+    [Export] public Vector3 ShakeMaxOffset { get; set; } = new(0.45f, 0.30f, 0.45f);
+    [Export] public float ShakeMaxRoll { get; set; } = 0.045f;
+    [Export(PropertyHint.Range, "0,1,0.05")] public float ShakeStrength { get; set; } = 1.0f;
 
     /// <summary>
     /// Scales the offset: below 1 the camera is closer (the Hero's death).
     /// </summary>
     public float Zoom { get; set; } = 1.0f;
 
+    /// <summary>Current shake trauma in [0, 1]; shake amplitude scales with trauma^2.</summary>
+    public float Trauma { get; private set; }
+
     // GDScript-compatible aliases
     public Vector3 offset { get => Offset; set => Offset = value; }
     public float stiffness { get => Stiffness; set => Stiffness = value; }
     public float zoom { get => Zoom; set => Zoom = value; }
+    public float shake_strength { get => ShakeStrength; set => ShakeStrength = value; }
+    public float trauma => Trauma;
 
     private Tween? _zoomTween;
     private Vector3 _focus = Vector3.Zero;
     private Vector3 _target = Vector3.Zero;
     private bool _placed;
+    private float _shakeTime;
 
     public void Follow(Vector3 target)
     {
@@ -66,10 +76,59 @@ public partial class FollowCamera : Camera3D
 
     public void reset_zoom() => ResetZoom();
 
+    /// <summary>Adds trauma in [0, 1]; hits accumulate rather than resetting.</summary>
+    public void AddTrauma(float amount)
+    {
+        if (amount <= 0.0f)
+            return;
+        Trauma = Mathf.Clamp(Trauma + amount, 0.0f, 1.0f);
+    }
+
+    public void add_trauma(float amount) => AddTrauma(amount);
+
+    public void ResetShake()
+    {
+        Trauma = 0.0f;
+        _shakeTime = 0.0f;
+    }
+
+    public void reset_shake() => ResetShake();
+
     public override void _Process(double delta)
     {
         _focus = _focus.Lerp(_target, 1.0f - Mathf.Exp(-Stiffness * (float)delta));
-        Position = _focus + Offset * Zoom;
+        Vector3 restPos = _focus + Offset * Zoom;
+        Position = restPos;
         LookAt(_focus, Vector3.Up);
+
+        if (Trauma <= 0.0f)
+            return;
+
+        // Real time so shake keeps decaying during hit-stop instead of freezing off-centre.
+        float realDt = (float)(delta / Mathf.Max(Engine.TimeScale, 0.0001));
+        Trauma = Mathf.Max(Trauma - ShakeDecay * realDt, 0.0f);
+        if (Trauma == 0.0f)
+        {
+            _shakeTime = 0.0f;
+            return;
+        }
+
+        float shake = Trauma * Trauma * Mathf.Clamp(ShakeStrength, 0.0f, 1.0f);
+        if (shake <= 0.0f)
+            return;
+
+        _shakeTime += realDt * 32.0f;
+        // Summed sines at unrelated rates: smooth motion, never a per-frame random buzz.
+        float sx = 0.65f * Mathf.Sin(_shakeTime * 1.7f) + 0.35f * Mathf.Sin(_shakeTime * 3.1f + 0.8f);
+        float sy = 0.65f * Mathf.Sin(_shakeTime * 2.3f + 1.4f) + 0.35f * Mathf.Sin(_shakeTime * 4.3f + 2.1f);
+        float sz = 0.65f * Mathf.Sin(_shakeTime * 1.9f + 2.7f) + 0.35f * Mathf.Sin(_shakeTime * 3.7f + 0.4f);
+        float roll = 0.7f * Mathf.Sin(_shakeTime * 1.3f) + 0.3f * Mathf.Sin(_shakeTime * 2.9f + 1.9f);
+
+        Basis b = Basis;
+        Position = restPos
+            + b.X * (ShakeMaxOffset.X * shake * sx)
+            + b.Y * (ShakeMaxOffset.Y * shake * sy)
+            + b.Z * (ShakeMaxOffset.Z * shake * sz);
+        RotateObjectLocal(Vector3.Forward, ShakeMaxRoll * shake * roll);
     }
 }
