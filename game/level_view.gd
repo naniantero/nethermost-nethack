@@ -44,10 +44,18 @@ const SOURCE_ENERGY := 3.0
 ## right now read clearly even in a dark corridor, and remembered ones stay
 ## visible but dimmer. A tint, not light: nothing else is lit by it. In view and
 ## lit come from the FogMask texture, blended across Tile edges, and fade over
-## FOG_FADE seconds between Snapshots.
+## FOG_FADE seconds between Snapshots, eased, so newly seen ground comes up
+## while the Hero is still walking in rather than switching on per step.
 const GLOW_IN_VIEW := 0.08
 const GLOW_REMEMBERED := 0.12
-const FOG_FADE := 0.15
+const FOG_FADE := 0.4
+## The Hero walks from Tile to Tile over HERO_STEP seconds instead of jumping;
+## further than HERO_WALK_MAX Tiles (teleport, level change) it snaps.
+const HERO_STEP := 0.16
+const HERO_WALK_MAX := 1.5
+## A light that wasn't on at its spot in the last Snapshot (a torch of a room
+## just seen) comes up over LIGHT_FADE seconds.
+const LIGHT_FADE := 0.5
 const REMEMBERED_SHADE := 0.55
 ## Seen, lit Tiles get a cold blue fill in the block shader, so the shadow
 ## between torch pools reads blue, not black. Dark areas stay as they are.
@@ -472,6 +480,9 @@ var _torches: Array[Node3D] = []
 var _time := 0.0
 var _hero: MeshInstance3D
 var _hero_tile := Vector2i(-1, -1)
+var _hero_tween: Tween
+var _lit_spots := {} # Vector3 -> true: where lights were on after the last Snapshot
+var _now_lit := {}
 var _fog_now: ImageTexture
 var _fog_was: ImageTexture
 var _fog_img: Image # the mask in _fog_now
@@ -566,8 +577,22 @@ func apply(s: Dictionary) -> void:
 	_apply_fog(_known, flags, changed)
 	_build_cards(s)
 	_build_lights(_known, flags, s.lights)
+	_place_hero(changed)
+
+
+## Walks the Hero to its Tile from wherever it is drawn now; snaps on a Level
+## change, the first Snapshot, or a jump longer than a step.
+func _place_hero(changed: bool) -> void:
+	var to := Vector3(_hero_tile.x, 0.55, _hero_tile.y)
+	if _hero_tween:
+		_hero_tween.kill()
+		_hero_tween = null
+	if changed or not _hero.visible or _hero.position.distance_to(to) > HERO_WALK_MAX:
+		_hero.position = to
+	elif _hero.position.distance_to(to) > 0.001:
+		_hero_tween = create_tween()
+		_hero_tween.tween_property(_hero, "position", to, HERO_STEP)
 	_hero.visible = true
-	_hero.position = Vector3(_hero_tile.x, 0.55, _hero_tile.y)
 
 
 func _build_blocks(terrain: PackedByteArray) -> void:
@@ -891,6 +916,9 @@ func _card(i: int) -> Label3D:
 ## torches nearest the Hero cast shadows: with every light casting, each model
 ## got a fan of overlapping shadows, and shadowed lights are costly.
 func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Array) -> void:
+	if not _same_level:
+		_lit_spots.clear() # a new Level's lights come up with it, a fresh fade
+	_now_lit = {}
 	var used := 0
 	for src in sources:
 		var l := _light(used)
@@ -922,6 +950,7 @@ func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Ar
 		_torches[j].visible = false
 	for j in _lights.size():
 		_lights[j].visible = j < used
+	_lit_spots = _now_lit
 
 
 func _set_light(l: OmniLight3D, at: Vector3, color: Color, energy: float, reach: float,
@@ -936,6 +965,13 @@ func _set_light(l: OmniLight3D, at: Vector3, color: Color, energy: float, reach:
 	l.set_meta("energy", energy)
 	l.set_meta("phase", fposmod(at.x * 12.9898 + at.z * 78.233, TAU))
 	l.set_meta("flicker", true)
+	l.set_meta("up", 1.0 if _lit_spots.has(at) else 0.0)
+	_now_lit[at] = true
+
+
+## The fade's linear progress (0..1) as the shader's blend: smooth at both ends.
+static func ease_fog(t: float) -> float:
+	return smoothstep(0.0, 1.0, t)
 
 
 ## Energy multiplier of a flickering light at time t: smooth, within
@@ -950,12 +986,14 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _fog_blend < 1.0:
 		_fog_blend = minf(1.0, _fog_blend + delta / FOG_FADE)
-		RenderingServer.global_shader_parameter_set("fog_blend", _fog_blend)
+		RenderingServer.global_shader_parameter_set("fog_blend", ease_fog(_fog_blend))
 	for l in _lights:
 		if not l.visible or not l.get_meta("flicker", false):
 			continue
+		var up: float = minf(1.0, l.get_meta("up", 1.0) + delta / LIGHT_FADE)
+		l.set_meta("up", up)
 		var m := flicker(_time, l.get_meta("phase"))
-		l.light_energy = l.get_meta("energy") * m
+		l.light_energy = l.get_meta("energy") * m * smoothstep(0.0, 1.0, up)
 		var c: Color = l.get_meta("color")
 		c.g *= 1.0 + (m - 1.0) * 0.4 # a dimmer flame is a redder flame
 		l.light_color = c

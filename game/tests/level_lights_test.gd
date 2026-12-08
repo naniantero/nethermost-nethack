@@ -1,6 +1,7 @@
 extends SceneTree
 ## Darkness of a lit room (developer's pick "D1", 2026-12-08): half-strength torches,
-## no fill lights, a faint self-glow and a faint cold fill.
+## no fill lights, a faint self-glow and a faint cold fill. The Hero walks between
+## Tiles; torches of a newly seen room fade in.
 ## Run: godot --headless --path game -s res://tests/level_lights_test.gd
 
 const C := LevelView.COLS
@@ -61,5 +62,27 @@ func _initialize() -> void:
 	s.hero = Vector2i(62, 11)
 	view.apply(s)
 	check("hero light follows", near.call().size() == 1)
+
+	# One step: the Hero walks over HERO_STEP seconds instead of jumping.
+	s.hero = Vector2i(63, 11)
+	view.apply(s)
+	check("step starts at the old Tile", is_equal_approx(view._hero.position.x, 62.0), str(view._hero.position))
+	await create_timer(LevelView.HERO_STEP * 2).timeout
+	check("step ends on the new Tile", is_equal_approx(view._hero.position.x, 63.0), str(view._hero.position))
+	s.hero = Vector2i(70, 11)
+	view.apply(s)
+	check("a long jump snaps", is_equal_approx(view._hero.position.x, 70.0), str(view._hero.position))
+
+	# Torches of a room just seen come up instead of switching on; ones already on stay on.
+	var fresh := snap()
+	fresh.depth = 2
+	view.apply(fresh)
+	var lit := view._lights.filter(func(l: OmniLight3D): return l.visible)
+	check("new torches start dark", lit.all(func(l): return l.get_meta("up") == 0.0))
+	view._process(LevelView.LIGHT_FADE)
+	check("and come up", lit.all(func(l): return l.get_meta("up") == 1.0 and l.light_energy > 1.0))
+	view.apply(fresh)
+	lit = view._lights.filter(func(l: OmniLight3D): return l.visible)
+	check("torches already on stay on", lit.all(func(l): return l.get_meta("up") == 1.0))
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
