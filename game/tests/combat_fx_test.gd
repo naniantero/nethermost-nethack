@@ -172,6 +172,7 @@ func _run() -> void:
 	check("all ten words came and went", words().is_empty())
 
 	await _deaths()
+	await _review_fixes()
 	await _clips()
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
@@ -278,3 +279,57 @@ func _clips() -> void:
 	check("the killed one plays die", anim_of(jackal).current_animation == "die", anim_of(jackal).current_animation)
 	await wait(CombatFx.FALL_TIME)
 	check("die doesn't also tip the rig", is_instance_valid(jackal) and absf(view.body_of(jackal).rotation.z) < 0.01)
+
+
+## Like snap(), with a species per Tile: {Vector2i: mon}.
+func snap_mons(mons: Dictionary, events := [], depth := 1) -> Dictionary:
+	var s := snap([], events, depth)
+	for p: Vector2i in mons:
+		var i := p.y * C + p.x
+		s.gclass[i] = LevelView.G_MONSTER
+		s.monsters[i] = mons[p]
+		s.chars[i] = 100
+	return s
+
+
+func kill_of(at: Vector2i, mon: int) -> Dictionary:
+	return {"kind": "kill", "x": at.x, "y": at.y, "from_x": at.x, "from_y": at.y, "mon": mon}
+
+
+## Final review findings: corpses revealed after they are gone; kills of monsters
+## that moved before dying.
+func _review_fixes() -> void:
+	var jt := Vector2i(20, 10)
+	var cg := corpse_glyph()
+	_new_view()
+	await process_frame
+	view.apply(snap([jt]))
+	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
+	view.apply(snap([])) # eaten at once, before the fall ends
+	await wait(CombatFx.FALL_TIME + 0.1)
+	check("a corpse eaten during the fall doesn't come back", corpses().is_empty(), str(corpses().size()))
+
+	view.apply(snap([jt]))
+	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
+	view.apply(snap([], [], 2)) # down the stairs at once
+	await wait(CombatFx.FALL_TIME + 0.1)
+	check("no corpse from the old Level after a Level change", corpses().is_empty(), str(corpses().size()))
+
+	# The jackal steps onto an empty Tile and dies there in the same turn.
+	_new_view()
+	await process_frame
+	view.apply(snap_mons({Vector2i(20, 10): JACKAL}))
+	var jackal := view.model_at(Vector2i(20, 10))
+	view.apply(snap_mons({}, [kill_of(Vector2i(21, 10), JACKAL)]))
+	check("a monster that moved and died still falls", view._dying.get(Vector2i(21, 10)) == jackal
+		and jackal.position.is_equal_approx(Vector3(21, 0, 10)), str(jackal.position))
+	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+
+	# The pet stood where the jackal dies; the pet moved off, the jackal moved in and died.
+	const PET := JACKAL + 1
+	view.apply(snap_mons({Vector2i(30, 10): PET, Vector2i(32, 10): JACKAL}))
+	var pet := view.model_at(Vector2i(30, 10))
+	jackal = view.model_at(Vector2i(32, 10))
+	view.apply(snap_mons({Vector2i(31, 11): PET}, [kill_of(Vector2i(30, 10), JACKAL)]))
+	check("the survivor that stood on the kill Tile is not taken as dying", view.model_at(Vector2i(31, 11)) == pet
+		and view._dying.get(Vector2i(30, 10)) == jackal)

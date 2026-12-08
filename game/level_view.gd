@@ -515,6 +515,9 @@ const FLAT_FINISH := {
 }
 ## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
 const DASH_MAX_DIST := 14.0
+## A monster can move and die in one turn: its kill finds it this many Tiles
+## from where it was drawn.
+const DYING_REACH := 3.0
 ## A monster that moves out of sight leaves a short fading streak into the dark.
 const VANISH_TRAIL_LEN := 1.4
 const VANISH_TRAIL_COLOR := Color(0.62, 0.80, 1.0)
@@ -601,7 +604,7 @@ func apply(s: Dictionary) -> void:
 	if changed:
 		_forget_effects() # blood, falling models, words of the old Level
 	else:
-		_take_dying(s.get("events", []))
+		_take_dying(s.get("events", []), s.monsters)
 	_known = merge_terrain(_known_by_level.get(_level, PackedByteArray()) if changed else _known, terrain)
 	_clear_hero_tile()
 	_known_by_level[_level] = _known
@@ -680,22 +683,48 @@ func corpse_follows(tile: Vector2i) -> bool:
 ## A killed monster is gone from the Snapshot that says so: its model leaves its
 ## species' pool for _dying, to fall there, so the pool never hands it to a
 ## survivor of the same species.
-func _take_dying(events: Array) -> void:
+func _take_dying(events: Array, monsters: PackedInt32Array) -> void:
 	for e in events:
 		if e.kind != "kill":
 			continue
 		var tile := Vector2i(e.x, e.y)
-		var m: Node3D = _tile_models.get(tile)
+		var m := _dying_model(tile, e.mon, monsters)
 		if m == null:
 			continue
 		for id in _models:
 			_models[id].erase(m)
-		_tile_models.erase(tile)
+		for t in _tile_models.keys():
+			if _tile_models[t] == m:
+				_tile_models.erase(t)
+		if m.has_meta("tween"): # a walk under way: it dies where the Core says
+			(m.get_meta("tween") as Tween).kill()
+		m.position = Vector3(tile.x, 0, tile.y)
 		var old: Node3D = _dying.get(tile)
 		if old and is_instance_valid(old):
 			old.queue_free()
 		_dying[tile] = m
 		m.tree_exiting.connect(_forget_dying.bind(tile, m), CONNECT_ONE_SHOT)
+
+
+## Which model of the last Snapshot died at a Tile. The one drawn there, if it
+## is of the dead species; else (it moved, then died, in one turn) the nearest
+## of that species, within DYING_REACH Tiles, whose Tile no longer shows it.
+## Null when none is: the death shows without a fall.
+func _dying_model(tile: Vector2i, mon: int, monsters: PackedInt32Array) -> Node3D:
+	var m: Node3D = _tile_models.get(tile)
+	if m and (mon < 0 or m.get_meta("mon", -1) == mon):
+		return m
+	var best: Node3D = null
+	var best_d := DYING_REACH + 0.01
+	for t: Vector2i in _tile_models:
+		var c: Node3D = _tile_models[t]
+		if c.get_meta("mon", -1) != mon or monsters[t.y * COLS + t.x] == mon:
+			continue
+		var d := Vector2(t).distance_to(Vector2(tile))
+		if d < best_d:
+			best = c
+			best_d = d
+	return best
 
 
 func _forget_dying(tile: Vector2i, m: Node3D) -> void:
@@ -709,6 +738,17 @@ func _forget_effects() -> void:
 		if is_instance_valid(m):
 			m.queue_free()
 	_dying.clear()
+	for pool in _corpses.values():
+		for c: Node3D in pool:
+			_hide_corpse(c)
+
+
+## Hides a corpse model, and cancels its pending reveal after a fall.
+func _hide_corpse(c: Node3D) -> void:
+	if c.has_meta("reveal"):
+		(c.get_meta("reveal") as Tween).kill()
+		c.remove_meta("reveal")
+	c.visible = false
 
 
 ## Walks the Hero to its Tile from wherever it is drawn now; snaps on a Level
@@ -988,7 +1028,7 @@ func _build_cards(s: Dictionary) -> void:
 	for id in _corpses:
 		var pool: Array = _corpses[id]
 		for j in range(corpses_used.get(id, 0), pool.size()):
-			pool[j].visible = false
+			_hide_corpse(pool[j])
 
 
 ## A monster with a model in models/monsters/<species>.glb stands there instead
@@ -1040,6 +1080,7 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 			model.look_at(hero, Vector3.UP, true)
 		_play(anim, "idle")
 	model.visible = true
+	model.set_meta("mon", mon)
 	_tile_models[Vector2i(x, y)] = model
 	return true
 
@@ -1076,10 +1117,17 @@ func _place_corpse(mon: int, x: int, y: int, seen: bool, after_fall: bool, used:
 	shade.albedo_color = CombatFx.CORPSE_SHADE if seen else Color(0, 0, 0, 0.65)
 	_corpse_tiles[Vector2i(x, y)] = true
 	if after_fall and not c.visible:
-		var tw := c.create_tween()
-		tw.tween_interval(CombatFx.FALL_TIME)
-		tw.tween_callback(c.show)
+		if not c.has_meta("reveal"):
+			var tw := c.create_tween()
+			tw.tween_interval(CombatFx.FALL_TIME)
+			tw.tween_callback(func():
+				c.remove_meta("reveal")
+				c.show())
+			c.set_meta("reveal", tw)
 	else:
+		if c.has_meta("reveal"):
+			(c.get_meta("reveal") as Tween).kill()
+			c.remove_meta("reveal")
 		c.visible = true
 	return true
 
