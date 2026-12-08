@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="Script" path="res://level_view.gd" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://tile_tip.gd" id="7"]
 [ext_resource type="Script" path="res://hero_hp_bar.gd" id="8"]
 [ext_resource type="Script" path="res://status_panel.gd" id="9"]
+[ext_resource type="Script" path="res://death_stage.gd" id="10"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -34,9 +35,6 @@ script = ExtResource("2")
 fov = 50.0
 script = ExtResource("3")
 
-[node name="Messages" type="CanvasLayer" parent="."]
-script = ExtResource("4")
-
 [node name="Hud" type="CanvasLayer" parent="."]
 
 [node name="HpBar" type="Control" parent="Hud"]
@@ -45,6 +43,23 @@ script = ExtResource("8")
 
 [node name="Status" type="PanelContainer" parent="Hud"]
 script = ExtResource("9")
+
+[node name="Fade" type="CanvasLayer" parent="."]
+
+[node name="Black" type="ColorRect" parent="Fade"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="Messages" type="CanvasLayer" parent="."]
+script = ExtResource("4")
+
+[node name="Death" type="Node" parent="."]
+script = ExtResource("10")
 
 [node name="Tip" type="CanvasLayer" parent="."]
 script = ExtResource("7")

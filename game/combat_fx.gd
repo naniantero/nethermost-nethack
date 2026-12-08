@@ -80,6 +80,8 @@ func _fire(e: Dictionary, view: LevelView, gen: int) -> void:
 			if attacker:
 				lunge(view.body_of(attacker), at3 - from3)
 			word(at3, "Miss", MISS_COLOR)
+		"hero_die":
+			view.collapse_hero()
 		"kill":
 			var dying: Node3D = view._dying.get(at)
 			if dying:

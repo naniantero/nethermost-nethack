@@ -88,5 +88,39 @@ func _run() -> void:
 	words = view.fx.find_children("*", "Label3D", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.text)
 	check("no -N across a Level change", words.is_empty(), str(words))
 
+	await _death()
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
+
+
+## Main without a Core: the runtime dir can't be made, so no game starts and
+## Snapshots are fed by hand.
+func _death() -> void:
+	var main: Node = load("res://main.tscn").instantiate()
+	main.runtime_dir = "/nonexistent-hud-test/nethack"
+	root.add_child(main)
+	await process_frame
+	var s := snap(0)
+	s.merge({"messages": PackedStringArray(["You die..."]), "prompt": "Do you want your possessions identified?",
+		"choices": "ynq", "menu": {}, "status": {}, "serial": 1,
+		"events": [{"kind": "hero_die", "x": 10, "y": 10, "from_x": 10, "from_y": 10, "mon": -1}]}, true)
+	main._on_snapshot(s)
+	check("death stages first", main.staging())
+	check("the questions wait", main.messages.prompt_text() == "" and main.messages.lines().is_empty(),
+		main.messages.prompt_text())
+	check("not black yet", main.fade.color.a < 0.05, str(main.fade.color.a))
+	main._send_key(121) # 'y'
+	check("keys wait while staging", not main._awaiting)
+	await create_timer(DeathStage.DEATH_STAGE + 0.15).timeout
+	check("staging ends", not main.staging())
+	check("then the questions", main.messages.prompt_text() == "Do you want your possessions identified?")
+	check("faded to black", main.fade.color.a > 0.95, str(main.fade.color.a))
+	check("camera closed in", absf(main.cam.zoom - DeathStage.DEATH_ZOOM) < 0.02, str(main.cam.zoom))
+	check("the Hero collapsed", absf(absf(main.level._hero_body.rotation.z) - PI / 2) < 0.1,
+		str(rad_to_deg(main.level._hero_body.rotation.z)))
+	main._send_key(121)
+	check("keys go through after", main._awaiting)
+	main._reset_for_new_game()
+	check("new game clears the fade", main.fade.color.a == 0.0 and main.cam.zoom == 1.0)
+	check("new game stands the Hero up", absf(main.level._hero_body.rotation.z) < 0.01)
+	main.queue_free()

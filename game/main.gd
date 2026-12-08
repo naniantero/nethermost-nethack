@@ -21,6 +21,10 @@ const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar 
 @onready var tip: TileTip = $Tip
 @onready var hud_hp: HeroHpBar = $Hud/HpBar
 @onready var status_panel: StatusPanel = $Hud/Status
+## Black over the 3D view and the HUD, under the messages and menus: the
+## Hero's death fades to it before the end-of-game questions.
+@onready var fade: ColorRect = $Fade/Black
+@onready var death: DeathStage = $Death
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
@@ -67,14 +71,26 @@ func _prepare_runtime() -> String:
 func _on_snapshot(s: Dictionary) -> void:
 	_awaiting = false
 	_snap = s
-	messages.apply(s)
-	menu.apply(s)
 	level.apply(s)
 	cam.follow(level.hero_position())
 	if s.has("hp"):
 		hud_hp.set_hp(s.hp, s.hp_max)
 		hud_hp.visible = true
 	status_panel.apply(s)
+	if s.get("events", []).any(func(e): return e.kind == "hero_die"):
+		death.start(cam, fade, _show_questions.bind(s)) # the Hero falls first
+	else:
+		_show_questions(s)
+
+
+func staging() -> bool:
+	return death.staging()
+
+
+## The Snapshot's messages, menu and prompt.
+func _show_questions(s: Dictionary) -> void:
+	messages.apply(s)
+	menu.apply(s)
 	var answers := PromptAnswers.for_prompt(s)
 	if _pointer and not answers.is_empty():
 		_prompt_ring = true
@@ -89,8 +105,13 @@ func _on_snapshot(s: Dictionary) -> void:
 func _on_game_ended(status: int) -> void:
 	print("game ended (status %d), starting a new one" % status)
 	await get_tree().create_timer(1.0).timeout
-	level.reset()
+	_reset_for_new_game()
 	_start()
+
+
+func _reset_for_new_game() -> void:
+	level.reset()
+	death.reset(cam, fade)
 
 
 func _notification(what: int) -> void:
@@ -218,6 +239,8 @@ func _click(at: Vector2) -> bool:
 	var t: Variant = level.tile_at(cam, at)
 	if t == null:
 		return false
+	if staging():
+		return true
 	_pointer = true
 	_awaiting = true
 	bridge.send_click(t.x, t.y)
@@ -238,6 +261,8 @@ func _on_ring_chosen(entry: Dictionary) -> void:
 	_pointer = true
 	_prompt_ring = false
 	if entry.has("travel"):
+		if staging():
+			return
 		_awaiting = true
 		bridge.send_click(entry.travel.x, entry.travel.y)
 		return
@@ -251,12 +276,17 @@ func _on_ring_cancelled() -> void:
 		_send_key(27)
 
 
+## Commands wait while the Hero's death is staged.
 func _send_menu(picks: PackedInt32Array) -> void:
+	if staging():
+		return
 	_awaiting = true
 	bridge.send_menu(picks)
 
 
 func _send_key(k: int) -> void:
+	if staging():
+		return
 	_awaiting = true
 	bridge.send_key(k)
 

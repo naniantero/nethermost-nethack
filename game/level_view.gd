@@ -627,6 +627,15 @@ func _show_hp_drop(s: Dictionary) -> void:
 	_last_hp = hp
 
 
+## The Hero falls onto their side (death), and stays down until reset().
+func collapse_hero() -> void:
+	if _hero_tween:
+		_hero_tween.kill()
+		_hero_tween = null
+	var tw := _hero_body.create_tween()
+	tw.tween_property(_hero_body, "rotation:z", PI / 2, CombatFx.FALL_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
 ## Where the Hero is drawn now (between Tiles while walking).
 func hero_drawn_position() -> Vector3:
 	return _hero.position
@@ -793,6 +802,7 @@ func _clear_hero_tile() -> void:
 func reset() -> void:
 	_forget_effects()
 	_last_hp = -1
+	_hero_body.rotation.z = 0.0 # stands up after a death
 	_level = Vector2i(-1, -1)
 	_known = PackedByteArray()
 	_known_by_level.clear()
