@@ -1,0 +1,179 @@
+namespace NetHack3D.Core;
+
+/// <summary>One Newcomer hint card: its words for a pad player and a keyboard/mouse player,
+/// and the Tile it is about (null: about nothing on the map).</summary>
+public sealed record HintCard(string Id, string Title, string PadText, string KeysText, TilePos? Target);
+
+/// <summary>
+/// The Newcomer hints: a NetHack tutorial layer, one short card the first time something happens.
+/// </summary>
+public sealed class NewcomerHints
+{
+    private readonly string _path;
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+    /// <summary>On by default; "No more hints" turns them off for good (saved).</summary>
+    public bool On { get; private set; } = true;
+
+    /// <summary>Reads the saved state at `path` (Godot ConfigFile-compatible INI); a missing file is a fresh start.</summary>
+    public NewcomerHints(string path)
+    {
+        _path = path;
+        Load();
+    }
+
+    /// <summary>The card to show now, or null; a card returned here is seen (and saved) and never comes again.</summary>
+    public HintCard? Next(Snapshot s, Func<int, string> glyphName)
+    {
+        if (!On)
+            return null;
+        foreach (var card in Candidates(s, glyphName))
+        {
+            if (_seen.Add(card.Id))
+            {
+                Save();
+                return card;
+            }
+        }
+        return null;
+    }
+
+    public void TurnOff()
+    {
+        On = false;
+        Save();
+    }
+
+    private void Load()
+    {
+        if (!File.Exists(_path))
+            return;
+        foreach (string raw in File.ReadAllLines(_path))
+        {
+            int eq = raw.IndexOf('=');
+            if (eq < 0)
+                continue;
+            string key = raw[..eq].Trim();
+            string val = raw[(eq + 1)..].Trim().Trim('"');
+            if (key == "on")
+                On = val != "false";
+            else if (key == "seen")
+            {
+                foreach (string id in val.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    _seen.Add(id);
+            }
+        }
+    }
+
+    private void Save()
+    {
+        string? dir = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        var ids = _seen.OrderBy(x => x, StringComparer.Ordinal);
+        File.WriteAllText(_path, $"[hints]\non={(On ? "true" : "false")}\nseen=\"{string.Join(",", ids)}\"\n");
+    }
+
+    private static IEnumerable<HintCard> Candidates(Snapshot s, Func<int, string> glyphName)
+    {
+        yield return new HintCard("start", "Welcome to the dungeon",
+            "Move with the left stick or the D-pad. A opens the Command ring; LB/RB step to the hotbar and inventory.",
+            "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring.",
+            null);
+
+        if (s.HpMax > 0 && s.Hp * 3 < s.HpMax)
+        {
+            yield return new HintCard("low_hp", "You are badly hurt",
+                "Step back from fights and rest (Rest on the hotbar), or quaff a potion. When HP is very low, Pray can save you, but not often.",
+                "Step back from fights and rest (s or Rest on the hotbar), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
+                null);
+        }
+
+        if (Nearest(s, i => (GlyphClass)s.GClass[i] == GlyphClass.Monster && IsHostileName(glyphName(s.Glyphs[i])))
+            is TilePos mon)
+        {
+            yield return new HintCard("monster", "A monster!",
+                "Walk into it to attack. Rest the cursor on it first to see what it is: some are best left alone.",
+                "Walk into it to attack, or click it. Rest the mouse on it first to see what it is: some are best left alone.",
+                mon);
+        }
+
+        if (s.Messages.Any(m => m.StartsWith("You see here", StringComparison.Ordinal)
+                || m.StartsWith("There are several objects here", StringComparison.Ordinal)
+                || m.StartsWith("Things that are here", StringComparison.Ordinal)))
+        {
+            yield return new HintCard("item_here", "Something on the floor",
+                "Pick it up from the Command ring (A, then Pick up) or Pick up on the hotbar.",
+                "Pick it up with , or g, or right-click yourself and choose Pick up.",
+                s.Hero);
+        }
+
+        if (s.Status.TryGetValue("hunger", out var hunger) && hunger != "")
+        {
+            yield return new HintCard("hungry", "You are hungry",
+                "Eat something soon: pick a food item in the inventory (RB to it, A, Eat). Starving kills.",
+                "Eat something soon: e, then pick a food item, or click it in the inventory. Starving kills.",
+                null);
+        }
+
+        if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.StairsDown) is TilePos stairs)
+        {
+            yield return new HintCard("stairs", "Stairs down",
+                "Stand on them and pick Go down in the Command ring (A). Deeper levels are harder, and richer.",
+                "Stand on them and press > (or right-click yourself, Go down). Deeper levels are harder, and richer.",
+                stairs);
+        }
+
+        if (Nearest(s, i => FeatureIs(s, i, glyphName, "altar")) is TilePos altar)
+        {
+            yield return new HintCard("altar", "An altar",
+                "Drop items on it to learn whether they are blessed or cursed: a black flash means cursed.",
+                "Drop items on it (d) to learn whether they are blessed or cursed: a black flash means cursed.",
+                altar);
+        }
+
+        if (Nearest(s, i => FeatureIs(s, i, glyphName, "fountain") || FeatureIs(s, i, glyphName, "sink")) is TilePos water)
+        {
+            yield return new HintCard("fountain", "Fountains and sinks",
+                "Quaffing or dipping here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
+                "Quaffing (q) or dipping (#dip) here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
+                water);
+        }
+
+        if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.DoorClosed) is TilePos door)
+        {
+            yield return new HintCard("door", "A closed door",
+                "Walk into it to open it. Locked? Kick it from the Command ring next to it, or find another way.",
+                "Walk into it or press o to open it. Locked? Kick it (Ctrl-D), or find another way.",
+                door);
+        }
+    }
+
+    private static bool FeatureIs(Snapshot s, int i, Func<int, string> glyphName, string name) =>
+        (TerrainKind)s.Terrain[i] == TerrainKind.Feature
+        && (GlyphClass)s.GClass[i] == GlyphClass.Terrain
+        && glyphName(s.Glyphs[i]) == name;
+
+    private static bool IsHostileName(string name) =>
+        name != "" && !name.StartsWith("tame ", StringComparison.Ordinal);
+
+    /// <summary>The Tile in view nearest the Hero (not the Hero's own) that `what` picks.</summary>
+    private static TilePos? Nearest(Snapshot s, Func<int, bool> what)
+    {
+        TilePos? best = null;
+        int bestD = int.MaxValue;
+        for (int i = 0; i < s.Flags.Length; i++)
+        {
+            if ((s.Flags[i] & (byte)TileFlags.CanSee) == 0 || i == s.Hero.Index || !what(i))
+                continue;
+            var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+            int d = Math.Max(Math.Abs(p.X - s.Hero.X), Math.Abs(p.Y - s.Hero.Y));
+            if (d < bestD)
+            {
+                best = p;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+}

@@ -1,0 +1,177 @@
+using NetHack3D.Core;
+using Xunit;
+
+namespace NetHack3D.Core.Tests;
+
+public class NewcomerHintsTests
+{
+    private static readonly TilePos Hero = new(10, 5);
+
+    private static Snapshot Room(int hp = 16, int hpMax = 16, string hunger = "", params string[] messages)
+    {
+        int n = MapConstants.TileCount;
+        var terrain = new byte[n];
+        Array.Fill(terrain, (byte)TerrainKind.Floor);
+        var flags = new byte[n];
+        Array.Fill(flags, (byte)(TileFlags.CanSee | TileFlags.Seen));
+        var mons = new int[n];
+        Array.Fill(mons, -1);
+        var glyphs = new int[n];
+        Array.Fill(glyphs, 0);
+        var status = new Dictionary<string, string>();
+        if (hunger != "")
+            status["hunger"] = hunger;
+        return new Snapshot
+        {
+            Terrain = terrain,
+            Flags = flags,
+            GClass = new byte[n],
+            Monsters = mons,
+            Glyphs = glyphs,
+            Hero = Hero,
+            Hp = hp,
+            HpMax = hpMax,
+            Status = status,
+            Messages = messages,
+        };
+    }
+
+    /// <summary>Glyph 0 is floor; the test puts other names at glyph numbers it picks.</summary>
+    private static readonly Dictionary<int, string> Names = new()
+    {
+        [0] = "floor of a room",
+        [1] = "jackal",
+        [2] = "tame kitten",
+        [3] = "altar",
+        [4] = "fountain",
+        [5] = "staircase down",
+        [6] = "closed door",
+    };
+
+    private static string Name(int g) => Names.TryGetValue(g, out var s) ? s : "";
+
+    private static void Put(Snapshot s, TilePos at, GlyphClass g, int glyph, TerrainKind? t = null)
+    {
+        s.GClass[at.Index] = (byte)g;
+        s.Glyphs[at.Index] = glyph;
+        if (t is TerrainKind k)
+            s.Terrain[at.Index] = (byte)k;
+    }
+
+    private static string TempPath() => Path.Combine(Path.GetTempPath(), $"hints_test_{Guid.NewGuid():N}.cfg");
+
+    /// <summary>A store whose start hint is already seen, for testing the others.</summary>
+    private static NewcomerHints PastStart(string? path = null)
+    {
+        var h = new NewcomerHints(path ?? TempPath());
+        Assert.Equal("start", h.Next(Room(), Name)?.Id);
+        return h;
+    }
+
+    [Fact]
+    public void TheFirstHintIsHowToMove_AndItShowsOnce()
+    {
+        var h = new NewcomerHints(TempPath());
+        var card = h.Next(Room(), Name);
+        Assert.Equal("start", card?.Id);
+        Assert.Null(card!.Target);
+        Assert.Null(h.Next(Room(), Name));
+    }
+
+    [Fact]
+    public void AHostileMonsterInView_PointsAtIt_ButAPetDoesNot()
+    {
+        var h = PastStart();
+        var s = Room();
+        Put(s, new TilePos(12, 5), GlyphClass.Monster, 2);
+        Assert.Null(h.Next(s, Name));
+
+        Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
+        var card = h.Next(s, Name);
+        Assert.Equal("monster", card?.Id);
+        Assert.Equal(new TilePos(14, 7), card!.Target);
+    }
+
+    [Fact]
+    public void AMonsterOutOfSight_GivesNoHint()
+    {
+        var h = PastStart();
+        var s = Room();
+        var at = new TilePos(14, 7);
+        Put(s, at, GlyphClass.Monster, 1);
+        s.Flags[at.Index] = (byte)TileFlags.Seen;
+        Assert.Null(h.Next(s, Name));
+    }
+
+    [Fact]
+    public void HpUnderAThird_ComesBeforeTheMonsterInView()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(Room(hp: 6, hpMax: 16), Name));
+        var s = Room(hp: 5, hpMax: 16);
+        Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
+        var card = h.Next(s, Name);
+        Assert.Equal("low_hp", card?.Id);
+        Assert.Null(card!.Target);
+        Assert.Equal("monster", h.Next(s, Name)?.Id);
+    }
+
+    [Fact]
+    public void Hunger_GivesTheEatHint()
+    {
+        var h = PastStart();
+        Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
+    }
+
+    [Fact]
+    public void AnItemUnderTheHero_PointsAtTheHero()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(Room(messages: "You hear a door open."), Name));
+        var card = h.Next(Room(messages: "You see here a dagger."), Name);
+        Assert.Equal("item_here", card?.Id);
+        Assert.Equal(Hero, card!.Target);
+
+        var h2 = PastStart();
+        Assert.Equal("item_here", h2.Next(Room(messages: "There are several objects here."), Name)?.Id);
+    }
+
+    [Fact]
+    public void SeenHints_StaySeenAfterARestart()
+    {
+        string path = TempPath();
+        PastStart(path);
+        var again = new NewcomerHints(path);
+        Assert.True(again.On);
+        Assert.Null(again.Next(Room(), Name));
+    }
+
+    [Fact]
+    public void NoMoreHints_StopsThem_AndIsSaved()
+    {
+        string path = TempPath();
+        var h = new NewcomerHints(path);
+        h.TurnOff();
+        Assert.False(h.On);
+        Assert.Null(h.Next(Room(), Name));
+        var again = new NewcomerHints(path);
+        Assert.False(again.On);
+        Assert.Null(again.Next(Room(hunger: "Hungry"), Name));
+    }
+
+    [Theory]
+    [InlineData("stairs", 5, TerrainKind.StairsDown)]
+    [InlineData("altar", 3, TerrainKind.Feature)]
+    [InlineData("fountain", 4, TerrainKind.Feature)]
+    [InlineData("door", 6, TerrainKind.DoorClosed)]
+    public void APlaceInView_PointsAtIt(string id, int glyph, TerrainKind terrain)
+    {
+        var h = PastStart();
+        var s = Room();
+        var at = new TilePos(20, 8);
+        Put(s, at, GlyphClass.Terrain, glyph, terrain);
+        var card = h.Next(s, Name);
+        Assert.Equal(id, card?.Id);
+        Assert.Equal(at, card!.Target);
+    }
+}
