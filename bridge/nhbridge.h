@@ -89,8 +89,8 @@ void nhb_menu_set(void *list, int i, const void *identifier, long count);
 void nhb_fill_tiles(unsigned char *out);
 /* Copy up to max active light sources; returns the total count. */
 int nhb_get_lights(nhb_light *out, int max);
-/* Hero position and dungeon depth. */
-void nhb_hero(int *x, int *y, int *depth);
+/* Hero position, dungeon depth and dungeon number (u.uz.dnum). */
+void nhb_hero(int *x, int *y, int *depth, int *dnum);
 
 #ifdef __cplusplus
 }

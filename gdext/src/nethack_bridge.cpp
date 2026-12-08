@@ -70,7 +70,7 @@ struct Snapshot {
     int32_t mon[N] = {};
     int32_t glyph[N] = {}; // -1 = nothing printed
     std::vector<nhb_light> lights;
-    int hero_x = 0, hero_y = 0, depth = 0;
+    int hero_x = 0, hero_y = 0, depth = 0, dnum = 0;
     std::vector<std::string> messages;
     std::string prompt;
     std::string choices; // a yn_function prompt's answer keys ("ynq"); hidden ones after ESC
@@ -130,7 +130,7 @@ void reset_work() {
 // Called on the Core thread while the Core waits for input: Core state is valid.
 void publish(const char *prompt, const char *choices = nullptr) {
     nhb_fill_tiles(work.flags);
-    nhb_hero(&work.hero_x, &work.hero_y, &work.depth);
+    nhb_hero(&work.hero_x, &work.hero_y, &work.depth, &work.dnum);
     nhb_light buf[MAX_LIGHTS];
     int n = nhb_get_lights(buf, MAX_LIGHTS);
     work.lights.assign(buf, buf + (n < MAX_LIGHTS ? n : MAX_LIGHTS));
@@ -593,6 +593,7 @@ void NetHackBridge::_process(double) {
         d["lights"] = lights;
         d["hero"] = Vector2i(s.hero_x, s.hero_y);
         d["depth"] = s.depth;
+        d["dnum"] = s.dnum;
         PackedStringArray msgs;
         for (const std::string &m : s.messages)
             msgs.push_back(String::utf8(m.c_str()));

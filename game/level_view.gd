@@ -177,7 +177,7 @@ var _fog_now: ImageTexture
 var _fog_was: ImageTexture
 var _fog_img: Image # the mask in _fog_now
 var _fog_blend := 1.0
-var _fog_depth := -1
+var _level := Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -226,8 +226,9 @@ func apply(s: Dictionary) -> void:
 	var terrain: PackedByteArray = s.terrain
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
+	var changed := _level_changed(s)
 	_build_blocks(terrain)
-	_apply_fog(terrain, flags, s.get("depth", 0))
+	_apply_fog(terrain, flags, changed)
 	_build_cards(s)
 	_build_lights(terrain, flags, s.lights)
 	_hero.visible = true
@@ -282,15 +283,24 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 			mm.set_instance_transform(i, list[i])
 
 
+## True on the first Snapshot and when the Level, keyed by (dungeon number, depth),
+## changes; a Snapshot without "dnum" counts as dungeon 0. Remembers the key.
+func _level_changed(s: Dictionary) -> bool:
+	var key := Vector2i(s.get("dnum", 0), s.get("depth", 0))
+	var changed := key != _level
+	_level = key
+	return changed
+
+
 ## A new fog mask: fades from the last one, or snaps on the first Snapshot and
 ## on a Level change (it would light the new Level in the old one's shape).
-func _apply_fog(terrain: PackedByteArray, flags: PackedByteArray, depth: int) -> void:
+func _apply_fog(terrain: PackedByteArray, flags: PackedByteArray, changed: bool) -> void:
 	var img := FogMask.build(terrain, flags)
 	if _fog_now == null:
 		_fog_now = ImageTexture.create_from_image(img)
 		_fog_was = ImageTexture.create_from_image(img)
 		_fog_blend = 1.0
-	elif depth != _fog_depth:
+	elif changed:
 		_fog_now.update(img)
 		_fog_was.update(img)
 		_fog_blend = 1.0
@@ -299,7 +309,6 @@ func _apply_fog(terrain: PackedByteArray, flags: PackedByteArray, depth: int) ->
 		_fog_now.update(img)
 		_fog_blend = 0.0
 	_fog_img = img
-	_fog_depth = depth
 	RenderingServer.global_shader_parameter_set("fog_now", _fog_now)
 	RenderingServer.global_shader_parameter_set("fog_was", _fog_was)
 	RenderingServer.global_shader_parameter_set("fog_blend", _fog_blend)

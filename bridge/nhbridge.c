@@ -38,11 +38,12 @@ int nhb_get_lights(nhb_light *out, int max)
     return n;
 }
 
-void nhb_hero(int *x, int *y, int *depth_out)
+void nhb_hero(int *x, int *y, int *depth_out, int *dnum)
 {
     *x = u.ux;
     *y = u.uy;
     *depth_out = depth(&u.uz);
+    *dnum = u.uz.dnum;
 }
 
 static int cmap_terrain(int idx)

@@ -51,12 +51,12 @@ static void dump_light(void)
 {
     static unsigned char t[NHB_ROWS * NHB_COLS];
     nhb_light L[16];
-    int hx, hy, depth, n;
+    int hx, hy, depth, dnum, n;
 
     nhb_fill_tiles(t);
-    nhb_hero(&hx, &hy, &depth);
+    nhb_hero(&hx, &hy, &depth, &dnum);
     n = nhb_get_lights(L, 16);
-    printf("hero=(%d,%d) depth=%d light_sources=%d\n", hx, hy, depth, n);
+    printf("hero=(%d,%d) depth=%d dnum=%d light_sources=%d\n", hx, hy, depth, dnum, n);
     for (int i = 0; i < n && i < 16; i++)
         printf("  light at (%d,%d) radius=%d kind=%d\n", L[i].x, L[i].y, L[i].radius, L[i].kind);
     puts("visibility: # see+lit  + see(dark)  - line-of-sight only  , remembered");

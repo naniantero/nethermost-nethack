@@ -130,6 +130,7 @@ func _run() -> void:
 	# Skip any --More-- style waits until the map has the Hero.
 	var start: Vector2i = snap.hero
 	check("Hero is on the Level", start.x > 0, str(start))
+	check("snapshot has dnum", snap.has("dnum") and snap.dnum is int, str(snap.get("dnum")))
 	var names := []
 	for i in snap.monsters.size():
 		if snap.monsters[i] >= 0:
