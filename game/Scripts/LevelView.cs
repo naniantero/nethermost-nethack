@@ -63,6 +63,8 @@ public partial class LevelView : Node3D
     public const int SurfCorridor = 3;
     public const int SurfDoor = 4;
     public const int SurfRock = 5;
+    public const int SurfWater = 6;
+    public const int SurfLava = 7;
 
     public static readonly Color HpDropColor = new(1, 0.25f, 0.2f);
     public const float ItemY = 0.03f;
@@ -80,8 +82,6 @@ public partial class LevelView : Node3D
     private static readonly Dictionary<string, Vector2> FlatFinish = new()
     {
         ["tree"] = new Vector2(0.92f, 0.2f),
-        ["water"] = new Vector2(0.12f, 0.6f),
-        ["lava"] = new Vector2(0.5f, 0.4f),
     };
 
     private const string BlockShaderCode = """
@@ -249,6 +249,38 @@ vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 	float f = mix(0.32, body, vc.r);
 	float h = mix(0.006 * wood, 0.004 * iron_grain, vc.b);
 	return vec3(f, h, wood);
+}
+
+// Animated water: dual scrolling ripples, caustic interference, and fine height shimmer.
+// Returns (ripple_shade, height, caustic).
+vec3 surf_water(vec3 wp, out float fine) {
+	vec2 uv1 = wp.xz * 2.1 + vec2(TIME * 0.22, TIME * 0.14);
+	vec2 uv2 = wp.xz * 3.4 + vec2(-TIME * 0.17, TIME * 0.25);
+	float n1 = noise(uv1);
+	float n2 = noise(uv2);
+	float ripple = n1 * 0.55 + n2 * 0.45;
+	fine = noise(wp.xz * 8.2 + vec2(TIME * 0.42, -TIME * 0.30));
+	float c1 = 1.0 - abs(n1 * 2.0 - 1.0);
+	float c2 = 1.0 - abs(n2 * 2.0 - 1.0);
+	float caustic = pow(clamp(c1 * c2, 0.0, 1.0), 2.1);
+	float h = 0.015 * ripple + 0.005 * fine;
+	return vec3(ripple, h, caustic);
+}
+
+// Animated lava: slow domain-warped basalt crust over incandescent magma veins.
+// Returns (crust_var, height, heat).
+vec3 surf_lava(vec3 wp) {
+	vec2 flow = vec2(TIME * 0.08, TIME * 0.05);
+	vec2 warp = vec2(noise(wp.xz * 1.35 + flow), noise(wp.xz * 1.35 - flow + vec2(4.3, 2.1))) - 0.5;
+	float crust_n = noise((wp.xz + warp * 0.65) * 2.0 + flow * 0.5);
+	float crack_n = abs(noise((wp.xz + warp * 0.85) * 2.8 - flow * 0.7) - 0.5) * 2.0;
+	float vein = 1.0 - smoothstep(0.04, 0.24, crack_n);
+	float pool = 1.0 - smoothstep(0.20, 0.50, crust_n);
+	float pulse = 0.88 + 0.12 * sin(TIME * 1.8 + wp.x * 0.9 + wp.z * 1.3);
+	float heat = clamp(max(vein, pool * 0.78) * pulse, 0.0, 1.0);
+	float grain = noise(wp.xz * 9.0 + warp * 0.4);
+	float h = (1.0 - heat) * 0.022 + 0.005 * grain;
+	return vec3(grain, h, heat);
 }
 
 vec3 vis_at(vec2 t) {
@@ -468,7 +500,7 @@ float cutaway_fade(vec3 wp) {
 			fade *= smoothstep(0.0, 0.40 + n, d);
 		}
 	}
-	if (surface == 1 || surface == 3 || surface == 5) {
+	if (surface == 1 || surface == 3 || surface == 5 || surface == 6 || surface == 7) {
 		float ud = unexplored_dist(wp.xz);
 		if (ud < 0.6) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
@@ -540,6 +572,14 @@ void vertex() {
 		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
 		VERTEX += d;
 		wpos += d;
+	} else if (surface == 6 && local_y > 0.0) {
+		float wave = sin(wpos.x * 3.1 + TIME * 1.8) * cos(wpos.z * 2.7 - TIME * 1.4) * 0.012;
+		VERTEX.y += wave;
+		wpos.y += wave;
+	} else if (surface == 7 && local_y > 0.0) {
+		float heave = sin(wpos.x * 1.9 + wpos.z * 1.5 + TIME * 0.9) * 0.014;
+		VERTEX.y += heave;
+		wpos.y += heave;
 	}
 }
 
@@ -566,6 +606,7 @@ void fragment() {
 		float crack = 0.0;
 		float mold = 0.0;
 		float cell_h = 0.5;
+		float water_fine = 0.5;
 		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
 		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
 		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, rock_wall_dist(wpos.xz)), 0.5);
@@ -574,7 +615,9 @@ void fragment() {
 			iron = COLOR.b;
 		}
 		else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
-		if (surface >= 1 && surface <= 5) { // surfaces with height
+		else if (surface == 6) fhg = surf_water(wpos, water_fine);
+		else if (surface == 7) fhg = surf_lava(wpos);
+		if (surface >= 1 && surface <= 7) { // surfaces with height
 			float h = fhg.y;
 			vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
 			float hx = dFdx(h), hy = dFdy(h);
@@ -588,29 +631,59 @@ void fragment() {
 		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
 		float in_view = smoothstep(0.15, 0.85, fog.r);
 		float lit = fog.g;
-		vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
-		tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
-		vec3 c = tint * fhg.x;
-		c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
-		c = grime(c, wpos, top);
-		ALBEDO = c * mix(remembered_shade, 1.0, in_view);
-		if (surface == 1 || surface == 2) {
-			float stone_r = mix(0.58, 0.82, fhg.z);
-			ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
-			SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
-		} else if (surface == 3 || surface == 5) {
-			ROUGHNESS = 0.9;
-		} else if (surface == 4) {
-			METALLIC = 0.65 * iron;
-			ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
-			SPECULAR = mix(0.35, 0.55, iron);
+		if (surface == 6) {
+			float ripple = fhg.x;
+			float caustic = fhg.z;
+			float depth_n = noise(wpos.xz * 0.9 + vec2(3.7, 8.1));
+			vec3 deep = base * vec3(0.45, 0.62, 0.88);
+			vec3 shallow = base * vec3(0.85, 1.35, 1.48);
+			vec3 c = mix(deep, shallow, clamp(ripple * 0.65 + depth_n * 0.25 + caustic * 0.45, 0.0, 1.0));
+			c += vec3(0.24, 0.45, 0.62) * caustic * 0.55;
+			float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+			float fresnel = pow(1.0 - ndv, 3.0);
+			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
+			ROUGHNESS = mix(0.08, 0.22, 1.0 - water_fine);
+			SPECULAR = 0.85;
+			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
+			EMISSION += (vec3(0.14, 0.30, 0.44) * caustic + vec3(0.10, 0.18, 0.28) * fresnel) * in_view;
+			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
+		} else if (surface == 7) {
+			float grain = fhg.x;
+			float heat = fhg.z;
+			vec3 crust = vec3(0.09, 0.06, 0.06) * (0.78 + 0.44 * grain);
+			vec3 magma = mix(vec3(0.92, 0.18, 0.02), vec3(1.0, 0.72, 0.18), smoothstep(0.35, 0.95, heat));
+			vec3 c = mix(crust, magma, heat);
+			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
+			ROUGHNESS = mix(0.88, 0.28, heat);
+			SPECULAR = mix(0.25, 0.60, heat);
+			float hdr = mix(0.06, 2.7, heat * heat);
+			EMISSION = magma * hdr * mix(0.22, 1.0, in_view);
+			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
-			ROUGHNESS = flat_roughness;
-			SPECULAR = flat_specular;
+			vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+			tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
+			vec3 c = tint * fhg.x;
+			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
+			c = grime(c, wpos, top);
+			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
+			if (surface == 1 || surface == 2) {
+				float stone_r = mix(0.58, 0.82, fhg.z);
+				ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
+				SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
+			} else if (surface == 3 || surface == 5) {
+				ROUGHNESS = 0.9;
+			} else if (surface == 4) {
+				METALLIC = 0.65 * iron;
+				ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
+				SPECULAR = mix(0.35, 0.55, iron);
+			} else {
+				ROUGHNESS = flat_roughness;
+				SPECULAR = flat_specular;
+			}
+			if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
+			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
+			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		}
-		if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
-		EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
-		EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		float fade = cutaway_fade(wpos);
 		ALBEDO *= fade;
 		EMISSION *= fade;
@@ -708,6 +781,7 @@ void fragment() {
     public MultiMeshInstance3D ItemOrbs { get; private set; } = null!;
     public List<OmniLight3D> Lights { get; } = new();
     public List<Node3D> Torches { get; } = new();
+    public GpuParticles3D AmbientDust { get; private set; } = null!;
     public Node3D Hero => _hero;
     public Node3D HeroBody => _heroBody;
     public AnimationPlayer? HeroAnim => _heroAnim;
@@ -724,6 +798,10 @@ void fragment() {
 
     private Shader? _blockShader;
     private Shader? _itemShader;
+    private ImageTexture? _softDotTex;
+    private ParticleProcessMaterial? _emberProcessMat;
+    private QuadMesh? _emberMesh;
+    private readonly List<GpuParticles3D> _torchEmbers = new();
     private readonly List<LightState> _lightStates = new();
     private double _time;
     private Node3D _hero = null!;
@@ -777,8 +855,8 @@ void fragment() {
         AddBlock("feature", EnvMesh.Feature(), new Color(0.7f, 0.7f, 0.8f), 0.27f);
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
-        AddBlock("water", MakeBox(new Vector3(1, 0.05f, 1)), new Color(0.1f, 0.25f, 0.6f), -0.15f);
-        AddBlock("lava", MakeBox(new Vector3(1, 0.05f, 1)), new Color(0.9f, 0.3f, 0.05f), -0.15f);
+        AddBlock("water", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.1f, 0.25f, 0.6f), -0.15f, SurfWater);
+        AddBlock("lava", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.9f, 0.3f, 0.05f), -0.15f, SurfLava);
 
         foreach (var kv in FlatFinish)
         {
@@ -819,6 +897,9 @@ void fragment() {
             Position = new Vector3(0, HeroLightY, HeroLightTowardCamera),
         };
         _hero.AddChild(hl);
+
+        AmbientDust = BuildAmbientDust();
+        _hero.AddChild(AmbientDust);
     }
 
     public Vector3 HeroPosition() => new(_heroTile.X, 0, _heroTile.Y);
@@ -1074,6 +1155,10 @@ void fragment() {
             _heroTween.TweenCallback(Callable.From(() => PlayAnim(_heroAnim, "idle")));
         }
         _hero.Visible = true;
+        if (!AmbientDust.Emitting)
+            AmbientDust.Emitting = true;
+        else if (changed)
+            AmbientDust.Restart();
     }
 
     private void BuildBlocks(byte[] terrain, byte[] flags)
@@ -1644,6 +1729,7 @@ void fragment() {
             t.Transform = new Transform3D(new Basis(Vector3.Up.Cross(into), Vector3.Up, into),
                 new Vector3(w.X, TorchFlameY, w.Y) + into * 0.5f);
             t.Visible = true;
+            _torchEmbers[k].Emitting = true;
             int idx = used++;
             EnsureLight(idx);
             SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
@@ -1651,7 +1737,10 @@ void fragment() {
         }
 
         for (int j = torches.Count; j < Torches.Count; j++)
+        {
             Torches[j].Visible = false;
+            _torchEmbers[j].Emitting = false;
+        }
         for (int j = 0; j < Lights.Count; j++)
             Lights[j].Visible = j < used;
 
@@ -1756,10 +1845,179 @@ void fragment() {
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
             t.AddChild(flame);
+
+            EnsureEmberResources();
+            var embers = new GpuParticles3D
+            {
+                Name = "Embers",
+                Amount = 8,
+                Lifetime = 1.4f,
+                Randomness = 0.4f,
+                LocalCoords = false,
+                Emitting = false,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(0, 0.16f, 0.1f),
+                VisibilityAabb = new Aabb(new Vector3(-1.2f, -0.4f, -1.2f), new Vector3(2.4f, 2.6f, 2.4f)),
+                ProcessMaterial = _emberProcessMat,
+                DrawPass1 = _emberMesh,
+            };
+            t.AddChild(embers);
+            _torchEmbers.Add(embers);
+
             AddChild(t);
             Torches.Add(t);
         }
         return Torches[i];
+    }
+
+    private ImageTexture SoftDotTexture()
+    {
+        if (_softDotTex != null)
+            return _softDotTex;
+        const int n = 16;
+        var img = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        for (int y = 0; y < n; y++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f) / n * 2.0f - Vector2.One;
+                float r = p.Length();
+                float a = 1.0f - Mathf.SmoothStep(0.15f, 1.0f, r);
+                img.SetPixel(x, y, new Color(1, 1, 1, a * a));
+            }
+        }
+        _softDotTex = ImageTexture.CreateFromImage(img);
+        return _softDotTex;
+    }
+
+    private void EnsureEmberResources()
+    {
+        if (_emberProcessMat != null)
+            return;
+
+        var grad = new Gradient
+        {
+            Offsets = new[] { 0.0f, 0.25f, 0.7f, 1.0f },
+            Colors = new[]
+            {
+                new Color(1.0f, 0.92f, 0.55f, 1.0f),
+                new Color(1.0f, 0.55f, 0.15f, 0.95f),
+                new Color(0.85f, 0.22f, 0.04f, 0.55f),
+                new Color(0.4f, 0.06f, 0.01f, 0.0f),
+            },
+        };
+        var curve = new Curve();
+        curve.AddPoint(new Vector2(0.0f, 1.0f));
+        curve.AddPoint(new Vector2(0.6f, 0.75f));
+        curve.AddPoint(new Vector2(1.0f, 0.0f));
+
+        _emberProcessMat = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(0.05f, 0.03f, 0.05f),
+            Direction = Vector3.Up,
+            Spread = 28.0f,
+            InitialVelocityMin = 0.25f,
+            InitialVelocityMax = 0.62f,
+            Gravity = new Vector3(0.0f, 0.22f, 0.0f),
+            DampingMin = 0.1f,
+            DampingMax = 0.3f,
+            TurbulenceEnabled = true,
+            TurbulenceNoiseStrength = 0.45f,
+            TurbulenceNoiseScale = 3.5f,
+            TurbulenceNoiseSpeedRandom = 0.4f,
+            TurbulenceInfluenceMin = 0.08f,
+            TurbulenceInfluenceMax = 0.22f,
+            ScaleMin = 0.45f,
+            ScaleMax = 1.0f,
+            ScaleCurve = new CurveTexture { Curve = curve },
+            ColorRamp = new GradientTexture1D { Gradient = grad },
+        };
+
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            BillboardKeepScale = true,
+            VertexColorUseAsAlbedo = true,
+            AlbedoColor = new Color(2.4f, 1.8f, 1.0f, 1.0f),
+            AlbedoTexture = SoftDotTexture(),
+        };
+        _emberMesh = new QuadMesh
+        {
+            Size = new Vector2(0.045f, 0.045f),
+            Material = mat,
+        };
+    }
+
+    private GpuParticles3D BuildAmbientDust()
+    {
+        var grad = new Gradient
+        {
+            Offsets = new[] { 0.0f, 0.2f, 0.78f, 1.0f },
+            Colors = new[]
+            {
+                new Color(0.84f, 0.86f, 0.90f, 0.0f),
+                new Color(0.84f, 0.86f, 0.90f, 0.32f),
+                new Color(0.82f, 0.84f, 0.88f, 0.26f),
+                new Color(0.80f, 0.82f, 0.86f, 0.0f),
+            },
+        };
+        var proc = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(7.5f, 0.85f, 7.5f),
+            Direction = Vector3.Up,
+            Spread = 180.0f,
+            InitialVelocityMin = 0.02f,
+            InitialVelocityMax = 0.06f,
+            Gravity = new Vector3(0.0f, -0.015f, 0.0f),
+            TurbulenceEnabled = true,
+            TurbulenceNoiseStrength = 0.18f,
+            TurbulenceNoiseScale = 2.2f,
+            TurbulenceNoiseSpeedRandom = 0.25f,
+            TurbulenceInfluenceMin = 0.05f,
+            TurbulenceInfluenceMax = 0.15f,
+            ScaleMin = 0.55f,
+            ScaleMax = 1.2f,
+            ColorRamp = new GradientTexture1D { Gradient = grad },
+        };
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            BillboardKeepScale = true,
+            VertexColorUseAsAlbedo = true,
+            Roughness = 1.0f,
+            SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
+            AlbedoColor = new Color(0.92f, 0.90f, 0.86f, 0.55f),
+            AlbedoTexture = SoftDotTexture(),
+        };
+        var mesh = new QuadMesh
+        {
+            Size = new Vector2(0.035f, 0.035f),
+            Material = mat,
+        };
+        return new GpuParticles3D
+        {
+            Name = "AmbientDust",
+            Amount = 72,
+            Lifetime = 5.5f,
+            Preprocess = 2.5f,
+            Randomness = 0.5f,
+            LocalCoords = false,
+            Emitting = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0.0f, 0.9f, 0.0f),
+            VisibilityAabb = new Aabb(new Vector3(-12.0f, -2.0f, -12.0f), new Vector3(24.0f, 6.0f, 24.0f)),
+            ProcessMaterial = proc,
+            DrawPass1 = mesh,
+        };
     }
 
     private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat)

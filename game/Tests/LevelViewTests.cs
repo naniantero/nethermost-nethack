@@ -34,7 +34,7 @@ public static class LevelViewTests
             ["door"] = LevelView.SurfDoor, ["front_door"] = LevelView.SurfDoor,
             ["stairs_up"] = LevelView.SurfFlat, ["stairs_down"] = LevelView.SurfFlat,
             ["feature"] = LevelView.SurfFlat, ["tree"] = LevelView.SurfFlat, ["bars"] = LevelView.SurfFlat,
-            ["water"] = LevelView.SurfFlat, ["lava"] = LevelView.SurfFlat,
+            ["water"] = LevelView.SurfWater, ["lava"] = LevelView.SurfLava,
         };
         foreach (var kv in want)
         {
@@ -52,6 +52,8 @@ public static class LevelViewTests
             var gotFill = m.GetShaderParameter("cold_fill").AsVector3();
             ctx.Check($"{kv.Key} has cold fill", gotFill.IsEqualApprox(wantFill), gotFill.ToString());
         }
+        var blockShader = ((ShaderMaterial)view.Blocks["water"].MaterialOverride).Shader;
+        ctx.Check("block shader compiles", blockShader != null && blockShader.GetShaderUniformList().Count > 0);
 
         view.Apply(TestContext.MakeSnap(depth: 1));
         ctx.Check("first snapshot no fade", view.FogBlend == 1.0f);
@@ -148,6 +150,10 @@ public static class LevelViewTests
         int onLights = view.Lights.Count(l => l.Visible);
         int onTorches = view.Torches.Count(tr => tr.Visible);
         ctx.Check("one light per torch, no fills", onTorches > 0 && onLights == onTorches, $"{onLights} lights, {onTorches} torches");
+        bool embersMatch = view.Torches.All(tr =>
+            tr.GetNodeOrNull<GpuParticles3D>("Embers") is GpuParticles3D ep && ep.Emitting == tr.Visible);
+        ctx.Check("torch embers match visibility", embersMatch);
+        ctx.Check("ambient dust emits after apply", view.AmbientDust != null && view.AmbientDust.Emitting);
         bool allHalf = true;
         for (int i = 0; i < view.Lights.Count; i++)
             if (view.Lights[i].Visible && !Mathf.IsEqualApprox(view.GetLightBaseEnergy(i), 1.5f))
