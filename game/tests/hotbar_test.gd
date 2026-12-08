@@ -215,7 +215,7 @@ func _bar() -> void:
 	touch.position = hb.slot_node(0).get_global_rect().get_center()
 	got.clear()
 	root.push_input(touch)
-	await create_timer(Hotbar.LONG_PRESS + 0.3).timeout
+	await create_timer(Hotbar.long_press() + 0.3).timeout
 	check("a long press opens the list", hb.edit_open() and hb.edit_labels() == ["Pin"])
 	up.position = touch.position
 	root.push_input(up)

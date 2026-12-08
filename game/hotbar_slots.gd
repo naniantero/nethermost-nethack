@@ -64,7 +64,7 @@ static func _layout(s: Dictionary, tab: String, common: Array, pins: Dictionary)
 	if tab == "items":
 		for it: Dictionary in s.get("invent", []):
 			by_letter[it.letter] = _item_slot(it)
-		for c in InventoryColumn.ORDER:
+		for c in InventoryColumn.order():
 			if c in USABLE:
 				for it: Dictionary in s.get("invent", []):
 					if it["class"] == c:

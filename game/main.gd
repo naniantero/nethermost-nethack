@@ -321,7 +321,7 @@ func _pad_button(b: int) -> void:
 				_prompt_ring = false
 				tip.hide_tip()
 				ring.open(cam.unproject_position(level.hero_position()), TileCommands.for_tile(_snap, t),
-					TileCommands.describe(_snap, t), b == JOY_BUTTON_RIGHT_SHOULDER)
+					TileCommands.describe(_snap, t), b == JOY_BUTTON_RIGHT_SHOULDER, {})
 		JOY_BUTTON_B: _send_key(27)
 		JOY_BUTTON_X: _send_key(",".unicode_at(0))
 		JOY_BUTTON_Y: _send_key("s".unicode_at(0))
@@ -389,7 +389,7 @@ func _open_ring(at: Vector2) -> bool:
 	if t == null or _snap.is_empty():
 		return false
 	_prompt_ring = false
-	ring.open(at, TileCommands.for_tile(_snap, t), TileCommands.describe(_snap, t))
+	ring.open(at, TileCommands.for_tile(_snap, t), TileCommands.describe(_snap, t), true, {})
 	return true
 
 

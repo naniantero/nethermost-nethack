@@ -1,0 +1,777 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using Godot.Collections;
+using NetHack3D.Bridge;
+using NetHack3D.Core;
+
+namespace NetHack3D;
+
+/// <summary>
+/// The hotbar at the bottom centre, under the vitals: one bronze-framed bar with the tabs Common,
+/// Items and Spells stacked inside its left end and 12 slots, F1–F12 (the digits stay NetHack's
+/// count prefix). HotbarSlots says what each slot holds; a slot goes out through `chosen` as the
+/// Core's keys, like a Command ring entry. Pins and Common edits live in a HotbarStore.
+/// </summary>
+[GlobalClass]
+public partial class Hotbar : Control
+{
+    [Signal]
+    public delegate void chosenEventHandler(Dictionary entry);
+
+    public const float SLOT = 52.0f;
+    public const float GAP = 4.0f;
+    public const float TABS_W = 100.0f;
+    public const float HEIGHT = SLOT + 20.0f;
+    public const float BELOW = 10.0f; // pixels from the screen's bottom
+    public const float WIDTH = TABS_W + 8.0f + HotbarSlots.Slots * (SLOT + GAP) + 26.0f; // the page arrows at the end
+    public static readonly string[] TABS = { "common", "items", "spells" };
+    public static readonly System.Collections.Generic.Dictionary<string, string> TabNames = new()
+    {
+        ["common"] = "Common",
+        ["items"] = "Items",
+        ["spells"] = "Spells",
+    };
+    public static readonly Color DIM = new(0.6f, 0.55f, 0.45f);
+    public static readonly Color GOLD = new(1.0f, 0.88f, 0.55f);
+    public const float LONG_PRESS = 0.45f; // seconds a finger rests on a slot before its list opens
+
+    public static float long_press() => LONG_PRESS;
+
+    public static readonly System.Collections.Generic.Dictionary<string, Color> SchoolColors = new()
+    {
+        ["attack"] = new Color(1.0f, 0.45f, 0.3f),
+        ["healing"] = new Color(0.4f, 1.0f, 0.5f),
+        ["divination"] = new Color(0.6f, 0.7f, 1.0f),
+        ["enchantment"] = new Color(1.0f, 0.6f, 1.0f),
+        ["clerical"] = new Color(1.0f, 0.95f, 0.6f),
+        ["escape"] = new Color(0.6f, 1.0f, 1.0f),
+        ["matter"] = new Color(0.9f, 0.7f, 0.4f),
+    };
+
+    /// <summary>A symbol per Common Command; others show their first letter.</summary>
+    public static readonly System.Collections.Generic.Dictionary<string, string> Icons = new()
+    {
+        ["Search"] = "⌕", ["Pray"] = "✟", ["Kick"] = "↯", ["Force"] = "⚒", ["Loot"] = "⧈", ["Enhance"] = "★",
+        ["Look here"] = "◎", ["Pick up"] = "⇡", ["Rest"] = "☾", ["Travel"] = "➹", ["Cast"] = "✦", ["Fire"] = "➶",
+        ["Chat"] = "❝", ["Offer"] = "♁", ["Sit"] = "⑁", ["Eat"] = "%", ["Quaff"] = "!", ["Read"] = "?",
+        ["Apply"] = "(", ["Wield"] = ")", ["Throw"] = "➚", ["Drop"] = "⤓", ["Drop many"] = "⤓", ["Wear"] = "[",
+        ["Take off"] = "[", ["Put on"] = "=", ["Remove"] = "=", ["Quiver"] = "➶", ["Swap weapons"] = "⇄",
+        ["Discoveries"] = "✧", ["Messages"] = "✉", ["Attributes"] = "☉", ["Overview"] = "▤", ["Help"] = "?",
+    };
+
+    /// <summary>Slot names for Commands too long for a slot; the tip has the full one.</summary>
+    public static readonly System.Collections.Generic.Dictionary<string, string> ShortLabels = new()
+    {
+        ["Look here"] = "Look", ["Drop many"] = "Drop+", ["Swap weapons"] = "Swap",
+        ["Discoveries"] = "Known", ["Attributes"] = "Attrib", ["Overview"] = "Overvw",
+    };
+
+    private static readonly StyleBoxFlat SlotBox = MakeSlotBox();
+    private static readonly GradientTexture2D TabActiveGrad = MakeGradient(new Color(0.4f, 0.3f, 0.14f), new Color(0.16f, 0.11f, 0.05f));
+    private static readonly GradientTexture2D SlotActiveGrad = MakeGradient(new Color(0.2f, 0.15f, 0.09f), new Color(0.06f, 0.05f, 0.03f));
+
+    private readonly HotbarStore _coreStore;
+    private GodotObject? _gdStore; // optional GDScript HotbarStore injected by legacy tests
+
+    /// <summary>
+    /// Allows GDScript tests to inject a custom HotbarStore; production uses NetHack3D.Core.HotbarStore.
+    /// </summary>
+    public GodotObject? store
+    {
+        get => _gdStore;
+        set
+        {
+            _gdStore = value;
+            DrawBar();
+        }
+    }
+
+    private readonly Dictionary _snap = new();
+    private Snapshot _coreSnap = new();
+    private readonly System.Collections.Generic.Dictionary<string, Dictionary> _inventByLetter = new();
+    private readonly System.Collections.Generic.Dictionary<string, Dictionary> _spellsByLetter = new();
+
+    private string _tab = "common";
+    private int _page;
+    private Godot.Collections.Array _slots = new();
+    private readonly List<HotbarSlotTile> _slotNodes = new();
+    private readonly System.Collections.Generic.Dictionary<string, Control> _tabNodes = new();
+    private int _pressSlot = -1;
+    private ulong _pressMsec;
+    private bool _pressOpened;
+    private int _editSlot = -1; // the slot whose edit list is open, or -1
+    private readonly List<(string Label, Action Act, bool KeepOpen)> _edit = new();
+
+    private readonly PanelContainer _menu;
+    private readonly Button _prev;
+    private readonly Button _next;
+    private readonly Label _pageLabel;
+    private readonly GridContainer _menuBox;
+
+    private static StyleBoxFlat MakeSlotBox()
+    {
+        var sb = Vitals.FrameBox(new Color(0.03f, 0.025f, 0.02f, 0.95f), 1);
+        sb.BorderColor = new Color(0.35f, 0.28f, 0.18f);
+        return sb;
+    }
+
+    private static GradientTexture2D MakeGradient(Color top, Color bottom)
+    {
+        var g = new Gradient();
+        g.SetColor(0, top);
+        g.SetColor(1, bottom);
+        return new GradientTexture2D
+        {
+            Gradient = g,
+            FillTo = new Vector2(0, 1),
+            Width = 4,
+            Height = 64,
+        };
+    }
+
+    public Hotbar()
+    {
+        _coreStore = new HotbarStore(ProjectSettings.GlobalizePath("user://hotbar.cfg"));
+
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
+        OffsetLeft = -WIDTH / 2.0f;
+        OffsetRight = WIDTH / 2.0f;
+        OffsetTop = -BELOW - HEIGHT;
+        OffsetBottom = -BELOW;
+
+        var frame = new Panel
+        {
+            Size = new Vector2(WIDTH, HEIGHT),
+            MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
+        };
+        frame.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.1f, 0.08f, 0.05f, 0.9f), 2));
+        AddChild(frame);
+
+        for (int i = 0; i < TABS.Length; i++)
+        {
+            string tabId = TABS[i];
+            var t = new Control
+            {
+                Position = new Vector2(8, 7 + i * 20),
+                Size = new Vector2(TABS_W - 14, 18),
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+            };
+            t.GuiInput += (e) => OnTabInput(e, tabId);
+            AddChild(t);
+            _tabNodes[tabId] = t;
+        }
+
+        var sep = new ColorRect
+        {
+            Color = new Color(Vitals.FRAME, 0.6f),
+            Position = new Vector2(TABS_W, 8),
+            Size = new Vector2(1, SLOT + 4),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        AddChild(sep);
+
+        for (int i = 0; i < HotbarSlots.Slots; i++)
+        {
+            int idx = i;
+            var s = new HotbarSlotTile
+            {
+                Position = new Vector2(TABS_W + 8 + i * (SLOT + GAP), 10),
+                Size = new Vector2(SLOT, SLOT),
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+            };
+            s.GuiInput += (e) => OnSlotInput(e, idx);
+            AddChild(s);
+            _slotNodes.Add(s);
+        }
+
+        float ax = TABS_W + 8 + HotbarSlots.Slots * (SLOT + GAP);
+        _prev = MakeArrow("▴", new Vector2(ax, 8), -1);
+        _next = MakeArrow("▾", new Vector2(ax, 8 + SLOT - 20), 1);
+        _pageLabel = MakeLabel("", 10, DIM, new Rect2(ax, 8 + SLOT / 2.0f - 16, 22, 14));
+        AddChild(_pageLabel);
+
+        _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+        _menu.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.95f), 2));
+        _menu.Hide();
+        AddChild(_menu);
+
+        _menuBox = new GridContainer();
+        _menuBox.AddThemeConstantOverride("v_separation", 0);
+        _menu.AddChild(_menuBox);
+
+        DrawBar();
+    }
+
+    public override void _Ready()
+    {
+        SetProcess(false);
+    }
+
+    /// <summary>Shows the Snapshot's items and spells; a Snapshot without them leaves the last shown.</summary>
+    public void Apply(Dictionary s)
+    {
+        foreach (string k in new[] { "invent", "spells", "status" })
+        {
+            if (s.TryGetValue(k, out var val))
+                _snap[k] = val;
+        }
+
+        _inventByLetter.Clear();
+        if (_snap.TryGetValue("invent", out var invVar))
+        {
+            var invArr = invVar.AsGodotArray();
+            for (int i = 0; i < invArr.Count; i++)
+            {
+                var it = invArr[i].AsGodotDictionary();
+                _inventByLetter[it["letter"].AsString()] = it;
+            }
+        }
+
+        _spellsByLetter.Clear();
+        if (_snap.TryGetValue("spells", out var spVar))
+        {
+            var spArr = spVar.AsGodotArray();
+            for (int i = 0; i < spArr.Count; i++)
+            {
+                var sp = spArr[i].AsGodotDictionary();
+                _spellsByLetter[sp["letter"].AsString()] = sp;
+            }
+        }
+
+        _coreSnap = SnapshotParser.Parse(_snap);
+        DrawBar();
+    }
+
+    public void apply(Dictionary s) => Apply(s);
+
+    private Button MakeArrow(string text, Vector2 at, int step)
+    {
+        var b = new Button
+        {
+            Text = text,
+            Position = at,
+            Size = new Vector2(22, 20),
+            TooltipText = step > 0 ? "Next page (PgDn)" : "Previous page (PgUp)",
+        };
+        InventoryColumn.StyleButton(b, 13);
+        foreach (string k in new[] { "normal", "hover", "pressed" })
+        {
+            var sb = (StyleBoxFlat)b.GetThemeStylebox(k).Duplicate();
+            sb.SetContentMarginAll(2);
+            b.AddThemeStyleboxOverride(k, sb);
+        }
+        b.Pressed += () => Turn(step);
+        AddChild(b);
+        return b;
+    }
+
+    /// <summary>Turns `step` pages, within the tab's pages.</summary>
+    public void Turn(int step)
+    {
+        _page = Mathf.Clamp(_page + step, 0, Pages() - 1);
+        CloseEdit();
+        DrawBar();
+    }
+
+    public void turn(int step) => Turn(step);
+
+    public int Page() => _page;
+    public int page() => Page();
+
+    public bool ArrowsVisible() => _next.Visible;
+    public bool arrows_visible() => ArrowsVisible();
+
+    /// <summary>The ▸ button (for input and tests).</summary>
+    public Control NextArrow() => _next;
+    public Control next_arrow() => NextArrow();
+
+    private int Pages() => HotbarSlots.Pages(_coreSnap, _tab, GetCommon(), GetPins());
+
+    public string Tab() => _tab;
+    public string tab() => Tab();
+
+    public void SetTab(string t)
+    {
+        _tab = t;
+        _page = 0;
+        DrawBar();
+    }
+
+    public void set_tab(string t) => SetTab(t);
+
+    /// <summary>The tab's clickable box (for input and tests).</summary>
+    public Control TabNode(string t) => _tabNodes[t];
+    public Control tab_node(string t) => TabNode(t);
+
+    /// <summary>Slot i's box (for input and tests).</summary>
+    public Control SlotNode(int i) => _slotNodes[i];
+    public Control slot_node(int i) => SlotNode(i);
+
+    /// <summary>The slots shown now, as HotbarSlots gives them.</summary>
+    public Godot.Collections.Array Slots() => _slots;
+    public Godot.Collections.Array slots() => Slots();
+
+    /// <summary>F1–F12 press their slot; true when the key was the hotbar's.</summary>
+    public bool HandleKey(InputEventKey e)
+    {
+        if (!e.Pressed || e.Echo)
+            return false;
+        if (e.Keycode >= Key.F1 && e.Keycode <= Key.F12)
+        {
+            Press((int)(e.Keycode - Key.F1));
+            return true;
+        }
+        if (e.Keycode is Key.Pageup or Key.Pagedown)
+        {
+            Turn(e.Keycode == Key.Pagedown ? 1 : -1);
+            return true;
+        }
+        return false;
+    }
+
+    public bool handle_key(InputEventKey e) => HandleKey(e);
+
+    /// <summary>Slot i sends its entry out, unless it is empty or faded.</summary>
+    public void Press(int i)
+    {
+        if (i < 0 || i >= _slots.Count)
+            return;
+        var e = _slots[i].AsGodotDictionary();
+        if (e.Count == 0 || (e.TryGetValue("faded", out var fVar) && fVar.AsBool()))
+            return;
+        EmitSignal(SignalName.chosen, e);
+    }
+
+    public void press(int i) => Press(i);
+
+    /// <summary>Opens slot i's edit list: Pin or Unpin for an item or spell, "Change to…" in Common.</summary>
+    public void OpenEdit(int i)
+    {
+        CloseEdit();
+        Dictionary e = i >= 0 && i < _slots.Count ? _slots[i].AsGodotDictionary() : new Dictionary();
+        var lines = new List<(string Label, Action Act, bool KeepOpen)>();
+        int n = _page * HotbarSlots.Slots + i;
+
+        if (_tab == "common")
+        {
+            lines.Add(("Change to…", () => OpenChange(i), true));
+        }
+        else if (e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool())
+        {
+            lines.Add(("Unpin", () => UnpinStore(Character(), _tab, n), false));
+        }
+        else if (e.Count > 0)
+        {
+            string letter = e.TryGetValue("item", out var itemVar)
+                ? itemVar.AsGodotDictionary()["letter"].AsString()
+                : e["spell"].AsGodotDictionary()["letter"].AsString();
+            lines.Add(("Pin", () => SetPinStore(Character(), _tab, n, letter), false));
+        }
+
+        if (lines.Count == 0)
+            return;
+        ShowEdit(i, lines, 1);
+    }
+
+    public void open_edit(int i) => OpenEdit(i);
+
+    public bool EditOpen() => _editSlot >= 0;
+    public bool edit_open() => EditOpen();
+
+    public Godot.Collections.Array EditLabels()
+    {
+        var result = new Godot.Collections.Array();
+        foreach (var line in _edit)
+            result.Add(line.Label);
+        return result;
+    }
+
+    public Godot.Collections.Array edit_labels() => EditLabels();
+
+    /// <summary>Picks line j of the open edit list.</summary>
+    public void PickEdit(int j)
+    {
+        if (j < 0 || j >= _edit.Count)
+            return;
+        var (_, act, keepOpen) = _edit[j];
+        if (!keepOpen)
+            CloseEdit();
+        act();
+        DrawBar();
+    }
+
+    public void pick_edit(int j) => PickEdit(j);
+
+    public void CloseEdit()
+    {
+        _editSlot = -1;
+        _edit.Clear();
+        _menu.Hide();
+    }
+
+    public void close_edit() => CloseEdit();
+
+    /// <summary>The Change to… list: Empty, then every Command.</summary>
+    private void OpenChange(int i)
+    {
+        var lines = new List<(string Label, Action Act, bool KeepOpen)>
+        {
+            ("Empty", () => SetCommon(i, ""), false),
+        };
+        foreach (var c in HotbarSlots.Catalogue())
+        {
+            string label = c.Label;
+            lines.Add((label, () => SetCommon(i, label), false));
+        }
+        ShowEdit(i, lines, 4);
+    }
+
+    private void SetCommon(int i, string label)
+    {
+        CloseEdit();
+        SetCommonStore(_page * HotbarSlots.Slots + i, label);
+    }
+
+    private void ShowEdit(int i, List<(string Label, Action Act, bool KeepOpen)> lines, int columns)
+    {
+        _editSlot = i;
+        _edit.Clear();
+        _edit.AddRange(lines);
+
+        foreach (Node c in _menuBox.GetChildren())
+        {
+            _menuBox.RemoveChild(c);
+            c.QueueFree();
+        }
+        _menuBox.Columns = columns;
+
+        for (int j = 0; j < lines.Count; j++)
+        {
+            int idx = j;
+            var b = new Button
+            {
+                Text = lines[j].Label,
+                Alignment = HorizontalAlignment.Left,
+            };
+            InventoryColumn.StyleButton(b, 15);
+            b.Pressed += () => PickEdit(idx);
+            _menuBox.AddChild(b);
+        }
+
+        _menu.ResetSize();
+        Vector2 sz = _menu.GetCombinedMinimumSize();
+        float x = Mathf.Clamp(_slotNodes[i].Position.X, 0.0f, WIDTH - sz.X);
+        _menu.Position = new Vector2(x, -sz.Y - 6.0f);
+        _menu.Show();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_pressSlot < 0 || _pressOpened)
+        {
+            SetProcess(false);
+            return;
+        }
+        if (Time.GetTicksMsec() - _pressMsec >= (ulong)(LONG_PRESS * 1000))
+        {
+            _pressOpened = true;
+            SetProcess(false);
+            OpenEdit(_pressSlot);
+        }
+    }
+
+    private void OnTabInput(InputEvent e, string t)
+    {
+        if (e.Device == InputEvent.DeviceIdEmulation)
+            return; // a mouse event made from a touch: the touch itself counts
+        if (((e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.Pressed)
+             || (e is InputEventScreenTouch st && st.Pressed)))
+        {
+            AcceptEvent();
+            SetTab(t);
+        }
+    }
+
+    private void OnSlotInput(InputEvent e, int i)
+    {
+        if (e.Device == InputEvent.DeviceIdEmulation)
+            return;
+        if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+        {
+            AcceptEvent();
+            CloseEdit();
+            Press(i);
+        }
+        else if (e is InputEventMouseButton mbR && mbR.Pressed && mbR.ButtonIndex == MouseButton.Right)
+        {
+            AcceptEvent();
+            OpenEdit(i);
+        }
+        else if (e is InputEventScreenTouch st && st.Pressed)
+        {
+            AcceptEvent();
+            _pressSlot = i;
+            _pressMsec = Time.GetTicksMsec();
+            _pressOpened = false;
+            SetProcess(true);
+        }
+        else if (e is InputEventScreenTouch && _pressSlot >= 0)
+        {
+            AcceptEvent();
+            bool tapped = !_pressOpened;
+            _pressSlot = -1;
+            _pressOpened = false;
+            SetProcess(false);
+            if (tapped)
+            {
+                CloseEdit();
+                Press(i);
+            }
+        }
+    }
+
+    /// <summary>The character's name, for the pins: the status title up to " the ".</summary>
+    public string Character()
+    {
+        string title = "";
+        if (_snap.TryGetValue("status", out var stVar))
+        {
+            var st = stVar.AsGodotDictionary();
+            if (st.TryGetValue("title", out var tVar))
+                title = tVar.AsString();
+        }
+        int p = title.IndexOf(" the ", StringComparison.Ordinal);
+        return p > 0 ? title[..p] : title;
+    }
+
+    public string character() => Character();
+
+    private IReadOnlyList<string> GetCommon()
+    {
+        if (_gdStore is not null)
+        {
+            var arr = _gdStore.Call("common").AsGodotArray();
+            var list = new List<string>(arr.Count);
+            for (int i = 0; i < arr.Count; i++)
+                list.Add(arr[i].AsString());
+            return list;
+        }
+        return _coreStore.Common();
+    }
+
+    private System.Collections.Generic.Dictionary<int, string> GetPins()
+    {
+        if (_tab == "common")
+            return new System.Collections.Generic.Dictionary<int, string>();
+        if (_gdStore is not null)
+        {
+            var gdDict = _gdStore.Call("pins", Character(), _tab).AsGodotDictionary();
+            var result = new System.Collections.Generic.Dictionary<int, string>(gdDict.Count);
+            foreach (var kv in gdDict)
+                result[kv.Key.AsInt32()] = kv.Value.AsString();
+            return result;
+        }
+        return _coreStore.Pins(Character(), _tab);
+    }
+
+    private void SetCommonStore(int n, string label)
+    {
+        if (_gdStore is not null)
+            _gdStore.Call("set_common", n, label);
+        else
+            _coreStore.SetCommon(n, label);
+    }
+
+    private void SetPinStore(string ch, string tab, int n, string letter)
+    {
+        if (_gdStore is not null)
+            _gdStore.Call("set_pin", ch, tab, n, letter);
+        else
+            _coreStore.SetPin(ch, tab, n, letter);
+    }
+
+    private void UnpinStore(string ch, string tab, int n)
+    {
+        if (_gdStore is not null)
+            _gdStore.Call("unpin", ch, tab, n);
+        else
+            _coreStore.Unpin(ch, tab, n);
+    }
+
+    private void DrawBar()
+    {
+        var common = GetCommon();
+        var pins = GetPins();
+        int pages = HotbarSlots.Pages(_coreSnap, _tab, common, pins);
+        _page = Mathf.Min(_page, pages - 1); // the pack shrank
+        var built = HotbarSlots.Build(_coreSnap, _tab, common, pins, _page);
+
+        _slots = new Godot.Collections.Array();
+        for (int i = 0; i < built.Length; i++)
+        {
+            var entry = built[i];
+            if (entry is null)
+            {
+                _slots.Add(new Dictionary());
+            }
+            else
+            {
+                var d = InventoryColumn.ToEntryDict(entry);
+                if (entry.Item is not null && _inventByLetter.TryGetValue(entry.Item.Letter, out var itemDict))
+                    d["item"] = itemDict;
+                if (entry.Spell is not null && _spellsByLetter.TryGetValue(entry.Spell.Letter, out var spellDict))
+                    d["spell"] = spellDict;
+                _slots.Add(d);
+            }
+        }
+
+        _prev.Visible = pages > 1;
+        _next.Visible = pages > 1;
+        _pageLabel.Visible = pages > 1;
+        _pageLabel.Text = $"{_page + 1}/{pages}";
+
+        foreach (string t in TABS)
+        {
+            Control n = _tabNodes[t];
+            foreach (Node c in n.GetChildren())
+                c.QueueFree();
+            if (t == _tab)
+                n.AddChild(MakeGradientRect(new Rect2(Vector2.Zero, n.Size), TabActiveGrad));
+            n.AddChild(MakeLabel(TabNames[t], 13, t == _tab ? GOLD : DIM, new Rect2(Vector2.Zero, n.Size)));
+        }
+
+        for (int i = 0; i < _slotNodes.Count; i++)
+            DrawSlot(_slotNodes[i], i, _slots[i].AsGodotDictionary());
+    }
+
+    private void DrawSlot(HotbarSlotTile node, int i, Dictionary e)
+    {
+        foreach (Node c in node.GetChildren())
+            c.QueueFree();
+
+        node.Entry = e;
+        node.TooltipText = SlotTip(e, i);
+        Rect2 r = new(Vector2.Zero, node.Size);
+        node.AddThemeStyleboxOverride("panel", SlotBox);
+
+        bool faded = e.TryGetValue("faded", out var fVar) && fVar.AsBool();
+        if (e.Count > 0 && !faded)
+            node.AddChild(MakeGradientRect(r.Grow(-2), SlotActiveGrad));
+
+        if (e.TryGetValue("item", out var itemVar))
+        {
+            var it = itemVar.AsGodotDictionary();
+            string glyphCh = it["glyph_ch"].AsString();
+            int glyphColor = it["glyph_color"].AsInt32();
+            string letter = it["letter"].AsString();
+            long qty = it["quantity"].AsInt64();
+            string label = e["label"].AsString();
+
+            node.AddChild(MakeLabel(glyphCh, 26, NetHackPalette.At(glyphColor), new Rect2(0, -2, SLOT, SLOT - 10)));
+            node.AddChild(MakeLabel(label, 10, Vitals.TEXT, new Rect2(2, SLOT - 16, SLOT - 4, 14)));
+            node.AddChild(MakeLabel(letter, 10, new Color(0.75f, 0.68f, 0.5f), new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
+            if (qty > 1)
+                node.AddChild(MakeLabel($"×{qty}", 10, Colors.White, new Rect2(0, 14, SLOT - 4, 12), HorizontalAlignment.Right));
+        }
+        else if (e.TryGetValue("spell", out var spellVar))
+        {
+            var sp = spellVar.AsGodotDictionary();
+            string school = sp["school"].AsString();
+            int pw = sp["pw"].AsInt32();
+            string letter = sp["letter"].AsString();
+            Color schoolColor = SchoolColors.TryGetValue(school, out var sc) ? sc : Vitals.TEXT;
+
+            node.AddChild(MakeLabel("✦", 24, schoolColor, new Rect2(0, -2, SLOT, SLOT - 10)));
+            node.AddChild(MakeLabel($"{pw} Pw", 10, new Color(0.6f, 0.75f, 1.0f), new Rect2(2, SLOT - 16, SLOT - 4, 14)));
+            node.AddChild(MakeLabel(letter, 10, new Color(0.75f, 0.68f, 0.5f), new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
+        }
+        else if (faded)
+        {
+            node.AddChild(MakeLabel(e["label"].AsString(), 18, new Color(0.4f, 0.36f, 0.3f), new Rect2(0, 0, SLOT, SLOT - 10)));
+        }
+        else if (e.Count > 0)
+        {
+            string label = e["label"].AsString();
+            string icon = Icons.TryGetValue(label, out var ic) ? ic : (label.Length > 0 ? label[..1] : "");
+            string shortLabel = ShortLabels.TryGetValue(label, out var sl) ? sl : label;
+            node.AddChild(MakeLabel(icon, 22, GOLD, new Rect2(0, -2, SLOT, SLOT - 10)));
+            node.AddChild(MakeLabel(shortLabel, 10, Vitals.TEXT, new Rect2(2, SLOT - 16, SLOT - 4, 14)));
+        }
+
+        if (e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool())
+            node.AddChild(MakeLabel("📌", 9, GOLD, new Rect2(SLOT - 15, SLOT - 28, 14, 12)));
+
+        node.AddChild(MakeLabel($"F{i + 1}", 10, DIM, new Rect2(3, 1, 22, 12), HorizontalAlignment.Left));
+    }
+
+    /// <summary>The slot's tip: an item's own tip, a spell's numbers, a Command's name; the F-key last.</summary>
+    private static string SlotTip(Dictionary e, int i)
+    {
+        if (e.Count == 0)
+            return "";
+        if (e.TryGetValue("item", out var itemVar))
+            return ItemVerbs.Tip(InventoryColumn.ToInventoryItem(itemVar.AsGodotDictionary()));
+        string key = $"F{i + 1}";
+        if (e.TryGetValue("spell", out var spellVar))
+        {
+            var sp = spellVar.AsGodotDictionary();
+            return $"{sp["name"].AsString()}\nLevel {sp["level"].AsInt32()} {sp["school"].AsString()}\n{sp["pw"].AsInt32()} Pw · {sp["fail"].AsInt32()}% fail · {key}";
+        }
+        string label = e["label"].AsString();
+        if (e.TryGetValue("faded", out var fVar) && fVar.AsBool())
+            return $"{label}: not in the pack\n{key}";
+        return $"{label}\n{key}";
+    }
+
+    private static Label MakeLabel(string text, int px, Color color, Rect2 rect, HorizontalAlignment align = HorizontalAlignment.Center)
+    {
+        var l = Vitals.TextLabel(px, color);
+        l.Text = text;
+        l.HorizontalAlignment = align;
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.Position = rect.Position;
+        l.Size = rect.Size;
+        l.ClipText = true;
+        l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return l;
+    }
+
+    private static TextureRect MakeGradientRect(Rect2 rect, GradientTexture2D tex) => new()
+    {
+        Texture = tex,
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale,
+        Position = rect.Position,
+        Size = rect.Size,
+        MouseFilter = MouseFilterEnum.Ignore,
+    };
+}
+
+/// <summary>A slot, holding its entry for the tip.</summary>
+public partial class HotbarSlotTile : Panel
+{
+    private static readonly StyleBoxFlat TipBox = Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.94f), 2);
+
+    public Dictionary Entry { get; set; } = new();
+
+    public override GodotObject _MakeCustomTooltip(string forText)
+    {
+        if (Entry.TryGetValue("item", out var itemVar))
+            return InventoryColumn.TipPanel(itemVar.AsGodotDictionary());
+        var p = new PanelContainer();
+        p.AddThemeStyleboxOverride("panel", TipBox);
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 2);
+        p.AddChild(v);
+        string[] lines = forText.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var l = Vitals.TextLabel(i == 0 ? 17 : 14, i == 0 ? new Color(1.0f, 0.9f, 0.65f) : Vitals.TEXT);
+            l.Text = lines[i];
+            v.AddChild(l);
+        }
+        return p;
+    }
+}

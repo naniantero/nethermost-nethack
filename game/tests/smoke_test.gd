@@ -323,7 +323,7 @@ func _run() -> void:
 		if main.menu._items[i].selectable:
 			tile_i = i
 			break
-	check("D, All types: a many-pick item grid", main.menu.is_grid() and main.menu._how == MenuOverlay.PICK_ANY
+	check("D, All types: a many-pick item grid", main.menu.is_grid() and main.menu._how == MenuOverlay.pick_any()
 		and tile_i >= 0, str(main.menu.lines()))
 	if tile_i >= 0:
 		# Headless, the viewport is 64 px: the tile is off screen, so its own
@@ -558,7 +558,7 @@ func _run() -> void:
 	check("an unexplored Tile holds no Glyph", stale == 0, "%d stale" % stale)
 	# A ring or Menu opened without the mouse ends hovering; so does the pointer leaving the window.
 	main._hover_at = Vector2(5, 5)
-	main.ring.open(Vector2(30, 30), TileCommands.for_tile(snap, snap.hero), "You")
+	main.ring.open(Vector2(30, 30), TileCommands.for_tile(snap, snap.hero), "You", true, {})
 	main._refresh_tip()
 	check("an open ring forgets the hover point", main._hover_at == null)
 	main.ring.close()

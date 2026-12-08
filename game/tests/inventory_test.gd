@@ -75,7 +75,7 @@ func _column() -> void:
 	await process_frame
 	at = col.tile("a").get_global_rect().get_center()
 	root.push_input(_touch(at, true))
-	await create_timer(InventoryColumn.LONG_PRESS + 0.1).timeout
+	await create_timer(InventoryColumn.long_press() + 0.1).timeout
 	check("long press shows the tip", col.shown_tip() == ItemVerbs.tip(snap().invent[0]), col.shown_tip())
 	root.push_input(_touch(at, false))
 	await process_frame
