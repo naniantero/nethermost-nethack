@@ -414,6 +414,7 @@ float cutaway_fade(vec3 wp) {
 	}
 	if (surface == 1 || surface == 3) {
 		float d = cutaway_dist(wp.xz, true);
+		if (surface == 3 && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
 		if (d < 0.55) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
 			return smoothstep(0.0, 0.40 + n, d);
@@ -473,7 +474,10 @@ void vertex() {
 		vec3 d = vec3(0.0);
 		// Nudged toward its own block first: a corner two blocks share across a diagonal
 		// step then goes to its own side instead of stretching rock across the step.
-		vec2 own = w.xz + (tile_c - w.xz) * 0.15;
+		// Only where the field is flat (the saddle mid-step); elsewhere shared corners
+		// must move as one.
+		vec3 g = ground_field(w.xz);
+		vec2 own = dot(g.yz, g.yz) < 0.01 ? w.xz + (tile_c - w.xz) * 0.15 : w.xz;
 		w.xz = round_rock(own) + (w.xz - own);
 		d.xz = w.xz - wpos.xz;
 		d.xz += rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
