@@ -104,6 +104,15 @@ enum { NHB_EV_HIT = 1, NHB_EV_MISS, NHB_EV_KILL,
 typedef struct { int kind, x, y, fx, fy, mon; } nhb_event;
 /* Copy up to max recorded events into out, empty the buffer; returns count. */
 int nhb_drain_events(nhb_event *out, int max);
+
+/* Monsters that were visible on the previous Snapshot on this Level and have
+ * since moved out of sight (still alive on this Level). */
+typedef struct { int fx, fy, tx, ty, mon; } nhb_vanish;
+/* Compare current visible monsters against the previous call, write vanished
+ * movers into out (up to max), and update the tracked set. Returns count. */
+int nhb_drain_vanishes(nhb_vanish *out, int max);
+/* Clear the tracked visible-monster set (call on new game). */
+void nhb_reset_vanishes(void);
 /* Hero hit points as the status line shows them (u.mh while polymorphed). */
 void nhb_hp(int *hp, int *hpmax);
 /* Species id of a corpse glyph, -1 for any other glyph. */

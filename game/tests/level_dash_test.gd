@@ -100,5 +100,33 @@ func _run() -> void:
 	await step("15 Tiles", 47, false, true)
 	await step("Level change", 49, false, true, 2)
 
+	# Vanish trails: monster moves out of sight on the same Level.
+	var vs := snap(49, 2)
+	vs["vanishes"] = [{"from_x": 10, "from_y": Y, "x": 14, "y": Y, "mon": jackal}]
+	var before := trails()
+	view.apply(vs)
+	check("vanish: spawns trail", trails() - before == 1, "%d new" % (trails() - before))
+	var vtrail: MeshInstance3D = null
+	for c in view.get_children():
+		if c is MeshInstance3D and c.material_override is ShaderMaterial \
+				and c.material_override.shader == DashTrail._shader:
+			vtrail = c
+	check("vanish: trail clamped to VANISH_TRAIL_LEN",
+		vtrail != null and is_equal_approx(vtrail.basis.z.length(), LevelView.VANISH_TRAIL_LEN),
+		str(vtrail.basis.z.length() if vtrail else -1.0))
+	await create_timer(DashTrail.DURATION + 0.1).timeout
+
+	# Teleport vanish (> DASH_MAX_DIST) and Level change vanish: no trail.
+	vs["vanishes"] = [{"from_x": 10, "from_y": Y, "x": 30, "y": Y, "mon": jackal}]
+	before = trails()
+	view.apply(vs)
+	check("vanish > DASH_MAX_DIST: no trail", trails() - before == 0, "%d new" % (trails() - before))
+
+	var vs_lvl := snap(49, 3)
+	vs_lvl["vanishes"] = [{"from_x": 10, "from_y": Y, "x": 11, "y": Y, "mon": jackal}]
+	before = trails()
+	view.apply(vs_lvl)
+	check("vanish on Level change: no trail", trails() - before == 0, "%d new" % (trails() - before))
+
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

@@ -81,6 +81,7 @@ struct Snapshot {
     int hero_x = 0, hero_y = 0, depth = 0, dnum = 0;
     int hp = 0, hp_max = 0;
     std::vector<nhb_event> events; // combat events since the last Snapshot
+    std::vector<nhb_vanish> vanishes; // monsters that moved out of sight since last Snapshot
     std::string status[BL_FIELDS]; // status line fields, as the Core formats them
     std::vector<std::string> messages;
     std::string prompt;
@@ -136,6 +137,7 @@ void reset_work() {
     for (Window &w : wins)
         w = Window();
     saving = false;
+    nhb_reset_vanishes();
 }
 
 // Called on the Core thread while the Core waits for input: Core state is valid.
@@ -148,10 +150,14 @@ void publish(const char *prompt, const char *choices = nullptr) {
     nhb_hp(&work.hp, &work.hp_max);
     nhb_event ev[MAX_EVENTS];
     int ne = nhb_drain_events(ev, MAX_EVENTS);
+    nhb_vanish vn[MAX_EVENTS];
+    int nv = nhb_drain_vanishes(vn, MAX_EVENTS);
     std::lock_guard<std::mutex> lk(mtx);
     // A Snapshot the game thread hasn't taken yet is replaced: keep its events.
     work.events = published_new ? std::move(published.events) : std::vector<nhb_event>();
     work.events.insert(work.events.end(), ev, ev + ne);
+    work.vanishes = published_new ? std::move(published.vanishes) : std::vector<nhb_vanish>();
+    work.vanishes.insert(work.vanishes.end(), vn, vn + nv);
     work.serial = published.serial + 1;
     work.prompt = prompt ? prompt : "";
     work.choices = prompt && choices ? choices : "";
@@ -646,6 +652,17 @@ void NetHackBridge::_process(double) {
             events.push_back(ev);
         }
         d["events"] = events;
+        Array vanishes;
+        for (const nhb_vanish &v : s.vanishes) {
+            Dictionary vd;
+            vd["from_x"] = v.fx;
+            vd["from_y"] = v.fy;
+            vd["x"] = v.tx;
+            vd["y"] = v.ty;
+            vd["mon"] = v.mon;
+            vanishes.push_back(vd);
+        }
+        d["vanishes"] = vanishes;
         Dictionary status;
         for (int i = 0; i < BL_FIELDS; i++)
             status[STATUS_KEYS[i]] = String::utf8(s.status[i].c_str()).strip_edges();

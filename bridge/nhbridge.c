@@ -200,6 +200,63 @@ int nhb_drain_events(nhb_event *out, int max)
     return nh_events_drain((struct nh_combat_event *) out, max);
 }
 
+enum { MAX_TRACKED_MONS = 128 };
+static struct {
+    unsigned id;
+    int x, y, mon;
+} prev_seen[MAX_TRACKED_MONS];
+static int prev_seen_n = 0;
+static int prev_seen_valid = 0;
+static int prev_dnum = 0, prev_dlevel = 0;
+
+void nhb_reset_vanishes(void)
+{
+    prev_seen_n = 0;
+    prev_seen_valid = 0;
+}
+
+int nhb_drain_vanishes(nhb_vanish *out, int max)
+{
+    int n = 0;
+    struct monst *mtmp;
+
+    if (prev_seen_valid && prev_dnum == u.uz.dnum && prev_dlevel == u.uz.dlevel) {
+        int i;
+        for (i = 0; i < prev_seen_n && n < max; i++) {
+            for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
+                if (mtmp->m_id != prev_seen[i].id)
+                    continue;
+                if (!DEADMONSTER(mtmp) && isok(mtmp->mx, mtmp->my)
+                    && !canseemon(mtmp)
+                    && (mtmp->mx != prev_seen[i].x || mtmp->my != prev_seen[i].y)) {
+                    out[n].fx = prev_seen[i].x;
+                    out[n].fy = prev_seen[i].y;
+                    out[n].tx = mtmp->mx;
+                    out[n].ty = mtmp->my;
+                    out[n].mon = prev_seen[i].mon;
+                    n++;
+                }
+                break;
+            }
+        }
+    }
+
+    prev_seen_n = 0;
+    for (mtmp = fmon; mtmp && prev_seen_n < MAX_TRACKED_MONS; mtmp = mtmp->nmon) {
+        if (!DEADMONSTER(mtmp) && isok(mtmp->mx, mtmp->my) && canseemon(mtmp)) {
+            prev_seen[prev_seen_n].id = mtmp->m_id;
+            prev_seen[prev_seen_n].x = mtmp->mx;
+            prev_seen[prev_seen_n].y = mtmp->my;
+            prev_seen[prev_seen_n].mon = mtmp->mnum;
+            prev_seen_n++;
+        }
+    }
+    prev_dnum = u.uz.dnum;
+    prev_dlevel = u.uz.dlevel;
+    prev_seen_valid = 1;
+    return n;
+}
+
 void nhb_hp(int *hp, int *hpmax)
 {
     *hp = Upolyd ? u.mh : u.uhp;
