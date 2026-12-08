@@ -172,6 +172,7 @@ func _run() -> void:
 	check("all ten words came and went", words().is_empty())
 
 	await _deaths()
+	await _clips()
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
 
@@ -247,3 +248,33 @@ func _deaths() -> void:
 	view.apply(with_object(snap([]), jt, cg))
 	var cs := cards_at(jt)
 	check("corpse without a model keeps its Card", cs.size() == 1 and cs[0].text == "%")
+
+
+func anim_of(model: Node3D) -> AnimationPlayer:
+	return model.find_child("AnimationPlayer", true, false)
+
+
+## Monster models carry one-shot attack, hurt and die clips; the effects play them.
+func _clips() -> void:
+	for path in ["res://models/monsters/jackal.glb", "res://models/monsters/valkyrie.glb"]:
+		var m: Node3D = (load(path) as PackedScene).instantiate()
+		var names := anim_of(m).get_animation_list()
+		check("%s carries combat clips" % path.get_file(),
+			["idle", "walk", "attack", "hurt", "die"].all(func(n): return n in names), str(names))
+		m.free()
+	var jt := Vector2i(20, 10)
+	_new_view()
+	await process_frame
+	view.apply(snap([jt]))
+	var jackal := view.model_at(jt)
+	view.apply(snap([jt], [ev("hero_miss", HERO, jt)]))
+	check("the attacker plays attack", anim_of(jackal).current_animation == "attack", anim_of(jackal).current_animation)
+	check("attack plays once", anim_of(jackal).get_animation("attack").loop_mode == Animation.LOOP_NONE)
+	await wait(anim_of(jackal).get_animation("attack").length + 0.3)
+	check("then back to idle", anim_of(jackal).current_animation == "idle", anim_of(jackal).current_animation)
+	view.apply(snap([jt], [ev("hit", jt, HERO)]))
+	check("the target plays hurt", anim_of(jackal).current_animation == "hurt", anim_of(jackal).current_animation)
+	view.apply(snap([], [ev("kill", jt, jt)]))
+	check("the killed one plays die", anim_of(jackal).current_animation == "die", anim_of(jackal).current_animation)
+	await wait(CombatFx.FALL_TIME)
+	check("die doesn't also tip the rig", is_instance_valid(jackal) and absf(view.body_of(jackal).rotation.z) < 0.01)

@@ -706,6 +706,59 @@ DEFAULT_ANIMS = {
     },
 }
 
+# One-shot clips for fights, added to every model whose JSON doesn't define them.
+# "rate": 0.5 is half a sine: 0 -> peak -> 0 (attack, hurt); "rate": 0.25 is a
+# quarter: 0 -> peak, held at the end (die). Body bones point forward along the
+# bone's y, so "loc y" is a step forward and "rot y" a roll onto the side.
+# At 30 fps, die's 12 frames last CombatFx.FALL_TIME (0.4 s): the corpse model
+# takes over when the clip ends.
+def _oneshots(body, head, arms=(), extra_attack=(), extra_die=()):
+    return {
+        "attack": {"frames": 12, "step": 1, "channels": [
+            {"bone": body, "loc": ["y", 0.08], "rate": 0.5},
+            {"bone": head, "rot": ["x", -15], "rate": 0.5},
+            *[{"bone": a, "rot": ["x", 50], "rate": 0.5} for a in arms],
+            *extra_attack]},
+        "hurt": {"frames": 10, "step": 1, "channels": [
+            {"bone": body, "loc": ["y", -0.05], "rate": 0.5},
+            {"bone": head, "rot": ["x", 15], "rate": 0.5}]},
+        "die": {"frames": 12, "step": 1, "channels": [
+            {"bone": body, "rot": ["y", 88], "rate": 0.25},
+            {"bone": body, "loc": ["z", -0.1], "rate": 0.25},
+            *extra_die]},
+    }
+
+
+ONESHOT_ANIMS = {
+    "quadruped": _oneshots("body", "head", ("arm_l", "arm_r")),
+    "humanoid": _oneshots("body", "head", ("arm_l", "arm_r"), extra_attack=[
+        {"bone": "chest", "rot": ["x", -10], "rate": 0.5}]),
+    "blob": {
+        "attack": {"frames": 12, "step": 1, "channels": [
+            {"bone": "body", "scale": ["y", 0.25], "rate": 0.5},
+            {"bone": "body", "loc": ["y", 0.06], "rate": 0.5}]},
+        "hurt": {"frames": 10, "step": 1, "channels": [
+            {"bone": "body", "scale": ["z", -0.2], "rate": 0.5}]},
+        "die": {"frames": 12, "step": 1, "channels": [
+            {"bone": "body", "scale": ["z", -0.75], "rate": 0.25},
+            {"bone": "body", "scale": ["x", 0.3], "rate": 0.25}]},
+    },
+    "eye": _oneshots("body", "body"),
+    "bug": _oneshots("body", "head"),
+    "flyer": _oneshots("body", "head"),
+    "serpent": {
+        "attack": {"frames": 12, "step": 1, "channels": [
+            {"bone": "head", "loc": ["y", 0.1], "rate": 0.5},
+            {"bone": "head", "rot": ["x", -20], "rate": 0.5}]},
+        "hurt": {"frames": 10, "step": 1, "channels": [
+            {"bone": "head", "rot": ["x", 20], "rate": 0.5},
+            *[{"bone": "seg_%d" % i, "rot": ["z", 6], "rate": 0.5} for i in range(14)]]},
+        "die": {"frames": 12, "step": 1, "channels": [
+            {"bone": "seg_0", "rot": ["y", 88], "rate": 0.25},
+            {"bone": "head", "rot": ["x", 30], "rate": 0.25}]},
+    },
+}
+
 # Named loops a JSON can pick with "anims": "<name>" instead of spelling them
 # out. "off" holds a pose: the channel swings round it.
 ANIM_PRESETS = {
@@ -797,6 +850,7 @@ rig.animation_data_create()
 ANIMS = D.get("anims", DEFAULT_ANIMS[D["plan"]])
 if isinstance(ANIMS, str):
     ANIMS = ANIM_PRESETS[ANIMS]
+ANIMS = {**ONESHOT_ANIMS[D["plan"]], **ANIMS}  # the JSON's own clips win
 for anim_name, a in ANIMS.items():
     act = bpy.data.actions.new(anim_name)
     rig.animation_data.action = act

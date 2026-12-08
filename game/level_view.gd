@@ -1111,6 +1111,29 @@ func _new_corpse(scene: PackedScene) -> Node3D:
 	return c
 
 
+## Plays a one-shot clip (attack, hurt, die) once, then idle again (not after
+## die: the model lies where it fell). False when the model has no such clip,
+## so the caller tweens instead.
+static func _play_once(anim: AnimationPlayer, name: String) -> bool:
+	if anim == null or not anim.has_animation(name):
+		return false
+	anim.get_animation(name).loop_mode = Animation.LOOP_NONE
+	anim.clear_queue()
+	anim.play(name, 0.05)
+	anim.seek(0.0, true)
+	if name != "die" and anim.has_animation("idle"):
+		anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
+		anim.queue("idle")
+	return true
+
+
+## The AnimationPlayer of a model drawn here (the Hero's, or a monster's); null without one.
+func anim_of(model: Node3D) -> AnimationPlayer:
+	if model == _hero:
+		return _hero_anim
+	return model.find_child("AnimationPlayer", true, false)
+
+
 func _play(anim: AnimationPlayer, name: String) -> void:
 	if anim == null or not anim.has_animation(name):
 		return

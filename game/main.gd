@@ -64,7 +64,9 @@ func _prepare_runtime() -> String:
 	for f in EMPTY_FILES:
 		var path: String = runtime_dir + "/" + f
 		if not FileAccess.file_exists(path):
-			FileAccess.open(path, FileAccess.WRITE).close()
+			var fa := FileAccess.open(path, FileAccess.WRITE)
+			if fa: # unwritable: start_game reports it
+				fa.close()
 	return ProjectSettings.globalize_path(runtime_dir)
 
 

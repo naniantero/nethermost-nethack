@@ -69,16 +69,17 @@ func _fire(e: Dictionary, view: LevelView, gen: int) -> void:
 		"hit", "hero_hit":
 			if target:
 				flash(target)
+				LevelView._play_once(view.anim_of(target), "hurt")
 				knock(view.body_of(target), at3 - from3)
 			if attacker:
-				lunge(view.body_of(attacker), at3 - from3)
+				_attack(view, attacker, at3 - from3)
 			if e.kind == "hit":
 				word(at3, "Hit", HIT_COLOR)
 		"miss", "hero_miss":
 			if e.kind == "miss":
 				dust(at3)
 			if attacker:
-				lunge(view.body_of(attacker), at3 - from3)
+				_attack(view, attacker, at3 - from3)
 			word(at3, "Miss", MISS_COLOR)
 		"hero_die":
 			view.collapse_hero()
@@ -88,6 +89,13 @@ func _fire(e: Dictionary, view: LevelView, gen: int) -> void:
 				fall(dying, view.corpse_follows(at))
 			blood(at3)
 			word(at3, "Killed", KILL_COLOR)
+
+
+## The attacker's attack clip, if it has one, and its lunge: the clip moves the
+## limbs, the lunge the whole body (it reads from the camera far above).
+func _attack(view: LevelView, attacker: Node3D, toward: Vector3) -> void:
+	LevelView._play_once(view.anim_of(attacker), "attack")
+	lunge(view.body_of(attacker), toward)
 
 
 ## A billboard word rising WORD_RISE and fading over WORD_TIME, then freed.
@@ -147,7 +155,10 @@ func fall(model: Node3D, corpse_follows: bool) -> void:
 		(body.get_meta("fx_tween") as Tween).kill()
 		body.position = body.get_meta("rest", body.position)
 	var tw := model.create_tween()
-	tw.tween_property(body, "rotation:z", PI / 2, FALL_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	if LevelView._play_once(model.find_child("AnimationPlayer", true, false), "die"):
+		tw.tween_interval(FALL_TIME) # the clip tips it over
+	else:
+		tw.tween_property(body, "rotation:z", PI / 2, FALL_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	if not corpse_follows:
 		tw.tween_property(model, "position:y", model.position.y - SINK_DEPTH, SINK_TIME)
 		for mi in _meshes(model):
