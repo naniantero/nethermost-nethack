@@ -266,7 +266,7 @@ func _run() -> void:
 
 	var shown: Array = main.messages.lines()
 	check("messages from the Core show in the log", said.size() > 0
-		and shown == said.slice(-shown.size()) and shown.size() == mini(said.size(), MessageLog.MAX_LINES),
+		and shown == said.slice(-shown.size()) and shown.size() == mini(said.size(), MessageLog.max_lines()),
 		"%d sent, log %s" % [said.size(), shown])
 	check("the prompt shows until answered", main.messages.prompt_text() == asked, asked)
 

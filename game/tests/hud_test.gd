@@ -48,12 +48,12 @@ func _run() -> void:
 	root.add_child(bar)
 	await process_frame
 	bar.set_hp(5, 20)
-	check("bar follows hp", absf(bar.fill.size.x - 0.25 * HeroHpBar.WIDTH) < 0.5, str(bar.fill.size.x))
+	check("bar follows hp", absf(bar.fill.size.x - 0.25 * HeroHpBar.width()) < 0.5, str(bar.fill.size.x))
 	check("bar colour follows hp", near(bar.fill.color, HeroHpBar.hp_color(0.25)))
 	bar.set_hp(0, 0)
 	check("no max: empty bar, no error", bar.fill.size.x == 0.0, str(bar.fill.size.x))
 	bar.place(Vector2(200, 100))
-	check("bar sits centred over the point", absf(bar.position.x + HeroHpBar.WIDTH / 2 - 200) < 0.5 and bar.position.y < 100,
+	check("bar sits centred over the point", absf(bar.position.x + HeroHpBar.width() / 2 - 200) < 0.5 and bar.position.y < 100,
 		str(bar.position))
 
 	await _vitals()
@@ -165,11 +165,11 @@ func _death() -> void:
 	check("not black yet", main.fade.color.a < 0.05, str(main.fade.color.a))
 	main._send_key(121) # 'y'
 	check("keys wait while staging", not main._awaiting)
-	await create_timer(DeathStage.DEATH_STAGE + 0.15).timeout
+	await create_timer(DeathStage.death_stage() + 0.15).timeout
 	check("staging ends", not main.staging())
 	check("then the questions", main.messages.prompt_text() == "Do you want your possessions identified?")
 	check("faded to black", main.fade.color.a > 0.95, str(main.fade.color.a))
-	check("camera closed in", absf(main.cam.zoom - DeathStage.DEATH_ZOOM) < 0.02, str(main.cam.zoom))
+	check("camera closed in", absf(main.cam.zoom - DeathStage.death_zoom()) < 0.02, str(main.cam.zoom))
 	check("the Hero collapsed", absf(absf(main.level._hero_body.rotation.z) - PI / 2) < 0.1,
 		str(rad_to_deg(main.level._hero_body.rotation.z)))
 	main._send_key(121)

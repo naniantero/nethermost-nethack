@@ -48,7 +48,7 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82)))
+	_panel.add_theme_stylebox_override("panel", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82), 1))
 	_panel.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = GROW_DIRECTION_BEGIN
 	_panel.offset_left = -WIDTH - 12
@@ -66,7 +66,7 @@ func _init() -> void:
 	_list.add_theme_constant_override("separation", 3)
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
-	_burden_label = Vitals.text_label(15, Vitals.KIND_COLOR.info)
+	_burden_label = Vitals.text_label(15, Vitals.kind_color().info)
 	_burden_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_burden_label.hide()
 	col.add_child(_burden_label)
@@ -74,7 +74,7 @@ func _init() -> void:
 	_tab.text = "◂ Pack"
 	_tab.tooltip_text = "Show the inventory (Tab)"
 	style_button(_tab, 14)
-	_tab.add_theme_stylebox_override("normal", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82)))
+	_tab.add_theme_stylebox_override("normal", Vitals.frame_box(Color(0.06, 0.05, 0.04, 0.82), 1))
 	_tab.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_tab.grow_horizontal = GROW_DIRECTION_BEGIN
 	_tab.offset_right = -12
@@ -114,8 +114,8 @@ func apply(s: Dictionary) -> void:
 		_burden_label.text = "⚖ " + _burden
 		_burden_label.visible = _burden != ""
 		_fit_height.call_deferred()
-		var kind: String = Vitals.ICONS.get(_burden, ["info"])[0]
-		_burden_label.add_theme_color_override("font_color", Vitals.KIND_COLOR[kind])
+		var kind: String = Vitals.icon_kind(_burden)
+		_burden_label.add_theme_color_override("font_color", Vitals.kind_color()[kind])
 	if not s.has("invent"):
 		return
 	_items.clear()
@@ -255,7 +255,7 @@ func _heading(text: String) -> Control:
 	l.text = text
 	h.add_child(l)
 	var line := ColorRect.new()
-	line.color = Color(Vitals.FRAME, 0.6)
+	line.color = Color(Vitals.frame_color(), 0.6)
 	line.custom_minimum_size = Vector2(0, 1)
 	line.size_flags_horizontal = SIZE_EXPAND_FILL
 	line.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -281,7 +281,7 @@ func _tile(it: Dictionary) -> Control:
 	g.position = Vector2(2, 3)
 	g.size = Vector2(22, 28)
 	t.add_child(g)
-	var nm := Vitals.text_label(13, Vitals.TEXT)
+	var nm := Vitals.text_label(13, Vitals.text_color())
 	nm.text = _short(it.name)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -363,7 +363,7 @@ static func tip_panel(it: Dictionary) -> Control:
 	v.add_theme_constant_override("separation", 2)
 	p.add_child(v)
 	var lines := ItemVerbs.tip(it).split("\n")
-	var colors := [Color(1, 0.9, 0.65), BUC.get(it.buc, Color(0.6, 0.6, 0.6)), Vitals.TEXT]
+	var colors := [Color(1, 0.9, 0.65), BUC.get(it.buc, Color(0.6, 0.6, 0.6)), Vitals.text_color()]
 	for i in lines.size():
 		var l := Vitals.text_label(17 if i == 0 else 14, colors[mini(i, 2)])
 		l.text = lines[i]
@@ -393,7 +393,7 @@ static func style_button(b: Button, px: int) -> void:
 	serif.font_names = PackedStringArray(["Palatino", "Georgia", "DejaVu Serif", "serif"])
 	b.add_theme_font_override("font", serif)
 	b.add_theme_font_size_override("font_size", px)
-	b.add_theme_color_override("font_color", Vitals.TEXT)
+	b.add_theme_color_override("font_color", Vitals.text_color())
 	b.add_theme_color_override("font_hover_color", Color(1, 0.85, 0.4))
 	var flat := StyleBoxFlat.new()
 	flat.bg_color = Color(0, 0, 0, 0)

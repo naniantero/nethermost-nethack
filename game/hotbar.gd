@@ -57,7 +57,7 @@ func _init() -> void:
 		add_child(t)
 		_tab_nodes[TABS[i]] = t
 	var sep := ColorRect.new()
-	sep.color = Color(Vitals.FRAME, 0.6)
+	sep.color = Color(Vitals.frame_color(), 0.6)
 	sep.position = Vector2(TABS_W, 8)
 	sep.size = Vector2(1, SLOT + 4)
 	sep.mouse_filter = MOUSE_FILTER_IGNORE
@@ -341,20 +341,20 @@ func _draw_slot(node: Control, i: int, e: Dictionary) -> void:
 	if e.has("item"):
 		var it: Dictionary = e.item
 		node.add_child(_label(it.glyph_ch, 26, LevelView.PALETTE[int(it.glyph_color) & 15], Rect2(0, -2, SLOT, SLOT - 10)))
-		node.add_child(_label(e.label, 10, Vitals.TEXT, Rect2(2, SLOT - 16, SLOT - 4, 14)))
+		node.add_child(_label(e.label, 10, Vitals.text_color(), Rect2(2, SLOT - 16, SLOT - 4, 14)))
 		node.add_child(_label(it.letter, 10, Color(0.75, 0.68, 0.5), Rect2(0, 1, SLOT - 4, 12), HORIZONTAL_ALIGNMENT_RIGHT))
 		if int(it.quantity) > 1:
 			node.add_child(_label("×%d" % it.quantity, 10, Color.WHITE, Rect2(0, 14, SLOT - 4, 12), HORIZONTAL_ALIGNMENT_RIGHT))
 	elif e.has("spell"):
 		var sp: Dictionary = e.spell
-		node.add_child(_label("✦", 24, SCHOOL.get(sp.school, Vitals.TEXT), Rect2(0, -2, SLOT, SLOT - 10)))
+		node.add_child(_label("✦", 24, SCHOOL.get(sp.school, Vitals.text_color()), Rect2(0, -2, SLOT, SLOT - 10)))
 		node.add_child(_label("%d Pw" % sp.pw, 10, Color(0.6, 0.75, 1), Rect2(2, SLOT - 16, SLOT - 4, 14)))
 		node.add_child(_label(String(sp.letter), 10, Color(0.75, 0.68, 0.5), Rect2(0, 1, SLOT - 4, 12), HORIZONTAL_ALIGNMENT_RIGHT))
 	elif faded:
 		node.add_child(_label(e.label, 18, Color(0.4, 0.36, 0.3), Rect2(0, 0, SLOT, SLOT - 10)))
 	elif not e.is_empty():
 		node.add_child(_label(ICONS.get(e.label, e.label.substr(0, 1)), 22, GOLD, Rect2(0, -2, SLOT, SLOT - 10)))
-		node.add_child(_label(SHORT.get(e.label, e.label), 10, Vitals.TEXT, Rect2(2, SLOT - 16, SLOT - 4, 14)))
+		node.add_child(_label(SHORT.get(e.label, e.label), 10, Vitals.text_color(), Rect2(2, SLOT - 16, SLOT - 4, 14)))
 	if e.get("pinned", false):
 		node.add_child(_label("📌", 9, GOLD, Rect2(SLOT - 15, SLOT - 28, 14, 12)))
 	node.add_child(_label("F%d" % (i + 1), 10, DIM, Rect2(3, 1, 22, 12), HORIZONTAL_ALIGNMENT_LEFT))
@@ -437,7 +437,7 @@ class SlotTile extends Panel:
 		p.add_child(v)
 		var lines := for_text.split("\n")
 		for i in lines.size():
-			var l := Vitals.text_label(17 if i == 0 else 14, Color(1, 0.9, 0.65) if i == 0 else Vitals.TEXT)
+			var l := Vitals.text_label(17 if i == 0 else 14, Color(1, 0.9, 0.65) if i == 0 else Vitals.text_color())
 			l.text = lines[i]
 			v.add_child(l)
 		return p

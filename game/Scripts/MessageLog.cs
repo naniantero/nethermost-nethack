@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using Godot;
+using Godot.Collections;
+
+namespace NetHack3D;
+
+/// <summary>
+/// The Core's messages over the 3D view: the newest at the bottom of a short
+/// list in the top-left corner, older ones fading out. A prompt waits on its
+/// own line at the bottom of the screen until the Core gets its answer.
+/// </summary>
+[GlobalClass]
+public partial class MessageLog : CanvasLayer
+{
+    public const int MAX_LINES = 6;
+    public const float HOLD = 6.0f; // seconds a message stays fully readable
+    public const float FADE = 3.0f; // seconds it then takes to fade away
+
+    public static int max_lines() => MAX_LINES;
+
+    private VBoxContainer _lines = null!;
+    private Label _prompt = null!;
+    private readonly System.Collections.Generic.Dictionary<Label, float> _age = new();
+
+    public override void _Ready()
+    {
+        _lines = new VBoxContainer { Position = new Vector2(16, 12) };
+        _lines.AddThemeConstantOverride("separation", 2);
+        AddChild(_lines);
+
+        _prompt = new Label();
+        _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        _prompt.GrowHorizontal = Control.GrowDirection.Both;
+        _prompt.GrowVertical = Control.GrowDirection.Begin;
+        _prompt.OffsetBottom = -24;
+        _prompt.HorizontalAlignment = HorizontalAlignment.Center;
+        Style(_prompt, 22, new Color(1.0f, 0.85f, 0.4f));
+        _prompt.Hide();
+        AddChild(_prompt);
+    }
+
+    /// <summary>
+    /// Show a Snapshot's new messages and its prompt, if any.
+    /// </summary>
+    public void Apply(Dictionary s)
+    {
+        if (s.TryGetValue("messages", out var msgsVar))
+        {
+            foreach (string m in msgsVar.AsStringArray())
+                AddMessage(m);
+        }
+        string prompt = s.TryGetValue("prompt", out var pVar) ? pVar.AsString() : "";
+        _prompt.Text = prompt;
+        _prompt.Visible = prompt != "";
+    }
+
+    public void apply(Dictionary s) => Apply(s);
+
+    /// <summary>
+    /// The texts now in the log, oldest first.
+    /// </summary>
+    public Godot.Collections.Array Lines()
+    {
+        var result = new Godot.Collections.Array();
+        foreach (Node child in _lines.GetChildren())
+        {
+            if (child is Label l)
+                result.Add(l.Text);
+        }
+        return result;
+    }
+
+    public Godot.Collections.Array lines() => Lines();
+
+    public string PromptText() => _prompt.Visible ? _prompt.Text : "";
+    public string prompt_text() => PromptText();
+
+    private void AddMessage(string text)
+    {
+        var l = new Label { Text = text };
+        Style(l, 18, new Color(0.92f, 0.92f, 0.88f));
+        _lines.AddChild(l);
+        _age[l] = 0.0f;
+        while (_lines.GetChildCount() > MAX_LINES)
+        {
+            var old = (Label)_lines.GetChild(0);
+            _age.Remove(old);
+            _lines.RemoveChild(old);
+            old.QueueFree();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        foreach (var l in new List<Label>(_age.Keys))
+        {
+            float age = _age[l] + dt;
+            _age[l] = age;
+            var mod = l.Modulate;
+            mod.A = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
+            l.Modulate = mod;
+        }
+    }
+
+    private static void Style(Label l, int size, Color color)
+    {
+        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeColorOverride("font_color", color);
+        l.AddThemeColorOverride("font_outline_color", Colors.Black);
+        l.AddThemeConstantOverride("outline_size", 6);
+    }
+}
