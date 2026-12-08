@@ -829,7 +829,7 @@ func collapse_hero() -> void:
 		_hero_tween.kill()
 		_hero_tween = null
 	var tw := _hero_body.create_tween()
-	tw.tween_property(_hero_body, "rotation:z", PI / 2, CombatFx.FALL_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_hero_body, "rotation:z", PI / 2, CombatFx.fall_time()).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
 ## Where the Hero is drawn now (between Tiles while walking).
@@ -1215,7 +1215,7 @@ func _build_cards(s: Dictionary) -> void:
 				if is_corpse and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
 					continue
 			if g == G_OBJECT and not is_corpse:
-				var kind: String = ItemMesh.ITEM_CHARS.get(chars[i], "")
+				var kind: String = ItemMesh.item_chars().get(chars[i], "")
 				if kind != "":
 					var spot := [x, y, colors[i], flags[i] & F_CANSEE != 0]
 					item_spots.get_or_add(kind, []).append(spot)
@@ -1281,7 +1281,7 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 		model.set_meta("tween", tw)
 		tw.tween_property(model, "position", to, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_play.bind(anim, "idle"))
-		DashTrail.spawn(self, from, to)
+		DashTrail.spawn(self, from, to, DashTrail.default_color())
 	elif dist > 0.01 or not model.visible:
 		if model.has_meta("tween"):
 			(model.get_meta("tween") as Tween).kill()
@@ -1324,12 +1324,12 @@ func _place_corpse(mon: int, x: int, y: int, seen: bool, after_fall: bool, used:
 	c.position = Vector3(x, 0, y)
 	c.rotation.y = fposmod(x * 2.3 + y * 1.1, TAU) # corpses don't all lie alike
 	var shade: StandardMaterial3D = c.get_meta("shade")
-	shade.albedo_color = CombatFx.CORPSE_SHADE if seen else Color(0, 0, 0, 0.65)
+	shade.albedo_color = CombatFx.corpse_shade() if seen else Color(0, 0, 0, 0.65)
 	_corpse_tiles[Vector2i(x, y)] = true
 	if after_fall and not c.visible:
 		if not c.has_meta("reveal"):
 			var tw := c.create_tween()
-			tw.tween_interval(CombatFx.FALL_TIME)
+			tw.tween_interval(CombatFx.fall_time())
 			tw.tween_callback(func():
 				c.remove_meta("reveal")
 				c.show())
@@ -1362,7 +1362,7 @@ func _new_corpse(scene: PackedScene) -> Node3D:
 	var shade := StandardMaterial3D.new()
 	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shade.albedo_color = CombatFx.CORPSE_SHADE
+	shade.albedo_color = CombatFx.corpse_shade()
 	for mi in CombatFx._meshes(c):
 		mi.material_overlay = shade
 	c.set_meta("shade", shade)
@@ -1599,7 +1599,7 @@ func _init_items() -> void:
 	_item_shader.code = ITEM_SHADER
 	var item_mat := ShaderMaterial.new()
 	item_mat.shader = _item_shader
-	for kind: String in ItemMesh.ITEM_CHARS.values():
+	for kind: String in ItemMesh.item_chars().values():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

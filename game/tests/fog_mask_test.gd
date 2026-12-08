@@ -36,19 +36,19 @@ func room(extra := 0) -> Array:
 func _initialize() -> void:
 	var l := room()
 	var img := FogMask.build(l[0], l[1])
-	check("size", img.get_width() == C * FogMask.RES and img.get_height() == R * FogMask.RES
+	check("size", img.get_width() == C * FogMask.res() and img.get_height() == R * FogMask.res()
 		and img.get_format() == Image.FORMAT_RGBA8, "%dx%d" % [img.get_width(), img.get_height()])
 	var inside := FogMask.at_tile(img, Vector2i(20, 10))
 	check("deep in view", inside.r >= 0.99, str(inside.r))
 	check("deep remembered", FogMask.at_tile(img, Vector2i(50, 10)).r <= 0.01)
 	check("reserved channels", inside.b <= 0.01 and inside.a >= 0.99, str(inside))
 
-	var y_px := 10 * FogMask.RES + FogMask.RES / 2
+	var y_px := 10 * FogMask.res() + FogMask.res() / 2
 	var prev := 2.0
 	var monotonic := true
 	var max_step := 0.0
 	var has_mid := false
-	for x in range(25 * FogMask.RES, 35 * FogMask.RES):
+	for x in range(25 * FogMask.res(), 35 * FogMask.res()):
 		var v := img.get_pixel(x, y_px).r
 		if v > prev + 0.005:
 			monotonic = false

@@ -43,7 +43,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for kind: String in ItemMesh.ITEM_CHARS.values():
+	for kind: String in ItemMesh.item_chars().values():
 		_check_item(kind)
 
 	# LevelView integration: all 15 item classes become MultiMeshes + orbs, unknown symbol stays Card.
@@ -88,7 +88,7 @@ func _run() -> void:
 	v.apply({"terrain": terrain, "flags": flags, "gclass": gclass, "color": color,
 		"chars": chars, "monsters": mons, "lights": [], "hero": Vector2i(8, 5), "depth": 1, "dnum": 0})
 
-	for kind: String in ItemMesh.ITEM_CHARS.values():
+	for kind: String in ItemMesh.item_chars().values():
 		var want := 2 if kind == "potion" else 1
 		check("%s MultiMesh count == %d" % [kind, want], v._items[kind].multimesh.instance_count == want)
 	check("orb MultiMesh count == 16", v._item_orbs.multimesh.instance_count == 16)

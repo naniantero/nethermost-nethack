@@ -119,18 +119,18 @@ func _run() -> void:
 	check("hit shows a word over the target", w.size() == 1 and w[0].text == "Hit" and absf(w[0].global_position.x - 20.0) < 0.3,
 		str(w.map(func(l): return [l.text, l.global_position])))
 	check("hit flashes the target", overlay_of(jackal) != null)
-	await wait(CombatFx.FLASH_TIME + 0.1)
+	await wait(CombatFx.flash_time() + 0.1)
 	check("flash clears", overlay_of(jackal) == null)
-	await wait(CombatFx.WORD_TIME)
+	await wait(CombatFx.word_time())
 	check("word goes away", words().is_empty(), str(words().size()))
 
 	view.apply(snap([jt], [ev("miss", jt, HERO), ev("hit", jt, HERO)]))
 	await wait(0.05)
 	var n1 := words().size()
-	await wait(CombatFx.EVENT_STAGGER)
+	await wait(CombatFx.event_stagger())
 	var n2 := words().size()
 	check("events are staggered", n1 == 1 and n2 == 2, "%d then %d" % [n1, n2])
-	await wait(CombatFx.WORD_TIME + 0.2)
+	await wait(CombatFx.word_time() + 0.2)
 
 	# The jackal bites at the Hero and misses: it lunges, its body moves, not its root.
 	var root_at := jackal.position
@@ -138,28 +138,28 @@ func _run() -> void:
 	check("body_of is under the model", body != null and body != jackal and jackal.is_ancestor_of(body))
 	var rest := body.global_position
 	view.apply(snap([jt], [ev("hero_miss", HERO, jt)]))
-	await wait(CombatFx.LUNGE_TIME / 2)
+	await wait(CombatFx.lunge_time() / 2)
 	var moved := body.global_position - rest
 	check("miss lunges the attacker, not its root", jackal.position.is_equal_approx(root_at) and moved.x < -0.05,
 		"root %s, body moved %s" % [jackal.position, moved])
 	check("hero_miss floats Miss over the Hero", words().any(func(l): return l.text == "Miss" and absf(l.global_position.x - HERO.x) < 0.3))
-	await wait(CombatFx.LUNGE_TIME)
+	await wait(CombatFx.lunge_time())
 	check("lunge comes back", body.global_position.is_equal_approx(rest), str(body.global_position - rest))
-	await wait(CombatFx.WORD_TIME)
+	await wait(CombatFx.word_time())
 
 	# A miss on the jackal puffs dust there.
 	view.apply(snap([jt], [ev("miss", jt, HERO)]))
 	await wait(0.05)
 	var dust := view.fx.find_children("*", "CPUParticles3D", true, false)
 	check("miss puffs dust at the target", dust.size() == 1 and absf(dust[0].global_position.x - 20.0) < 0.3)
-	await wait(CombatFx.WORD_TIME + 0.2)
+	await wait(CombatFx.word_time() + 0.2)
 	check("dust goes away", view.fx.find_children("*", "CPUParticles3D", true, false).is_empty())
 
 	# The jackal hits the Hero: the Hero flashes.
 	view.apply(snap([jt], [ev("hero_hit", HERO, jt)]))
 	await wait(0.05)
 	check("hero_hit flashes the Hero", overlay_of(view._hero_body) != null)
-	await wait(CombatFx.WORD_TIME + 0.2)
+	await wait(CombatFx.word_time() + 0.2)
 
 	var many := []
 	for k in 10:
@@ -168,7 +168,7 @@ func _run() -> void:
 	view.fx.play(many, view)
 	var dt := (Time.get_ticks_usec() - t0) / 1000.0
 	check("play never waits", dt < 50.0, "%.1f ms" % dt)
-	await wait(10 * CombatFx.EVENT_STAGGER + CombatFx.WORD_TIME + 0.2)
+	await wait(10 * CombatFx.event_stagger() + CombatFx.word_time() + 0.2)
 	check("all ten words came and went", words().is_empty())
 
 	await _deaths()
@@ -189,7 +189,7 @@ func _deaths() -> void:
 	check("killed monster falls: still drawn at its Tile", is_instance_valid(jackal) and jackal.visible
 		and jackal.position.is_equal_approx(Vector3(20, 0, 10)))
 	check("the falling model is no longer in the pool", not view._models.values().any(func(p): return p.has(jackal)))
-	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+	await wait(CombatFx.fall_time() + CombatFx.sink_time() + 0.2)
 	check("killed monster is freed after falling and sinking", not is_instance_valid(jackal))
 	check("kill leaves blood", decals().size() == 1 and Vector2(decals()[0].global_position.x, decals()[0].global_position.z).distance_to(Vector2(20, 10)) < 0.3)
 
@@ -198,7 +198,7 @@ func _deaths() -> void:
 	jackal = view.model_at(jt)
 	view.apply(snap([], [ev("hit", jt, HERO), ev("kill", jt, jt)]))
 	check("hit then kill on a vanished monster flashes the dying one", is_instance_valid(jackal) and overlay_of(jackal) != null)
-	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+	await wait(CombatFx.fall_time() + CombatFx.sink_time() + 0.2)
 
 	# Two jackals, the first dies: the survivor keeps its own instance and stays put.
 	view.apply(snap([jt, other]))
@@ -208,7 +208,7 @@ func _deaths() -> void:
 	check("survivor keeps its instance", view.model_at(other) == survivor and survivor.position.is_equal_approx(Vector3(22, 0, 10)),
 		str(survivor.position))
 	check("the dying one is a different object", view._dying.get(jt) == dead and dead != survivor)
-	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+	await wait(CombatFx.fall_time() + CombatFx.sink_time() + 0.2)
 
 	# The Core leaves a corpse: the species' model lies there instead of the % Card.
 	var cg := corpse_glyph()
@@ -217,7 +217,7 @@ func _deaths() -> void:
 	jackal = view.model_at(jt)
 	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
 	check("corpse waits for the fall", corpses().is_empty())
-	await wait(CombatFx.FALL_TIME + 0.1)
+	await wait(CombatFx.fall_time() + 0.1)
 	var lying := corpses()
 	check("corpse model replaces the % Card", lying.size() == 1 and lying[0].position.is_equal_approx(Vector3(20, 0, 10))
 		and cards_at(jt).is_empty(), "%d corpses, %d cards" % [lying.size(), cards_at(jt).size()])
@@ -239,7 +239,7 @@ func _deaths() -> void:
 	check("level change clears blood", decals().is_empty(), str(decals().size()))
 	check("level change clears dying models", view._dying.is_empty() and not is_instance_valid(jackal))
 	check("level change clears words", words().is_empty())
-	await wait(CombatFx.EVENT_STAGGER * 2)
+	await wait(CombatFx.event_stagger() * 2)
 	check("old Level's staggered events don't play on the new one", words().is_empty())
 
 	# A corpse of a species with no model keeps its Card.
@@ -277,7 +277,7 @@ func _clips() -> void:
 	check("the target plays hurt", anim_of(jackal).current_animation == "hurt", anim_of(jackal).current_animation)
 	view.apply(snap([], [ev("kill", jt, jt)]))
 	check("the killed one plays die", anim_of(jackal).current_animation == "die", anim_of(jackal).current_animation)
-	await wait(CombatFx.FALL_TIME)
+	await wait(CombatFx.fall_time())
 	check("die doesn't also tip the rig", is_instance_valid(jackal) and absf(view.body_of(jackal).rotation.z) < 0.01)
 
 
@@ -306,13 +306,13 @@ func _review_fixes() -> void:
 	view.apply(snap([jt]))
 	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
 	view.apply(snap([])) # eaten at once, before the fall ends
-	await wait(CombatFx.FALL_TIME + 0.1)
+	await wait(CombatFx.fall_time() + 0.1)
 	check("a corpse eaten during the fall doesn't come back", corpses().is_empty(), str(corpses().size()))
 
 	view.apply(snap([jt]))
 	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
 	view.apply(snap([], [], 2)) # down the stairs at once
-	await wait(CombatFx.FALL_TIME + 0.1)
+	await wait(CombatFx.fall_time() + 0.1)
 	check("no corpse from the old Level after a Level change", corpses().is_empty(), str(corpses().size()))
 
 	# The jackal steps onto an empty Tile and dies there in the same turn.
@@ -323,7 +323,7 @@ func _review_fixes() -> void:
 	view.apply(snap_mons({}, [kill_of(Vector2i(21, 10), JACKAL)]))
 	check("a monster that moved and died still falls", view._dying.get(Vector2i(21, 10)) == jackal
 		and jackal.position.is_equal_approx(Vector3(21, 0, 10)), str(jackal.position))
-	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+	await wait(CombatFx.fall_time() + CombatFx.sink_time() + 0.2)
 
 	# The pet stood where the jackal dies; the pet moved off, the jackal moved in and died.
 	const PET := JACKAL + 1

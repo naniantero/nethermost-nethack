@@ -46,7 +46,7 @@ func trails() -> int:
 	var n := 0
 	for c in view.get_children():
 		if c is MeshInstance3D and c.material_override is ShaderMaterial \
-				and c.material_override.shader == DashTrail._shader:
+				and c.material_override.shader == DashTrail.get_shader():
 			n += 1
 	return n
 
@@ -71,7 +71,7 @@ func step(name: String, mx: int, want_trail: bool, want_snap: bool, depth := 1) 
 		check(name + ": tweens", at.is_equal_approx(from), str(at))
 		await create_timer(0.35).timeout
 		check(name + ": arrives", model().position.is_equal_approx(to), str(model().position))
-	await create_timer(DashTrail.DURATION + 0.1).timeout # old trails gone
+	await create_timer(DashTrail.duration() + 0.1).timeout # old trails gone
 
 
 func _initialize() -> void:
@@ -109,12 +109,12 @@ func _run() -> void:
 	var vtrail: MeshInstance3D = null
 	for c in view.get_children():
 		if c is MeshInstance3D and c.material_override is ShaderMaterial \
-				and c.material_override.shader == DashTrail._shader:
+				and c.material_override.shader == DashTrail.get_shader():
 			vtrail = c
 	check("vanish: trail clamped to VANISH_TRAIL_LEN",
 		vtrail != null and is_equal_approx(vtrail.basis.z.length(), LevelView.VANISH_TRAIL_LEN),
 		str(vtrail.basis.z.length() if vtrail else -1.0))
-	await create_timer(DashTrail.DURATION + 0.1).timeout
+	await create_timer(DashTrail.duration() + 0.1).timeout
 
 	# Teleport vanish (> DASH_MAX_DIST) and Level change vanish: no trail.
 	vs["vanishes"] = [{"from_x": 10, "from_y": Y, "x": 30, "y": Y, "mon": jackal}]
