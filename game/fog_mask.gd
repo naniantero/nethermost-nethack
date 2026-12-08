@@ -38,6 +38,33 @@ static func at_tile(img: Image, t: Vector2i) -> Color:
 	return img.get_pixel(t.x * RES + RES / 2, t.y * RES + RES / 2)
 
 
+## Crisp per-Tile visibility mask (C x R, nearest-filtered in the shader):
+## R = 255 for seen open ground (not wall, stone, closed door, or unseen T_NONE),
+## G = 128 for a closed door along X (blocks N/S), 255 along Z (blocks E/W), 0 else.
+static func build_visibility(terrain: PackedByteArray, flags: PackedByteArray) -> Image:
+	var data := PackedByteArray()
+	data.resize(C * R * 4)
+	for y in R:
+		for x in C:
+			var i := y * C + x
+			var t := terrain[i]
+			var f := flags[i]
+			var open := t != LevelView.T_STONE and t != LevelView.T_WALL and t != LevelView.T_DOOR_CLOSED \
+				and (t != LevelView.T_NONE or (f & (LevelView.F_SEEN | LevelView.F_CANSEE)) != 0)
+			var door_axis := 0
+			if t == LevelView.T_DOOR_CLOSED:
+				var in_row := LevelView.is_wall(terrain, x - 1, y) or LevelView.is_wall(terrain, x + 1, y)
+				door_axis = 128 if in_row else 255
+			data[i * 4] = 255 if open else 0
+			data[i * 4 + 1] = door_axis
+			data[i * 4 + 3] = 255
+	return Image.create_from_data(C, R, false, Image.FORMAT_RGBA8, data)
+
+
+static func vis_at_tile(img: Image, t: Vector2i) -> Color:
+	return img.get_pixel(t.x, t.y)
+
+
 ## Blockless Tiles (no block drawn) take the max of their 8 neighbours.
 static func _dilate(v: PackedFloat32Array, terrain: PackedByteArray) -> PackedFloat32Array:
 	var out := v.duplicate()

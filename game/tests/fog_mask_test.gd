@@ -87,5 +87,31 @@ func _initialize() -> void:
 	var avg := (Time.get_ticks_usec() - t0) / 20.0
 	check("fast enough", avg < 5000.0, "%.0f us" % avg)
 
+	# Visibility mask: open seen ground vs opaque walls/stone/closed doors + door axis.
+	var vt := level(LevelView.T_STONE, 0)
+	for y in range(5, 10):
+		for x in range(10, 16):
+			var edge := y == 5 or y == 9 or x == 10 or x == 15
+			vt[0][y * C + x] = LevelView.T_WALL if edge else LevelView.T_FLOOR
+			vt[1][y * C + x] = LevelView.F_SEEN | LevelView.F_CANSEE
+	vt[0][9 * C + 12] = LevelView.T_DOOR_CLOSED # south wall: along X
+	vt[0][7 * C + 10] = LevelView.T_DOOR_CLOSED # west wall: along Z
+	vt[0][7 * C + 15] = LevelView.T_DOOR_OPEN
+	vt[0][2 * C + 2] = LevelView.T_NONE # never seen
+	vt[0][2 * C + 3] = LevelView.T_NONE
+	vt[1][2 * C + 3] = LevelView.F_CANSEE # seen glyph on ground
+	var vimg := FogMask.build_visibility(vt[0], vt[1])
+	check("vis size", vimg.get_width() == C and vimg.get_height() == R)
+	check("vis floor open", FogMask.vis_at_tile(vimg, Vector2i(12, 7)).r >= 0.99)
+	check("vis wall closed", FogMask.vis_at_tile(vimg, Vector2i(12, 5)).r <= 0.01)
+	check("vis stone closed", FogMask.vis_at_tile(vimg, Vector2i(1, 1)).r <= 0.01)
+	check("vis open door open", FogMask.vis_at_tile(vimg, Vector2i(15, 7)).r >= 0.99)
+	var dx := FogMask.vis_at_tile(vimg, Vector2i(12, 9))
+	check("vis closed door along X", dx.r <= 0.01 and dx.g > 0.4 and dx.g < 0.6, str(dx))
+	var dz := FogMask.vis_at_tile(vimg, Vector2i(10, 7))
+	check("vis closed door along Z", dz.r <= 0.01 and dz.g >= 0.99, str(dz))
+	check("vis unseen T_NONE closed", FogMask.vis_at_tile(vimg, Vector2i(2, 2)).r <= 0.01)
+	check("vis seen T_NONE open", FogMask.vis_at_tile(vimg, Vector2i(3, 2)).r >= 0.99)
+
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

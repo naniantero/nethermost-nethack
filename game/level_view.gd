@@ -17,7 +17,8 @@ const F_LIT := 4
 
 const COLS := 80
 const ROWS := 21
-const WALL_H := 1.2
+const WALL_H := 1.6
+const WALL_COURSES := 5
 const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
 ## Lit rooms are lit by wall torches (LightLayout places them): warm pools that
 ## fall off fast, a visible flame, a gentle flicker. Big areas get dim fills.
@@ -58,17 +59,20 @@ uniform float glow_remembered;
 uniform float remembered_shade;
 uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
 uniform int surface = 0; // LevelView.SURF_*
-uniform float wall_height = 1.2; // LevelView.WALL_H
+uniform float wall_height = 1.6; // LevelView.WALL_H
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
-uniform float rock_height = 1.2; // rock: the box height; the top wobble fades to 0 at y = 0
+uniform float rock_height = 1.6; // rock: the box height; the top wobble fades to 0 at y = 0
 uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
 uniform float flat_specular = 0.35;
+uniform bool is_front_door = false;
 global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
 global uniform sampler2D fog_was; // the previous Snapshot's mask
 global uniform float fog_blend; // 0 shows fog_was, 1 fog_now
+global uniform sampler2D vis_mask : filter_nearest; // per-Tile: r open seen ground, g closed door axis
 varying vec3 wpos;
 varying vec3 wnrm;
+varying float local_y;
 varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
 
 float hash(vec2 c) {
@@ -161,16 +165,29 @@ vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out 
 	return vec3(f, h, grain);
 }
 
-// Corridor ground: a flat box (also under rock), packed earth with gravel specks.
-vec2 surf_corridor(vec2 uv) {
-	float f = 0.78 + 0.35 * noise(uv * 3.0);
-	vec2 g = uv * 22.0;
+// Corridor ground: continuous packed earth with uneven, gravelly rock margins.
+vec2 surf_corridor(vec2 wp_xz, float wall_d) {
+	float broad = noise(wp_xz * 1.4 + vec2(2.3, 5.1));
+	float mid = noise(wp_xz * 4.5 + vec2(7.7, 1.9));
+	float grain = noise(wp_xz * 14.0 + vec2(3.1, 8.4));
+	float f = 0.76 + 0.18 * broad + 0.14 * mid + 0.08 * grain;
+	float edge_n = (noise(wp_xz * 3.2 + vec2(4.1, 9.3)) - 0.5) * 0.22
+		+ (noise(wp_xz * 8.5 + vec2(1.7, 6.2)) - 0.5) * 0.08;
+	float edge = 1.0 - smoothstep(0.0, 0.34, wall_d + edge_n);
+	f *= mix(1.0, 0.74 + 0.12 * mid, edge);
+	vec2 g = wp_xz * 20.0;
 	vec2 cell = floor(g);
-	if (hash(cell) > 0.93) { // a round pebble, off-centre in its cell
+	float peb_h = hash(cell);
+	float thresh = mix(0.94, 0.80, edge);
+	float peb = 0.0;
+	if (peb_h > thresh) { // a round pebble, off-centre in its cell
 		vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.4 + 0.3;
-		f *= mix(1.55, 1.0, smoothstep(0.17, 0.27, length(fract(g) - at)));
+		float r = mix(0.16, 0.24, hash(cell + 13.3));
+		peb = 1.0 - smoothstep(r * 0.65, r, length(fract(g) - at));
+		f *= mix(1.0, mix(1.18, 1.48, hash(cell + 5.1)), peb);
 	}
-	return vec2(f, 0.0);
+	float h = 0.006 * mid + 0.004 * grain + 0.012 * peb - 0.008 * edge * (1.0 - mid);
+	return vec2(f, h);
 }
 
 // 3D planked door: vc.r = plank, vc.g = cavity AO, vc.b = iron band/rivet.
@@ -186,7 +203,114 @@ vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 	return vec3(f, h, wood);
 }
 
+vec2 vis_at(vec2 t) {
+	vec2 ti = floor(t + 0.5);
+	if (ti.x < 0.0 || ti.x >= 80.0 || ti.y < 0.0 || ti.y >= 21.0) return vec2(0.0);
+	return texture(vis_mask, (ti + 0.5) / vec2(80.0, 21.0)).rg;
+}
+
+bool tile_open(vec2 t) {
+	return vis_at(t).r > 0.5;
+}
+
+// True when a point belongs to an open seen Tile or the seen half of a closed door Tile.
+bool face_visible(vec2 t, vec3 wp) {
+	vec2 v = vis_at(t);
+	if (v.r > 0.5) return true;
+	if (v.g > 0.25) {
+		vec2 ti = floor(t + 0.5);
+		if (v.g < 0.75) {
+			return tile_open(ti + vec2(0.0, wp.z < ti.y ? -1.0 : 1.0));
+		}
+		return tile_open(ti + vec2(wp.x < ti.x ? -1.0 : 1.0, 0.0));
+	}
+	return false;
+}
+
+bool is_hidden(vec3 wp, vec3 n_base, float ly) {
+	if (surface == 2) {
+		if (ly >= wall_height * 0.5 - 0.03 && n_base.y > 0.1) return true;
+		vec2 p = (wp.xz - tile_c) + n_base.xz * 0.05;
+		vec2 dir = abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+		return !face_visible(tile_c + dir, wp);
+	}
+	if (surface == 5) {
+		if (n_base.y > 0.5) return true;
+		vec2 dir = abs(n_base.x) > abs(n_base.z) ? vec2(sign(n_base.x), 0.0) : vec2(0.0, sign(n_base.z));
+		return !face_visible(tile_c + dir, wp);
+	}
+	if (surface == 1) {
+		return !face_visible(tile_c, wp);
+	}
+	if (surface == 3) {
+		if (tile_open(tile_c)) return false;
+		vec2 d = wp.xz - tile_c;
+		vec2 sd = vec2(abs(d.x) > 0.3 ? sign(d.x) : 0.0, abs(d.y) > 0.3 ? sign(d.y) : 0.0);
+		if (sd.x != 0.0 && tile_open(tile_c + vec2(sd.x, 0.0))) return false;
+		if (sd.y != 0.0 && tile_open(tile_c + vec2(0.0, sd.y))) return false;
+		if (sd.x != 0.0 && sd.y != 0.0 && tile_open(tile_c + sd)) return false;
+		return true;
+	}
+	if (surface == 4 && !is_front_door) {
+		vec2 tv = vis_at(tile_c);
+		if (tv.r > 0.5) return false;
+		if (tv.g > 0.25) {
+			if (n_base.y > 0.5) return true;
+			if (tv.g < 0.75 && abs(n_base.z) > 0.3) return !tile_open(tile_c + vec2(0.0, sign(n_base.z)));
+			if (tv.g >= 0.75 && abs(n_base.x) > 0.3) return !tile_open(tile_c + vec2(sign(n_base.x), 0.0));
+		}
+	}
+	return false;
+}
+
+bool is_solid_cutaway(vec2 t) {
+	vec2 v = vis_at(t);
+	return v.r < 0.5 && v.g < 0.25;
+}
+
+bool is_front_cutaway(vec2 t) {
+	return is_solid_cutaway(t) && !is_solid_cutaway(t - vec2(0.0, 1.0));
+}
+
+// Continuous world-space distance from p to matching Tile squares (exact for d < 0.5).
+float cutaway_dist(vec2 p, bool front_only) {
+	vec2 base_t = floor(p);
+	float d = 1.0;
+	for (int dy = 0; dy <= 1; dy++) {
+		for (int dx = 0; dx <= 1; dx++) {
+			vec2 q = base_t + vec2(float(dx), float(dy));
+			bool hit = front_only ? is_front_cutaway(q) : is_solid_cutaway(q);
+			if (hit) {
+				float dx_q = max(abs(p.x - q.x) - 0.5, 0.0);
+				float dy_q = front_only
+					? max(abs(p.y - (q.y - 0.35)) - 0.15, 0.0)
+					: max(abs(p.y - q.y) - 0.5, 0.0);
+				d = min(d, length(vec2(dx_q, dy_q)));
+			}
+		}
+	}
+	return d;
+}
+
+// Soft fade-to-black near cutaway boundaries (top of walls/rock, south cutaway edge of ground).
+float cutaway_fade(vec3 wp) {
+	if (surface == 2 || surface == 5 || (surface == 4 && !is_front_door)) {
+		float h = (surface == 5) ? rock_height : wall_height;
+		float n = (noise(wp.xz * 1.8) - 0.5) * 0.14;
+		return smoothstep(h - 0.03, h * 0.52 + n, wp.y);
+	}
+	if (surface == 1 || surface == 3) {
+		float d = cutaway_dist(wp.xz, true);
+		if (d < 0.55) {
+			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
+			return smoothstep(0.0, 0.40 + n, d);
+		}
+	}
+	return 1.0;
+}
+
 void vertex() {
+	local_y = VERTEX.y;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tile_c = MODEL_MATRIX[3].xz;
@@ -205,64 +329,76 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 n_world = wnrm;
-	if (surface == 5) { // wobbled faces: rebuild the normal from the moved geometry
-		vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-		if (dot(n, NORMAL) < 0.0) n = -n;
-		NORMAL = n;
-		n_world = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	}
-	bool top = abs(n_world.y) > 0.5;
-	vec2 uv = top ? wpos.xz + 0.5
-		: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
-	vec3 fhg = vec3(COLOR.g, 0.0, 0.5);
-	float iron = 0.0;
-	float crack = 0.0;
-	float mold = 0.0;
-	float cell_h = 0.5;
-	if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
-	else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
-	else if (surface == 3) fhg = vec3(surf_corridor(uv), 0.5);
-	else if (surface == 4) {
-		fhg = surf_door(uv, wpos, COLOR, mold);
-		iron = COLOR.b;
-	}
-	else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
-	if (surface == 1 || surface == 2 || surface == 4 || surface == 5) { // surfaces with height
-		float h = fhg.y;
-		vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
-		float hx = dFdx(h), hy = dFdy(h);
-		vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
-		float det = dot(dpdx, r1);
-		if (abs(det) > 1e-6) {
-			NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
-		}
-	}
-	vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
-	vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
-	float in_view = smoothstep(0.15, 0.85, fog.r);
-	float lit = fog.g;
-	vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
-	tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
-	vec3 c = tint * fhg.x;
-	c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
-	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
-	if (surface == 1 || surface == 2) {
-		float stone_r = mix(0.58, 0.82, fhg.z);
-		ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
-		SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
-	} else if (surface == 3 || surface == 5) {
-		ROUGHNESS = 0.9;
-	} else if (surface == 4) {
-		METALLIC = 0.65 * iron;
-		ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
-		SPECULAR = mix(0.35, 0.55, iron);
+	if (is_hidden(wpos, wnrm, local_y)) {
+		ALBEDO = vec3(0.0);
+		EMISSION = vec3(0.0);
+		SPECULAR = 0.0;
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
 	} else {
-		ROUGHNESS = flat_roughness;
-		SPECULAR = flat_specular;
+		vec3 n_world = wnrm;
+		if (surface == 5) { // wobbled faces: rebuild the normal from the moved geometry
+			vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			if (dot(n, NORMAL) < 0.0) n = -n;
+			NORMAL = n;
+			n_world = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		}
+		bool top = abs(n_world.y) > 0.5;
+		vec2 uv = top ? wpos.xz + 0.5
+			: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
+		vec3 fhg = vec3(COLOR.g, 0.0, 0.5);
+		float iron = 0.0;
+		float crack = 0.0;
+		float mold = 0.0;
+		float cell_h = 0.5;
+		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
+		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
+		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, cutaway_dist(wpos.xz, false)), 0.5);
+		else if (surface == 4) {
+			fhg = surf_door(uv, wpos, COLOR, mold);
+			iron = COLOR.b;
+		}
+		else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
+		if (surface >= 1 && surface <= 5) { // surfaces with height
+			float h = fhg.y;
+			vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+			float hx = dFdx(h), hy = dFdy(h);
+			vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+			float det = dot(dpdx, r1);
+			if (abs(det) > 1e-6) {
+				NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+			}
+		}
+		vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
+		float in_view = smoothstep(0.15, 0.85, fog.r);
+		float lit = fog.g;
+		vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+		tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
+		vec3 c = tint * fhg.x;
+		c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
+		ALBEDO = c * mix(remembered_shade, 1.0, in_view);
+		if (surface == 1 || surface == 2) {
+			float stone_r = mix(0.58, 0.82, fhg.z);
+			ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
+			SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
+		} else if (surface == 3 || surface == 5) {
+			ROUGHNESS = 0.9;
+		} else if (surface == 4) {
+			METALLIC = 0.65 * iron;
+			ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
+			SPECULAR = mix(0.35, 0.55, iron);
+		} else {
+			ROUGHNESS = flat_roughness;
+			SPECULAR = flat_specular;
+		}
+		EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
+		EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
+		float fade = cutaway_fade(wpos);
+		ALBEDO *= fade;
+		EMISSION *= fade;
+		SPECULAR *= fade;
 	}
-	EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
-	EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 }
 """
 
@@ -288,6 +424,7 @@ var _fog_now: ImageTexture
 var _fog_was: ImageTexture
 var _fog_img: Image # the mask in _fog_now
 var _fog_blend := 1.0
+var _vis_mask: ImageTexture
 var _level := Vector2i(-1, -1)
 ## Each Tile's last known terrain on this Level: a glyph on top (monster, object,
 ## effect) gives T_NONE, and the ground under it must not vanish.
@@ -305,8 +442,9 @@ const DASH_MAX_DIST := 14.0
 
 
 func _ready() -> void:
-	_add_block("wall", WallMesh.build(WALL_H, 4), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
+	_add_block("wall", WallMesh.build(WALL_H, WALL_COURSES), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
 	_add_block("front_wall", WallMesh.build(FRONT_WALL_H, 1), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
+	_blocks.front_wall.material_override.set_shader_parameter("wall_height", FRONT_WALL_H)
 	_add_block("floor", EnvMesh.floor(), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
 	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
 	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(3, 2, 3)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
@@ -316,6 +454,7 @@ func _ready() -> void:
 	_blocks.front_rock.material_override.set_shader_parameter("rock_height", FRONT_WALL_H)
 	_add_block("door", EnvMesh.door(1.3, 2), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
 	_add_block("front_door", EnvMesh.door(FRONT_WALL_H + 0.05, 1), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
+	_blocks.front_door.material_override.set_shader_parameter("is_front_door", true)
 	_add_block("stairs_up", EnvMesh.stairs_up(), Color(0.8, 0.78, 0.7), 0.21)
 	_add_block("stairs_down", EnvMesh.stairs_down(), Color(0.42, 0.4, 0.38), 0.01)
 	_add_block("feature", EnvMesh.feature(), Color(0.7, 0.7, 0.8), 0.27)
@@ -480,9 +619,15 @@ func _apply_fog(terrain: PackedByteArray, flags: PackedByteArray, changed: bool)
 		_fog_now.update(img)
 		_fog_blend = 0.0
 	_fog_img = img
+	var vis_img := FogMask.build_visibility(terrain, flags)
+	if _vis_mask == null:
+		_vis_mask = ImageTexture.create_from_image(vis_img)
+	else:
+		_vis_mask.update(vis_img)
 	RenderingServer.global_shader_parameter_set("fog_now", _fog_now)
 	RenderingServer.global_shader_parameter_set("fog_was", _fog_was)
 	RenderingServer.global_shader_parameter_set("fog_blend", _fog_blend)
+	RenderingServer.global_shader_parameter_set("vis_mask", _vis_mask)
 
 
 ## A closed door fills the gap in its wall; an open one stands across it.

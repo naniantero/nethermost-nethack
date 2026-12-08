@@ -30,3 +30,7 @@ fog_blend={
 "type": "float",
 "value": 1.0
 }
+vis_mask={
+"type": "sampler2D",
+"value": ""
+}
