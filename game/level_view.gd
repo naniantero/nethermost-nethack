@@ -21,18 +21,15 @@ const WALL_H := 1.6
 const WALL_COURSES := 5
 const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
 ## Lit rooms are lit by wall torches (LightLayout places them): warm pools that
-## fall off fast, a visible flame, a gentle flicker. Big areas get dim fills.
+## fall off fast, a visible flame, a gentle flicker. Dark between the pools, on
+## purpose (developer's pick "D1"): no fill lights, half-strength torches.
 const ROCK_COLOR := Color(0.24, 0.22, 0.2)
 const TORCH_COLOR := Color(1.0, 0.62, 0.3)
-const TORCH_ENERGY := 3.0
+const TORCH_ENERGY := 1.5
 const TORCH_RANGE := 4.5
 const TORCH_ATTENUATION := 1.6
 const TORCH_FLAME_Y := 0.9
 const TORCH_SHADOWS := 2 # only the torches nearest the Hero cast shadows
-const FILL_COLOR := Color(1.0, 0.8, 0.6)
-const FILL_ENERGY := 0.8
-const FILL_RANGE := 6.0
-const FILL_Y := 2.4
 const FLICKER := 0.15 # energy wanders within ±this
 const SOURCE_COLOR := Color(1.0, 0.72, 0.42)
 const SOURCE_ENERGY := 3.0
@@ -41,14 +38,14 @@ const SOURCE_ENERGY := 3.0
 ## visible but dimmer. A tint, not light: nothing else is lit by it. In view and
 ## lit come from the FogMask texture, blended across Tile edges, and fade over
 ## FOG_FADE seconds between Snapshots.
-const GLOW_IN_VIEW := 0.45
+const GLOW_IN_VIEW := 0.08
 const GLOW_REMEMBERED := 0.12
 const FOG_FADE := 0.15
 const REMEMBERED_SHADE := 0.55
 ## Seen, lit Tiles get a cold blue fill in the block shader, so the shadow
 ## between torch pools reads blue, not black. Dark areas stay as they are.
 const COLD_FILL := Color(0.3, 0.4, 0.7)
-const COLD_FILL_STRENGTH := 0.15
+const COLD_FILL_STRENGTH := 0.05
 ## Surface kinds of the block shader: procedural masonry from world position.
 enum { SURF_FLAT, SURF_FLOOR, SURF_WALL, SURF_CORRIDOR, SURF_DOOR, SURF_ROCK }
 const BLOCK_SHADER := """
@@ -108,6 +105,11 @@ float mold_mask(vec3 wp, float ao, bool is_wall) {
 	return smoothstep(0.24, 0.52, patch_n + crevice * 0.22) * damp;
 }
 
+// Wet patches on room floors: puddles that darken the stone and turn glossy.
+float wet_at(vec3 wp) {
+	return smoothstep(0.64, 0.7, noise(wp.xz * 0.7 + 11.0));
+}
+
 // 0..1 per stone: the mesh's stone id (vertex alpha) on this Tile.
 float stone_hash(vec4 vc) {
 	return hash(tile_c * vec2(1.31, 2.17) + vec2(vc.a * 97.0, vc.a * 53.0));
@@ -148,6 +150,13 @@ vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cel
 	float f = mix(mortar_shade, stone_shade, vc.r);
 	f *= 1.0 - 0.55 * crack;
 	float h = 0.008 * grain - 0.016 * crack;
+	// Wear: about one stone in ten is gone, packed dirt shows in its place.
+	float missing = step(0.9, hash(vec2(cell_h * 91.7, 3.3))) * vc.r;
+	f = mix(f, 0.42 * (0.8 + 0.35 * noise(wp.xz * 3.0)), missing);
+	h = mix(h, -0.02 + 0.006 * noise(wp.xz * 20.0), missing);
+	float wet = wet_at(wp);
+	f *= 1.0 - 0.35 * wet;
+	h *= 1.0 - 0.8 * wet;
 	return vec3(f, h, grain);
 }
 
@@ -309,6 +318,40 @@ float cutaway_fade(vec3 wp) {
 	return 1.0;
 }
 
+// Grime over the finished colour: broad tone drift; on ground, dirt drifts against
+// closed Tiles and rubble specks gather there; on wall faces, soot streaks up top
+// and a dark base.
+vec3 grime(vec3 c, vec3 wp, bool top) {
+	float tone = noise(wp.xz * 0.35 + 2.0);
+	c *= mix(vec3(0.85, 0.88, 0.92), vec3(1.08, 1.0, 0.9), tone);
+	if (surface == 1 || surface == 3) {
+		vec2 d = fract(wp.xz + 0.5) - 0.5;
+		vec2 t = floor(wp.xz + 0.5);
+		float near = 0.0;
+		if (!tile_open(t + vec2(1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, d.x));
+		if (!tile_open(t + vec2(-1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, -d.x));
+		if (!tile_open(t + vec2(0.0, 1.0))) near = max(near, smoothstep(0.05, 0.5, d.y));
+		if (!tile_open(t + vec2(0.0, -1.0))) near = max(near, smoothstep(0.05, 0.5, -d.y));
+		near *= 0.55 + 0.45 * noise(wp.xz * 4.0);
+		c = mix(c, vec3(0.16, 0.13, 0.1), near * 0.75);
+		vec2 g = wp.xz * 14.0;
+		vec2 cell = floor(g);
+		if (hash(cell + 31.0) > 0.975 - 0.12 * near) {
+			vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.5 + 0.25;
+			float pb = 1.0 - smoothstep(0.1, 0.25, length(fract(g) - at));
+			c = mix(c, vec3(0.5, 0.47, 0.42) * (0.7 + 0.6 * hash(cell)), pb);
+		}
+	}
+	if (surface == 2 && !top) {
+		float streak = noise(vec2((wp.x + wp.z) * 6.0, wp.y * 0.6));
+		float upper = smoothstep(wall_height * 0.45, wall_height, wp.y);
+		c *= 1.0 - 0.6 * upper * smoothstep(0.3, 0.75, streak);
+		float lower = 1.0 - smoothstep(0.0, 0.35, wp.y);
+		c = mix(c, vec3(0.14, 0.12, 0.1), lower * 0.5);
+	}
+	return c;
+}
+
 void vertex() {
 	local_y = VERTEX.y;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -377,6 +420,7 @@ void fragment() {
 		tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
 		vec3 c = tint * fhg.x;
 		c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
+		c = grime(c, wpos, top);
 		ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 		if (surface == 1 || surface == 2) {
 			float stone_r = mix(0.58, 0.82, fhg.z);
@@ -392,6 +436,7 @@ void fragment() {
 			ROUGHNESS = flat_roughness;
 			SPECULAR = flat_specular;
 		}
+		if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.12, wet_at(wpos));
 		EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 		EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		float fade = cutaway_fade(wpos);
@@ -827,8 +872,7 @@ func _card(i: int) -> Label3D:
 
 
 ## Lights: one per Core Light source, plus torches on the walls of the lit
-## areas the Hero has seen and dim fills where a big area is far from any torch
-## (a lit room is a Light source in the Core's terms). Only the TORCH_SHADOWS
+## areas the Hero has seen (a lit room is a Light source in the Core's terms). Only the TORCH_SHADOWS
 ## torches nearest the Hero cast shadows: with every light casting, each model
 ## got a fan of overlapping shadows, and shadowed lights are costly.
 func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Array) -> void:
@@ -861,11 +905,6 @@ func _build_lights(terrain: PackedByteArray, flags: PackedByteArray, sources: Ar
 			TORCH_RANGE, TORCH_ATTENUATION, shadowed.has(k))
 	for j in range(torches.size(), _torches.size()):
 		_torches[j].visible = false
-	for p in LightLayout.fills(terrain, flags, torches):
-		var l := _light(used)
-		used += 1
-		_set_light(l, Vector3(p.x, FILL_Y, p.y), FILL_COLOR, FILL_ENERGY, FILL_RANGE, 0.8, false)
-		l.set_meta("flicker", false)
 	for j in _lights.size():
 		_lights[j].visible = j < used
 

@@ -49,10 +49,10 @@ func _initialize() -> void:
 		check("%s surface" % k, m.get_shader_parameter("surface") == want[k], str(m.get_shader_parameter("surface")))
 	for k in view._blocks:
 		var m: ShaderMaterial = view._blocks[k].material_override
-		check("%s keeps fog glow" % k, is_equal_approx(m.get_shader_parameter("glow_in_view"), 0.45)
+		check("%s keeps fog glow" % k, is_equal_approx(m.get_shader_parameter("glow_in_view"), 0.08)
 			and is_equal_approx(m.get_shader_parameter("glow_remembered"), 0.12)
 			and is_equal_approx(m.get_shader_parameter("remembered_shade"), 0.55))
-	var want_fill := Vector3(0.3, 0.4, 0.7) * 0.15
+	var want_fill := Vector3(0.3, 0.4, 0.7) * 0.05
 	for k in view._blocks:
 		var m: ShaderMaterial = view._blocks[k].material_override
 		var got = m.get_shader_parameter("cold_fill")
