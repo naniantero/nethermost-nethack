@@ -38,6 +38,38 @@ func snap(jackals: Array, events := [], depth := 1) -> Dictionary:
 		"events": events, "hp": 16, "hp_max": 16}
 
 
+## Puts an object glyph (a corpse: chars '%') on a Tile of a Snapshot.
+func with_object(s: Dictionary, at: Vector2i, glyph: int) -> Dictionary:
+	var i := at.y * C + at.x
+	s.gclass[i] = LevelView.G_OBJECT
+	s.chars[i] = 37 # '%'
+	s.glyphs[i] = glyph
+	s.monsters[i] = -1
+	return s
+
+
+## A corpse glyph of the JACKAL species (glyph arithmetic needs no Core).
+func corpse_glyph() -> int:
+	for g in 20000:
+		if NetHackBridge.corpse_species(g) == JACKAL:
+			return g
+	return -1
+
+
+func decals() -> Array:
+	return view.fx.find_children("*", "Decal", true, false).filter(func(d: Decal): return d.visible)
+
+
+func corpses() -> Array:
+	var id := NetHackBridge.monster_name(JACKAL).replace(" ", "_")
+	return view._corpses.get(id, []).filter(func(m: Node3D): return m.visible)
+
+
+func cards_at(tile: Vector2i) -> Array:
+	return view._cards.filter(func(l: Label3D):
+		return l.visible and absf(l.position.x - tile.x) < 0.1 and absf(l.position.z - tile.y) < 0.1)
+
+
 func ev(kind: String, at: Vector2i, from: Vector2i) -> Dictionary:
 	return {"kind": kind, "x": at.x, "y": at.y, "from_x": from.x, "from_y": from.y, "mon": JACKAL}
 
@@ -139,5 +171,79 @@ func _run() -> void:
 	await wait(10 * CombatFx.EVENT_STAGGER + CombatFx.WORD_TIME + 0.2)
 	check("all ten words came and went", words().is_empty())
 
+	await _deaths()
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
+
+
+func _deaths() -> void:
+	var jt := Vector2i(20, 10)
+	var other := Vector2i(22, 10)
+	_new_view()
+	await process_frame
+	view.apply(snap([jt]))
+	var jackal := view.model_at(jt)
+	view.apply(snap([], [ev("kill", jt, jt)]))
+	check("killed monster falls: still drawn at its Tile", is_instance_valid(jackal) and jackal.visible
+		and jackal.position.is_equal_approx(Vector3(20, 0, 10)))
+	check("the falling model is no longer in the pool", not view._models.values().any(func(p): return p.has(jackal)))
+	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+	check("killed monster is freed after falling and sinking", not is_instance_valid(jackal))
+	check("kill leaves blood", decals().size() == 1 and Vector2(decals()[0].global_position.x, decals()[0].global_position.z).distance_to(Vector2(20, 10)) < 0.3)
+
+	# One blow: hit then kill on a monster already gone from the Snapshot.
+	view.apply(snap([jt]))
+	jackal = view.model_at(jt)
+	view.apply(snap([], [ev("hit", jt, HERO), ev("kill", jt, jt)]))
+	check("hit then kill on a vanished monster flashes the dying one", is_instance_valid(jackal) and overlay_of(jackal) != null)
+	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+
+	# Two jackals, the first dies: the survivor keeps its own instance and stays put.
+	view.apply(snap([jt, other]))
+	var dead := view.model_at(jt)
+	var survivor := view.model_at(other)
+	view.apply(snap([other], [ev("kill", jt, jt)]))
+	check("survivor keeps its instance", view.model_at(other) == survivor and survivor.position.is_equal_approx(Vector3(22, 0, 10)),
+		str(survivor.position))
+	check("the dying one is a different object", view._dying.get(jt) == dead and dead != survivor)
+	await wait(CombatFx.FALL_TIME + CombatFx.SINK_TIME + 0.2)
+
+	# The Core leaves a corpse: the species' model lies there instead of the % Card.
+	var cg := corpse_glyph()
+	check("a jackal corpse glyph exists", cg >= 0)
+	view.apply(snap([jt]))
+	jackal = view.model_at(jt)
+	view.apply(with_object(snap([], [ev("kill", jt, jt)]), jt, cg))
+	check("corpse waits for the fall", corpses().is_empty())
+	await wait(CombatFx.FALL_TIME + 0.1)
+	var lying := corpses()
+	check("corpse model replaces the % Card", lying.size() == 1 and lying[0].position.is_equal_approx(Vector3(20, 0, 10))
+		and cards_at(jt).is_empty(), "%d corpses, %d cards" % [lying.size(), cards_at(jt).size()])
+	if lying.size() == 1:
+		var tilt := absf(view.body_of(lying[0]).rotation.z)
+		check("corpse lies on its side", absf(tilt - PI / 2) < 0.1, str(rad_to_deg(tilt)))
+	check("the fallen model hands over to the corpse", not is_instance_valid(jackal) or not jackal.visible)
+	view.apply(with_object(snap([]), jt, cg))
+	check("corpse stays while the object does", corpses().size() == 1)
+	view.apply(snap([]))
+	check("corpse goes with the object", corpses().is_empty())
+
+	# Level change mid-effect: nothing from the old Level stays.
+	view.apply(snap([jt]))
+	jackal = view.model_at(jt)
+	view.apply(snap([], [ev("hit", jt, HERO), ev("kill", jt, jt)]))
+	view.apply(snap([], [], 2))
+	await process_frame
+	check("level change clears blood", decals().is_empty(), str(decals().size()))
+	check("level change clears dying models", view._dying.is_empty() and not is_instance_valid(jackal))
+	check("level change clears words", words().is_empty())
+	await wait(CombatFx.EVENT_STAGGER * 2)
+	check("old Level's staggered events don't play on the new one", words().is_empty())
+
+	# A corpse of a species with no model keeps its Card.
+	_new_view()
+	view._model_scenes[NetHackBridge.monster_name(JACKAL).replace(" ", "_")] = null
+	await process_frame
+	view.apply(with_object(snap([]), jt, cg))
+	var cs := cards_at(jt)
+	check("corpse without a model keeps its Card", cs.size() == 1 and cs[0].text == "%")

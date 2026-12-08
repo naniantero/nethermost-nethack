@@ -503,6 +503,8 @@ var _same_level := false # this Snapshot is on the same Level as the last one
 var fx: CombatFx
 var _tile_models := {} # Vector2i -> Node3D: the monster model drawn on each Tile
 var _dying := {} # Vector2i -> Node3D: killed monsters' models, still falling
+var _corpses := {} # species id -> Array[Node3D], pooled corpse models
+var _corpse_tiles := {} # Vector2i -> true: Tiles with a corpse model this Snapshot
 ## (roughness, specular) of flat-shaded blocks that differ from the default 0.78, 0.35.
 const FLAT_FINISH := {
 	"tree": Vector2(0.92, 0.2),
@@ -511,6 +513,9 @@ const FLAT_FINISH := {
 }
 ## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
 const DASH_MAX_DIST := 14.0
+## A monster that moves out of sight leaves a short fading streak into the dark.
+const VANISH_TRAIL_LEN := 1.4
+const VANISH_TRAIL_COLOR := Color(0.62, 0.80, 1.0)
 
 
 func _ready() -> void:
@@ -591,6 +596,10 @@ func apply(s: Dictionary) -> void:
 	_hero_tile = s.hero
 	var changed := _level_changed(s)
 	_same_level = not changed
+	if changed:
+		_forget_effects() # blood, falling models, words of the old Level
+	else:
+		_take_dying(s.get("events", []))
 	_known = merge_terrain(_known_by_level.get(_level, PackedByteArray()) if changed else _known, terrain)
 	_clear_hero_tile()
 	_known_by_level[_level] = _known
@@ -599,7 +608,22 @@ func apply(s: Dictionary) -> void:
 	_build_cards(s)
 	_build_lights(_known, flags, s.lights)
 	_place_hero(changed)
+	if _same_level:
+		_play_vanishes(s.get("vanishes", []))
 	fx.play(s.get("events", []), self)
+
+
+## Short fading streak from each vanished monster's last seen Tile toward where
+## it moved in the dark, clamped to VANISH_TRAIL_LEN so far tiles aren't revealed.
+func _play_vanishes(vanishes: Array) -> void:
+	for v: Dictionary in vanishes:
+		var from := Vector3(v.from_x, 0, v.from_y)
+		var delta := Vector3(v.x - v.from_x, 0, v.y - v.from_y)
+		var dist := delta.length()
+		if dist < 0.05 or dist > DASH_MAX_DIST:
+			continue
+		var tip := from + delta * (minf(dist, VANISH_TRAIL_LEN) / dist)
+		DashTrail.spawn(self, from, tip, VANISH_TRAIL_COLOR)
 
 
 ## The model drawn on a Tile: the Hero's on the Hero's Tile, else a monster's,
@@ -617,10 +641,46 @@ func model_at(tile: Vector2i) -> Node3D:
 func body_of(model: Node3D) -> Node3D:
 	if model == _hero:
 		return _hero_body
-	for c in model.get_children():
-		if c is Node3D:
-			return c
-	return model
+	return CombatFx.rig_of(model)
+
+
+## True when a corpse model lies on the Tile in this Snapshot.
+func corpse_follows(tile: Vector2i) -> bool:
+	return _corpse_tiles.has(tile)
+
+
+## A killed monster is gone from the Snapshot that says so: its model leaves its
+## species' pool for _dying, to fall there, so the pool never hands it to a
+## survivor of the same species.
+func _take_dying(events: Array) -> void:
+	for e in events:
+		if e.kind != "kill":
+			continue
+		var tile := Vector2i(e.x, e.y)
+		var m: Node3D = _tile_models.get(tile)
+		if m == null:
+			continue
+		for id in _models:
+			_models[id].erase(m)
+		_tile_models.erase(tile)
+		var old: Node3D = _dying.get(tile)
+		if old and is_instance_valid(old):
+			old.queue_free()
+		_dying[tile] = m
+		m.tree_exiting.connect(_forget_dying.bind(tile, m), CONNECT_ONE_SHOT)
+
+
+func _forget_dying(tile: Vector2i, m: Node3D) -> void:
+	if _dying.get(tile) == m:
+		_dying.erase(tile)
+
+
+func _forget_effects() -> void:
+	fx.clear()
+	for m in _dying.values():
+		if is_instance_valid(m):
+			m.queue_free()
+	_dying.clear()
 
 
 ## Walks the Hero to its Tile from wherever it is drawn now; snaps on a Level
@@ -712,6 +772,7 @@ func _clear_hero_tile() -> void:
 ## Forget every Level: the next Snapshot counts as a new Level (a new game in the
 ## same process can start on the same dungeon number and depth).
 func reset() -> void:
+	_forget_effects()
 	_level = Vector2i(-1, -1)
 	_known = PackedByteArray()
 	_known_by_level.clear()
@@ -855,9 +916,16 @@ func _build_cards(s: Dictionary) -> void:
 	var flags: PackedByteArray = s.flags
 	var terrain: PackedByteArray = s.terrain
 	var monsters: PackedInt32Array = s.monsters
+	var glyphs: PackedInt32Array = s.get("glyphs", PackedInt32Array())
 	var used := 0
 	var models_used := {} # species id -> count
+	var corpses_used := {} # species id -> count
+	var killed := {} # Tiles of this Snapshot's kills: their corpses wait for the fall
+	for e in s.get("events", []):
+		if e.kind == "kill":
+			killed[Vector2i(e.x, e.y)] = true
 	_tile_models.clear()
+	_corpse_tiles.clear()
 	for y in ROWS:
 		for x in COLS:
 			var i := y * COLS + x
@@ -870,6 +938,10 @@ func _build_cards(s: Dictionary) -> void:
 				continue
 			if monsters[i] >= 0 and _place_model(monsters[i], x, y, models_used):
 				continue
+			if g == G_OBJECT and i < glyphs.size():
+				var sp := NetHackBridge.corpse_species(glyphs[i])
+				if sp >= 0 and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
+					continue
 			var l := _card(used)
 			used += 1
 			l.text = char(chars[i])
@@ -883,17 +955,17 @@ func _build_cards(s: Dictionary) -> void:
 		var pool: Array = _models[id]
 		for j in range(models_used.get(id, 0), pool.size()):
 			pool[j].visible = false
+	for id in _corpses:
+		var pool: Array = _corpses[id]
+		for j in range(corpses_used.get(id, 0), pool.size()):
+			pool[j].visible = false
 
 
 ## A monster with a model in models/monsters/<species>.glb stands there instead
 ## of its Card. Instances of a species are reused in order, so a lone pet keeps
 ## its instance and walks from Tile to Tile. False when the species has no model.
 func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
-	var id := NetHackBridge.monster_name(mon).replace(" ", "_")
-	if not _model_scenes.has(id):
-		var path := "res://models/monsters/%s.glb" % id
-		_model_scenes[id] = load(path) if ResourceLoader.exists(path) else null
-		_models[id] = []
+	var id := _species_id(mon)
 	if _model_scenes[id] == null:
 		return false
 	var pool: Array = _models[id]
@@ -940,6 +1012,73 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 	model.visible = true
 	_tile_models[Vector2i(x, y)] = model
 	return true
+
+
+## The species' model id (models/monsters/<id>.glb), its scene loaded or
+## marked missing (null) in _model_scenes.
+func _species_id(mon: int) -> String:
+	var id := NetHackBridge.monster_name(mon).replace(" ", "_")
+	if not _model_scenes.has(id):
+		var path := "res://models/monsters/%s.glb" % id
+		_model_scenes[id] = load(path) if ResourceLoader.exists(path) else null
+	if not _models.has(id):
+		_models[id] = []
+	return id
+
+
+## A corpse whose species has a model: that model lies on its side, still and
+## darkened (darker out of sight, as Cards are), instead of the % Card. On the
+## Tile of a kill this Snapshot it shows once the falling model has fallen.
+## False when the species has no model.
+func _place_corpse(mon: int, x: int, y: int, seen: bool, after_fall: bool, used: Dictionary) -> bool:
+	var id := _species_id(mon)
+	if _model_scenes[id] == null:
+		return false
+	var pool: Array = _corpses.get_or_add(id, [])
+	var j: int = used.get(id, 0)
+	used[id] = j + 1
+	if j >= pool.size():
+		pool.append(_new_corpse(_model_scenes[id]))
+	var c: Node3D = pool[j]
+	c.position = Vector3(x, 0, y)
+	c.rotation.y = fposmod(x * 2.3 + y * 1.1, TAU) # corpses don't all lie alike
+	var shade: StandardMaterial3D = c.get_meta("shade")
+	shade.albedo_color = CombatFx.CORPSE_SHADE if seen else Color(0, 0, 0, 0.65)
+	_corpse_tiles[Vector2i(x, y)] = true
+	if after_fall and not c.visible:
+		var tw := c.create_tween()
+		tw.tween_interval(CombatFx.FALL_TIME)
+		tw.tween_callback(c.show)
+	else:
+		c.visible = true
+	return true
+
+
+func _new_corpse(scene: PackedScene) -> Node3D:
+	var c: Node3D = scene.instantiate()
+	c.visible = false
+	add_child(c)
+	var anim: AnimationPlayer = c.find_child("AnimationPlayer", true, false)
+	if anim:
+		anim.stop()
+	var body := CombatFx.rig_of(c)
+	body.rotation.z = PI / 2
+	# Lift it so its lowest point, lying down, is on the floor.
+	var low := INF
+	var inv := c.global_transform.affine_inverse()
+	for mi in CombatFx._meshes(c):
+		var box: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		low = minf(low, box.position.y)
+	if low != INF:
+		body.position.y -= low
+	var shade := StandardMaterial3D.new()
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.albedo_color = CombatFx.CORPSE_SHADE
+	for mi in CombatFx._meshes(c):
+		mi.material_overlay = shade
+	c.set_meta("shade", shade)
+	return c
 
 
 func _play(anim: AnimationPlayer, name: String) -> void:

@@ -19,19 +19,45 @@ const DUST_TIME := 0.4
 const HIT_COLOR := Color(1, 0.95, 0.85)
 const MISS_COLOR := Color(0.7, 0.7, 0.7)
 const KILL_COLOR := Color(1, 0.4, 0.2)
+## A killed monster tips onto its side over FALL_TIME; with no corpse to take
+## its place it then sinks SINK_DEPTH and fades over SINK_TIME.
+const FALL_TIME := 0.4
+const SINK_TIME := 1.0
+const SINK_DEPTH := 0.4
+## A blood pool spreads under a kill over BLOOD_SPREAD and fades over
+## BLOOD_FADE seconds of real time.
+const BLOOD_SIZE := 0.9
+const BLOOD_SPREAD := 1.5
+const BLOOD_FADE := 60.0
+const BLOOD_COLOR := Color(0.35, 0.02, 0.02, 0.85)
+## A corpse model is drawn darkened: this overlay on every mesh.
+const CORPSE_SHADE := Color(0, 0, 0, 0.45)
+
+static var _blood_tex: ImageTexture
+var _blood: Array[Decal] = []
+var _gen := 0 # bumped by clear(): events scheduled before it don't play
 
 
 ## Schedules each event i * EVENT_STAGGER seconds from now. Returns at once.
 func play(events: Array, view: LevelView) -> void:
 	for i in events.size():
 		if i == 0:
-			_fire(events[i], view)
+			_fire(events[i], view, _gen)
 		else:
-			get_tree().create_timer(i * EVENT_STAGGER).timeout.connect(_fire.bind(events[i], view))
+			get_tree().create_timer(i * EVENT_STAGGER).timeout.connect(_fire.bind(events[i], view, _gen))
 
 
-func _fire(e: Dictionary, view: LevelView) -> void:
-	if not is_instance_valid(view):
+## Frees every effect (words, dust, blood) and drops scheduled events: the
+## Level changed or the game restarts.
+func clear() -> void:
+	_gen += 1
+	for c in get_children():
+		c.queue_free()
+	_blood.clear()
+
+
+func _fire(e: Dictionary, view: LevelView, gen: int) -> void:
+	if gen != _gen or not is_instance_valid(view):
 		return
 	var at := Vector2i(e.x, e.y)
 	var from := Vector2i(e.from_x, e.from_y)
@@ -55,6 +81,10 @@ func _fire(e: Dictionary, view: LevelView) -> void:
 				lunge(view.body_of(attacker), at3 - from3)
 			word(at3, "Miss", MISS_COLOR)
 		"kill":
+			var dying: Node3D = view._dying.get(at)
+			if dying:
+				fall(dying, view.corpse_follows(at))
+			blood(at3)
 			word(at3, "Killed", KILL_COLOR)
 
 
@@ -103,6 +133,72 @@ func knock(body: Node3D, away: Vector3) -> void:
 ## The body jumps LUNGE toward `toward` (world) and comes back.
 func lunge(body: Node3D, toward: Vector3) -> void:
 	_out_and_back(body, toward, LUNGE, LUNGE_TIME)
+
+
+## The model tips onto its side over FALL_TIME. If a corpse model takes its
+## place it is freed then; else it sinks and fades over SINK_TIME first.
+func fall(model: Node3D, corpse_follows: bool) -> void:
+	if model.has_meta("tween"): # a walk still under way
+		(model.get_meta("tween") as Tween).kill()
+	var body := rig_of(model)
+	if body.has_meta("fx_tween"):
+		(body.get_meta("fx_tween") as Tween).kill()
+		body.position = body.get_meta("rest", body.position)
+	var tw := model.create_tween()
+	tw.tween_property(body, "rotation:z", PI / 2, FALL_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	if not corpse_follows:
+		tw.tween_property(model, "position:y", model.position.y - SINK_DEPTH, SINK_TIME)
+		for mi in _meshes(model):
+			tw.parallel().tween_property(mi, "transparency", 1.0, SINK_TIME)
+	tw.tween_callback(model.queue_free)
+
+
+## A dark red pool spreading on the floor, fading over BLOOD_FADE, then freed.
+func blood(at: Vector3) -> Decal:
+	var d := Decal.new()
+	d.size = Vector3(BLOOD_SIZE, 0.6, BLOOD_SIZE)
+	d.texture_albedo = _blood_texture()
+	d.modulate = BLOOD_COLOR
+	d.rotation.y = fposmod(at.x * 1.7 + at.z * 2.9, TAU) # pools differ per Tile
+	add_child(d)
+	d.global_position = at
+	d.scale = Vector3(0.3, 1, 0.3)
+	_blood.append(d)
+	var tw := d.create_tween().set_parallel()
+	tw.tween_property(d, "scale", Vector3.ONE, BLOOD_SPREAD).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(d, "modulate:a", 0.0, BLOOD_FADE).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(func():
+		_blood.erase(d)
+		d.queue_free())
+	return d
+
+
+## An irregular round splat, white on transparent (the Decal's modulate colours it).
+static func _blood_texture() -> ImageTexture:
+	if _blood_tex:
+		return _blood_tex
+	const N := 64
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var p := Vector2(x + 0.5, y + 0.5) / N * 2.0 - Vector2.ONE
+			var a := p.angle()
+			var edge := 0.72 + 0.12 * sin(3.0 * a + 0.7) + 0.07 * sin(5.0 * a + 2.1) + 0.04 * sin(11.0 * a)
+			var r := p.length()
+			var alpha := 1.0 - smoothstep(edge - 0.08, edge, r)
+			alpha *= 0.8 + 0.2 * (1.0 - r) # thicker in the middle
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(alpha, 0.0, 1.0)))
+	_blood_tex = ImageTexture.create_from_image(img)
+	return _blood_tex
+
+
+## The part of a monster model effects move: its first child (the rig), so walk
+## tweens on the model itself aren't disturbed.
+static func rig_of(model: Node3D) -> Node3D:
+	for c in model.get_children():
+		if c is Node3D:
+			return c
+	return model
 
 
 ## A small grey puff on the floor, freed when done.
