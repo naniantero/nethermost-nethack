@@ -21,6 +21,7 @@ const WALL_H := 1.2
 const FRONT_WALL_H := 0.25 # walls on the camera's side of open ground: cut away
 ## Lit rooms are lit by wall torches (LightLayout places them): warm pools that
 ## fall off fast, a visible flame, a gentle flicker. Big areas get dim fills.
+const ROCK_COLOR := Color(0.24, 0.22, 0.2)
 const TORCH_COLOR := Color(1.0, 0.62, 0.3)
 const TORCH_ENERGY := 3.0
 const TORCH_RANGE := 4.5
@@ -48,7 +49,7 @@ const REMEMBERED_SHADE := 0.55
 const COLD_FILL := Color(0.3, 0.4, 0.7)
 const COLD_FILL_STRENGTH := 0.15
 ## Surface kinds of the block shader: procedural masonry from world position.
-enum { SURF_FLAT, SURF_FLOOR, SURF_WALL, SURF_CORRIDOR, SURF_DOOR }
+enum { SURF_FLAT, SURF_FLOOR, SURF_WALL, SURF_CORRIDOR, SURF_DOOR, SURF_ROCK }
 const BLOCK_SHADER := """
 shader_type spatial;
 uniform vec3 base : source_color;
@@ -187,7 +188,9 @@ func _ready() -> void:
 	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
 	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
 	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
-	_add_block("corridor", _box(Vector3(0.9, 0.08, 0.9)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
+	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
+	_add_block("rock", _box(Vector3(1, WALL_H, 1)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
+	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
 	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
 	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
 	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
@@ -275,6 +278,10 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 				T_BARS:
 					xf.floor.append(at)
 					xf.bars.append(_door_transform(terrain, x, y, false))
+				T_STONE:
+					var rk := rock_kind(terrain, x, y)
+					if rk != "":
+						xf[rk].append(at)
 				T_WATER:
 					xf.water.append(at)
 				T_LAVA:
@@ -355,6 +362,29 @@ static func is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
 			if is_ground(terrain, x + dx, y + dy):
 				return false
 	return true
+
+
+## Rock around a corridor: "" unless the Tile is stone with a corridor among its
+## 8 neighbours. Cut low ("front_rock") by the front wall rule, and inside a
+## diagonal corridor step, so the step stays open to the eye; else "rock".
+static func rock_kind(terrain: PackedByteArray, x: int, y: int) -> String:
+	if terrain_at(terrain, x, y) != T_STONE:
+		return ""
+	var near := false
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			if terrain_at(terrain, x + dx, y + dy) == T_CORRIDOR:
+				near = true
+	if not near:
+		return ""
+	if is_front_wall(terrain, x, y):
+		return "front_rock"
+	for dy in [-1, 1]:
+		for dx in [-1, 1]:
+			if terrain_at(terrain, x + dx, y) == T_CORRIDOR and terrain_at(terrain, x, y + dy) == T_CORRIDOR \
+					and terrain_at(terrain, x + dx, y + dy) != T_CORRIDOR:
+				return "front_rock"
+	return "rock"
 
 
 ## A door in a front wall run is cut down with it, open or closed.

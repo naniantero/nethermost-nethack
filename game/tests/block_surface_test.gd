@@ -38,6 +38,7 @@ func _initialize() -> void:
 		"floor": LevelView.SURF_FLOOR,
 		"wall": LevelView.SURF_WALL, "front_wall": LevelView.SURF_WALL,
 		"corridor": LevelView.SURF_CORRIDOR,
+		"rock": LevelView.SURF_ROCK, "front_rock": LevelView.SURF_ROCK,
 		"door": LevelView.SURF_DOOR, "front_door": LevelView.SURF_DOOR,
 		"stairs_up": LevelView.SURF_FLAT, "stairs_down": LevelView.SURF_FLAT,
 		"feature": LevelView.SURF_FLAT, "tree": LevelView.SURF_FLAT, "bars": LevelView.SURF_FLAT,

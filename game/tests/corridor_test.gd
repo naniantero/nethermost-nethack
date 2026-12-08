@@ -21,6 +21,11 @@ func filled(v: int) -> PackedByteArray:
 	return t
 
 
+func kind(name: String, t: PackedByteArray, x: int, y: int, want: String) -> void:
+	var got := LevelView.rock_kind(t, x, y)
+	check(name, got == want, "%s at (%d, %d), want %s" % [got, x, y, want])
+
+
 func snap(terrain: PackedByteArray, depth := 1, dnum := 0) -> Dictionary:
 	var n := C * R
 	var f := PackedByteArray()
@@ -60,6 +65,31 @@ func _initialize() -> void:
 	check("apply remembers", view._known[i] == LevelView.T_CORRIDOR, str(view._known[i]))
 	view.apply(snap(t2, 2))
 	check("level change resets known", view._known[i] == LevelView.T_NONE, str(view._known[i]))
+
+	var t := filled(LevelView.T_STONE)
+	for x in range(10, 15):
+		t[5 * C + x] = LevelView.T_CORRIDOR
+	kind("north of corridor is rock", t, 12, 4, "rock")
+	kind("south of corridor is front_rock", t, 12, 6, "front_rock")
+	kind("end of corridor is rock", t, 15, 5, "rock")
+	kind("far stone is nothing", t, 12, 8, "")
+	kind("non-stone is nothing", t, 12, 5, "")
+	t = filled(LevelView.T_STONE)
+	t[10 * C + 20] = LevelView.T_CORRIDOR
+	t[11 * C + 21] = LevelView.T_CORRIDOR
+	kind("diagonal step is cut (upper)", t, 21, 10, "front_rock")
+	kind("diagonal step is cut (lower)", t, 20, 11, "front_rock")
+	t = filled(LevelView.T_STONE)
+	t[11 * C + 30] = LevelView.T_CORRIDOR
+	t[11 * C + 31] = LevelView.T_CORRIDOR
+	t[10 * C + 31] = LevelView.T_CORRIDOR
+	kind("L-bend corner stays rock", t, 30, 10, "rock")
+	t = filled(LevelView.T_STONE)
+	for x in range(0, 4):
+		t[x] = LevelView.T_CORRIDOR
+	kind("border corridor", t, 0, 1, "front_rock")
+	kind("border: out of bounds is nothing", t, -1, 0, "")
+	kind("border: corridor end at the edge", t, 4, 0, "rock")
 
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)
