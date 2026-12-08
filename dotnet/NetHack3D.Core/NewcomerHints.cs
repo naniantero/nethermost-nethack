@@ -1,8 +1,8 @@
 namespace NetHack3D.Core;
 
-/// <summary>One Newcomer hint card: its words for a pad player and a keyboard/mouse player,
+/// <summary>One Newcomer hint: its words for a pad player and a keyboard/mouse player,
 /// and the Tile it is about (null: about nothing on the map).</summary>
-public sealed record HintCard(string Id, string Title, string PadText, string KeysText, TilePos? Target);
+public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, TilePos? Target);
 
 /// <summary>
 /// The Newcomer hints: a NetHack tutorial layer, one short card the first time something happens.
@@ -23,7 +23,7 @@ public sealed class NewcomerHints
     }
 
     /// <summary>The card to show now, or null; a card returned here is seen (and saved) and never comes again.</summary>
-    public HintCard? Next(Snapshot s, Func<int, string> glyphName)
+    public NewcomerHint? Next(Snapshot s, Func<int, string> glyphName)
     {
         if (!On)
             return null;
@@ -74,16 +74,16 @@ public sealed class NewcomerHints
         File.WriteAllText(_path, $"[hints]\non={(On ? "true" : "false")}\nseen=\"{string.Join(",", ids)}\"\n");
     }
 
-    private static IEnumerable<HintCard> Candidates(Snapshot s, Func<int, string> glyphName)
+    private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName)
     {
-        yield return new HintCard("start", "Welcome to the dungeon",
+        yield return new NewcomerHint("start", "Welcome to the dungeon",
             "Move with the left stick or the D-pad. A opens the Command ring; LB/RB step to the hotbar and inventory.",
             "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring.",
             null);
 
         if (s.HpMax > 0 && s.Hp * 3 < s.HpMax)
         {
-            yield return new HintCard("low_hp", "You are badly hurt",
+            yield return new NewcomerHint("low_hp", "You are badly hurt",
                 "Step back from fights and rest (Rest on the hotbar), or quaff a potion. When HP is very low, Pray can save you, but not often.",
                 "Step back from fights and rest (s or Rest on the hotbar), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
                 null);
@@ -92,7 +92,7 @@ public sealed class NewcomerHints
         if (Nearest(s, i => (GlyphClass)s.GClass[i] == GlyphClass.Monster && IsHostileName(glyphName(s.Glyphs[i])))
             is TilePos mon)
         {
-            yield return new HintCard("monster", "A monster!",
+            yield return new NewcomerHint("monster", "A monster!",
                 "Walk into it to attack. Rest the cursor on it first to see what it is: some are best left alone.",
                 "Walk into it to attack, or click it. Rest the mouse on it first to see what it is: some are best left alone.",
                 mon);
@@ -102,7 +102,7 @@ public sealed class NewcomerHints
                 || m.StartsWith("There are several objects here", StringComparison.Ordinal)
                 || m.StartsWith("Things that are here", StringComparison.Ordinal)))
         {
-            yield return new HintCard("item_here", "Something on the floor",
+            yield return new NewcomerHint("item_here", "Something on the floor",
                 "Pick it up from the Command ring (A, then Pick up) or Pick up on the hotbar.",
                 "Pick it up with , or g, or right-click yourself and choose Pick up.",
                 s.Hero);
@@ -110,7 +110,7 @@ public sealed class NewcomerHints
 
         if (s.Status.TryGetValue("hunger", out var hunger) && hunger != "")
         {
-            yield return new HintCard("hungry", "You are hungry",
+            yield return new NewcomerHint("hungry", "You are hungry",
                 "Eat something soon: pick a food item in the inventory (RB to it, A, Eat). Starving kills.",
                 "Eat something soon: e, then pick a food item, or click it in the inventory. Starving kills.",
                 null);
@@ -118,7 +118,7 @@ public sealed class NewcomerHints
 
         if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.StairsDown) is TilePos stairs)
         {
-            yield return new HintCard("stairs", "Stairs down",
+            yield return new NewcomerHint("stairs", "Stairs down",
                 "Stand on them and pick Go down in the Command ring (A). Deeper levels are harder, and richer.",
                 "Stand on them and press > (or right-click yourself, Go down). Deeper levels are harder, and richer.",
                 stairs);
@@ -126,7 +126,7 @@ public sealed class NewcomerHints
 
         if (Nearest(s, i => FeatureIs(s, i, glyphName, "altar")) is TilePos altar)
         {
-            yield return new HintCard("altar", "An altar",
+            yield return new NewcomerHint("altar", "An altar",
                 "Drop items on it to learn whether they are blessed or cursed: a black flash means cursed.",
                 "Drop items on it (d) to learn whether they are blessed or cursed: a black flash means cursed.",
                 altar);
@@ -134,7 +134,7 @@ public sealed class NewcomerHints
 
         if (Nearest(s, i => FeatureIs(s, i, glyphName, "fountain") || FeatureIs(s, i, glyphName, "sink")) is TilePos water)
         {
-            yield return new HintCard("fountain", "Fountains and sinks",
+            yield return new NewcomerHint("fountain", "Fountains and sinks",
                 "Quaffing or dipping here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
                 "Quaffing (q) or dipping (#dip) here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
                 water);
@@ -142,7 +142,7 @@ public sealed class NewcomerHints
 
         if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.DoorClosed) is TilePos door)
         {
-            yield return new HintCard("door", "A closed door",
+            yield return new NewcomerHint("door", "A closed door",
                 "Walk into it to open it. Locked? Kick it from the Command ring next to it, or find another way.",
                 "Walk into it or press o to open it. Locked? Kick it (Ctrl-D), or find another way.",
                 door);

@@ -1,0 +1,76 @@
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// Newcomer hints end to end with the real Core: the start card shows on a fresh file, A closes it,
+/// "No more hints" is saved, and a restarted game reads the saved file.
+/// </summary>
+public static class HintsTest
+{
+    private const string Rt = "user://test_runtime_hints";
+    private const string HintsFile = "user://test_hints.cfg";
+
+    public static async Task Run(TestContext ctx)
+    {
+        TestContext.WipeDir(Rt);
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(HintsFile));
+        ctx.Root.Size = new Vector2I(1600, 900);
+
+        var main = await Start(ctx);
+        ctx.Check("hints: the start card shows on a fresh file", main.Hints.ShownId() == "start", main.Hints.ShownId());
+        ctx.Check("hints: the start card sits at the top centre (about nothing on the map)",
+            main.Hints.CardRect().Position.Y < 200 && Mathf.Abs(main.Hints.CardRect().GetCenter().X - 800) < 40,
+            main.Hints.CardRect().ToString());
+
+        await Pad(ctx, JoyButton.A);
+        ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
+        ctx.Check("hints: A on the card does not open the Command ring", !main.Ring.IsOpen());
+
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", main.CurrentSnapshot!.Hero));
+        await ctx.WaitFrame();
+        var hero = main.Cam.UnprojectPosition(main.Level.HeroPosition());
+        ctx.Check("hints: a card about a tile is a callout beside it",
+            main.Hints.CardRect().Position.Y > 200 && main.Hints.CardRect().GetCenter().DistanceTo(hero) < 500,
+            $"{main.Hints.CardRect()} vs {hero}");
+        main.Hints.PressNoMore();
+        await ctx.WaitFrame();
+        ctx.Check("hints: No more hints closes the card", main.Hints.ShownId() == "");
+        main.QueueFree();
+        await ctx.WaitFrame();
+
+        main = await Start(ctx);
+        await ctx.WaitSeconds(0.5);
+        ctx.Check("hints: a restart reads No more hints from the file", main.Hints.ShownId() == "", main.Hints.ShownId());
+        main.QueueFree();
+        await ctx.WaitFrame();
+    }
+
+    private static async Task<Main> Start(TestContext ctx)
+    {
+        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+        main.RuntimeDir = Rt;
+        main.HintsPath = HintsFile;
+        ctx.Root.AddChild(main);
+        int count = 0;
+        main.Bridge.SnapshotReceived += (s, _) => count++;
+        ulong end = Time.GetTicksMsec() + 5000;
+        while (count == 0 && Time.GetTicksMsec() < end)
+            await ctx.WaitFrame();
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("hints: Core starts", count > 0);
+        return main;
+    }
+
+    private static async Task Pad(TestContext ctx, JoyButton b)
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+    }
+}

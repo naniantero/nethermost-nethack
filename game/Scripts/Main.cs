@@ -68,6 +68,12 @@ public partial class Main : Node3D
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
+    /// <summary>Where the Newcomer hints keep what was seen and the off switch.</summary>
+    public string HintsPath { get; set; } = HintsDefault;
+    /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
+    public static string HintsDefault { get; set; } = "user://hints.cfg";
+    public HintView Hints { get; private set; } = null!;
+    private NewcomerHints _hints = null!;
 
     private bool _animateMovement = true;
     /// <summary>Animate Hero movement tile-by-tile (including point-and-click travel).</summary>
@@ -139,6 +145,15 @@ public partial class Main : Node3D
         Focus = new PadFocus { Name = "PadFocus" };
         AddChild(Focus);
         Focus.Attach(this);
+        _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
+        Hints = new HintView { Name = "Hints" };
+        AddChild(Hints);
+        Hints.ScreenOf = t =>
+        {
+            var w = new Vector3(t.X, 0, t.Y);
+            return Cam.IsPositionBehind(w) ? null : Cam.UnprojectPosition(w);
+        };
+        Hints.NoMore += () => _hints.TurnOff();
 
         Level.AnimateMovement = _animateMovement;
         Level.Fx.Camera = Cam;
@@ -283,6 +298,7 @@ public partial class Main : Node3D
             Messages.Apply(raw);
             return;
         }
+        OfferHint(snap);
 
         bool heroDied = false;
         foreach (var ev in snap.Events)
@@ -601,6 +617,15 @@ public partial class Main : Node3D
         Tip.Hover(_hoverAt.Value, t.HasValue ? Variant.From(t.Value) : default, text);
     }
 
+    /// <summary>A Newcomer hint, when one is due and nothing else asks for the player.</summary>
+    private void OfferHint(Snapshot snap)
+    {
+        if (Hints.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen())
+            return;
+        if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
+            Hints.Show(card);
+    }
+
     private void PadButton(JoyButton b)
     {
         if (Menu.IsOpen())
@@ -631,6 +656,14 @@ public partial class Main : Node3D
                 Getpos.Confirm();
             else if (b == JoyButton.B)
                 SendKey(27);
+            return;
+        }
+        if (Hints.IsOpen() && Focus.Area == HudArea.Map && b is JoyButton.A or JoyButton.X)
+        {
+            if (b == JoyButton.A)
+                Hints.PressGotIt();
+            else
+                Hints.PressNoMore();
             return;
         }
         if (Focus.HandleButton(b))

@@ -107,6 +107,10 @@ _Avoid_: placeholder, billboard, sprite
 A dead monster's model lying darkened on its side where the Core shows its corpse, instead of the `%` Card; it goes when the corpse does.
 _Avoid_: body, ragdoll
 
+**Newcomer hint**:
+A short one-time explainer the first time something happens (game start, a monster in view, low HP, stairs…), beside the Tile it is about or at the top centre; on by default, "No more hints" turns them off for good.
+_Avoid_: tutorial popup, hint card (a Card is a monster's tile)
+
 **Background save**:
 The save the app forces when it goes to the background, so the OS killing it loses nothing.
 _Avoid_: autosave, suspend
