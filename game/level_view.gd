@@ -499,6 +499,10 @@ var _level := Vector2i(-1, -1)
 var _known := PackedByteArray()
 var _known_by_level := {} # Level key (dnum, depth) -> its _known, for coming back
 var _same_level := false # this Snapshot is on the same Level as the last one
+## Combat effects over the models drawn here (CombatFx).
+var fx: CombatFx
+var _tile_models := {} # Vector2i -> Node3D: the monster model drawn on each Tile
+var _dying := {} # Vector2i -> Node3D: killed monsters' models, still falling
 ## (roughness, specular) of flat-shaded blocks that differ from the default 0.78, 0.35.
 const FLAT_FINISH := {
 	"tree": Vector2(0.92, 0.2),
@@ -510,6 +514,9 @@ const DASH_MAX_DIST := 14.0
 
 
 func _ready() -> void:
+	fx = CombatFx.new()
+	fx.name = "CombatFx"
+	add_child(fx)
 	_add_block("wall", WallMesh.build(WALL_H, WALL_COURSES), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
 	_add_block("front_wall", WallMesh.build(FRONT_WALL_H, 1), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
 	_blocks.front_wall.material_override.set_shader_parameter("wall_height", FRONT_WALL_H)
@@ -592,6 +599,28 @@ func apply(s: Dictionary) -> void:
 	_build_cards(s)
 	_build_lights(_known, flags, s.lights)
 	_place_hero(changed)
+	fx.play(s.get("events", []), self)
+
+
+## The model drawn on a Tile: the Hero's on the Hero's Tile, else a monster's,
+## else one still falling there; null when nothing is drawn as a model.
+func model_at(tile: Vector2i) -> Node3D:
+	if tile == _hero_tile:
+		return _hero
+	if _tile_models.has(tile):
+		return _tile_models[tile]
+	return _dying.get(tile)
+
+
+## The part of a model that effects move: the Hero's body, or a monster model's
+## first child (its rig), so walk tweens on the model itself aren't disturbed.
+func body_of(model: Node3D) -> Node3D:
+	if model == _hero:
+		return _hero_body
+	for c in model.get_children():
+		if c is Node3D:
+			return c
+	return model
 
 
 ## Walks the Hero to its Tile from wherever it is drawn now; snaps on a Level
@@ -828,6 +857,7 @@ func _build_cards(s: Dictionary) -> void:
 	var monsters: PackedInt32Array = s.monsters
 	var used := 0
 	var models_used := {} # species id -> count
+	_tile_models.clear()
 	for y in ROWS:
 		for x in COLS:
 			var i := y * COLS + x
@@ -908,6 +938,7 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 			model.look_at(hero, Vector3.UP, true)
 		_play(anim, "idle")
 	model.visible = true
+	_tile_models[Vector2i(x, y)] = model
 	return true
 
 
