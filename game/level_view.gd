@@ -78,6 +78,9 @@ uniform float wall_height = 1.6; // LevelView.WALL_H
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = 1.6; // rock: the box height; the top wobble fades to 0 at y = 0
+uniform float rock_round_max = 0.7; // rock: furthest a corner moves onto the rounded contour
+uniform float rock_blur = 0.7; // rock: Gaussian blur of open ground, in Tiles; wider rounds bolder
+uniform float rock_level = 0.4; // rock: its face sits where the blurred ground falls to this
 uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
 uniform float flat_specular = 0.35;
 uniform bool is_front_door = false;
@@ -240,6 +243,89 @@ bool tile_open(vec2 t) {
 	return vis_at(t).r > 0.5;
 }
 
+// Open ground (and doors) blurred by a Gaussian over Tile squares: (value, d/dx, d/dz).
+// Its rock_level contour follows straight Tile edges a little inside the rock and turns
+// every corner and zigzag in a wide curve, so rock moved onto it rounds corridors.
+float phi(float x) { return 0.5 + 0.5 * tanh(0.7978846 * (x + 0.044715 * x * x * x)); }
+float gpdf(float x) { return 0.3989423 * exp(-0.5 * x * x); }
+vec2 tile_weight(float u) { // weight of a Tile at offset u, and its d/du
+	float a = (u + 0.5) / rock_blur, b = (u - 0.5) / rock_blur;
+	return vec2(phi(a) - phi(b), (gpdf(a) - gpdf(b)) / rock_blur);
+}
+bool field_open(vec2 t) {
+	vec2 v = vis_at(t);
+	return v.r > 0.5 || v.g > 0.25;
+}
+// 1 open; 0.5 a closed corner of a diagonal step, so the blur keeps the step a channel.
+float field_w(vec2 t) {
+	if (field_open(t)) return 1.0;
+	for (int k = 0; k < 4; k++) {
+		vec2 d = vec2(k < 2 ? 1.0 : -1.0, (k & 1) == 0 ? 1.0 : -1.0);
+		if (field_open(t + vec2(d.x, 0.0)) && field_open(t + vec2(0.0, d.y)) && !field_open(t + d)) return 0.5;
+	}
+	return 0.0;
+}
+vec3 ground_field(vec2 p) {
+	vec2 c = floor(p + 0.5);
+	vec2 wx[5], wz[5];
+	for (int i = 0; i < 5; i++) {
+		wx[i] = tile_weight(p.x - (c.x + float(i - 2)));
+		wz[i] = tile_weight(p.y - (c.y + float(i - 2)));
+	}
+	vec3 f = vec3(0.0);
+	for (int j = 0; j < 5; j++) {
+		for (int i = 0; i < 5; i++) {
+			float w = field_w(c + vec2(float(i - 2), float(j - 2)));
+			f += w * vec3(wx[i].x * wz[j].x, wx[i].y * wz[j].x, wx[i].x * wz[j].y);
+		}
+	}
+	return f;
+}
+
+// How far p is from the nearest open Tile square (2.0 when none is near).
+float open_dist(vec2 p) {
+	vec2 c = floor(p + 0.5);
+	float d = 2.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 t = c + vec2(float(i), float(j));
+			if (field_open(t)) d = min(d, length(max(abs(p - t) - 0.5, 0.0)));
+		}
+	}
+	return d;
+}
+
+// Moves a rock point so the blocky rock face lands on the field's rock_level contour:
+// a point on the Tile edge goes onto the curve, a point deeper in keeps its depth
+// behind it, and from a Tile in the rock stays put, so faces never fold.
+vec2 round_rock(vec2 p) {
+	float depth = open_dist(p);
+	float keep = smoothstep(0.5, 1.1, depth);
+	if (keep >= 1.0) return p;
+	vec2 q = p;
+	vec2 n = vec2(0.0);
+	for (int k = 0; k < 4; k++) {
+		vec3 g = ground_field(q);
+		float gl2 = dot(g.yz, g.yz);
+		if (gl2 < 1e-5) return p;
+		n = -g.yz * inversesqrt(gl2); // into the rock
+		vec2 s = -(g.x - rock_level) * g.yz / gl2;
+		float sl = length(s);
+		if (sl > 0.3) s *= 0.3 / sl;
+		q += s;
+	}
+	vec2 m = q + n * depth - p;
+	float ml = length(m);
+	if (ml > rock_round_max) m *= rock_round_max / ml;
+	return p + m * (1.0 - keep);
+}
+
+// Corridor ground: about how far p is from the rounded rock face, 0 under rock.
+float rock_wall_dist(vec2 p) {
+	vec3 g = ground_field(p);
+	return max(g.x - rock_level, 0.0) * inversesqrt(max(dot(g.yz, g.yz), 0.04));
+}
+
 // True when a point belongs to an open seen Tile or the seen half of a closed door Tile.
 bool face_visible(vec2 t, vec3 wp) {
 	vec2 v = vis_at(t);
@@ -276,7 +362,7 @@ bool is_hidden(vec3 wp, vec3 n_base, float ly) {
 		if (sd.x != 0.0 && tile_open(tile_c + vec2(sd.x, 0.0))) return false;
 		if (sd.y != 0.0 && tile_open(tile_c + vec2(0.0, sd.y))) return false;
 		if (sd.x != 0.0 && sd.y != 0.0 && tile_open(tile_c + sd)) return false;
-		return true;
+		return ground_field(wp.xz).x < rock_level - 0.1; // where rounded rock pulls back
 	}
 	if (surface == 4 && !is_front_door) {
 		vec2 tv = vis_at(tile_c);
@@ -343,13 +429,17 @@ vec3 grime(vec3 c, vec3 wp, bool top) {
 	float tone = noise(wp.xz * 0.35 + 2.0);
 	c *= mix(vec3(0.85, 0.88, 0.92), vec3(1.08, 1.0, 0.9), tone);
 	if (surface == 1 || surface == 3) {
-		vec2 d = fract(wp.xz + 0.5) - 0.5;
-		vec2 t = floor(wp.xz + 0.5);
 		float near = 0.0;
-		if (!tile_open(t + vec2(1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, d.x));
-		if (!tile_open(t + vec2(-1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, -d.x));
-		if (!tile_open(t + vec2(0.0, 1.0))) near = max(near, smoothstep(0.05, 0.5, d.y));
-		if (!tile_open(t + vec2(0.0, -1.0))) near = max(near, smoothstep(0.05, 0.5, -d.y));
+		if (surface == 3) { // against the rounded rock, not the Tile grid
+			near = 1.0 - smoothstep(0.0, 0.45, rock_wall_dist(wp.xz));
+		} else {
+			vec2 d = fract(wp.xz + 0.5) - 0.5;
+			vec2 t = floor(wp.xz + 0.5);
+			if (!tile_open(t + vec2(1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, d.x));
+			if (!tile_open(t + vec2(-1.0, 0.0))) near = max(near, smoothstep(0.05, 0.5, -d.x));
+			if (!tile_open(t + vec2(0.0, 1.0))) near = max(near, smoothstep(0.05, 0.5, d.y));
+			if (!tile_open(t + vec2(0.0, -1.0))) near = max(near, smoothstep(0.05, 0.5, -d.y));
+		}
 		near *= 0.55 + 0.45 * noise(wp.xz * 4.0);
 		c = mix(c, vec3(0.16, 0.13, 0.1), near * 0.75);
 		vec2 g = wp.xz * 14.0;
@@ -381,7 +471,12 @@ void vertex() {
 		// on y = 0, so the top wobble scales with height above the ground.
 		vec3 w = wpos;
 		vec3 d = vec3(0.0);
-		d.xz = rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
+		// Nudged toward its own block first: a corner two blocks share across a diagonal
+		// step then goes to its own side instead of stretching rock across the step.
+		vec2 own = w.xz + (tile_c - w.xz) * 0.15;
+		w.xz = round_rock(own) + (w.xz - own);
+		d.xz = w.xz - wpos.xz;
+		d.xz += rock_wobble * (vec2(noise(w.xz * 1.7 + w.y * 0.9), noise(w.zx * 1.7 - w.y * 0.9 + 17.0)) * 2.0 - 1.0);
 		float up = clamp(w.y / max(rock_height, 0.001), 0.0, 1.0);
 		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
 		VERTEX += d;
@@ -414,7 +509,7 @@ void fragment() {
 		float cell_h = 0.5;
 		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
 		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
-		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, cutaway_dist(wpos.xz, false)), 0.5);
+		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, rock_wall_dist(wpos.xz)), 0.5);
 		else if (surface == 4) {
 			fhg = surf_door(uv, wpos, COLOR, mold);
 			iron = COLOR.b;
@@ -579,8 +674,8 @@ func _ready() -> void:
 	_blocks.front_wall.material_override.set_shader_parameter("wall_height", FRONT_WALL_H)
 	_add_block("floor", EnvMesh.floor(), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
 	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
-	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(3, 2, 3)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
-	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(3, 1, 3)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
+	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(5, 2, 5)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
+	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(5, 1, 5)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_top_wobble", 0.03)
 	_blocks.rock.material_override.set_shader_parameter("rock_height", WALL_H)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_height", FRONT_WALL_H)
@@ -1063,7 +1158,7 @@ func _build_cards(s: Dictionary) -> void:
 				if sp >= 0 and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
 					continue
 			if g == G_OBJECT:
-				var kind: String = ItemMesh.PILOT_CHARS.get(chars[i], "")
+				var kind: String = ItemMesh.ITEM_CHARS.get(chars[i], "")
 				if kind != "":
 					var spot := [x, y, colors[i], flags[i] & F_CANSEE != 0]
 					item_spots.get_or_add(kind, []).append(spot)
@@ -1447,7 +1542,7 @@ func _init_items() -> void:
 	_item_shader.code = ITEM_SHADER
 	var item_mat := ShaderMaterial.new()
 	item_mat.shader = _item_shader
-	for kind: String in ItemMesh.PILOT_CHARS.values():
+	for kind: String in ItemMesh.ITEM_CHARS.values():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

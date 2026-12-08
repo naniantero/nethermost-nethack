@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders a lit room with all 6 pilot 3D item meshes in multiple NetHack colors
+## Renders a lit room with all 15 3D item meshes in multiple NetHack colors
 ## and saves a screenshot for visual inspection.
 ## Run: godot --path game -s res://tests/item_preview.gd -- /abs/items.png
 
@@ -47,24 +47,26 @@ func _run() -> void:
 	var hi := hero.y * W + hero.x
 	gclass[hi] = LevelView.G_MONSTER; mons[hi] = pm("valkyrie"); chars[hi] = 64; color[hi] = 15
 
-	# Row 1 (y=5): potions in red, blue, green, magenta, cyan, yellow.
-	# Row 2 (y=7): scroll, gold, red gem, green gem, weapon, armor.
-	# Row 3 (y=8): remembered (dim) red potion and non-pilot wand '/' for contrast.
+	# Row 1 (y=5): pilot 6 — potion, scroll, gold, gem, weapon, armor.
+	# Row 2 (y=7): new 6 — wand, ring, amulet, food, tool, spellbook.
+	# Row 3 (y=8): heavy 3 + remembered contrast — rock, ball, chain, remembered red potion.
 	var showcase := [
 		[6, 5, 33, 1, true],   # red potion
-		[7, 5, 33, 4, true],   # blue potion
-		[8, 5, 33, 2, true],   # green potion
-		[9, 5, 33, 13, true],  # bright magenta potion
-		[10, 5, 33, 14, true], # cyan potion
-		[11, 5, 33, 11, true], # yellow potion
-		[7, 7, 63, 7, true],   # white scroll
-		[8, 7, 36, 11, true],  # gold pile
-		[9, 7, 42, 1, true],   # ruby gem
-		[10, 7, 42, 10, true], # emerald gem
-		[11, 7, 41, 14, true], # cyan/silver weapon
-		[12, 7, 91, 9, true],  # orange/bronze armor
-		[9, 8, 33, 1, false],  # remembered red potion (dim)
-		[11, 8, 47, 6, true],  # non-pilot wand '/' Card
+		[7, 5, 63, 7, true],   # white scroll
+		[8, 5, 36, 11, true],  # gold pile
+		[9, 5, 42, 10, true],  # emerald gem
+		[10, 5, 41, 14, true], # cyan/silver weapon
+		[11, 5, 91, 9, true],  # orange/bronze armor
+		[7, 7, 47, 6, true],   # cyan wand
+		[8, 7, 61, 11, true],  # gold ring
+		[9, 7, 34, 13, true],  # magenta amulet
+		[10, 7, 37, 3, true],  # brown food ration
+		[11, 7, 40, 3, true],  # brown iron-banded chest (tool)
+		[12, 7, 43, 5, true],  # purple spellbook
+		[7, 8, 96, 7, true],   # grey boulder (rock)
+		[9, 8, 48, 0, true],   # iron ball
+		[11, 8, 95, 7, true],  # iron chain
+		[12, 8, 33, 1, false], # remembered red potion (dim)
 	]
 	for it in showcase:
 		var idx: int = it[1] * W + it[0]
