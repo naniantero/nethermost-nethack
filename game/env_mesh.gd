@@ -225,9 +225,10 @@ static func _add_flagstone(st: SurfaceTool, x0: float, x1: float, z0: float, z1:
 	var apex := Vector3(ax, ay, az)
 
 	var shade := 0.82 + 0.36 * h0
-	var c_base := Color(1.0, 0.55, shade, 1.0)
-	var c_face := Color(1.0, 1.0, shade, 1.0)
-	var c_chip := Color(1.0, 0.72, shade * 0.9, 1.0)
+	var id := _hash3(seed, 151, 71) # stone id for the shader's tint
+	var c_base := Color(1.0, 0.55, shade, id)
+	var c_face := Color(1.0, 1.0, shade, id)
+	var c_chip := Color(1.0, 0.72, shade * 0.9, id)
 	var cf00 := c_chip if chip == 0 else c_face
 	var cf10 := c_chip if chip == 1 else c_face
 	var cf11 := c_chip if chip == 2 else c_face

@@ -62,12 +62,14 @@ uniform float wall_height = 1.2; // LevelView.WALL_H
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = 1.2; // rock: the box height; the top wobble fades to 0 at y = 0
-const float JOINT_DEPTH = 0.015;
+uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
+uniform float flat_specular = 0.35;
 global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
 global uniform sampler2D fog_was; // the previous Snapshot's mask
 global uniform float fog_blend; // 0 shows fog_was, 1 fog_now
 varying vec3 wpos;
 varying vec3 wnrm;
+varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
 
 float hash(vec2 c) {
 	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
@@ -102,7 +104,12 @@ float mold_mask(vec3 wp, float ao, bool is_wall) {
 	return smoothstep(0.24, 0.52, patch_n + crevice * 0.22) * damp;
 }
 
-// Subtle warm/cool mineral tint per stone cell.
+// 0..1 per stone: the mesh's stone id (vertex alpha) on this Tile.
+float stone_hash(vec4 vc) {
+	return hash(tile_c * vec2(1.31, 2.17) + vec2(vc.a * 97.0, vc.a * 53.0));
+}
+
+// Subtle warm/cool mineral tint per stone.
 vec3 stone_tint(vec3 base_c, float cell_h) {
 	vec3 warm = vec3(1.07, 1.01, 0.92);
 	vec3 cool = vec3(0.92, 0.96, 1.06);
@@ -129,7 +136,7 @@ vec2 surf_rock(vec3 p, vec3 n) {
 // Returns (shade, bump_height, grain).
 vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
 	float grain = noise(wp.xz * 9.5) * 0.6 + noise(wp.xz * 23.0 + vec2(4.1, 1.7)) * 0.4;
-	cell_h = hash(floor(wp.xz * 2.0 + 0.5));
+	cell_h = stone_hash(vc);
 	crack = crack_mask(wp) * vc.r;
 	mold = mold_mask(wp, vc.g, false);
 	float stone_shade = mix(vc.b, 0.8 + 0.36 * cell_h, 0.45) * vc.g * (0.86 + 0.28 * grain);
@@ -142,7 +149,7 @@ vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cel
 
 vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
 	float grain = noise(wp.xz * 10.0 + wp.y * 6.3) * 0.6 + noise(wp.xy * 21.0 + wp.z * 13.7) * 0.4;
-	cell_h = hash(floor(vec2(wp.x + wp.z, wp.y * 3.33) * 2.0));
+	cell_h = stone_hash(vc);
 	crack = crack_mask(wp) * vc.r;
 	mold = mold_mask(wp, vc.g, !top);
 	float stone_shade = mix(vc.b, 0.78 + 0.4 * cell_h, 0.45) * vc.g * (0.85 + 0.3 * grain);
@@ -157,7 +164,12 @@ vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out 
 // Corridor ground: a flat box (also under rock), packed earth with gravel specks.
 vec2 surf_corridor(vec2 uv) {
 	float f = 0.78 + 0.35 * noise(uv * 3.0);
-	if (hash(floor(uv * 22.0)) > 0.93) f *= 1.55;
+	vec2 g = uv * 22.0;
+	vec2 cell = floor(g);
+	if (hash(cell) > 0.93) { // a round pebble, off-centre in its cell
+		vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.4 + 0.3;
+		f *= mix(1.55, 1.0, smoothstep(0.17, 0.27, length(fract(g) - at)));
+	}
 	return vec2(f, 0.0);
 }
 
@@ -177,6 +189,7 @@ vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	tile_c = MODEL_MATRIX[3].xz;
 	if (surface == 5) {
 		// A world-space field: the offset depends on where a vertex is, never on its
 		// face, so shared corners and neighbouring blocks move together. Blocks sit
@@ -245,8 +258,8 @@ void fragment() {
 		ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
 		SPECULAR = mix(0.35, 0.55, iron);
 	} else {
-		ROUGHNESS = 0.78;
-		SPECULAR = 0.35;
+		ROUGHNESS = flat_roughness;
+		SPECULAR = flat_specular;
 	}
 	EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 	EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
@@ -281,6 +294,12 @@ var _level := Vector2i(-1, -1)
 var _known := PackedByteArray()
 var _known_by_level := {} # Level key (dnum, depth) -> its _known, for coming back
 var _same_level := false # this Snapshot is on the same Level as the last one
+## (roughness, specular) of flat-shaded blocks that differ from the default 0.78, 0.35.
+const FLAT_FINISH := {
+	"tree": Vector2(0.92, 0.2),
+	"water": Vector2(0.12, 0.6),
+	"lava": Vector2(0.5, 0.4),
+}
 ## A monster that moves 2..DASH_MAX_DIST Tiles in one turn dashes with a light trail.
 const DASH_MAX_DIST := 14.0
 
@@ -290,8 +309,8 @@ func _ready() -> void:
 	_add_block("front_wall", WallMesh.build(FRONT_WALL_H, 1), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
 	_add_block("floor", EnvMesh.floor(), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
 	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
-	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(4, 4, 4)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
-	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(4, 1, 4)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
+	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(3, 2, 3)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
+	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(3, 1, 3)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_top_wobble", 0.03)
 	_blocks.rock.material_override.set_shader_parameter("rock_height", WALL_H)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_height", FRONT_WALL_H)
@@ -304,6 +323,9 @@ func _ready() -> void:
 	_add_block("bars", EnvMesh.bars(WALL_H), Color(0.4, 0.4, 0.45), WALL_H / 2)
 	_add_block("water", _box(Vector3(1, 0.05, 1)), Color(0.1, 0.25, 0.6), -0.15)
 	_add_block("lava", _box(Vector3(1, 0.05, 1)), Color(0.9, 0.3, 0.05), -0.15)
+	for k in FLAT_FINISH:
+		_blocks[k].material_override.set_shader_parameter("flat_roughness", FLAT_FINISH[k].x)
+		_blocks[k].material_override.set_shader_parameter("flat_specular", FLAT_FINISH[k].y)
 
 	_hero = MeshInstance3D.new()
 	var cap := CapsuleMesh.new()
@@ -803,6 +825,8 @@ func _cylinder(r: float, h: float) -> CylinderMesh:
 	m.top_radius = r * 0.4
 	m.bottom_radius = r
 	m.height = h
+	m.radial_segments = 12 # default 64 x 4 rings is 768 triangles
+	m.rings = 0
 	return m
 
 

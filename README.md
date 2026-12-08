@@ -28,7 +28,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Lights: wall torches in lit rooms, inner fills, flicker, cold blue fill (spec 2026-12-07) | done, verified by tests + developer look; phones follow-up |
 | Soft light edges: blurred view/lit mask sampled in the block shader, fade between Snapshots (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
 | Corridors: rock walls beside corridors, wobbly faces, full-width ground, remembered terrain (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
-| Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, stone tint in the block shader | done, verified by `tests/wall_mesh_test.gd` + preview screenshot; developer look pending |
+| Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, per-stone tint (stone id in vertex alpha) in the block shader. Per instance: wall 538 tris, rock 160, floor 58 | done, verified by `tests/wall_mesh_test.gd` + preview screenshot; developer look pending |
 | Fog of war, always-on inventory panel, animation from diffs | not started |
 
 ## Plan

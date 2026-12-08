@@ -72,7 +72,26 @@ func _check_env(label: String, mesh: ArrayMesh, min_tris: int, want_angled: bool
 		check("%s has angled bevel normals" % label, angled > 12, "%d verts" % angled)
 
 
+## Vertex alpha is a stone id for the shader's mineral tint: it moves with the
+## stone when a Tile is turned. One id per triangle, and stones differ.
+func _check_stone_ids(label: String, mesh: ArrayMesh, min_ids: int) -> void:
+	var cols: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var one_per_tri := true
+	var ids := {}
+	for i in range(0, cols.size(), 3):
+		var a := cols[i].a
+		if not (is_equal_approx(a, cols[i + 1].a) and is_equal_approx(a, cols[i + 2].a)):
+			one_per_tri = false
+		if cols[i].r > 0.5:
+			ids[snappedf(a, 0.001)] = true
+	check("%s one stone id per triangle" % label, one_per_tri)
+	check("%s stones have distinct ids" % label, ids.size() >= min_ids, "%d ids" % ids.size())
+
+
 func _initialize() -> void:
+	_check_stone_ids("wall", WallMesh.build(LevelView.WALL_H, 4), 16)
+	_check_stone_ids("front_wall", WallMesh.build(LevelView.FRONT_WALL_H, 1), 8)
+	_check_stone_ids("floor", EnvMesh.floor(), 4)
 	_check_mesh("wall", LevelView.WALL_H, 4)
 	_check_mesh("front_wall", LevelView.FRONT_WALL_H, 1)
 	_check_env("floor", EnvMesh.floor(), 40, true)

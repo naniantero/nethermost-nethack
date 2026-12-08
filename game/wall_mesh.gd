@@ -2,7 +2,7 @@ class_name WallMesh
 extends RefCounted
 ## Procedural 3D masonry mesh for wall tiles: a solid mortar core wrapped in
 ## bevelled, chiseled stone blocks on all four sides and coping stones on top.
-## Vertex COLOR encodes (stone_mask, cavity_ao, shade, 1.0) for the block shader.
+## Vertex COLOR encodes (stone_mask, cavity_ao, shade, stone_id) for the block shader.
 
 const CORE_HALF := 0.5
 const MORTAR_HALF := 0.018
@@ -142,9 +142,10 @@ static func _add_side_stone(st: SurfaceTool, n: Vector3, t: Vector3, u0: float, 
 	var apex := _side_pt(n, t, au, ay, ad)
 
 	var shade := 0.82 + 0.36 * h0
-	var c_base := Color(1.0, 0.55, shade, 1.0)
-	var c_face := Color(1.0, 1.0, shade, 1.0)
-	var c_chip := Color(1.0, 0.72, shade * 0.9, 1.0)
+	var id := _hash3(side_idx + 149, row + 7, col_idx + 83) # stone id for the shader's tint
+	var c_base := Color(1.0, 0.55, shade, id)
+	var c_face := Color(1.0, 1.0, shade, id)
+	var c_chip := Color(1.0, 0.72, shade * 0.9, id)
 	var cf_bl := c_chip if chip_corner == 0 else c_face
 	var cf_br := c_chip if chip_corner == 1 else c_face
 	var cf_tr := c_chip if chip_corner == 2 else c_face
@@ -201,8 +202,9 @@ static func _add_cap_stone(st: SurfaceTool, x0: float, x1: float, z0: float, z1:
 	var apex := Vector3(ax, ay, az)
 
 	var shade := 0.85 + 0.3 * h0
-	var c_base := Color(1.0, 0.6, shade, 1.0)
-	var c_face := Color(1.0, 1.0, shade, 1.0)
+	var id := _hash3(239, ix + 3, iz + 11)
+	var c_base := Color(1.0, 0.6, shade, id)
+	var c_face := Color(1.0, 1.0, shade, id)
 
 	_add_bevel(st, b00, b10, f10, f00, Vector3(0, 1, -1), c_base, c_face)
 	_add_bevel(st, b10, b11, f11, f10, Vector3(1, 1, 0), c_base, c_face)
