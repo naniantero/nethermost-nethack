@@ -64,6 +64,7 @@ public partial class Main : Node3D
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
+    public PadFocus Focus { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
@@ -135,6 +136,9 @@ public partial class Main : Node3D
         AddChild(Getpos);
         Sheet = new CharacterSheetView { Name = "Sheet" };
         AddChild(Sheet);
+        Focus = new PadFocus { Name = "PadFocus" };
+        AddChild(Focus);
+        Focus.Attach(this);
 
         Level.AnimateMovement = _animateMovement;
         Level.Fx.Camera = Cam;
@@ -273,6 +277,7 @@ public partial class Main : Node3D
             Sheet.Apply(snap);
         Inventory.Apply(raw);
         Hotbar.Apply(raw);
+        Focus.Refit();
         if (snap.Step)
         {
             Messages.Apply(raw);
@@ -628,10 +633,11 @@ public partial class Main : Node3D
                 SendKey(27);
             return;
         }
+        if (Focus.HandleButton(b))
+            return;
         _pointer = true;
         switch (b)
         {
-            case JoyButton.RightShoulder:
             case JoyButton.A:
                 if (_snap != null)
                 {
@@ -641,7 +647,7 @@ public partial class Main : Node3D
                     Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
                         ToEntryArray(TileCommands.ForTile(_snap, t)),
                         TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName),
-                        b == JoyButton.RightShoulder);
+                        false);
                 }
                 break;
             case JoyButton.B: SendKey(27); break;
@@ -653,7 +659,9 @@ public partial class Main : Node3D
 
     private void PadStep()
     {
-        var v = PadInput.Move();
+        // In a focused HUD area the D-pad moves there; the left stick still walks.
+        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && Focus.Poll();
+        var v = hudDpad ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
         {
             _padNext = 0;

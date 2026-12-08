@@ -76,6 +76,10 @@ _Avoid_: radial menu (in docs), pie menu, action wheel
 The Hero's items down the right edge of the screen, always on, as tiles grouped by class; Tab or a narrow screen collapses it.
 _Avoid_: inventory panel, bag, backpack screen
 
+**Gamepad focus**:
+The HUD area the gamepad works in (map, Hotbar, Inventory column or minimap), stepped through with LB/RB; the D-pad moves inside it and A acts on what is focused.
+_Avoid_: selection, cursor (that is getpos)
+
 **Context list**:
 The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile; a pick sends the Core's key and picks the item in the Menu it opens.
 _Avoid_: action menu, item menu (that is the Core's Menu)

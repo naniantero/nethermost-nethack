@@ -162,8 +162,18 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
   on that tile (getpos picks a clicked spot), cancels with ESC.
 
 ### Gamepad focus
-- A shoulder button cycles focus: map → hotbar → inventory → minimap.
-- The D-pad moves within the focused area. A opens the context list.
+- RB steps focus forward, LB back, round the ring: map → hotbar → inventory → minimap. An area not
+  shown (collapsed or empty inventory) is skipped. B goes back to the map (closing an open list
+  first). Core model: `HudFocus`; Godot: `PadFocus`.
+- The D-pad moves within the focused area: hotbar slot (left/right) and tab (up/down), an inventory
+  tile in its grid, a cursor on the minimap. The left stick still walks.
+- A acts on what is focused: map opens the Command ring, hotbar uses the slot, inventory opens the
+  Context list (then the D-pad and A pick in it), minimap travels to the cursor. Y edits a hotbar
+  slot.
+- Look (phase 8 variants, picked B): a gold glow frame on the focused thing and the whole area
+  faintly lit. Nothing is drawn while the map has the focus.
+- RB no longer opens the Command ring while held; A opens it. The Character sheet is on the pad
+  through the Command ring's More… › Info › Attributes (Ctrl-X).
 
 ## Bridge
 - `invent` is sent in every Snapshot. Per item:
@@ -194,3 +204,4 @@ Hotbar grilling (phase 4): ring and hotbar both stay · floor objects get the hi
 hover strip · inventory keeps its list · "Go and pick up" with guard · look B · pins by letter ·
 pages over 12 · `user://hotbar.cfg` · Items classes as above.
 Phase 5: history look B · text input look A · Ctrl-P and Cmd-P open our window.
+Phase 8: LB/RB cycle focus, no focus ring · D-pad inside the area · focus look B · sheet via More….

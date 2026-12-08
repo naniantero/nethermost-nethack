@@ -6,7 +6,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// Headless C# test runner for Godot scene/rendering/integration tests.
-/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet]
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|focus]
 /// </summary>
 public partial class TestRunner : SceneTree
 {
@@ -39,6 +39,8 @@ public partial class TestRunner : SceneTree
                 await GetposTest.Run(ctx);
             if (suite is "all" or "sheet")
                 await CharacterSheetTest.Run(ctx);
+            if (suite is "all" or "focus")
+                await GamepadFocusTest.Run(ctx);
         }
         catch (Exception ex)
         {
