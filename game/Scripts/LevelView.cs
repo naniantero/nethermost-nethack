@@ -28,15 +28,20 @@ public partial class LevelView : Node3D
     public const float TorchAttenuation = 1.6f;
     public const float TorchFlameY = 0.9f;
     public const int TorchShadows = 2;
+    public const float TorchShadowBlur = 1.5f;
+    public const float TorchVolumetricEnergy = 2.4f;
+    public const float TorchFlameEmission = 3.2f;
     public const float FlickerAmp = LightLayout.FlickerAmplitude;
 
     public static readonly Color HeroLightColor = new(1.0f, 0.85f, 0.7f);
     public const float HeroLightEnergy = 0.8f;
     public const float HeroLightRange = 2.0f;
+    public const float HeroLightVolumetricEnergy = 0.35f;
     public const float HeroLightY = 1.4f;
     public const float HeroLightTowardCamera = 0.25f;
     public static readonly Color SourceColor = new(1.0f, 0.72f, 0.42f);
     public const float SourceEnergy = 3.0f;
+    public const float SourceVolumetricEnergy = 1.8f;
 
     public const float GlowInView = 0.08f;
     public const float GlowRemembered = 0.12f;
@@ -603,7 +608,7 @@ void fragment() {
 			ROUGHNESS = flat_roughness;
 			SPECULAR = flat_specular;
 		}
-		if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.12, wet_at(wpos));
+		if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
 		EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 		EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		float fade = cutaway_fade(wpos);
@@ -807,6 +812,7 @@ void fragment() {
         {
             LightColor = HeroLightColor,
             LightEnergy = HeroLightEnergy,
+            LightVolumetricFogEnergy = HeroLightVolumetricEnergy,
             OmniRange = HeroLightRange,
             OmniAttenuation = 1.0f,
             ShadowEnabled = false,
@@ -1608,7 +1614,7 @@ void fragment() {
             var src = srcVal.AsVector3();
             int idx = used++;
             EnsureLight(idx);
-            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Z + 2.0f, 0.8f, true);
+            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Z + 2.0f, 0.8f, true, SourceVolumetricEnergy);
         }
 
         var torches = LightLayout.Torches(terrain, flags);
@@ -1641,7 +1647,7 @@ void fragment() {
             int idx = used++;
             EnsureLight(idx);
             SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
-                TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k));
+                TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy);
         }
 
         for (int j = torches.Count; j < Torches.Count; j++)
@@ -1652,15 +1658,19 @@ void fragment() {
         (_litSpots, _nowLit) = (_nowLit, _litSpots);
     }
 
-    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation, bool shadows)
+    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation, bool shadows, float volumetricEnergy = TorchVolumetricEnergy)
     {
         var l = Lights[idx];
         l.Position = at;
         l.LightColor = color;
         l.LightEnergy = energy;
+        l.LightVolumetricFogEnergy = volumetricEnergy;
         l.OmniRange = reach;
         l.OmniAttenuation = attenuation;
         l.ShadowEnabled = shadows;
+        l.ShadowBias = 0.05f;
+        l.ShadowNormalBias = 1.2f;
+        l.ShadowBlur = TorchShadowBlur;
         _lightStates[idx] = new LightState
         {
             BaseColor = color,
@@ -1736,7 +1746,7 @@ void fragment() {
                 AlbedoColor = TorchColor,
                 EmissionEnabled = true,
                 Emission = TorchColor,
-                EmissionEnergyMultiplier = 2.0f,
+                EmissionEnergyMultiplier = TorchFlameEmission,
             };
             var flame = new MeshInstance3D
             {

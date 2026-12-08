@@ -17,6 +17,8 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 Read the relevant skill before working in these areas:
 - `godot-csharp` (`.agents/skills/godot-csharp/SKILL.md`): Godot 4 C# nodes, signals, lifecycle, interop, and project patterns.
 - `godot-shaders` (`.agents/skills/godot-shaders/SKILL.md`): Spatial/canvas `.gdshader` and inline shaders (blocks, rock, fog, items, VFX).
+- `godot-3d-essentials` (`.agents/skills/godot-3d-essentials/SKILL.md`): 3D lighting, `WorldEnvironment`, shadows, SSAO/glow, `StandardMaterial3D`, and 3D scene setup.
+- `shader-programming` (`.agents/skills/shader-programming/SKILL.md`): Cross-engine shader effect math (outlines, dissolves, fresnel/rim, procedural materials, VFX).
 - `game-feel` (`.agents/skills/game-feel/SKILL.md`): Combat juice, hit-stop, camera/knockback/lunge feedback, animation polish.
 - `create-game-assets` (`.agents/skills/create-game-assets/SKILL.md`): 3D GLB/glTF asset pipeline, monster models, LODs, and runtime validation.
 - `performance-optimization` (`.agents/skills/performance-optimization/SKILL.md`): MultiMesh, draw-call, GC/allocation, and shader profiling/tuning.
