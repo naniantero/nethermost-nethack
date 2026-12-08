@@ -186,3 +186,63 @@ const char *nhb_glyph_name(int glyph, char *buf, int len)
     snprintf(buf, (size_t) len, "%s%s%s", pre, s, post);
     return buf;
 }
+
+_Static_assert(NHB_EV_HIT == NHEV_HIT && NHB_EV_MISS == NHEV_MISS
+               && NHB_EV_KILL == NHEV_KILL && NHB_EV_HERO_HIT == NHEV_HERO_HIT
+               && NHB_EV_HERO_MISS == NHEV_HERO_MISS
+               && NHB_EV_HERO_DIE == NHEV_HERO_DIE,
+               "nhb event kinds mirror the fork's");
+_Static_assert(sizeof(nhb_event) == sizeof(struct nh_combat_event),
+               "nhb_event mirrors nh_combat_event");
+
+int nhb_drain_events(nhb_event *out, int max)
+{
+    return nh_events_drain((struct nh_combat_event *) out, max);
+}
+
+void nhb_hp(int *hp, int *hpmax)
+{
+    *hp = Upolyd ? u.mh : u.uhp;
+    *hpmax = Upolyd ? u.mhmax : u.uhpmax;
+}
+
+int nhb_corpse_mon(int glyph)
+{
+    if (glyph < 0 || glyph >= MAX_GLYPH || !glyph_is_body(glyph))
+        return -1;
+    return glyph_to_body_corpsenm(glyph);
+}
+
+const char *nhb_status_text(int fld, const void *ptr, char *buf, int len)
+{
+    if (!buf || len <= 0)
+        return buf;
+    buf[0] = 0;
+    if (!ptr)
+        return buf;
+    if (fld == BL_CONDITION) {
+        long bits = *(const long *) ptr;
+        size_t used = 0;
+        int i;
+
+        for (i = 0; i < CONDITION_COUNT; i++) {
+            if (!(bits & conditions[i].mask))
+                continue;
+            used += (size_t) snprintf(buf + used, (size_t) len - used, "%s%s",
+                                      used ? " " : "", conditions[i].text[0]);
+            if (used >= (size_t) len - 1)
+                break;
+        }
+    } else {
+        char tmp[BUFSZ];
+
+        decode_mixed(tmp, (const char *) ptr);
+        snprintf(buf, (size_t) len, "%s", tmp);
+    }
+    return buf;
+}
+
+void nhb_test_blind(long turns)
+{
+    make_blinded(turns, FALSE);
+}

@@ -95,6 +95,26 @@ int nhb_get_lights(nhb_light *out, int max);
 /* Hero position, dungeon depth and dungeon number (u.uz.dnum). */
 void nhb_hero(int *x, int *y, int *depth, int *dnum);
 
+/* Combat events (fork: nh_event in sys/libnh/libnhmain.c). Positions are
+ * map Tiles; (fx, fy) is where the attack came from; mon is the species id
+ * of the target (for KILL, the one that died; for HERO_*, the attacker, or -1
+ * when the Hero can't see it). Monster events only when the Hero sees them. */
+enum { NHB_EV_HIT = 1, NHB_EV_MISS, NHB_EV_KILL,
+       NHB_EV_HERO_HIT, NHB_EV_HERO_MISS, NHB_EV_HERO_DIE };
+typedef struct { int kind, x, y, fx, fy, mon; } nhb_event;
+/* Copy up to max recorded events into out, empty the buffer; returns count. */
+int nhb_drain_events(nhb_event *out, int max);
+/* Hero hit points as the status line shows them (u.mh while polymorphed). */
+void nhb_hp(int *hp, int *hpmax);
+/* Species id of a corpse glyph, -1 for any other glyph. */
+int nhb_corpse_mon(int glyph);
+/* Text of a status_update field: for BL_CONDITION the names of the set
+ * condition bits of *(long *)ptr, space-separated; else the field's string
+ * with colour codes decoded. Written into buf (len bytes); returns buf. */
+const char *nhb_status_text(int fld, const void *ptr, char *buf, int len);
+/* Test only: blind the Hero for turns turns. */
+void nhb_test_blind(long turns);
+
 #ifdef __cplusplus
 }
 #endif

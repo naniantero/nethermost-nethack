@@ -59,5 +59,30 @@ else
     echo "skipped: leak check (no leaks tool)"
 fi
 
+# 6: combat events. Wizard mode makes a jackal next to the Hero (^G), the
+# Hero fights in every direction until it dies. The Core records what the
+# Hero sees: hits/misses on the jackal, the kill, the jackal's attacks.
+wiz_runtime() { # $1 = dir
+    fresh_runtime "$1"
+    sed -i '' 's/^WIZARDS=.*/WIZARDS=*/' "$1/sysconf"
+}
+FIGHT="FhFjFkFlFyFuFbFnFhFjFkFlFyFuFbFnFhFjFkFlFyFuFbFnFhFjFkFlFyFuFbFn"
+RT="$TMP/rt5"; wiz_runtime "$RT"
+NH_HOST_WIZARD=1 "$HOST" "$RT" "$(printf '\007')@Gjackal;$FIGHT@Q" >"$TMP/5.out" 2>&1
+grep -qE '^event kind=hero_(hit|miss) ' "$TMP/5.out"
+check "jackal attacks the Hero: hero_hit/hero_miss events" $? "$TMP/5.out"
+awk '/^event kind=(hit|miss) /{ if (match($0, /at=\(-?[0-9]+,-?[0-9]+\)/)) { a=substr($0, RSTART+4, RLENGTH-5) }
+     if (match($0, /from=\(-?[0-9]+,-?[0-9]+\)/)) { f=substr($0, RSTART+6, RLENGTH-7) }
+     split(a, A, ","); split(f, F, ","); dx=A[1]-F[1]; dy=A[2]-F[2]
+     if (dx*dx <= 1 && dy*dy <= 1 && dx*dx+dy*dy > 0) ok=1 } END { exit !ok }' "$TMP/5.out"
+check "Hero's blows give hit/miss events next to the Hero" $? "$TMP/5.out"
+grep -qE '^event kind=kill .*mon=jackal$' "$TMP/5.out"
+check "jackal's death gives a kill event" $? "$TMP/5.out"
+
+RT="$TMP/rt6"; wiz_runtime "$RT"
+NH_HOST_WIZARD=1 "$HOST" "$RT" "@B$(printf '\007')@Gjackal;$FIGHT@Q" >"$TMP/6.out" 2>&1
+grep -q "Create what kind" "$TMP/6.out" && ! grep -qE '^event kind=(hit|miss|kill) ' "$TMP/6.out"
+check "blind Hero's fight gives no monster events" $? "$TMP/6.out"
+
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $fails

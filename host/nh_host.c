@@ -9,7 +9,12 @@
  * Usage: nh_host <runtime-dir> [script ...]   one script per game, in order.
  * A script is keys, plus two tokens that also print the hero's light state:
  *   @Q  quit the game (#quit)      @S  Background save (nh_request_save)
- * A script that runs out of keys quits.
+ * and two that don't:
+ *   @G<text>;  answer the next getlin with <text>
+ *   @B         blind the Hero (nhb_test_blind(200))
+ * A script that runs out of keys quits. Each input wait prints the combat
+ * events the Core recorded since the last one ("event kind=... at=...").
+ * Env NH_HOST_WIZARD=1 starts in wizard mode (-D; sysconf WIZARDS must allow).
  *
  * Callback format string (see third_party/NetHack/sys/libnh/README.md):
  *   first char = return type, rest = args, all read from va_list:
@@ -73,6 +78,25 @@ static void dump_light(void)
     }
 }
 
+static const char *event_kind(int k)
+{
+    static const char *names[] = {"?", "hit", "miss", "kill",
+                                  "hero_hit", "hero_miss", "hero_die"};
+    return (k >= 1 && k <= NHB_EV_HERO_DIE) ? names[k] : names[0];
+}
+
+static void dump_events(void)
+{
+    nhb_event ev[64];
+    int n = nhb_drain_events(ev, 64);
+
+    for (int i = 0; i < n; i++)
+        printf("event kind=%s at=(%d,%d) from=(%d,%d) mon=%s\n",
+               event_kind(ev[i].kind), ev[i].x, ev[i].y, ev[i].fx, ev[i].fy,
+               ev[i].mon >= 0 ? nhb_mon_name(ev[i].mon) : "-");
+    fflush(stdout);
+}
+
 static void host_cb(const char *name, void *ret, const char *fmt, ...)
 {
     va_list ap;
@@ -117,8 +141,15 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         if (id < 64) g_wintype[id] = iv[0];
         *(int *) ret = id;
     } else if (!strcmp(name, "shim_nh_poskey") || !strcmp(name, "shim_nhgetch")) {
-        int ch = g_keys[g_key_pos] ? g_keys[g_key_pos++] : 0;
+        int ch;
         char op = 'Q'; /* out of keys: quit */
+
+        dump_events();
+        while (g_keys[g_key_pos] == '@' && g_keys[g_key_pos + 1] == 'B') {
+            nhb_test_blind(200);
+            g_key_pos += 2;
+        }
+        ch = g_keys[g_key_pos] ? g_keys[g_key_pos++] : 0;
         if (ch == '@' && g_keys[g_key_pos])
             op = g_keys[g_key_pos++];
         if (!ch || ch == '@') {
@@ -150,8 +181,17 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
     } else if (!strcmp(name, "shim_player_selection_or_tty")) {
         *(unsigned char *) ret = 1; /* role/race come from NETHACKOPTIONS */
     } else if (!strcmp(name, "shim_getlin")) {
+        const char *q = pv[0];
         char *buf = pv[1];
-        if (buf) { buf[0] = '\033'; buf[1] = 0; }
+        fprintf(stderr, "[getlin] %s\n", q ? q : "");
+        if (buf && g_keys[g_key_pos] == '@' && g_keys[g_key_pos + 1] == 'G') {
+            const char *t = g_keys + g_key_pos + 2, *end = strchr(t, ';');
+            size_t n = end ? (size_t) (end - t) : strlen(t);
+            if (n > 255) n = 255; /* getlin buffers are BUFSZ */
+            memcpy(buf, t, n);
+            buf[n] = 0;
+            g_key_pos = (size_t) (t + n - g_keys) + (end ? 1 : 0);
+        } else if (buf) { buf[0] = '\033'; buf[1] = 0; }
     } else if (!strcmp(name, "shim_get_color_string")) {
         *(char **) ret = "";
     } else if (!strcmp(name, "shim_getmsghistory")) {
@@ -163,8 +203,10 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
 
 static void *nh_thread(void *arg)
 {
-    char *argv[] = {"nethack", "-u", "Hero", NULL};
-    *(int *) arg = nhmain(3, argv);
+    char *argv[] = {"nethack", "-u", "Hero", "-D", NULL};
+    int argc = getenv("NH_HOST_WIZARD") ? 4 : 3;
+    if (argc == 3) argv[3] = NULL;
+    *(int *) arg = nhmain(argc, argv);
     return NULL;
 }
 
