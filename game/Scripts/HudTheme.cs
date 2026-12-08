@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace NetHack3D;
+
+/// <summary>
+/// Shared Forged Bronze &amp; Obsidian visual system for the HUD: palette tokens,
+/// pixel-crisp canvas_item ShaderMaterials, SVG icon loading, and game-feel micro-tweens.
+/// </summary>
+public static class HudTheme
+{
+    // Forged Bronze & Obsidian palette
+    public static readonly Color ObsidianBg = new(0.065f, 0.052f, 0.042f, 0.91f);
+    public static readonly Color ObsidianDeep = new(0.045f, 0.036f, 0.028f, 0.95f);
+    public static readonly Color BronzeBright = new(0.86f, 0.71f, 0.43f, 1.0f);
+    public static readonly Color BronzeMid = new(0.56f, 0.43f, 0.24f, 1.0f);
+    public static readonly Color BronzeDark = new(0.22f, 0.16f, 0.09f, 1.0f);
+    public static readonly Color GoldAccent = new(0.96f, 0.82f, 0.48f, 1.0f);
+    public static readonly Color ParchmentText = new(0.90f, 0.84f, 0.72f, 1.0f);
+    public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
+
+    // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
+    public static readonly Color BucBlessed = new(0.38f, 0.76f, 0.96f, 1.0f);
+    public static readonly Color BucUncursed = new(0.38f, 0.32f, 0.24f, 1.0f);
+    public static readonly Color BucCursed = new(0.92f, 0.28f, 0.22f, 1.0f);
+    public static readonly Color BucUnknown = new(0.26f, 0.22f, 0.17f, 1.0f);
+
+    private static Shader? _panelShader;
+    private static Shader? _barShader;
+    private static Shader? _slotShader;
+    private static ImageTexture? _whiteTex;
+    private static readonly Dictionary<string, Texture2D?> IconCache = new();
+
+    public static Shader PanelShader => _panelShader ??= GD.Load<Shader>("res://Shaders/hud_panel.gdshader");
+    public static Shader BarShader => _barShader ??= GD.Load<Shader>("res://Shaders/hud_bar.gdshader");
+    public static Shader SlotShader => _slotShader ??= GD.Load<Shader>("res://Shaders/hud_slot.gdshader");
+
+    /// <summary>1x1 white texture so StyleBoxTexture always supplies exact [0,1] UVs to shaders.</summary>
+    public static ImageTexture WhiteTex
+    {
+        get
+        {
+            if (_whiteTex != null)
+                return _whiteTex;
+            var img = Image.CreateEmpty(2, 2, false, Image.Format.Rgba8);
+            img.Fill(Colors.White);
+            _whiteTex = ImageTexture.CreateFromImage(img);
+            return _whiteTex;
+        }
+    }
+
+    /// <summary>StyleBoxTexture with exact [0,1] UVs and configurable content margins.</summary>
+    public static StyleBoxTexture TexturedBox(int margin = 8) => TexturedBox(margin, margin, margin, margin);
+
+    public static StyleBoxTexture TexturedBox(int left, int top, int right, int bottom) => new()
+    {
+        Texture = WhiteTex,
+        ContentMarginLeft = left,
+        ContentMarginTop = top,
+        ContentMarginRight = right,
+        ContentMarginBottom = bottom,
+    };
+
+    /// <summary>
+    /// Applies the forged bronze panel shader to a Panel or PanelContainer, wiring a UV-clean
+    /// StyleBoxTexture and keeping size_px synced on resize.
+    /// </summary>
+    public static ShaderMaterial ApplyPanelShader(
+        Control target,
+        Color? bgColor = null,
+        float borderPx = 2.0f,
+        float cornerRadius = 3.0f,
+        float cornerAccent = 0.85f,
+        int margin = 8,
+        Color? frameMid = null,
+        Color? frameBright = null)
+    {
+        var mat = new ShaderMaterial { Shader = PanelShader };
+        mat.SetShaderParameter("bg_color", bgColor ?? ObsidianBg);
+        mat.SetShaderParameter("border_px", borderPx);
+        mat.SetShaderParameter("corner_radius", cornerRadius);
+        mat.SetShaderParameter("corner_accent", cornerAccent);
+        mat.SetShaderParameter("frame_mid", frameMid ?? BronzeMid);
+        mat.SetShaderParameter("frame_bright", frameBright ?? BronzeBright);
+        mat.SetShaderParameter("frame_dark", BronzeDark);
+
+        Vector2 initial = target.Size.X > 1 && target.Size.Y > 1 ? target.Size : new Vector2(200, 60);
+        mat.SetShaderParameter("size_px", initial);
+
+        if (target is Panel || target is PanelContainer)
+            target.AddThemeStyleboxOverride("panel", TexturedBox(margin));
+        target.Material = mat;
+
+        target.Resized += () =>
+        {
+            if (target.Size.X > 1 && target.Size.Y > 1)
+                mat.SetShaderParameter("size_px", target.Size);
+        };
+        return mat;
+    }
+
+    /// <summary>Creates a ShaderMaterial for an animated HP / Pw / XP bar.</summary>
+    public static ShaderMaterial MakeBarMaterial(
+        Vector2 size,
+        Color fillTop,
+        Color fillBottom,
+        Color trough,
+        bool mirrorX = false)
+    {
+        var mat = new ShaderMaterial { Shader = BarShader };
+        mat.SetShaderParameter("size_px", size);
+        mat.SetShaderParameter("fill_ratio", 1.0f);
+        mat.SetShaderParameter("lag_ratio", 1.0f);
+        mat.SetShaderParameter("mirror_x", mirrorX ? 1.0f : 0.0f);
+        mat.SetShaderParameter("fill_top", fillTop);
+        mat.SetShaderParameter("fill_bottom", fillBottom);
+        mat.SetShaderParameter("trough_color", trough);
+        mat.SetShaderParameter("pulse_strength", 0.0f);
+        mat.SetShaderParameter("heal_flash", 0.0f);
+        return mat;
+    }
+
+    /// <summary>Applies the forged interactive slot/tile shader to a Panel.</summary>
+    public static ShaderMaterial ApplySlotShader(
+        Control target,
+        Color borderColor,
+        bool filled = true,
+        float borderPx = 1.5f,
+        float cornerRadius = 2.5f)
+    {
+        var mat = new ShaderMaterial { Shader = SlotShader };
+        mat.SetShaderParameter("border_color", borderColor);
+        mat.SetShaderParameter("filled", filled ? 1.0f : 0.0f);
+        mat.SetShaderParameter("border_px", borderPx);
+        mat.SetShaderParameter("corner_radius", cornerRadius);
+        mat.SetShaderParameter("hover_t", 0.0f);
+        mat.SetShaderParameter("press_t", 0.0f);
+        mat.SetShaderParameter("active_t", 0.0f);
+
+        Vector2 initial = target.Size.X > 1 && target.Size.Y > 1
+            ? target.Size
+            : (target.CustomMinimumSize.X > 1 ? target.CustomMinimumSize : new Vector2(52, 52));
+        mat.SetShaderParameter("size_px", initial);
+
+        if (target is Panel || target is PanelContainer)
+            target.AddThemeStyleboxOverride("panel", TexturedBox(0));
+        target.Material = mat;
+
+        target.Resized += () =>
+        {
+            if (target.Size.X > 1 && target.Size.Y > 1)
+                mat.SetShaderParameter("size_px", target.Size);
+        };
+        return mat;
+    }
+
+    /// <summary>
+    /// Adds smooth hover sheen and tactile press punch to an interactive HUD Control
+    /// backed by hud_slot.gdshader.
+    /// </summary>
+    public static void AttachSlotJuice(Control target, ShaderMaterial mat)
+    {
+        target.MouseEntered += () =>
+        {
+            if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
+                return;
+            var tw = target.CreateTween();
+            tw.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tw.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("hover_t", v)),
+                (float)mat.GetShaderParameter("hover_t"), 1.0f, 0.12);
+        };
+        target.MouseExited += () =>
+        {
+            if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
+                return;
+            var tw = target.CreateTween();
+            tw.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tw.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("hover_t", v)),
+                (float)mat.GetShaderParameter("hover_t"), 0.0f, 0.16);
+        };
+    }
+
+    /// <summary>Fires a crisp scale punch + shader press flash on click/activation.</summary>
+    public static void PunchSlot(Control target, ShaderMaterial? mat = null)
+    {
+        if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
+            return;
+        target.PivotOffset = target.Size * 0.5f;
+        var tw = target.CreateTween();
+        tw.SetParallel(true);
+        tw.TweenProperty(target, "scale", new Vector2(0.93f, 0.93f), 0.045)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        if (mat != null)
+            mat.SetShaderParameter("press_t", 1.0f);
+        tw.Chain().SetParallel(true);
+        tw.TweenProperty(target, "scale", Vector2.One, 0.14)
+            .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        if (mat != null)
+        {
+            tw.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("press_t", v)),
+                1.0f, 0.0f, 0.16).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        }
+    }
+
+    /// <summary>Loads a crisp SVG icon from res://Assets/Icons/{name}.svg, cached.</summary>
+    public static Texture2D? LoadIcon(string name)
+    {
+        if (IconCache.TryGetValue(name, out var cached))
+            return cached;
+        string path = $"res://Assets/Icons/{name}.svg";
+        Texture2D? tex = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        IconCache[name] = tex;
+        return tex;
+    }
+
+    /// <summary>Creates a tinted TextureRect for an SVG icon, or null if the icon doesn't exist.</summary>
+    public static TextureRect? MakeIconRect(string name, Vector2 size, Color tint)
+    {
+        var tex = LoadIcon(name);
+        if (tex == null)
+            return null;
+        return new TextureRect
+        {
+            Texture = tex,
+            CustomMinimumSize = size,
+            Size = size,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Modulate = tint,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+    }
+}

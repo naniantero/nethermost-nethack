@@ -60,16 +60,29 @@ public partial class Hotbar : Control
         ["Discoveries"] = "✧", ["Messages"] = "✉", ["Attributes"] = "☉", ["Overview"] = "▤", ["Help"] = "?",
     };
 
+    /// <summary>SVG icon name per Common Command (res://Assets/Icons/{name}.svg).</summary>
+    public static readonly System.Collections.Generic.Dictionary<string, string> CommandIconNames = new()
+    {
+        ["Search"] = "cmd_search", ["Pray"] = "cmd_pray", ["Kick"] = "cmd_kick",
+        ["Force"] = "cmd_force", ["Loot"] = "cmd_loot", ["Enhance"] = "cmd_enhance",
+        ["Look here"] = "cmd_look", ["Pick up"] = "cmd_pickup", ["Rest"] = "cmd_rest",
+        ["Travel"] = "cmd_travel", ["Cast"] = "cmd_cast", ["Fire"] = "cmd_fire",
+        ["Chat"] = "cmd_chat", ["Offer"] = "cmd_offer", ["Sit"] = "cmd_sit",
+        ["Eat"] = "cmd_eat", ["Quaff"] = "cmd_quaff", ["Read"] = "cmd_read",
+        ["Apply"] = "cmd_apply", ["Wield"] = "cmd_wield", ["Throw"] = "cmd_throw",
+        ["Drop"] = "cmd_drop", ["Drop many"] = "cmd_drop", ["Wear"] = "cmd_wear",
+        ["Take off"] = "cmd_takeoff", ["Put on"] = "cmd_ring", ["Remove"] = "cmd_ring",
+        ["Quiver"] = "cmd_fire", ["Swap weapons"] = "cmd_swap",
+        ["Discoveries"] = "cmd_discoveries", ["Messages"] = "cmd_messages",
+        ["Attributes"] = "cmd_attributes", ["Overview"] = "cmd_overview", ["Help"] = "cmd_help",
+    };
+
     /// <summary>Slot names for Commands too long for a slot; the tip has the full one.</summary>
     public static readonly System.Collections.Generic.Dictionary<string, string> ShortLabels = new()
     {
         ["Look here"] = "Look", ["Drop many"] = "Drop+", ["Swap weapons"] = "Swap",
         ["Discoveries"] = "Known", ["Attributes"] = "Attrib", ["Overview"] = "Overvw",
     };
-
-    private static readonly StyleBoxFlat SlotBox = MakeSlotBox();
-    private static readonly GradientTexture2D TabActiveGrad = MakeGradient(new Color(0.4f, 0.3f, 0.14f), new Color(0.16f, 0.11f, 0.05f));
-    private static readonly GradientTexture2D SlotActiveGrad = MakeGradient(new Color(0.2f, 0.15f, 0.09f), new Color(0.06f, 0.05f, 0.03f));
 
     private readonly HotbarStore _coreStore;
 
@@ -82,7 +95,9 @@ public partial class Hotbar : Control
     private int _page;
     private Godot.Collections.Array _slots = new();
     private readonly List<HotbarSlotTile> _slotNodes = new();
-    private readonly System.Collections.Generic.Dictionary<string, Control> _tabNodes = new();
+    private readonly List<ShaderMaterial> _slotMats = new();
+    private readonly System.Collections.Generic.Dictionary<string, Panel> _tabNodes = new();
+    private readonly System.Collections.Generic.Dictionary<string, ShaderMaterial> _tabMats = new();
     private int _pressSlot = -1;
     private ulong _pressMsec;
     private bool _pressOpened;
@@ -94,27 +109,6 @@ public partial class Hotbar : Control
     private readonly Button _next;
     private readonly Label _pageLabel;
     private readonly GridContainer _menuBox;
-
-    private static StyleBoxFlat MakeSlotBox()
-    {
-        var sb = Vitals.FrameBox(new Color(0.03f, 0.025f, 0.02f, 0.95f), 1);
-        sb.BorderColor = new Color(0.35f, 0.28f, 0.18f);
-        return sb;
-    }
-
-    private static GradientTexture2D MakeGradient(Color top, Color bottom)
-    {
-        var g = new Gradient();
-        g.SetColor(0, top);
-        g.SetColor(1, bottom);
-        return new GradientTexture2D
-        {
-            Gradient = g,
-            FillTo = new Vector2(0, 1),
-            Width = 4,
-            Height = 64,
-        };
-    }
 
     public Hotbar()
     {
@@ -132,28 +126,31 @@ public partial class Hotbar : Control
             Size = new Vector2(WIDTH, HEIGHT),
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
         };
-        frame.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.1f, 0.08f, 0.05f, 0.9f), 2));
+        HudTheme.ApplyPanelShader(frame, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 4.0f, cornerAccent: 0.95f, margin: 0);
         AddChild(frame);
 
         for (int i = 0; i < TABS.Length; i++)
         {
             string tabId = TABS[i];
-            var t = new Control
+            var t = new Panel
             {
                 Position = new Vector2(8, 7 + i * 20),
-                Size = new Vector2(TABS_W - 14, 18),
+                Size = new Vector2(TABS_W - 15, 18),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
+            var tabMat = HudTheme.ApplySlotShader(t, HudTheme.BronzeDark, filled: true, borderPx: 1.0f, cornerRadius: 2.0f);
+            HudTheme.AttachSlotJuice(t, tabMat);
             t.GuiInput += (e) => OnTabInput(e, tabId);
             AddChild(t);
             _tabNodes[tabId] = t;
+            _tabMats[tabId] = tabMat;
         }
 
         var sep = new ColorRect
         {
-            Color = new Color(Vitals.FRAME, 0.6f),
-            Position = new Vector2(TABS_W, 8),
-            Size = new Vector2(1, SLOT + 4),
+            Color = new Color(HudTheme.BronzeMid, 0.55f),
+            Position = new Vector2(TABS_W, 9),
+            Size = new Vector2(1, SLOT + 2),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(sep);
@@ -167,9 +164,12 @@ public partial class Hotbar : Control
                 Size = new Vector2(SLOT, SLOT),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
+            var slotMat = HudTheme.ApplySlotShader(s, HudTheme.BronzeMid, filled: false, borderPx: 1.5f, cornerRadius: 2.5f);
+            HudTheme.AttachSlotJuice(s, slotMat);
             s.GuiInput += (e) => OnSlotInput(e, idx);
             AddChild(s);
             _slotNodes.Add(s);
+            _slotMats.Add(slotMat);
         }
 
         float ax = TABS_W + 8 + HotbarSlots.Slots * (SLOT + GAP);
@@ -179,7 +179,7 @@ public partial class Hotbar : Control
         AddChild(_pageLabel);
 
         _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        _menu.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.95f), 2));
+        HudTheme.ApplyPanelShader(_menu, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 6);
         _menu.Hide();
         AddChild(_menu);
 
@@ -327,6 +327,7 @@ public partial class Hotbar : Control
         var e = _slots[i].AsGodotDictionary();
         if (e.Count == 0 || (e.TryGetValue("faded", out var fVar) && fVar.AsBool()))
             return;
+        HudTheme.PunchSlot(_slotNodes[i], _slotMats[i]);
         EmitSignal(SignalName.chosen, e);
     }
 
@@ -581,31 +582,31 @@ public partial class Hotbar : Control
 
         foreach (string t in TABS)
         {
-            Control n = _tabNodes[t];
+            Panel n = _tabNodes[t];
             foreach (Node c in n.GetChildren())
                 c.QueueFree();
-            if (t == _tab)
-                n.AddChild(MakeGradientRect(new Rect2(Vector2.Zero, n.Size), TabActiveGrad));
-            n.AddChild(MakeLabel(TabNames[t], 13, t == _tab ? GOLD : DIM, new Rect2(Vector2.Zero, n.Size)));
+            bool active = t == _tab;
+            _tabMats[t].SetShaderParameter("active_t", active ? 1.0f : 0.0f);
+            _tabMats[t].SetShaderParameter("filled", active ? 1.0f : 0.35f);
+            n.AddChild(MakeLabel(TabNames[t], 12, active ? HudTheme.GoldAccent : HudTheme.MutedSepia, new Rect2(Vector2.Zero, n.Size)));
         }
 
         for (int i = 0; i < _slotNodes.Count; i++)
-            DrawSlot(_slotNodes[i], i, _slots[i].AsGodotDictionary());
+            DrawSlot(_slotNodes[i], _slotMats[i], i, _slots[i].AsGodotDictionary());
     }
 
-    private void DrawSlot(HotbarSlotTile node, int i, Dictionary e)
+    private void DrawSlot(HotbarSlotTile node, ShaderMaterial mat, int i, Dictionary e)
     {
         foreach (Node c in node.GetChildren())
             c.QueueFree();
 
         node.Entry = e;
         node.TooltipText = SlotTip(e, i);
-        Rect2 r = new(Vector2.Zero, node.Size);
-        node.AddThemeStyleboxOverride("panel", SlotBox);
 
         bool faded = e.TryGetValue("faded", out var fVar) && fVar.AsBool();
-        if (e.Count > 0 && !faded)
-            node.AddChild(MakeGradientRect(r.Grow(-2), SlotActiveGrad));
+        bool hasEntry = e.Count > 0 && !faded;
+        mat.SetShaderParameter("filled", hasEntry ? 1.0f : 0.0f);
+        mat.SetShaderParameter("border_color", hasEntry ? HudTheme.BronzeMid : HudTheme.BronzeDark);
 
         if (e.TryGetValue("item", out var itemVar))
         {
@@ -616,9 +617,9 @@ public partial class Hotbar : Control
             long qty = it["quantity"].AsInt64();
             string label = e["label"].AsString();
 
-            node.AddChild(MakeLabel(glyphCh, 26, NetHackPalette.At(glyphColor), new Rect2(0, -2, SLOT, SLOT - 10)));
-            node.AddChild(MakeLabel(label, 10, Vitals.TEXT, new Rect2(2, SLOT - 16, SLOT - 4, 14)));
-            node.AddChild(MakeLabel(letter, 10, new Color(0.75f, 0.68f, 0.5f), new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
+            node.AddChild(MakeLabel(glyphCh, 24, NetHackPalette.At(glyphColor), new Rect2(0, 1, SLOT, SLOT - 14)));
+            node.AddChild(MakeLabel(label, label.Length >= 7 ? 9 : 10, HudTheme.ParchmentText, new Rect2(2, SLOT - 16, SLOT - 4, 14)));
+            node.AddChild(MakeLabel(letter, 10, HudTheme.MutedSepia, new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
             if (qty > 1)
                 node.AddChild(MakeLabel($"×{qty}", 10, Colors.White, new Rect2(0, 14, SLOT - 4, 12), HorizontalAlignment.Right));
         }
@@ -628,29 +629,61 @@ public partial class Hotbar : Control
             string school = sp["school"].AsString();
             int pw = sp["pw"].AsInt32();
             string letter = sp["letter"].AsString();
-            Color schoolColor = SchoolColors.TryGetValue(school, out var sc) ? sc : Vitals.TEXT;
+            Color schoolColor = SchoolColors.TryGetValue(school, out var sc) ? sc : HudTheme.ParchmentText;
 
-            node.AddChild(MakeLabel("✦", 24, schoolColor, new Rect2(0, -2, SLOT, SLOT - 10)));
-            node.AddChild(MakeLabel($"{pw} Pw", 10, new Color(0.6f, 0.75f, 1.0f), new Rect2(2, SLOT - 16, SLOT - 4, 14)));
-            node.AddChild(MakeLabel(letter, 10, new Color(0.75f, 0.68f, 0.5f), new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
+            var svg = HudTheme.MakeIconRect("cmd_cast", new Vector2(21, 21), schoolColor);
+            if (svg != null)
+            {
+                svg.Position = new Vector2((SLOT - 21) * 0.5f, 9);
+                node.AddChild(svg);
+            }
+            else
+            {
+                node.AddChild(MakeLabel("✦", 22, schoolColor, new Rect2(0, 1, SLOT, SLOT - 14)));
+            }
+            node.AddChild(MakeLabel($"{pw} Pw", 10, new Color(0.6f, 0.78f, 1.0f), new Rect2(0, SLOT - 17, SLOT, 14)));
+            node.AddChild(MakeLabel(letter, 10, HudTheme.MutedSepia, new Rect2(0, 1, SLOT - 4, 12), HorizontalAlignment.Right));
         }
         else if (faded)
         {
-            node.AddChild(MakeLabel(e["label"].AsString(), 18, new Color(0.4f, 0.36f, 0.3f), new Rect2(0, 0, SLOT, SLOT - 10)));
+            node.AddChild(MakeLabel(e["label"].AsString(), 16, new Color(0.4f, 0.36f, 0.3f), new Rect2(0, 0, SLOT, SLOT - 10)));
         }
         else if (e.Count > 0)
         {
             string label = e["label"].AsString();
-            string icon = Icons.TryGetValue(label, out var ic) ? ic : (label.Length > 0 ? label[..1] : "");
             string shortLabel = ShortLabels.TryGetValue(label, out var sl) ? sl : label;
-            node.AddChild(MakeLabel(icon, 22, GOLD, new Rect2(0, -2, SLOT, SLOT - 10)));
-            node.AddChild(MakeLabel(shortLabel, 10, Vitals.TEXT, new Rect2(2, SLOT - 16, SLOT - 4, 14)));
+            TextureRect? svg = CommandIconNames.TryGetValue(label, out var iconKey)
+                ? HudTheme.MakeIconRect(iconKey, new Vector2(21, 21), HudTheme.GoldAccent)
+                : null;
+            if (svg != null)
+            {
+                svg.Position = new Vector2((SLOT - 21) * 0.5f, 9);
+                node.AddChild(svg);
+            }
+            else
+            {
+                string icon = Icons.TryGetValue(label, out var ic) ? ic : (label.Length > 0 ? label[..1] : "");
+                node.AddChild(MakeLabel(icon, 20, HudTheme.GoldAccent, new Rect2(0, 1, SLOT, SLOT - 14)));
+            }
+            int labelPx = shortLabel.Length >= 7 ? 9 : 10;
+            node.AddChild(MakeLabel(shortLabel, labelPx, HudTheme.ParchmentText, new Rect2(0, SLOT - 17, SLOT, 14)));
         }
 
         if (e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool())
-            node.AddChild(MakeLabel("📌", 9, GOLD, new Rect2(SLOT - 15, SLOT - 28, 14, 12)));
+        {
+            var pinSvg = HudTheme.MakeIconRect("badge_pin", new Vector2(10, 10), HudTheme.GoldAccent);
+            if (pinSvg != null)
+            {
+                pinSvg.Position = new Vector2(SLOT - 13, 3);
+                node.AddChild(pinSvg);
+            }
+            else
+            {
+                node.AddChild(MakeLabel("◆", 8, HudTheme.GoldAccent, new Rect2(SLOT - 13, 2, 11, 11)));
+            }
+        }
 
-        node.AddChild(MakeLabel($"F{i + 1}", 10, DIM, new Rect2(3, 1, 22, 12), HorizontalAlignment.Left));
+        node.AddChild(MakeLabel($"F{i + 1}", 9, hasEntry ? HudTheme.MutedSepia : new Color(0.42f, 0.36f, 0.28f), new Rect2(3, 1, 22, 12), HorizontalAlignment.Left));
     }
 
     /// <summary>The slot's tip: an item's own tip, a spell's numbers, a Command's name; the F-key last.</summary>
@@ -675,6 +708,7 @@ public partial class Hotbar : Control
     private static Label MakeLabel(string text, int px, Color color, Rect2 rect, HorizontalAlignment align = HorizontalAlignment.Center)
     {
         var l = Vitals.TextLabel(px, color);
+        l.AddThemeConstantOverride("outline_size", px <= 10 ? 3 : 4);
         l.Text = text;
         l.HorizontalAlignment = align;
         l.VerticalAlignment = VerticalAlignment.Center;
@@ -684,23 +718,11 @@ public partial class Hotbar : Control
         l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         return l;
     }
-
-    private static TextureRect MakeGradientRect(Rect2 rect, GradientTexture2D tex) => new()
-    {
-        Texture = tex,
-        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-        StretchMode = TextureRect.StretchModeEnum.Scale,
-        Position = rect.Position,
-        Size = rect.Size,
-        MouseFilter = MouseFilterEnum.Ignore,
-    };
 }
 
 /// <summary>A slot, holding its entry for the tip.</summary>
 public partial class HotbarSlotTile : Panel
 {
-    private static readonly StyleBoxFlat TipBox = Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.94f), 2);
-
     public Dictionary Entry { get; set; } = new();
 
     public override GodotObject _MakeCustomTooltip(string forText)
@@ -708,14 +730,14 @@ public partial class HotbarSlotTile : Panel
         if (Entry.TryGetValue("item", out var itemVar))
             return InventoryColumn.TipPanel(itemVar.AsGodotDictionary());
         var p = new PanelContainer();
-        p.AddThemeStyleboxOverride("panel", TipBox);
+        HudTheme.ApplyPanelShader(p, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 8);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", 2);
         p.AddChild(v);
         string[] lines = forText.Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
-            var l = Vitals.TextLabel(i == 0 ? 17 : 14, i == 0 ? new Color(1.0f, 0.9f, 0.65f) : Vitals.TEXT);
+            var l = Vitals.TextLabel(i == 0 ? 16 : 13, i == 0 ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.Text = lines[i];
             v.AddChild(l);
         }

@@ -38,9 +38,32 @@ public partial class RadialMenu : CanvasLayer
     public static readonly Color PICKED = new(1.0f, 0.85f, 0.4f);
     public static readonly Color TITLE = new(0.6f, 0.75f, 1.0f);
 
+    private const float RING_PAD = 24.0f;
+    private const float RING_R = OUTER + RING_PAD;
+
+    private static readonly SystemFont SerifFont = new()
+    {
+        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+    };
+
+    private static readonly System.Collections.Generic.Dictionary<string, string> ExtraIcons = new()
+    {
+        ["More…"] = "cmd_overview",
+        ["Go and pick up"] = "cmd_pickup",
+        ["Open"] = "cmd_loot",
+        ["Close"] = "cmd_loot",
+        ["Attack"] = "cmd_wield",
+        ["Climb up"] = "cmd_pickup",
+        ["Climb down"] = "cmd_drop",
+    };
+
     public Vector2 _center { get; private set; } = Vector2.Zero;
 
     private Control _canvas = null!;
+    private Control _ringRoot = null!;
+    private ShaderMaterial _ringMat = null!;
+    private Control _labelsLayer = null!;
+    private Tween? _popTween;
     private Godot.Collections.Array _entries = new();
     private readonly Stack<(Godot.Collections.Array Entries, string Title)> _stack = new();
     private string _title = "";
@@ -55,8 +78,39 @@ public partial class RadialMenu : CanvasLayer
         Layer = 3; // over the MenuOverlay
         _canvas = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _canvas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _canvas.Draw += Paint;
         AddChild(_canvas);
+
+        _ringRoot = new Control
+        {
+            Size = new Vector2(RING_R * 2.0f, RING_R * 2.0f),
+            PivotOffset = new Vector2(RING_R, RING_R),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _canvas.AddChild(_ringRoot);
+
+        var shader = GD.Load<Shader>("res://Shaders/hud_radial.gdshader");
+        _ringMat = new ShaderMaterial { Shader = shader };
+        _ringMat.SetShaderParameter("radius_px", RING_R);
+        _ringMat.SetShaderParameter("inner_r", INNER);
+        _ringMat.SetShaderParameter("outer_r", OUTER);
+        _ringMat.SetShaderParameter("gap_rad", GAP);
+
+        var ringBg = new ColorRect
+        {
+            Size = new Vector2(RING_R * 2.0f, RING_R * 2.0f),
+            Material = _ringMat,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _ringRoot.AddChild(ringBg);
+
+        _labelsLayer = new Control
+        {
+            Size = new Vector2(RING_R * 2.0f, RING_R * 2.0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _labelsLayer.Draw += Paint;
+        _ringRoot.AddChild(_labelsLayer);
+
         _canvas.Hide();
         SetProcess(false);
     }
@@ -69,14 +123,15 @@ public partial class RadialMenu : CanvasLayer
     {
         Vector2 size = _canvas.GetViewportRect().Size;
         _center = new Vector2(
-            Mathf.Clamp(at.X, OUTER, Mathf.Max(OUTER, size.X - OUTER)),
-            Mathf.Clamp(at.Y, OUTER, Mathf.Max(OUTER, size.Y - OUTER)));
+            Mathf.Clamp(at.X, OUTER + 12.0f, Mathf.Max(OUTER + 12.0f, size.X - OUTER - 12.0f)),
+            Mathf.Clamp(at.Y, OUTER + 12.0f, Mathf.Max(OUTER + 12.0f, size.Y - OUTER - 12.0f)));
+        _ringRoot.Position = _center - new Vector2(RING_R, RING_R);
         _stack.Clear();
-        ShowRing(entries, title);
         _held = held;
         _pressedAt = at;
         _centerEntry = center ?? new Dictionary();
         _canvas.Show();
+        ShowRing(entries, title);
         SetProcess(_held);
     }
 
@@ -113,7 +168,32 @@ public partial class RadialMenu : CanvasLayer
         _title = title;
         _hover = -1;
         _dwell = 0.0f;
-        _canvas.QueueRedraw();
+        SyncShader();
+        _labelsLayer.QueueRedraw();
+        PlayPop();
+    }
+
+    private void SyncShader()
+    {
+        _ringMat.SetShaderParameter("count", _entries.Count);
+        _ringMat.SetShaderParameter("hover_idx", _hover);
+        _ringMat.SetShaderParameter("dwell_ratio", Mathf.Clamp(_dwell / DWELL, 0.0f, 1.0f));
+        bool centerActive = _stack.Count > 0 || _centerEntry.Count > 0;
+        _ringMat.SetShaderParameter("center_active", centerActive ? 1.0f : 0.0f);
+    }
+
+    private void PlayPop()
+    {
+        _popTween?.Kill();
+        if (!IsInsideTree())
+            return;
+        _ringRoot.Scale = new Vector2(0.86f, 0.86f);
+        _ringRoot.Modulate = new Color(1, 1, 1, 0.0f);
+        _popTween = CreateTween().SetParallel(true);
+        _popTween.TweenProperty(_ringRoot, "scale", Vector2.One, 0.14)
+            .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        _popTween.TweenProperty(_ringRoot, "modulate:a", 1.0f, 0.10)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
     }
 
     /// <summary>Screen point in the middle of entry `k`: tests and gamepads aim there.</summary>
@@ -179,7 +259,8 @@ public partial class RadialMenu : CanvasLayer
             _held = false;
             SetProcess(false);
             _hover = pos.DistanceTo(_pressedAt) < STILL ? -1 : IndexAt(pos);
-            _canvas.QueueRedraw();
+            SyncShader();
+            _labelsLayer.QueueRedraw();
             if (_hover >= 0)
                 Pick(_hover);
         }
@@ -264,7 +345,8 @@ public partial class RadialMenu : CanvasLayer
         {
             _hover = h;
             _dwell = 0.0f;
-            _canvas.QueueRedraw();
+            SyncShader();
+            _labelsLayer.QueueRedraw();
         }
     }
 
@@ -282,6 +364,7 @@ public partial class RadialMenu : CanvasLayer
         if (!entry.ContainsKey("more"))
             return;
         _dwell += (float)delta;
+        SyncShader();
         if (_dwell >= DWELL)
             Pick(_hover);
     }
@@ -308,36 +391,61 @@ public partial class RadialMenu : CanvasLayer
         ShowRing(entries, title);
     }
 
+    private static Texture2D? IconFor(string label)
+    {
+        if (Hotbar.CommandIconNames.TryGetValue(label, out var k))
+            return HudTheme.LoadIcon(k);
+        if (ExtraIcons.TryGetValue(label, out var ek))
+            return HudTheme.LoadIcon(ek);
+        return null;
+    }
+
     private void Paint()
     {
-        Font font = ThemeDB.FallbackFont;
         int n = _entries.Count;
         if (n == 0)
             return;
-        float step = Mathf.Tau / n;
-        int segs = Mathf.Max(4, (int)(step / 0.12f));
-        var pts = new Vector2[(segs + 1) * 2];
+
+        Vector2 midPt = new(RING_R, RING_R);
+        float midR = (INNER + OUTER) * 0.5f;
+        Color outline = new(0.02f, 0.015f, 0.01f, 0.92f);
 
         for (int k = 0; k < n; k++)
         {
-            float a0 = AngleOf(k) - step / 2.0f + GAP;
-            float a1 = AngleOf(k) + step / 2.0f - GAP;
-            for (int j = 0; j <= segs; j++)
-                pts[j] = _center + Vector2.FromAngle(Mathf.Lerp(a0, a1, (float)j / segs)) * OUTER;
-            for (int j = 0; j <= segs; j++)
-                pts[segs + 1 + j] = _center + Vector2.FromAngle(Mathf.Lerp(a0, a1, (float)(segs - j) / segs)) * INNER;
-
-            _canvas.DrawColoredPolygon(pts, k == _hover ? HOVER : FILL);
+            bool hov = k == _hover;
             string label = _entries[k].AsGodotDictionary()["label"].AsString();
-            Vector2 at = EntryPoint(k);
-            const float w = 112.0f;
-            _canvas.DrawString(font, at + new Vector2(-w / 2.0f, 6.0f), label,
-                HorizontalAlignment.Center, w, 15, k == _hover ? PICKED : TEXT);
+            Vector2 dir = Vector2.FromAngle(AngleOf(k));
+            Vector2 at = midPt + dir * (midR + (hov ? 3.0f : 0.0f));
+            Color fg = hov ? HudTheme.GoldAccent : HudTheme.ParchmentText;
+
+            var icon = IconFor(label);
+            const float w = 104.0f;
+            int fontSize = label.Length > 11 ? 13 : 14;
+            if (icon != null)
+            {
+                const float iconSz = 18.0f;
+                var iconRect = new Rect2(at.X - iconSz * 0.5f, at.Y - 17.0f, iconSz, iconSz);
+                _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
+                Vector2 textPos = new(at.X - w * 0.5f, at.Y + 15.0f);
+                _labelsLayer.DrawStringOutline(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, 4, outline);
+                _labelsLayer.DrawString(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, fg);
+            }
+            else
+            {
+                Vector2 textPos = new(at.X - w * 0.5f, at.Y + 5.0f);
+                _labelsLayer.DrawStringOutline(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, 4, outline);
+                _labelsLayer.DrawString(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, fg);
+            }
         }
 
-        _canvas.DrawCircle(_center, INNER - 4.0f, FILL);
         string mid = _stack.Count == 0 ? _title : "‹ " + _title;
-        _canvas.DrawString(font, _center + new Vector2(-INNER, 5.0f), mid,
-            HorizontalAlignment.Center, INNER * 2.0f, 13, TITLE);
+        if (!string.IsNullOrEmpty(mid))
+        {
+            float cw = (INNER - 8.0f) * 2.0f;
+            Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + 5.0f);
+            Color cCol = _stack.Count > 0 ? HudTheme.GoldAccent : HudTheme.BronzeBright;
+            _labelsLayer.DrawStringOutline(SerifFont, cPos, mid, HorizontalAlignment.Center, cw, 13, 4, outline);
+            _labelsLayer.DrawString(SerifFont, cPos, mid, HorizontalAlignment.Center, cw, 13, cCol);
+        }
     }
 }

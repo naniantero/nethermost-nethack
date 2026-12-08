@@ -19,6 +19,11 @@ public partial class MessageLog : CanvasLayer
 
     public static int max_lines() => MAX_LINES;
 
+    private static readonly SystemFont SerifFont = new()
+    {
+        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+    };
+
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
     private readonly List<(Label Label, float Age)> _entries = new();
@@ -38,9 +43,9 @@ public partial class MessageLog : CanvasLayer
         _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
         _prompt.GrowHorizontal = Control.GrowDirection.Both;
         _prompt.GrowVertical = Control.GrowDirection.Begin;
-        _prompt.OffsetBottom = -24;
+        _prompt.OffsetBottom = -152;
         _prompt.HorizontalAlignment = HorizontalAlignment.Center;
-        Style(_prompt, 22, new Color(1.0f, 0.85f, 0.4f));
+        Style(_prompt, 20, HudTheme.GoldAccent);
         _prompt.Hide();
         AddChild(_prompt);
         SetProcess(false);
@@ -86,7 +91,12 @@ public partial class MessageLog : CanvasLayer
     {
         History.Add(new[] { text });
         var l = new Label { Text = text };
-        Style(l, 18, new Color(0.92f, 0.92f, 0.88f));
+        Color tint = text.Contains("hit") || text.Contains("miss") || text.Contains("kill") || text.Contains("bite")
+            ? new Color(0.98f, 0.82f, 0.72f)
+            : (text.StartsWith("You see here") || (text.Length > 4 && text[1] == ' ' && text[2] == '-')
+                ? new Color(0.96f, 0.88f, 0.64f)
+                : HudTheme.ParchmentText);
+        Style(l, 17, tint);
         _lines.AddChild(l);
         _entries.Add((l, 0.0f));
         while (_lines.GetChildCount() > MAX_LINES)
@@ -108,7 +118,9 @@ public partial class MessageLog : CanvasLayer
             var (l, age) = _entries[i];
             age += dt;
             _entries[i] = (l, age);
-            float a = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
+            float fadeIn = Mathf.Clamp(age / 0.14f, 0.0f, 1.0f);
+            float fadeOut = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
+            float a = Mathf.Min(fadeIn, fadeOut);
             var mod = l.Modulate;
             if (mod.A != a)
             {
@@ -124,9 +136,13 @@ public partial class MessageLog : CanvasLayer
 
     private static void Style(Label l, int size, Color color)
     {
+        l.AddThemeFontOverride("font", SerifFont);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);
-        l.AddThemeColorOverride("font_outline_color", Colors.Black);
-        l.AddThemeConstantOverride("outline_size", 6);
+        l.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.015f, 0.01f, 0.94f));
+        l.AddThemeConstantOverride("outline_size", 4);
+        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.65f));
+        l.AddThemeConstantOverride("shadow_offset_x", 1);
+        l.AddThemeConstantOverride("shadow_offset_y", 2);
     }
 }

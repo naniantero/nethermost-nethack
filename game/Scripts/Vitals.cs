@@ -111,15 +111,50 @@ public partial class Vitals : Control
     private int _pwMax;
     private int _level;
     private float _xp; // progress to the next level, 0..1
+    private bool _hasApplied;
+    private float _hpLag = 1.0f;
+    private float _pwLag = 1.0f;
+    private float _hpLagHold;
+    private float _pwLagHold;
+    private float _hpHealFlash;
+    private float _pwHealFlash;
     private readonly Array<Dictionary> _icons = new();
 
-    private readonly TextureRect _hpFill;
+    private readonly ShaderMaterial _hpMat;
     private readonly Label _hpLabel;
-    private readonly TextureRect _pwFill;
+    private readonly ShaderMaterial _pwMat;
     private readonly Label _pwLabel;
     private readonly Label _levelLabel;
-    private readonly ColorRect _xpFill;
+    private readonly ShaderMaterial _xpMat;
     private readonly HBoxContainer _iconRow;
+
+    private static readonly System.Collections.Generic.Dictionary<string, string> IconNames = new()
+    {
+        ["Satiated"] = "cond_hungry",
+        ["Hungry"] = "cond_hungry",
+        ["Weak"] = "cond_hungry",
+        ["Fainting"] = "cond_hungry",
+        ["Fainted"] = "cond_hungry",
+        ["Burdened"] = "cond_burdened",
+        ["Stressed"] = "cond_burdened",
+        ["Strained"] = "cond_burdened",
+        ["Overtaxed"] = "cond_burdened",
+        ["Overloaded"] = "cond_burdened",
+        ["Conf"] = "cond_confused",
+        ["Stun"] = "cond_stunned",
+        ["Blind"] = "cond_blind",
+        ["Hallu"] = "cond_hallu",
+        ["Stone"] = "cond_stone",
+        ["Slime"] = "cond_slime",
+        ["FoodPois"] = "cond_poison",
+        ["TermIll"] = "cond_poison",
+        ["InLava"] = "cond_fire",
+        ["Lev"] = "cond_levitate",
+        ["Fly"] = "cond_levitate",
+        ["Deaf"] = "cond_deaf",
+        ["Zzz"] = "cond_sleep",
+        ["Parlyz"] = "cond_sleep",
+    };
 
     public Vitals()
     {
@@ -135,46 +170,100 @@ public partial class Vitals : Control
         AddChild(_iconRow);
 
         float y = ICON + 16.0f;
-        (_hpFill, _hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.03f, 0.03f, 0.85f),
-            new Color(0.85f, 0.2f, 0.15f), new Color(0.45f, 0.05f, 0.05f));
-        (_pwFill, _pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.03f, 0.03f, 0.08f, 0.85f),
-            new Color(0.35f, 0.55f, 1.0f), new Color(0.08f, 0.15f, 0.5f));
+        (_hpMat, _hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.025f, 0.025f, 0.92f),
+            new Color(0.88f, 0.21f, 0.16f), new Color(0.42f, 0.05f, 0.05f), mirrorX: false);
+        (_pwMat, _pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),
+            new Color(0.32f, 0.56f, 0.98f), new Color(0.07f, 0.15f, 0.48f), mirrorX: true);
 
         var diamond = new Panel
         {
-            Size = new Vector2(30, 30),
-            PivotOffset = new Vector2(15, 15),
+            Size = new Vector2(32, 32),
+            PivotOffset = new Vector2(16, 16),
             Rotation = Mathf.Pi / 4.0f,
-            Position = new Vector2(WIDTH / 2.0f - 15.0f, y - 8.0f),
+            Position = new Vector2(WIDTH / 2.0f - 16.0f, y - 8.0f),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        diamond.AddThemeStyleboxOverride("panel", FrameBox(new Color(0.1f, 0.08f, 0.05f, 0.95f), 2));
+        HudTheme.ApplyPanelShader(diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
         AddChild(diamond);
 
-        _levelLabel = TextLabel(18, new Color(1.0f, 0.88f, 0.55f));
+        _levelLabel = TextLabel(18, HudTheme.GoldAccent);
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        _levelLabel.Position = new Vector2(WIDTH / 2.0f - 15.0f, y - 5.0f);
-        _levelLabel.Size = new Vector2(30, 24);
+        _levelLabel.VerticalAlignment = VerticalAlignment.Center;
+        _levelLabel.Position = new Vector2(WIDTH / 2.0f - 16.0f, y - 6.0f);
+        _levelLabel.Size = new Vector2(32, 28);
         AddChild(_levelLabel);
 
         float xw = WIDTH - 2.0f * BAR.X - 30.0f;
-        var xpBack = new ColorRect
+        var xpFrame = new Panel
         {
-            Color = new Color(0.2f, 0.17f, 0.1f),
-            Position = new Vector2((WIDTH - xw) / 2.0f, y + 30.0f),
-            Size = new Vector2(xw, 3),
+            Position = new Vector2((WIDTH - xw) / 2.0f - 2.0f, y + 29.0f),
+            Size = new Vector2(xw + 4.0f, 8.0f),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        AddChild(xpBack);
+        HudTheme.ApplyPanelShader(xpFrame, HudTheme.ObsidianDeep, borderPx: 1.0f, cornerRadius: 2.0f, cornerAccent: 0.0f, margin: 0);
+        AddChild(xpFrame);
 
-        _xpFill = new ColorRect
+        _xpMat = HudTheme.MakeBarMaterial(
+            new Vector2(xw, 4.0f),
+            new Color(0.98f, 0.82f, 0.36f),
+            new Color(0.62f, 0.44f, 0.14f),
+            new Color(0.10f, 0.08f, 0.05f, 0.9f),
+            mirrorX: false);
+        _xpMat.SetShaderParameter("fill_ratio", 0.0f);
+        _xpMat.SetShaderParameter("lag_ratio", 0.0f);
+        var xpRect = new ColorRect
         {
-            Color = new Color(0.95f, 0.78f, 0.35f),
-            Position = xpBack.Position,
-            Size = new Vector2(0, 3),
+            Position = new Vector2((WIDTH - xw) / 2.0f, y + 31.0f),
+            Size = new Vector2(xw, 4.0f),
+            Material = _xpMat,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        AddChild(_xpFill);
+        AddChild(xpRect);
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        bool active = false;
+
+        float hpTarget = HpFraction();
+        if (_hpLag > hpTarget + 0.001f)
+        {
+            active = true;
+            if (_hpLagHold > 0f)
+                _hpLagHold = Mathf.Max(0f, _hpLagHold - dt);
+            else
+                _hpLag = Mathf.MoveToward(_hpLag, hpTarget, dt * 1.15f);
+            _hpMat.SetShaderParameter("lag_ratio", _hpLag);
+        }
+
+        float pwTarget = PwFraction();
+        if (_pwLag > pwTarget + 0.001f)
+        {
+            active = true;
+            if (_pwLagHold > 0f)
+                _pwLagHold = Mathf.Max(0f, _pwLagHold - dt);
+            else
+                _pwLag = Mathf.MoveToward(_pwLag, pwTarget, dt * 1.15f);
+            _pwMat.SetShaderParameter("lag_ratio", _pwLag);
+        }
+
+        if (_hpHealFlash > 0.001f)
+        {
+            active = true;
+            _hpHealFlash = Mathf.Max(0f, _hpHealFlash - dt * 2.8f);
+            _hpMat.SetShaderParameter("heal_flash", _hpHealFlash);
+        }
+
+        if (_pwHealFlash > 0.001f)
+        {
+            active = true;
+            _pwHealFlash = Mathf.Max(0f, _pwHealFlash - dt * 2.8f);
+            _pwMat.SetShaderParameter("heal_flash", _pwHealFlash);
+        }
+
+        if (!active)
+            SetProcess(false);
     }
 
     /// <summary>
@@ -228,7 +317,7 @@ public partial class Vitals : Control
 
     public static Label text_label(int px, Color color) => TextLabel(px, color);
 
-    private (TextureRect Fill, Label Label) MakeBar(Vector2 pos, Color bg, Color top, Color bottom)
+    private (ShaderMaterial Mat, Label Label) MakeBar(Vector2 pos, Color bg, Color top, Color bottom, bool mirrorX)
     {
         var frame = new Panel
         {
@@ -236,36 +325,26 @@ public partial class Vitals : Control
             Size = BAR + new Vector2(6, 6),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        frame.AddThemeStyleboxOverride("panel", FrameBox(bg, 2));
+        HudTheme.ApplyPanelShader(frame, bg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 0);
         AddChild(frame);
 
-        var g = new Gradient();
-        g.SetColor(0, top);
-        g.SetColor(1, bottom);
-        var gt = new GradientTexture2D
+        var mat = HudTheme.MakeBarMaterial(BAR, top, bottom, bg, mirrorX);
+        var fill = new ColorRect
         {
-            Gradient = g,
-            FillTo = new Vector2(0, 1),
-            Width = 4,
-            Height = 32,
-        };
-        var fill = new TextureRect
-        {
-            Texture = gt,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Scale,
             Position = pos,
-            Size = new Vector2(0, BAR.Y),
+            Size = BAR,
+            Material = mat,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(fill);
 
-        var l = TextLabel(15, new Color(1.0f, 0.95f, 0.9f));
+        var l = TextLabel(15, new Color(1.0f, 0.95f, 0.88f));
         l.HorizontalAlignment = HorizontalAlignment.Center;
+        l.VerticalAlignment = VerticalAlignment.Center;
         l.Position = pos + new Vector2(0, -1);
         l.Size = new Vector2(BAR.X, BAR.Y);
         AddChild(l);
-        return (fill, l);
+        return (mat, l);
     }
 
     /// <summary>
@@ -324,17 +403,54 @@ public partial class Vitals : Control
 
     private void DrawValues()
     {
-        float left = BAR.X * HpFraction();
-        _hpFill.Size = new Vector2(left, _hpFill.Size.Y);
+        float hpFrac = HpFraction();
+        float pwFrac = PwFraction();
+
+        if (!_hasApplied)
+        {
+            _hasApplied = true;
+            _hpLag = hpFrac;
+            _pwLag = pwFrac;
+        }
+        else
+        {
+            if (hpFrac < _hpLag - 0.001f)
+            {
+                _hpLagHold = 0.24f;
+                SetProcess(true);
+            }
+            else if (hpFrac > _hpLag + 0.001f)
+            {
+                _hpLag = hpFrac;
+                _hpHealFlash = 0.75f;
+                SetProcess(true);
+            }
+
+            if (pwFrac < _pwLag - 0.001f)
+            {
+                _pwLagHold = 0.24f;
+                SetProcess(true);
+            }
+            else if (pwFrac > _pwLag + 0.001f)
+            {
+                _pwLag = pwFrac;
+                _pwHealFlash = 0.65f;
+                SetProcess(true);
+            }
+        }
+
+        _hpMat.SetShaderParameter("fill_ratio", hpFrac);
+        _hpMat.SetShaderParameter("lag_ratio", _hpLag);
+        _hpMat.SetShaderParameter("pulse_strength", hpFrac > 0f && hpFrac <= 0.30f ? 1.0f : 0.0f);
         _hpLabel.Text = HpText();
 
-        float right = BAR.X * PwFraction(); // Pw fills from the right, mirroring HP
-        _pwFill.Size = new Vector2(right, _pwFill.Size.Y);
-        _pwFill.Position = new Vector2(WIDTH - right, _pwFill.Position.Y);
+        _pwMat.SetShaderParameter("fill_ratio", pwFrac);
+        _pwMat.SetShaderParameter("lag_ratio", _pwLag);
         _pwLabel.Text = PwText();
 
         _levelLabel.Text = _level.ToString();
-        _xpFill.Size = new Vector2((WIDTH - 2.0f * BAR.X - 30.0f) * _xp, _xpFill.Size.Y);
+        _xpMat.SetShaderParameter("fill_ratio", _xp);
+        _xpMat.SetShaderParameter("lag_ratio", _xp);
 
         foreach (Node c in _iconRow.GetChildren())
             c.QueueFree();
@@ -352,17 +468,47 @@ public partial class Vitals : Control
         string name = icon["name"].AsString();
         string tip = icon["tip"].AsString();
         Color c = KindColors[kind];
-        var sb = FrameBox(new Color(c.R * 0.3f, c.G * 0.3f, c.B * 0.3f, 0.9f));
-        sb.BorderColor = kind == "deadly" ? c : FRAME;
-        tile.AddThemeStyleboxOverride("panel", sb);
+        Color bg = new(c.R * 0.22f, c.G * 0.20f, c.B * 0.18f, 0.92f);
+        HudTheme.ApplyPanelShader(
+            tile,
+            bg,
+            borderPx: 1.5f,
+            cornerRadius: 3.0f,
+            cornerAccent: kind == "deadly" ? 1.0f : 0.45f,
+            margin: 0,
+            frameMid: kind == "deadly" ? c : HudTheme.BronzeMid,
+            frameBright: kind == "deadly" ? c.Lightened(0.25f) : HudTheme.BronzeBright);
         tile.TooltipText = tip;
 
-        var l = TextLabel(18, c);
-        l.Text = Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name);
-        l.HorizontalAlignment = HorizontalAlignment.Center;
-        l.VerticalAlignment = VerticalAlignment.Center;
-        l.Size = new Vector2(ICON, ICON);
-        tile.AddChild(l);
+        TextureRect? svg = IconNames.TryGetValue(name, out var iconKey)
+            ? HudTheme.MakeIconRect(iconKey, new Vector2(20, 20), c)
+            : null;
+        if (svg != null)
+        {
+            svg.Position = new Vector2((ICON - 20) * 0.5f, (ICON - 20) * 0.5f);
+            tile.AddChild(svg);
+        }
+        else
+        {
+            var l = TextLabel(16, c);
+            l.Text = Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name);
+            l.HorizontalAlignment = HorizontalAlignment.Center;
+            l.VerticalAlignment = VerticalAlignment.Center;
+            l.Size = new Vector2(ICON, ICON);
+            tile.AddChild(l);
+        }
+
+        if (kind == "deadly")
+        {
+            tile.TreeEntered += () =>
+            {
+                var tw = tile.CreateTween().SetLoops();
+                tw.TweenProperty(tile, "modulate", new Color(1.18f, 0.88f, 0.88f, 1.0f), 0.45)
+                    .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+                tw.TweenProperty(tile, "modulate", Colors.White, 0.45)
+                    .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            };
+        }
         return tile;
     }
 

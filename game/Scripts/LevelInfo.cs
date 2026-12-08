@@ -19,20 +19,41 @@ public partial class LevelInfo : PanelContainer
     };
 
     private readonly System.Collections.Generic.Dictionary<string, Label> _labels = new();
+    private bool _hasGoldIcon;
+    private bool _hasAcIcon;
 
     public LevelInfo()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
-        var grid = new GridContainer { Columns = 4, MouseFilter = MouseFilterEnum.Ignore };
-        grid.AddThemeConstantOverride("h_separation", 22);
-        AddChild(grid);
-        foreach (string k in new[] { "dlvl", "gold", "turn", "ac" })
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 14);
+        AddChild(row);
+
+        _labels["dlvl"] = AddCell(row, null, HudTheme.ParchmentText);
+        var goldIcon = HudTheme.MakeIconRect("stat_gold", new Vector2(13, 13), HudTheme.GoldAccent);
+        _hasGoldIcon = goldIcon != null;
+        _labels["gold"] = AddCell(row, goldIcon, HudTheme.GoldAccent);
+        _labels["turn"] = AddCell(row, null, HudTheme.MutedSepia);
+        var acIcon = HudTheme.MakeIconRect("stat_ac", new Vector2(13, 13), new Color(0.78f, 0.84f, 0.92f));
+        _hasAcIcon = acIcon != null;
+        _labels["ac"] = AddCell(row, acIcon, new Color(0.86f, 0.88f, 0.92f));
+    }
+
+    private static Label AddCell(HBoxContainer row, TextureRect? icon, Color color)
+    {
+        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 4);
+        if (icon != null)
         {
-            var l = Vitals.TextLabel(14, Vitals.TEXT);
-            grid.AddChild(l);
-            _labels[k] = l;
+            icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            box.AddChild(icon);
         }
+        var l = Vitals.TextLabel(13, color);
+        l.AddThemeConstantOverride("outline_size", 3);
+        box.AddChild(l);
+        row.AddChild(box);
+        return l;
     }
 
     /// <summary>
@@ -55,9 +76,9 @@ public partial class LevelInfo : PanelContainer
             ["ac"] = ac,
         };
         _labels["dlvl"].Text = dlvl;
-        _labels["gold"].Text = "◆ " + gold;
+        _labels["gold"].Text = _hasGoldIcon ? gold : "◆ " + gold;
         _labels["turn"].Text = turn != "" ? "Turn " + turn : "";
-        _labels["ac"].Text = "⛨ " + ac;
+        _labels["ac"].Text = _hasAcIcon ? ac : "⛨ " + ac;
     }
 
     public void apply(Dictionary s) => Apply(s);

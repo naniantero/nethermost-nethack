@@ -72,6 +72,18 @@ public partial class InventoryColumn : Control
         ["eyewear"] = "◉",
     };
 
+    public static readonly System.Collections.Generic.Dictionary<string, string> BadgeIcons = new()
+    {
+        ["weapon"] = "badge_weapon",
+        ["offhand"] = "badge_shield",
+        ["alt_weapon"] = "badge_weapon",
+        ["quiver"] = "badge_quiver",
+        ["ring_left"] = "badge_ring",
+        ["ring_right"] = "badge_ring",
+        ["amulet"] = "badge_ring",
+        ["eyewear"] = "badge_eyewear",
+    };
+
     private static readonly Regex ArticleRegex = new(@"^(an? |the |\d+ )", RegexOptions.Compiled);
 
     private static readonly SystemFont SerifFont = new()
@@ -82,11 +94,6 @@ public partial class InventoryColumn : Control
     private static readonly StyleBoxFlat ButtonFlat = MakeButtonBox(new Color(0, 0, 0, 0));
     private static readonly StyleBoxFlat ButtonHover = MakeButtonBox(RadialMenu.HOVER);
     private static readonly StyleBoxEmpty ButtonFocus = new();
-    private static readonly StyleBoxFlat TipBox = Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.94f), 2);
-    private static readonly StyleBoxFlat TileBoxBlessed = MakeTileBox(BucColors["blessed"]);
-    private static readonly StyleBoxFlat TileBoxUncursed = MakeTileBox(BucColors["uncursed"]);
-    private static readonly StyleBoxFlat TileBoxCursed = MakeTileBox(BucColors["cursed"]);
-    private static readonly StyleBoxFlat TileBoxUnknown = MakeTileBox(NO_BUC);
 
     private readonly System.Collections.Generic.Dictionary<string, Dictionary> _items = new(); // letter -> invent entry
     private readonly System.Collections.Generic.Dictionary<string, InventoryItem> _coreItems = new();
@@ -135,7 +142,7 @@ public partial class InventoryColumn : Control
             GrowHorizontal = GrowDirection.Begin,
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
         };
-        _panel.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.82f), 1));
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 8);
         _panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         _panel.OffsetLeft = -WIDTH - 12;
         _panel.OffsetRight = -12;
@@ -177,7 +184,7 @@ public partial class InventoryColumn : Control
         AddChild(_tab);
 
         _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        _menu.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.05f, 0.04f, 0.03f, 0.95f), 2));
+        HudTheme.ApplyPanelShader(_menu, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 6);
         _menu.Hide();
         AddChild(_menu);
 
@@ -439,39 +446,64 @@ public partial class InventoryColumn : Control
             CustomMinimumSize = TILE,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        var sb = coreItem.Buc switch
+        Color border = coreItem.Buc switch
         {
-            "blessed" => TileBoxBlessed,
-            "uncursed" => TileBoxUncursed,
-            "cursed" => TileBoxCursed,
-            _ => TileBoxUnknown,
+            "blessed" => HudTheme.BucBlessed,
+            "uncursed" => HudTheme.BucUncursed,
+            "cursed" => HudTheme.BucCursed,
+            _ => HudTheme.BucUnknown,
         };
-        t.AddThemeStyleboxOverride("panel", sb);
+        float borderPx = coreItem.Buc is "blessed" or "cursed" ? 1.8f : 1.3f;
+        var mat = HudTheme.ApplySlotShader(t, border, filled: true, borderPx: borderPx, cornerRadius: 2.5f);
+        if (coreItem.Slot != "")
+            mat.SetShaderParameter("active_t", 0.35f);
+        HudTheme.AttachSlotJuice(t, mat);
         t.GuiInput += (e) => OnTileInput(e, letter);
 
-        var g = Vitals.TextLabel(20, NetHackPalette.At(coreItem.GlyphColor));
+        var glyphWell = new ColorRect
+        {
+            Color = new Color(0.03f, 0.024f, 0.018f, 0.72f),
+            Position = new Vector2(3, 3),
+            Size = new Vector2(22, TILE.Y - 6),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        t.AddChild(glyphWell);
+
+        var g = Vitals.TextLabel(19, NetHackPalette.At(coreItem.GlyphColor));
         g.Text = coreItem.GlyphCh;
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
-        g.Position = new Vector2(2, 3);
-        g.Size = new Vector2(22, 28);
+        g.Position = new Vector2(3, 2);
+        g.Size = new Vector2(22, TILE.Y - 4);
         t.AddChild(g);
 
-        var nm = Vitals.TextLabel(13, Vitals.TEXT);
+        bool equipped = coreItem.Slot != "";
+        var nm = Vitals.TextLabel(12, HudTheme.ParchmentText);
+        nm.AddThemeConstantOverride("outline_size", 3);
         nm.Text = ShortName(coreItem.Name);
         nm.ClipText = true;
         nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        nm.Position = new Vector2(26, 7);
-        nm.Size = new Vector2(TILE.X - 26 - (coreItem.Slot != "" ? 34 : 20), 20); // clear of the letter and badge
+        nm.Position = new Vector2(28, 7);
+        nm.Size = new Vector2(TILE.X - 28 - (equipped ? 32 : 18), 20); // clear of the letter and badge
         t.AddChild(nm);
 
-        AddCorner(t, letter, new Color(0.75f, 0.68f, 0.5f), LayoutPreset.TopRight);
+        AddCorner(t, letter, HudTheme.MutedSepia, LayoutPreset.TopRight);
         if (coreItem.Quantity > 1)
             AddCorner(t, coreItem.Quantity.ToString(), Colors.White, LayoutPreset.BottomRight);
-        if (coreItem.Slot != "")
+        if (equipped)
         {
-            string badge = Badges.TryGetValue(coreItem.Slot, out var b) ? b : "⛨";
-            AddCorner(t, badge, new Color(1.0f, 0.85f, 0.45f), LayoutPreset.TopRight, 14); // left of the letter
+            string iconKey = BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield";
+            var badgeSvg = HudTheme.MakeIconRect(iconKey, new Vector2(14, 14), HudTheme.GoldAccent);
+            if (badgeSvg != null)
+            {
+                badgeSvg.Position = new Vector2(TILE.X - 28, (TILE.Y - 14) * 0.5f);
+                t.AddChild(badgeSvg);
+            }
+            else
+            {
+                string badge = Badges.TryGetValue(coreItem.Slot, out var b) ? b : "⛨";
+                AddCorner(t, badge, HudTheme.GoldAccent, LayoutPreset.TopRight, 14);
+            }
         }
         return t;
     }
@@ -570,17 +602,17 @@ public partial class InventoryColumn : Control
     {
         var coreItem = ToInventoryItem(it);
         var p = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        p.AddThemeStyleboxOverride("panel", TipBox);
+        HudTheme.ApplyPanelShader(p, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 8);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", 2);
         p.AddChild(v);
 
         string[] lines = ItemVerbs.Tip(coreItem).Split('\n');
         Color bucColor = BucColors.TryGetValue(coreItem.Buc, out var bc) ? bc : new Color(0.6f, 0.6f, 0.6f);
-        Color[] colors = { new(1.0f, 0.9f, 0.65f), bucColor, Vitals.TEXT };
+        Color[] colors = { HudTheme.GoldAccent, bucColor, HudTheme.ParchmentText };
         for (int i = 0; i < lines.Length; i++)
         {
-            var l = Vitals.TextLabel(i == 0 ? 17 : 14, colors[Mathf.Min(i, 2)]);
+            var l = Vitals.TextLabel(i == 0 ? 16 : 13, colors[Mathf.Min(i, 2)]);
             l.Text = lines[i];
             v.AddChild(l);
         }

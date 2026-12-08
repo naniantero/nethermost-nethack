@@ -152,7 +152,7 @@ public partial class Minimap : PanelContainer
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.82f)));
+        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 8);
         Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         Column.AddThemeConstantOverride("separation", 4);
         AddChild(Column);

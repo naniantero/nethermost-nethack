@@ -1,0 +1,526 @@
+{
+  "art_direction": "Forged Bronze & Obsidian HUD \u2014 24x24 monochrome white vector icons (1.85px rounded stroke + subtle 14-25% fill tint) modulated at runtime by Godot Control.Modulate.",
+  "count": 52,
+  "assets": [
+    {
+      "id": "badge_eyewear",
+      "path": "game/Assets/Icons/badge_eyewear.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_pin",
+      "path": "game/Assets/Icons/badge_pin.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_quiver",
+      "path": "game/Assets/Icons/badge_quiver.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_ring",
+      "path": "game/Assets/Icons/badge_ring.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_shield",
+      "path": "game/Assets/Icons/badge_shield.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_weapon",
+      "path": "game/Assets/Icons/badge_weapon.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_apply",
+      "path": "game/Assets/Icons/cmd_apply.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_attributes",
+      "path": "game/Assets/Icons/cmd_attributes.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_cast",
+      "path": "game/Assets/Icons/cmd_cast.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_chat",
+      "path": "game/Assets/Icons/cmd_chat.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_discoveries",
+      "path": "game/Assets/Icons/cmd_discoveries.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_drop",
+      "path": "game/Assets/Icons/cmd_drop.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_eat",
+      "path": "game/Assets/Icons/cmd_eat.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_enhance",
+      "path": "game/Assets/Icons/cmd_enhance.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_fire",
+      "path": "game/Assets/Icons/cmd_fire.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_force",
+      "path": "game/Assets/Icons/cmd_force.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_help",
+      "path": "game/Assets/Icons/cmd_help.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_kick",
+      "path": "game/Assets/Icons/cmd_kick.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_look",
+      "path": "game/Assets/Icons/cmd_look.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_loot",
+      "path": "game/Assets/Icons/cmd_loot.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_messages",
+      "path": "game/Assets/Icons/cmd_messages.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_offer",
+      "path": "game/Assets/Icons/cmd_offer.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_overview",
+      "path": "game/Assets/Icons/cmd_overview.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_pickup",
+      "path": "game/Assets/Icons/cmd_pickup.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_pray",
+      "path": "game/Assets/Icons/cmd_pray.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_quaff",
+      "path": "game/Assets/Icons/cmd_quaff.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_read",
+      "path": "game/Assets/Icons/cmd_read.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_rest",
+      "path": "game/Assets/Icons/cmd_rest.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_ring",
+      "path": "game/Assets/Icons/cmd_ring.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_search",
+      "path": "game/Assets/Icons/cmd_search.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_sit",
+      "path": "game/Assets/Icons/cmd_sit.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_swap",
+      "path": "game/Assets/Icons/cmd_swap.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_takeoff",
+      "path": "game/Assets/Icons/cmd_takeoff.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_throw",
+      "path": "game/Assets/Icons/cmd_throw.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_travel",
+      "path": "game/Assets/Icons/cmd_travel.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_wear",
+      "path": "game/Assets/Icons/cmd_wear.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_wield",
+      "path": "game/Assets/Icons/cmd_wield.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_blind",
+      "path": "game/Assets/Icons/cond_blind.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_burdened",
+      "path": "game/Assets/Icons/cond_burdened.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_confused",
+      "path": "game/Assets/Icons/cond_confused.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_deaf",
+      "path": "game/Assets/Icons/cond_deaf.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_fire",
+      "path": "game/Assets/Icons/cond_fire.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_hallu",
+      "path": "game/Assets/Icons/cond_hallu.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_hungry",
+      "path": "game/Assets/Icons/cond_hungry.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_levitate",
+      "path": "game/Assets/Icons/cond_levitate.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_poison",
+      "path": "game/Assets/Icons/cond_poison.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_sleep",
+      "path": "game/Assets/Icons/cond_sleep.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_slime",
+      "path": "game/Assets/Icons/cond_slime.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_stone",
+      "path": "game/Assets/Icons/cond_stone.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cond_stunned",
+      "path": "game/Assets/Icons/cond_stunned.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "stat_ac",
+      "path": "game/Assets/Icons/stat_ac.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "stat_gold",
+      "path": "game/Assets/Icons/stat_gold.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    }
+  ]
+}
