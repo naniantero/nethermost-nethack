@@ -1,5 +1,6 @@
 using System.Linq;
 using Godot;
+using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -32,6 +33,18 @@ public partial class PadFocus : CanvasLayer
     }
 
     public void Attach(Main main) => _main = main;
+
+    /// <summary>How long the focus rests on one thing before its tip shows.</summary>
+    public const double TipDelay = 0.5;
+    private const float TipGap = 12;
+
+    private Control? _tip;
+    private string _tipText = "";
+    private string _restKey = "";
+    private double _rest;
+
+    /// <summary>The text of the focused thing's tip on show, or "".</summary>
+    public string ShownTip() => _tip != null ? _tipText : "";
 
     public bool FrameShown() => _focus.Area != HudArea.Map && ItemRect().HasArea();
 
@@ -213,12 +226,128 @@ public partial class PadFocus : CanvasLayer
             mini.Cursor = null;
         mini.QueueRedraw();
         _canvas.QueueRedraw();
+        string key = $"{_focus.Area}:{_focus.Tab}:{_focus.Slot}:{_focus.Tile}:{_focus.Cursor}";
+        if (key != _restKey)
+        {
+            _restKey = key;
+            _rest = TipDelay;
+            HideTip();
+        }
+        else if (_tip != null && TipContent().Text != _tipText)
+        {
+            HideTip(); // the thing changed under a resting focus (a Snapshot): show it anew
+            _rest = 0;
+        }
     }
 
     public override void _Process(double delta)
     {
-        if (_focus.Area != HudArea.Map)
-            _canvas.QueueRedraw(); // tiles move when the column rebuilds
+        if (_focus.Area == HudArea.Map)
+            return;
+        _canvas.QueueRedraw(); // tiles move when the column rebuilds
+        if (_main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen())
+        {
+            HideTip();
+            _rest = TipDelay;
+            return;
+        }
+        if (_tip != null)
+        {
+            PlaceTip();
+            return;
+        }
+        _rest -= delta;
+        if (_rest <= 0)
+            ShowTip();
+    }
+
+    /// <summary>The focused thing's tip: its text and its panel, built by the HUD's own tooltips.</summary>
+    private (string Text, System.Func<Control?> Build) TipContent()
+    {
+        switch (_focus.Area)
+        {
+            case HudArea.Hotbar:
+                var slot = _main.Hotbar.SlotNode(_focus.Slot);
+                return (slot.TooltipText, () => slot._MakeCustomTooltip(slot.TooltipText) as Control);
+            case HudArea.Inventory:
+                if (_main.Inventory.Tile(Letter()) is not Control tile)
+                    return ("", () => null);
+                return (tile.TooltipText, () => tile._MakeCustomTooltip(tile.TooltipText) as Control);
+            case HudArea.Minimap:
+                string text = MinimapText();
+                return (text, () => TextPanel(text));
+            default:
+                return ("", () => null);
+        }
+    }
+
+    /// <summary>The minimap tile's name and hint line, as the map's Tile Tip says them.</summary>
+    private string MinimapText()
+    {
+        var s = _main.CurrentSnapshot;
+        var tp = _focus.Cursor;
+        if (s == null || TileCommands.IsPlain(s, tp, NetHackBridgeClient.GlyphName))
+            return "";
+        string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName);
+        var hint = TileCommands.Hint(s, tp);
+        if (hint.Count > 0)
+            text += "\nA: " + string.Join(" · ", hint);
+        return text;
+    }
+
+    /// <summary>Plain lines in the hotbar's tip look (title line first).</summary>
+    private static Control? TextPanel(string text)
+    {
+        var maker = new HotbarSlotTile();
+        var panel = maker._MakeCustomTooltip(text) as Control;
+        maker.Free();
+        return panel;
+    }
+
+    private void ShowTip()
+    {
+        var (text, build) = TipContent();
+        _rest = double.MaxValue; // once per rest
+        if (text == "" || build() is not Control tip)
+            return;
+        tip.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _tip = tip;
+        _tipText = text;
+        _canvas.AddChild(tip);
+        PlaceTip();
+    }
+
+    private void HideTip()
+    {
+        _tip?.QueueFree();
+        _tip = null;
+        _tipText = "";
+    }
+
+    /// <summary>Beside the focused thing, toward the middle of the screen: above or below on the
+    /// hotbar and minimap, left or right in the inventory column.</summary>
+    private void PlaceTip()
+    {
+        if (_tip == null)
+            return;
+        var r = ItemRect();
+        var size = _tip.GetCombinedMinimumSize();
+        var view = _canvas.GetViewportRect().Size;
+        Vector2 at;
+        if (_focus.Area == HudArea.Inventory)
+        {
+            float x = r.GetCenter().X > view.X / 2 ? r.Position.X - size.X - TipGap : r.End.X + TipGap;
+            at = new Vector2(x, r.Position.Y);
+        }
+        else
+        {
+            float y = r.GetCenter().Y > view.Y / 2 ? r.Position.Y - size.Y - TipGap : r.End.Y + TipGap;
+            at = new Vector2(r.GetCenter().X - size.X / 2, y);
+        }
+        _tip.Size = size;
+        _tip.Position = new Vector2(
+            Mathf.Clamp(at.X, 0, Mathf.Max(0, view.X - size.X)),
+            Mathf.Clamp(at.Y, 0, Mathf.Max(0, view.Y - size.Y)));
     }
 
     /// <summary>Look B: the area faintly lit, a soft glow round the focused thing.</summary>

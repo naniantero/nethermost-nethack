@@ -63,8 +63,14 @@ public static class GamepadFocusTest
         ctx.Check("focus: the frame is on a hotbar slot",
             main.Focus.FrameShown() && main.Hotbar.SlotNode(0).GetGlobalRect().Encloses(main.Focus.ItemRect()),
             main.Focus.ItemRect().ToString());
+        ctx.Check("focus: no tip before the focus rests", main.Focus.ShownTip() == "", main.Focus.ShownTip());
+        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
+        string slotTip = main.Hotbar.SlotNode(0).TooltipText;
+        ctx.Check("focus: a resting focus shows the hotbar slot's tip",
+            slotTip != "" && main.Focus.ShownTip() == slotTip, $"'{main.Focus.ShownTip()}' vs '{slotTip}'");
 
         await Pad(JoyButton.DpadRight);
+        ctx.Check("focus: moving the focus hides the tip", main.Focus.ShownTip() == "", main.Focus.ShownTip());
         ctx.Check("focus: the D-pad moves along the hotbar", main.Focus.Model.Slot == 1, main.Focus.Model.Slot.ToString());
         await ctx.WaitSeconds(0.4);
         ctx.Check("focus: the D-pad on the hotbar does not walk", snap!.Hero == start, snap.Hero.ToString());
@@ -91,6 +97,10 @@ public static class GamepadFocusTest
         string second = main.Inventory.Groups()[0].AsGodotArray()[1].AsGodotArray()[1].AsString();
         ctx.Check("focus: the D-pad moves to the next item",
             main.Inventory.Tile(second)!.GetGlobalRect().Encloses(main.Focus.ItemRect()), main.Focus.ItemRect().ToString());
+        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
+        string fullName = System.Linq.Enumerable.First(snap!.Invent, i => i.Letter == second).Name;
+        ctx.Check("focus: a resting focus shows the item's tip with its full name",
+            main.Focus.ShownTip().StartsWith(fullName + "\n"), $"'{main.Focus.ShownTip()}' vs '{fullName}'");
         await Pad(JoyButton.A);
         ctx.Check("focus: A opens the item's context list", main.Inventory.VerbsOpen());
         int verbs = itemVerbs;
@@ -112,6 +122,10 @@ public static class GamepadFocusTest
         var hero = snap!.Hero;
         ctx.Check("focus: the minimap cursor starts on the Hero", main.Minimap.View.Cursor == hero,
             main.Minimap.View.Cursor.ToString());
+        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
+        string heroName = TileCommands.Describe(snap!, hero, NetHack3D.Bridge.NetHackBridgeClient.GlyphName);
+        ctx.Check("focus: a resting minimap cursor shows the map's Tile Tip text",
+            heroName != "" && main.Focus.ShownTip().StartsWith(heroName), $"'{main.Focus.ShownTip()}' vs '{heroName}'");
         await Pad(JoyButton.DpadLeft);
         ctx.Check("focus: the D-pad moves the minimap cursor",
             main.Minimap.View.Cursor == new TilePos(hero.X - 1, hero.Y), main.Minimap.View.Cursor.ToString());
@@ -123,6 +137,8 @@ public static class GamepadFocusTest
         ctx.Check("focus: LB steps back to the minimap", main.Focus.Area == HudArea.Minimap, main.Focus.Area.ToString());
         await Pad(JoyButton.B);
         ctx.Check("focus: B goes back to the map", main.Focus.Area == HudArea.Map && !main.Focus.FrameShown());
+        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
+        ctx.Check("focus: no tip on the map", main.Focus.ShownTip() == "", main.Focus.ShownTip());
 
         await Pad(JoyButton.A);
         ctx.Check("focus: A on the map opens the Command ring", main.Ring.IsOpen());
