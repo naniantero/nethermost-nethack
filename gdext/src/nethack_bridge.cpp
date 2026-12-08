@@ -105,6 +105,8 @@ struct Snapshot {
     int input_kind = INPUT_NONE;
     std::string input_prompt;            // getlin's question
     std::vector<nhb_ext_cmd> ext_cmds;   // INPUT_EXT_CMD: what the Hero can type
+    bool getpos = false;                 // the Core waits in getpos, its cursor at getpos_x/y
+    int getpos_x = 0, getpos_y = 0;
 };
 
 struct Command {
@@ -196,6 +198,7 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
     work.prompt = prompt ? prompt : "";
     work.choices = prompt && choices ? choices : "";
     work.step = is_step;
+    work.getpos = !is_step && nhb_getpos(&work.getpos_x, &work.getpos_y);
     {
         std::lock_guard<std::mutex> lk(mtx);
         bool merge_back = !published_queue.empty() && published_queue.back().step
@@ -886,6 +889,8 @@ void NetHackBridge::_process(double) {
             input["commands"] = cmds;
         }
         d["text_input"] = input;
+        if (s.getpos)
+            d["getpos"] = Vector2i(s.getpos_x, s.getpos_y);
         emit_signal("snapshot", d);
     }
     if (ended) {

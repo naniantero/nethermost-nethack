@@ -32,6 +32,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | HUD phase 2 (spec 2026-12-08): vitals (HP/Pw bars, Lvl + XP bar, condition icons with tooltips) at the bottom, Dlvl/gold/turn/AC box top-right; status text removed | done, verified by `tests/hud_test.gd` + smoke test + screenshot; a more graphic look later |
 | HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | done, verified by `tests/inventory_test.gd` + smoke test + screenshot |
 | HUD phase 5 (spec 2026-12-08): message history window (Ctrl-P / Cmd-P, left column, tabs by type), getlin text field, `#` command list with autocomplete (the Bridge waits for the UI's answer) | done, verified by `TextInputTest` + `MessageHistoryTests` / `ExtCommandMatcherTests` + screenshot |
+| HUD phase 6 (spec 2026-12-08): minimap top-right (whole level, LevelInfo row under it, click travels), full-screen map (Ctrl-M / pad Back), getpos cursor (frame on the tile, info line with Travel here/Select and Cancel; mouse, stick, minimap move it); the Bridge publishes `getpos` | done, verified by `GetposTest` + `MinimapModelTests` / `GetposCursorTests` + screenshot |
 | Fog of war, animation from diffs | not started |
 
 ## Plan
@@ -69,9 +70,11 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # hotbar: F1–F12 or click/tap a slot, PgUp/PgDn pages; right click
                                  # (long press) a slot to pin it or change a Common Command
                                  # Ctrl-P / Cmd-P: message history; # opens the command list
+                                 # minimap: click travels; Ctrl-M (pad Back) opens the full map
+                                 # `;` / `_`: a cursor on the map, confirm with . / Enter / A or the button
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
-godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text
-dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching
+godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text|getpos
+dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching, minimap, getpos cursor
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.

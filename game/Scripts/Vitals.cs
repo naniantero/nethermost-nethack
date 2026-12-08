@@ -178,7 +178,7 @@ public partial class Vitals : Control
     }
 
     /// <summary>
-    /// A bronze-framed box, shared with LevelInfo.
+    /// A bronze-framed box, shared with the Minimap and other HUD panels.
     /// </summary>
     public static StyleBoxFlat FrameBox(Color bg, int border = 1)
     {

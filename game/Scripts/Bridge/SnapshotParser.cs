@@ -42,6 +42,8 @@ public static class SnapshotParser
             Choices = GetOrDefault(d, "choices", "").AsString(),
             Menu = ParseMenu(d),
             TextInput = ParseTextInput(d),
+            Getpos = d.TryGetValue("getpos", out var gp) && gp.VariantType == Variant.Type.Vector2I
+                ? new TilePos(gp.AsVector2I().X, gp.AsVector2I().Y) : null,
         };
     }
 

@@ -4,8 +4,8 @@ using Godot.Collections;
 namespace NetHack3D;
 
 /// <summary>
-/// Where the Hero is and how it stands, in a small bronze-framed box in the top-right corner
-/// (the minimap goes above it later): Dlvl, gold, turn, AC from the Core's status fields.
+/// Where the Hero is and how it stands, a row under the map in the Minimap's frame:
+/// Dlvl, gold, turn, AC from the Core's status fields.
 /// </summary>
 [GlobalClass]
 public partial class LevelInfo : PanelContainer
@@ -23,20 +23,16 @@ public partial class LevelInfo : PanelContainer
     public LevelInfo()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.8f)));
-        var grid = new GridContainer { Columns = 2 };
+        AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        var grid = new GridContainer { Columns = 4, MouseFilter = MouseFilterEnum.Ignore };
         grid.AddThemeConstantOverride("h_separation", 22);
         AddChild(grid);
         foreach (string k in new[] { "dlvl", "gold", "turn", "ac" })
         {
-            var l = Vitals.TextLabel(15, Vitals.TEXT);
+            var l = Vitals.TextLabel(14, Vitals.TEXT);
             grid.AddChild(l);
             _labels[k] = l;
         }
-        SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        GrowHorizontal = GrowDirection.Begin;
-        OffsetRight = -12;
-        OffsetTop = 12;
     }
 
     /// <summary>

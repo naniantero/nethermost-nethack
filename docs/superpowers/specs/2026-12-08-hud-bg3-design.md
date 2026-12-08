@@ -110,6 +110,13 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - Shows the whole level (80×21): explored areas, hero, stairs, altars, fountains.
 - Clicking it, or pointing at it and confirming, travels there using the getpos mechanism.
 - A key opens it full screen (like BG3's M).
+- Look (phase 6 variants, picked A + C): the whole level at the inventory column's width in a
+  bronze frame, with Dlvl, turn, gold and AC in a row under it (replaces the LevelInfo box); the
+  inventory column starts under it. Ctrl-M (or the pad's Back button) opens the same map large over
+  a dimmed view, with a legend: plain M is a NetHack command and Cmd-M minimises on macOS.
+- A click on either map is the same click as on the 3D view: in normal play the Core travels there,
+  in getpos it picks the spot. Pointing at a map tile in getpos moves the cursor.
+- Open: on narrow screens the minimap should shrink to an icon; it keeps its size for now.
 
 ### Character sheet
 - A paper doll with these slots: weapon, off-hand/shield, alt weapon, quiver, helmet, cloak, body
@@ -140,6 +147,12 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - A cursor mode on the map, moved by mouse hover, the gamepad stick or the keys.
 - An info line shows what's under the cursor, with confirm and cancel buttons.
 - It serves `;`, `_`, jump, spell targets and minimap travel.
+- Look (phase 6 variants, picked A): a bronze frame on the tile under the cursor, and a bottom-centre
+  info line with "Travel here / Select" and "Cancel" buttons.
+- No fork change: getpos reads keys through `readchar_poskey()`, which sets
+  `program_state.input_state = getposInp`; the cursor is in `gg.getposx/y`. The Bridge publishes
+  `getpos {x, y}` while the Core waits there. The UI keeps its own cursor and confirms with a click
+  on that tile (getpos picks a clicked spot), cancels with ESC.
 
 ### Gamepad focus
 - A shoulder button cycles focus: map → hotbar → inventory → minimap.

@@ -60,6 +60,9 @@ public partial class Main : Node3D
     public DeathStage Death { get; private set; } = null!;
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
+    public Minimap Minimap { get; private set; } = null!;
+    public MapScreen MapScreen { get; private set; } = null!;
+    public GetposView Getpos { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
@@ -87,6 +90,7 @@ public partial class Main : Node3D
 
     private bool _awaiting;
     private Snapshot? _snap;
+    private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
     private Dictionary _rawSnap = new();
     private bool _pointer;
     private bool _promptRing;
@@ -119,6 +123,14 @@ public partial class Main : Node3D
         AddChild(History);
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
+        Minimap = new Minimap { Name = "Minimap" };
+        GetNode("Hud").AddChild(Minimap);
+        LevelInfo.GetParent().RemoveChild(LevelInfo);
+        Minimap.Column.AddChild(LevelInfo);
+        MapScreen = new MapScreen { Name = "MapScreen" };
+        AddChild(MapScreen);
+        Getpos = new GetposView { Name = "Getpos" };
+        AddChild(Getpos);
 
         Level.AnimateMovement = _animateMovement;
         Bridge.SnapshotReceived += OnSnapshot;
@@ -132,6 +144,24 @@ public partial class Main : Node3D
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
         TextInput.Cancelled += () => SendKey(27);
+        Getpos.Describe = t => _snap == null ? "" : TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName);
+        Getpos.Moved += t =>
+        {
+            Minimap.View.Cursor = t;
+            Minimap.View.QueueRedraw();
+            MapScreen.View.Cursor = t;
+            MapScreen.View.QueueRedraw();
+        };
+        Getpos.Confirmed += ClickTile;
+        Getpos.Cancelled += () => SendKey(27);
+        Minimap.View.TileClicked += ClickTile;
+        Minimap.View.TileHovered += OnMapHover;
+        MapScreen.View.TileClicked += t =>
+        {
+            CloseMap();
+            ClickTile(t);
+        };
+        MapScreen.View.TileHovered += OnMapHover;
         StartGame();
     }
 
@@ -231,6 +261,9 @@ public partial class Main : Node3D
         }
         Vitals.Apply(raw);
         LevelInfo.Apply(raw);
+        Minimap.Apply(snap);
+        if (MapScreen.IsOpen())
+            MapScreen.Apply(snap);
         Inventory.Apply(raw);
         Hotbar.Apply(raw);
         if (snap.Step)
@@ -263,6 +296,17 @@ public partial class Main : Node3D
             TextInput.Open(snap.TextInput);
         else if (TextInput.IsOpen())
             TextInput.Close();
+        if (snap.Getpos is TilePos gp)
+        {
+            if (!Getpos.IsOpen())
+                Getpos.Open(Cam, gp, _lastKey == '_' ? "Travel here" : "Select");
+            else
+                Getpos.Sync(gp);
+        }
+        else if (Getpos.IsOpen())
+        {
+            Getpos.Close();
+        }
         if (PickItem(snap) || AfterTravel(snap))
             return;
         Menu.Apply(raw);
@@ -353,6 +397,9 @@ public partial class Main : Node3D
             {
                 _hoverAt = mm.Position;
                 RefreshTip();
+                if (Getpos.IsOpen() && GetViewport().GuiGetHoveredControl() == null
+                    && Level.TileAt(Cam, mm.Position) is Vector2I gt)
+                    Getpos.Point(new TilePos(gt.X, gt.Y));
             }
         }
         else if (TextInput.IsOpen())
@@ -360,6 +407,12 @@ public partial class Main : Node3D
             if (e is InputEventJoypadButton tjb && tjb.Pressed)
                 TextPadButton(tjb.ButtonIndex);
             GetViewport().SetInputAsHandled(); // the field has the keys
+        }
+        else if (e is InputEventKey keyMap && keyMap.Pressed && !keyMap.Echo
+                 && (IsMapKey(keyMap) || (MapScreen.IsOpen() && keyMap.Keycode == Key.Escape)))
+        {
+            ToggleMap();
+            GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyHist && keyHist.Pressed && IsHistoryKey(keyHist))
         {
@@ -380,6 +433,20 @@ public partial class Main : Node3D
         {
             if (!keyMenu.Echo)
                 Menu.HandleKey(keyMenu);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyPos && keyPos.Pressed && Getpos.IsOpen())
+        {
+            int k = KeyToCommand(keyPos);
+            if (k > 0)
+            {
+                switch (GetposCursor.KeyAction(k))
+                {
+                    case GetposKey.Confirm: Getpos.Confirm(); break;
+                    case GetposKey.Cancel: SendKey(27); break;
+                    default: SendKey(k); break;
+                }
+            }
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyTab && keyTab.Pressed && keyTab.Keycode == Key.Tab && !keyTab.Echo)
@@ -472,7 +539,7 @@ public partial class Main : Node3D
 
     public void RefreshTip()
     {
-        if (Menu.IsOpen() || Ring.IsOpen())
+        if (Menu.IsOpen() || Ring.IsOpen() || Getpos.IsOpen())
             _hoverAt = null;
         if (_hoverAt == null || _snap == null || GetViewport().GuiGetHoveredControl() != null)
         {
@@ -506,6 +573,19 @@ public partial class Main : Node3D
                 case JoyButton.Start: Menu.Confirm(); break;
                 case JoyButton.B: Menu.Cancel(); break;
             }
+            return;
+        }
+        if (b == JoyButton.Back)
+        {
+            ToggleMap();
+            return;
+        }
+        if (Getpos.IsOpen())
+        {
+            if (b == JoyButton.A)
+                Getpos.Confirm();
+            else if (b == JoyButton.B)
+                SendKey(27);
             return;
         }
         _pointer = true;
@@ -549,6 +629,10 @@ public partial class Main : Node3D
                 : new Vector2I(0, Mathf.Sign(v.Y));
             Menu.MoveCursor(dir);
         }
+        else if (Getpos.IsOpen())
+        {
+            Getpos.Step(Mathf.Abs(v.X) > 0.38f ? Mathf.Sign(v.X) : 0, Mathf.Abs(v.Y) > 0.38f ? Mathf.Sign(v.Y) : 0);
+        }
         else if (_awaiting)
         {
             return;
@@ -587,14 +671,48 @@ public partial class Main : Node3D
         var t = Level.TileAt(Cam, at);
         if (!t.HasValue)
             return false;
+        ClickTile(new TilePos(t.Value.X, t.Value.Y));
+        return true;
+    }
+
+    /// <summary>
+    /// A click on a tile, from the 3D view, the minimap or getpos's button: the Core travels
+    /// there (or moves, or attacks), or picks it while it waits in getpos.
+    /// </summary>
+    private void ClickTile(TilePos t)
+    {
         if (IsStepping())
             FlushSteps();
         if (Staging() || Menu.IsOpen() || _promptRing)
-            return true;
+            return;
         _pointer = true;
         _awaiting = true;
-        Bridge.SendClick(t.Value.X, t.Value.Y);
-        return true;
+        Bridge.SendClick(t.X, t.Y);
+    }
+
+    private void OnMapHover(TilePos t)
+    {
+        if (Getpos.IsOpen())
+            Getpos.Point(t);
+    }
+
+    private void ToggleMap()
+    {
+        if (MapScreen.IsOpen())
+        {
+            CloseMap();
+        }
+        else if (_snap != null)
+        {
+            MapScreen.Open(_snap);
+            Getpos.FrameShown = false;
+        }
+    }
+
+    private void CloseMap()
+    {
+        MapScreen.Close();
+        Getpos.FrameShown = true;
     }
 
     private bool OpenRing(Vector2 at)
@@ -682,12 +800,16 @@ public partial class Main : Node3D
         if (Staging())
             return;
         _awaiting = true;
+        _lastKey = k;
         Bridge.SendKey(k);
     }
 
     /// <summary>Ctrl-P or Cmd-P: our history window, never the Core's (its getmsghistory is stubbed).</summary>
     public static bool IsHistoryKey(InputEventKey e) =>
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
+
+    /// <summary>Ctrl-M: the full-screen map. Not Cmd-M (macOS minimises), not M (a NetHack command).</summary>
+    public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
 
     private void TextPadButton(JoyButton b)
     {

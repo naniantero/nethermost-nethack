@@ -24,7 +24,7 @@ public partial class InventoryColumn : Control
     public const float WIDTH = 2 * 140.0f + 6 + 16;
     public static readonly Vector2 TILE = new(140, 34);
     public const int GAP = 6;
-    public const float TOP = 92.0f; // under LevelInfo
+    public const float TOP = 12 + Minimap.MAP_H + 56; // under the Minimap (map, LevelInfo row, frame)
     public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) starts collapsed
     public const float LONG_PRESS = 0.45f; // seconds a finger rests on a tile before its tip shows
     public const string ORDER = MapConstants.InventoryOrder;

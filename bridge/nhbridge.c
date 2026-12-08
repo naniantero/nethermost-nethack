@@ -39,6 +39,16 @@ int nhb_get_lights(nhb_light *out, int max)
     return n;
 }
 
+int nhb_getpos(int *x, int *y)
+{
+    /* readchar_poskey() sets this for getpos's own keys; readchar resets it */
+    if (program_state.input_state != getposInp)
+        return 0;
+    *x = gg.getposx;
+    *y = gg.getposy;
+    return 1;
+}
+
 void nhb_hero(int *x, int *y, int *depth_out, int *dnum)
 {
     *x = u.ux;

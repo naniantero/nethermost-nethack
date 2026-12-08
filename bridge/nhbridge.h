@@ -166,6 +166,10 @@ int nhb_status_color(int raw);
  * "Stun", ...), in the Core's order. Up to max into out; returns count. */
 int nhb_condition_names(long bits, const char **out, int max);
 
+/* The Core waits in getpos() for a key or click: 1 with its cursor in x, y;
+ * else 0. Core thread only. */
+int nhb_getpos(int *x, int *y);
+
 /* Test only: blind the Hero for turns turns. */
 void nhb_test_blind(long turns);
 

@@ -74,4 +74,6 @@ public sealed class Snapshot
     public string Choices { get; init; } = string.Empty;
     public MenuData? Menu { get; init; }
     public TextInputRequest? TextInput { get; init; }
+    /// <summary>The Core waits in getpos with its cursor here; null otherwise.</summary>
+    public TilePos? Getpos { get; init; }
 }
