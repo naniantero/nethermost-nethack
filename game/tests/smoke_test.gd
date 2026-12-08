@@ -143,6 +143,18 @@ func _run() -> void:
 			tame = true
 	check("pet is named tame", tame)
 	check("odd glyphs are nameless", NetHackBridge.glyph_name(-1) == "" and NetHackBridge.glyph_name(999999) == "")
+	check("snapshot has hero HP", snap.get("hp") is int and snap.hp > 0 and snap.hp_max >= snap.hp,
+		"%s/%s" % [snap.get("hp"), snap.get("hp_max")])
+	check("snapshot has events", snap.get("events") is Array, str(snap.get("events")))
+	var st: Dictionary = snap.get("status", {})
+	check("status line reaches the Snapshot", st.get("hp", "").begins_with("HP:") and st.get("str", "").begins_with("St:") and st.get("leveldesc", "").begins_with("Dlvl"), str(st))
+	var corpses_ok := NetHackBridge.corpse_species(-1) == -1
+	for g in snap.glyphs:
+		if NetHackBridge.glyph_name(g).ends_with(" corpse") and NetHackBridge.corpse_species(g) < 0:
+			corpses_ok = false
+	var jc := _glyph_named("jackal corpse")
+	corpses_ok = corpses_ok and jc >= 0 and NetHackBridge.monster_name(NetHackBridge.corpse_species(jc)) == "jackal"
+	check("corpse glyphs name their species", corpses_ok)
 	var dogs: Array = main.level._models.get("little_dog", [])
 	check("the little dog is a model, not a Card", "little dog" not in names
 		or dogs.any(func(m): return m.visible), "%d instances" % dogs.size())

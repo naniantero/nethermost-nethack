@@ -26,6 +26,7 @@ public:
     bool is_running() const;
     static String monster_name(int mon);
     static String glyph_name(int glyph);
+    static int corpse_species(int glyph);
     // Commands: a key (NetHack character code) or a click on a Tile.
     void send_key(int key);
     void send_click(int x, int y);

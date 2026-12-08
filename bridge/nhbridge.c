@@ -213,12 +213,32 @@ int nhb_corpse_mon(int glyph)
     return glyph_to_body_corpsenm(glyph);
 }
 
+/* src/windows.c: each field's format and whether it is shown, as
+   genl_status_enablefield (the shim's) recorded them. */
+extern const char *status_fieldfmt[MAXBLSTATS];
+extern boolean status_activefields[MAXBLSTATS];
+
+/* The value in its field's format (" HP:%s" -> "HP:16"), leading blanks
+   dropped. Only "%s" is substituted: the format never reaches printf. */
+static void status_in_format(int fld, char *buf, int len)
+{
+    const char *f = status_fieldfmt[fld], *at;
+    char val[BUFSZ];
+
+    if (!*buf || !f || !(at = strstr(f, "%s")))
+        return;
+    snprintf(val, sizeof val, "%s", buf);
+    snprintf(buf, (size_t) len, "%.*s%s%s", (int) (at - f), f, val, at + 2);
+    while (*buf == ' ')
+        memmove(buf, buf + 1, strlen(buf));
+}
+
 const char *nhb_status_text(int fld, const void *ptr, char *buf, int len)
 {
     if (!buf || len <= 0)
         return buf;
     buf[0] = 0;
-    if (!ptr)
+    if (!ptr || fld < 0 || fld >= MAXBLSTATS || !status_activefields[fld])
         return buf;
     if (fld == BL_CONDITION) {
         long bits = *(const long *) ptr;
@@ -238,6 +258,7 @@ const char *nhb_status_text(int fld, const void *ptr, char *buf, int len)
 
         decode_mixed(tmp, (const char *) ptr);
         snprintf(buf, (size_t) len, "%s", tmp);
+        status_in_format(fld, buf, len);
     }
     return buf;
 }

@@ -110,7 +110,9 @@ void nhb_hp(int *hp, int *hpmax);
 int nhb_corpse_mon(int glyph);
 /* Text of a status_update field: for BL_CONDITION the names of the set
  * condition bits of *(long *)ptr, space-separated; else the field's string
- * with colour codes decoded. Written into buf (len bytes); returns buf. */
+ * with colour codes decoded, in the field's format as tty shows it ("HP:16",
+ * "(16)", "St:17"); "" for a field the Core doesn't show. Written into buf
+ * (len bytes); returns buf. */
 const char *nhb_status_text(int fld, const void *ptr, char *buf, int len);
 /* Test only: blind the Hero for turns turns. */
 void nhb_test_blind(long turns);

@@ -49,6 +49,14 @@ constexpr unsigned MENU_SELECTED = 1;                   // MENU_ITEMFLAGS_SELECT
 constexpr int MAX_WIN = 64;
 constexpr int CLICK_1 = 1; // include/wintype.h
 constexpr int MAX_LIGHTS = 64;
+constexpr int MAX_EVENTS = 64;
+constexpr int BL_FIELDS = 27; // include/botl.h MAXBLSTATS
+// Snapshot "status" keys, by BL_* index (include/botl.h).
+const char *const STATUS_KEYS[BL_FIELDS] = {
+    "title", "str", "dx", "co", "in", "wi", "ch", "align", "score", "cap", "gold",
+    "ene", "enemax", "xp", "ac", "hd", "time", "hunger", "hp", "hpmax",
+    "leveldesc", "exp", "condition", "weapon", "armor", "terrain", "vers"};
+const char *const EVENT_KINDS[] = {"", "hit", "miss", "kill", "hero_hit", "hero_miss", "hero_die"};
 
 // One line of a menu or text window. Not selectable: a heading or plain text.
 struct MenuLine {
@@ -71,6 +79,9 @@ struct Snapshot {
     int32_t glyph[N] = {}; // -1 = nothing printed
     std::vector<nhb_light> lights;
     int hero_x = 0, hero_y = 0, depth = 0, dnum = 0;
+    int hp = 0, hp_max = 0;
+    std::vector<nhb_event> events; // combat events since the last Snapshot
+    std::string status[BL_FIELDS]; // status line fields, as the Core formats them
     std::vector<std::string> messages;
     std::string prompt;
     std::string choices; // a yn_function prompt's answer keys ("ynq"); hidden ones after ESC
@@ -134,7 +145,13 @@ void publish(const char *prompt, const char *choices = nullptr) {
     nhb_light buf[MAX_LIGHTS];
     int n = nhb_get_lights(buf, MAX_LIGHTS);
     work.lights.assign(buf, buf + (n < MAX_LIGHTS ? n : MAX_LIGHTS));
+    nhb_hp(&work.hp, &work.hp_max);
+    nhb_event ev[MAX_EVENTS];
+    int ne = nhb_drain_events(ev, MAX_EVENTS);
     std::lock_guard<std::mutex> lk(mtx);
+    // A Snapshot the game thread hasn't taken yet is replaced: keep its events.
+    work.events = published_new ? std::move(published.events) : std::vector<nhb_event>();
+    work.events.insert(work.events.end(), ev, ev + ne);
     work.serial = published.serial + 1;
     work.prompt = prompt ? prompt : "";
     work.choices = prompt && choices ? choices : "";
@@ -314,6 +331,13 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
 
     if (!std::strcmp(name, "shim_print_glyph")) {
         on_print_glyph(iv[0], iv[1], iv[2], pv[0]);
+    } else if (!std::strcmp(name, "shim_status_update")) {
+        int fld = iv[0]; // BL_FLUSH, BL_RESET (< 0) change nothing
+        if (fld >= 0 && fld < BL_FIELDS) {
+            char text[256];
+            nhb_status_text(fld, pv[0], text, sizeof text);
+            work.status[fld] = text;
+        }
     } else if (!std::strcmp(name, "shim_putstr") && menu_window(iv[0])) {
         MenuLine l;
         l.text = pv[0] ? (const char *)pv[0] : "";
@@ -454,6 +478,7 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_running"), &NetHackBridge::is_running);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("monster_name", "mon"), &NetHackBridge::monster_name);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("glyph_name", "glyph"), &NetHackBridge::glyph_name);
+    ClassDB::bind_static_method("NetHackBridge", D_METHOD("corpse_species", "glyph"), &NetHackBridge::corpse_species);
     ClassDB::bind_method(D_METHOD("send_key", "key"), &NetHackBridge::send_key);
     ClassDB::bind_method(D_METHOD("send_click", "x", "y"), &NetHackBridge::send_click);
     ClassDB::bind_method(D_METHOD("send_menu", "picks"), &NetHackBridge::send_menu);
@@ -504,6 +529,11 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
 String NetHackBridge::glyph_name(int glyph) {
     char buf[128];
     return String::utf8(nhb_glyph_name(glyph, buf, sizeof buf));
+}
+
+// Species id of a corpse glyph, -1 for anything else.
+int NetHackBridge::corpse_species(int glyph) {
+    return nhb_corpse_mon(glyph);
 }
 
 // Species name for a Snapshot "monsters" entry; mons[] is constant data.
@@ -600,6 +630,26 @@ void NetHackBridge::_process(double) {
         d["hero"] = Vector2i(s.hero_x, s.hero_y);
         d["depth"] = s.depth;
         d["dnum"] = s.dnum;
+        d["hp"] = s.hp;
+        d["hp_max"] = s.hp_max;
+        Array events;
+        for (const nhb_event &e : s.events) {
+            if (e.kind < NHB_EV_HIT || e.kind > NHB_EV_HERO_DIE)
+                continue;
+            Dictionary ev;
+            ev["kind"] = String(EVENT_KINDS[e.kind]);
+            ev["x"] = e.x;
+            ev["y"] = e.y;
+            ev["from_x"] = e.fx;
+            ev["from_y"] = e.fy;
+            ev["mon"] = e.mon;
+            events.push_back(ev);
+        }
+        d["events"] = events;
+        Dictionary status;
+        for (int i = 0; i < BL_FIELDS; i++)
+            status[STATUS_KEYS[i]] = String::utf8(s.status[i].c_str()).strip_edges();
+        d["status"] = status;
         PackedStringArray msgs;
         for (const std::string &m : s.messages)
             msgs.push_back(String::utf8(m.c_str()));
