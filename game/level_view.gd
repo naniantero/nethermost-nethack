@@ -81,31 +81,31 @@ float noise(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Stones of size (w, h), alternate rows offset by half; returns (factor, height).
-vec2 stones(vec2 uv, vec2 size, float joint) {
-	float row = floor(uv.y / size.y);
-	float u = uv.x + 0.5 * size.x * mod(row, 2.0);
-	vec2 cell = vec2(floor(u / size.x), row);
-	vec2 f = vec2(u / size.x - cell.x, uv.y / size.y - row) * size;
-	float edge = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
-	float stone = smoothstep(joint * 0.5, joint, edge);
-	float shade = (0.82 + 0.3 * hash(cell)) * (0.88 + 0.24 * noise(uv * 5.0));
-	return vec2(mix(0.3, shade, stone), JOINT_DEPTH * stone);
+// Sporadic hairline cracks from domain-warped ridged noise.
+float crack_mask(vec3 wp) {
+	vec2 p = wp.xz + vec2(wp.y * 1.13, -wp.y * 0.87);
+	float region = noise(p * 0.85 + vec2(3.1, 7.4));
+	if (region < 0.52) return 0.0;
+	vec2 warp = vec2(noise(p * 4.5), noise(p * 4.5 + vec2(5.2, 1.3))) * 0.45;
+	float ridge = abs(noise((p + warp) * 2.8) - 0.5) * 2.0;
+	float line = 1.0 - smoothstep(0.012, 0.055, ridge);
+	return line * smoothstep(0.52, 0.72, region);
 }
 
-vec2 surf_floor(vec2 uv) { return stones(uv, vec2(0.5), 0.025); }
-
-vec2 surf_wall(vec2 uv, bool top) {
-	if (top) return stones(uv, vec2(0.5, 1.0), 0.03);
-	vec2 s = stones(uv, vec2(0.5, 0.3), 0.03);
-	s.x *= 0.66 + 0.34 * clamp(wpos.y / wall_height, 0.0, 1.0);
-	return s;
+// Patchy damp moss/mold in crevices, lower walls, and occasional floor spots.
+float mold_mask(vec3 wp, float ao, bool is_wall) {
+	vec2 p = wp.xz + vec2(wp.y * 0.6, wp.y * 0.4);
+	float patch_n = noise(p * 0.9 + vec2(11.3, 4.7)) * noise(p * 2.7 + vec2(2.1, 8.9));
+	float crevice = clamp(1.15 - ao, 0.0, 1.0);
+	float damp = is_wall ? (1.0 - smoothstep(0.0, wall_height * 0.65, wp.y)) * 0.55 + 0.25 : 0.45;
+	return smoothstep(0.24, 0.52, patch_n + crevice * 0.22) * damp;
 }
 
-vec2 surf_corridor(vec2 uv) {
-	float f = 0.78 + 0.35 * noise(uv * 3.0);
-	if (hash(floor(uv * 22.0)) > 0.93) f *= 1.55;
-	return vec2(f, 0.0);
+// Subtle warm/cool mineral tint per stone cell.
+vec3 stone_tint(vec3 base_c, float cell_h) {
+	vec3 warm = vec3(1.07, 1.01, 0.92);
+	vec3 cool = vec3(0.92, 0.96, 1.06);
+	return base_c * mix(cool, warm, cell_h);
 }
 
 // One plane of rock: lumpy stone with dark cracks; (factor, height).
@@ -125,14 +125,52 @@ vec2 surf_rock(vec3 p, vec3 n) {
 	return rock_plane(p.zy) * w.x + rock_plane(p.xz) * w.y + rock_plane(p.xy) * w.z;
 }
 
-// (factor, height, iron): planks with soft gaps, two iron bands on the faces.
-vec3 surf_door(vec2 uv, bool top) {
-	float gap = smoothstep(0.035, 0.07, fract(uv.x * 4.0));
-	float band = top ? 0.0 : 1.0 - smoothstep(0.03, 0.05, min(abs(wpos.y - 0.3), abs(wpos.y - 0.9)));
+// Returns (shade, bump_height, grain).
+vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+	float grain = noise(wp.xz * 9.5) * 0.6 + noise(wp.xz * 23.0 + vec2(4.1, 1.7)) * 0.4;
+	cell_h = hash(floor(wp.xz * 2.0 + 0.5));
+	crack = crack_mask(wp) * vc.r;
+	mold = mold_mask(wp, vc.g, false);
+	float stone_shade = mix(vc.b, 0.8 + 0.36 * cell_h, 0.45) * vc.g * (0.86 + 0.28 * grain);
+	float mortar_shade = 0.28 * (0.85 + 0.3 * grain);
+	float f = mix(mortar_shade, stone_shade, vc.r);
+	f *= 1.0 - 0.55 * crack;
+	float h = 0.008 * grain - 0.016 * crack;
+	return vec3(f, h, grain);
+}
+
+vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+	float grain = noise(wp.xz * 10.0 + wp.y * 6.3) * 0.6 + noise(wp.xy * 21.0 + wp.z * 13.7) * 0.4;
+	cell_h = hash(floor(vec2(wp.x + wp.z, wp.y * 3.33) * 2.0));
+	crack = crack_mask(wp) * vc.r;
+	mold = mold_mask(wp, vc.g, !top);
+	float stone_shade = mix(vc.b, 0.78 + 0.4 * cell_h, 0.45) * vc.g * (0.85 + 0.3 * grain);
+	float mortar_shade = 0.30 * (0.85 + 0.3 * grain);
+	float f = mix(mortar_shade, stone_shade, vc.r);
+	f *= 1.0 - 0.55 * crack;
+	if (!top) f *= 0.68 + 0.32 * clamp(wp.y / wall_height, 0.0, 1.0);
+	float h = 0.008 * grain - 0.016 * crack;
+	return vec3(f, h, grain);
+}
+
+// Corridor ground: a flat box (also under rock), packed earth with gravel specks.
+vec2 surf_corridor(vec2 uv) {
+	float f = 0.78 + 0.35 * noise(uv * 3.0);
+	if (hash(floor(uv * 22.0)) > 0.93) f *= 1.55;
+	return vec2(f, 0.0);
+}
+
+// 3D planked door: vc.r = plank, vc.g = cavity AO, vc.b = iron band/rivet.
+vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 	float plank = floor(uv.x * 4.0);
-	float wood = (0.8 + 0.25 * hash(vec2(plank, 0.0))) * (0.85 + 0.3 * noise(vec2(uv.x * 2.0, uv.y * 14.0)));
-	float f = mix(0.35, mix(wood, 0.5, band), gap);
-	return vec3(f, JOINT_DEPTH * gap, band * gap);
+	float wood = (0.8 + 0.25 * hash(vec2(plank, floor(wp.x + wp.z))))
+		* (0.84 + 0.32 * noise(vec2(uv.x * 2.5, uv.y * 16.0)));
+	float iron_grain = 0.85 + 0.3 * noise(wp.xz * 18.0 + wp.y * 14.0);
+	mold = mold_mask(wp, vc.g, true) * (1.0 - vc.b) * 0.6;
+	float body = mix(wood * vc.g, 0.48 * iron_grain * vc.g, vc.b);
+	float f = mix(0.32, body, vc.r);
+	float h = mix(0.006 * wood, 0.004 * iron_grain, vc.b);
+	return vec3(f, h, wood);
 }
 
 void vertex() {
@@ -163,33 +201,52 @@ void fragment() {
 	bool top = abs(n_world.y) > 0.5;
 	vec2 uv = top ? wpos.xz + 0.5
 		: vec2(abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x, wpos.y) + vec2(0.5, 0.0);
-	vec2 fh = vec2(1.0, 0.0);
+	vec3 fhg = vec3(COLOR.g, 0.0, 0.5);
 	float iron = 0.0;
-	if (surface == 1) fh = surf_floor(uv);
-	else if (surface == 2) fh = surf_wall(uv, top);
-	else if (surface == 3) fh = surf_corridor(uv);
+	float crack = 0.0;
+	float mold = 0.0;
+	float cell_h = 0.5;
+	if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
+	else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
+	else if (surface == 3) fhg = vec3(surf_corridor(uv), 0.5);
 	else if (surface == 4) {
-		vec3 d = surf_door(uv, top);
-		fh = d.xy;
-		iron = d.z;
+		fhg = surf_door(uv, wpos, COLOR, mold);
+		iron = COLOR.b;
 	}
-	else if (surface == 5) fh = surf_rock(wpos, n_world);
+	else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
 	if (surface == 1 || surface == 2 || surface == 4 || surface == 5) { // surfaces with height
-		float h = fh.y;
+		float h = fhg.y;
 		vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
 		float hx = dFdx(h), hy = dFdy(h);
 		vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
 		float det = dot(dpdx, r1);
-		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+		if (abs(det) > 1e-6) {
+			NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
+		}
 	}
 	vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
 	vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
 	float in_view = smoothstep(0.15, 0.85, fog.r);
 	float lit = fog.g;
-	vec3 tint = mix(base, vec3(dot(base, vec3(0.333))), 0.7 * iron);
-	vec3 c = tint * fh.x;
+	vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+	tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
+	vec3 c = tint * fhg.x;
+	c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
 	ALBEDO = c * mix(remembered_shade, 1.0, in_view);
-	ROUGHNESS = 0.9;
+	if (surface == 1 || surface == 2) {
+		float stone_r = mix(0.58, 0.82, fhg.z);
+		ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
+		SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
+	} else if (surface == 3 || surface == 5) {
+		ROUGHNESS = 0.9;
+	} else if (surface == 4) {
+		METALLIC = 0.65 * iron;
+		ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
+		SPECULAR = mix(0.35, 0.55, iron);
+	} else {
+		ROUGHNESS = 0.78;
+		SPECULAR = 0.35;
+	}
 	EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 	EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 }
@@ -221,23 +278,24 @@ var _level := Vector2i(-1, -1)
 ## Each Tile's last known terrain on this Level: a glyph on top (monster, object,
 ## effect) gives T_NONE, and the ground under it must not vanish.
 var _known := PackedByteArray()
+var _same_level := false # this Snapshot is on the same Level as the last one
 
 
 func _ready() -> void:
-	_add_block("wall", _box(Vector3(1, WALL_H, 1)), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
-	_add_block("front_wall", _box(Vector3(1, FRONT_WALL_H, 1)), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
-	_add_block("floor", _box(Vector3(1, 0.1, 1)), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
+	_add_block("wall", WallMesh.build(WALL_H, 4), Color(0.55, 0.52, 0.48), WALL_H / 2, SURF_WALL)
+	_add_block("front_wall", WallMesh.build(FRONT_WALL_H, 1), Color(0.55, 0.52, 0.48), FRONT_WALL_H / 2, SURF_WALL)
+	_add_block("floor", EnvMesh.floor(), Color(0.42, 0.4, 0.37), -0.05, SURF_FLOOR)
 	_add_block("corridor", _box(Vector3(1, 0.08, 1)), Color(0.3, 0.27, 0.22), -0.04, SURF_CORRIDOR)
 	_add_block("rock", _box(Vector3(1, WALL_H, 1), Vector3i(4, 4, 4)), ROCK_COLOR, WALL_H / 2, SURF_ROCK)
 	_add_block("front_rock", _box(Vector3(1, FRONT_WALL_H, 1), Vector3i(4, 1, 4)), ROCK_COLOR, FRONT_WALL_H / 2, SURF_ROCK)
 	_blocks.front_rock.material_override.set_shader_parameter("rock_top_wobble", 0.03)
-	_add_block("door", _box(Vector3(1, 1.3, 0.15)), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
-	_add_block("front_door", _box(Vector3(1, FRONT_WALL_H + 0.05, 0.15)), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
-	_add_block("stairs_up", _box(Vector3(0.6, 0.35, 0.6)), Color(0.8, 0.78, 0.7), 0.175)
-	_add_block("stairs_down", _box(Vector3(0.7, 0.02, 0.7)), Color(0.03, 0.03, 0.03), 0.01)
-	_add_block("feature", _box(Vector3(0.5, 0.5, 0.5)), Color(0.7, 0.7, 0.8), 0.25)
+	_add_block("door", EnvMesh.door(1.3, 2), Color(0.45, 0.28, 0.12), 0.65, SURF_DOOR)
+	_add_block("front_door", EnvMesh.door(FRONT_WALL_H + 0.05, 1), Color(0.45, 0.28, 0.12), (FRONT_WALL_H + 0.05) / 2, SURF_DOOR)
+	_add_block("stairs_up", EnvMesh.stairs_up(), Color(0.8, 0.78, 0.7), 0.21)
+	_add_block("stairs_down", EnvMesh.stairs_down(), Color(0.42, 0.4, 0.38), 0.01)
+	_add_block("feature", EnvMesh.feature(), Color(0.7, 0.7, 0.8), 0.27)
 	_add_block("tree", _cylinder(0.3, 1.4), Color(0.15, 0.45, 0.15), 0.7)
-	_add_block("bars", _box(Vector3(0.1, WALL_H, 1)), Color(0.4, 0.4, 0.45), WALL_H / 2)
+	_add_block("bars", EnvMesh.bars(WALL_H), Color(0.4, 0.4, 0.45), WALL_H / 2)
 	_add_block("water", _box(Vector3(1, 0.05, 1)), Color(0.1, 0.25, 0.6), -0.15)
 	_add_block("lava", _box(Vector3(1, 0.05, 1)), Color(0.9, 0.3, 0.05), -0.15)
 
@@ -273,6 +331,7 @@ func apply(s: Dictionary) -> void:
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
 	var changed := _level_changed(s)
+	_same_level = not changed
 	_known = terrain.duplicate() if changed else merge_terrain(_known, terrain)
 	_build_blocks(_known)
 	_apply_fog(_known, flags, changed)
@@ -290,33 +349,35 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 		for x in COLS:
 			var t := terrain[y * COLS + x]
 			var at := Transform3D(Basis(), Vector3(x, 0, y))
+			var tile_rot := Basis(Vector3.UP, ((x * 73856093 ^ y * 19349663) & 3) * (PI * 0.5))
+			var rotated := Transform3D(tile_rot, at.origin)
 			match t:
 				T_WALL:
-					(xf.front_wall if is_front_wall(terrain, x, y) else xf.wall).append(at)
+					(xf.front_wall if is_front_wall(terrain, x, y) else xf.wall).append(rotated)
 				T_FLOOR:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 				T_CORRIDOR:
-					xf.corridor.append(at)
+					xf.corridor.append(rotated)
 				T_DOORWAY:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 				T_DOOR_OPEN, T_DOOR_CLOSED:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					var dk := "front_door" if _is_front_door(terrain, x, y) else "door"
 					xf[dk].append(_door_transform(terrain, x, y, t == T_DOOR_OPEN))
 				T_STAIRS_UP:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					xf.stairs_up.append(at)
 				T_STAIRS_DOWN:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					xf.stairs_down.append(at)
 				T_FEATURE:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					xf.feature.append(at)
 				T_TREE:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					xf.tree.append(at)
 				T_BARS:
-					xf.floor.append(at)
+					xf.floor.append(rotated)
 					xf.bars.append(_door_transform(terrain, x, y, false))
 				T_STONE:
 					var rk := rock_kind(terrain, x, y)
@@ -525,8 +586,10 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 	var model: Node3D = pool[j]
 	var anim: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 	var hero := Vector3(_hero_tile.x, 0, _hero_tile.y)
-	if model.visible and model.position.distance_to(to) > 0.01 and model.position.distance_to(to) < 2.0:
-		model.look_at(model.position + (to - model.position), Vector3.UP, true)
+	var from := model.position
+	var dist := from.distance_to(to)
+	if model.visible and _same_level and dist > 0.01 and dist < 2.0:
+		model.look_at(from + (to - from), Vector3.UP, true)
 		_play(anim, "walk")
 		if model.has_meta("tween"):
 			(model.get_meta("tween") as Tween).kill()
@@ -534,7 +597,7 @@ func _place_model(mon: int, x: int, y: int, used: Dictionary) -> bool:
 		model.set_meta("tween", tw)
 		tw.tween_property(model, "position", to, 0.25)
 		tw.tween_callback(_play.bind(anim, "idle"))
-	elif model.position.distance_to(to) > 0.01 or not model.visible:
+	elif dist > 0.01 or not model.visible:
 		if model.has_meta("tween"):
 			(model.get_meta("tween") as Tween).kill()
 		model.position = to
