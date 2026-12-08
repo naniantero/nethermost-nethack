@@ -1,44 +1,182 @@
 {
-  "plan": "quadruped",
+  "plan": "pet",
   "scale": 1.8,
   "note": "NetHack: little dog, white d, the starting pet. Sizes in metres, one Tile = 1.",
-  "body": [0.36, 0.15, 0.14],
-  "leg": 0.15,
+  "body": [
+    0.32,
+    0.15,
+    0.14
+  ],
+  "leg": 0.1,
   "leg_width": 0.055,
-  "head": 0.14,
-  "muzzle": 0.07,
-  "ear": 0.07,
+  "head": 0.17,
+  "muzzle": 0.06,
+  "ear": 0.08,
   "ear_tilt": 18,
-  "tail": 0.13,
+  "tail": 0.14,
   "colors": {
-    "fur": [0.86, 0.84, 0.78],
-    "belly": [0.95, 0.94, 0.9],
-    "muzzle": [0.93, 0.91, 0.86],
-    "ear": [0.55, 0.42, 0.3],
-    "paw": [0.78, 0.75, 0.68],
-    "nose": [0.05, 0.04, 0.04],
-    "eye": [0.03, 0.03, 0.03]
+    "fur": [
+      0.86,
+      0.84,
+      0.78
+    ],
+    "belly": [
+      0.95,
+      0.94,
+      0.9
+    ],
+    "muzzle": [
+      0.93,
+      0.91,
+      0.86
+    ],
+    "ear": [
+      0.55,
+      0.42,
+      0.3
+    ],
+    "paw": [
+      0.78,
+      0.75,
+      0.68
+    ],
+    "nose": [
+      0.05,
+      0.04,
+      0.04,
+      0.3
+    ],
+    "eye": [
+      0.05,
+      0.04,
+      0.04,
+      0.2
+    ],
+    "glint": [
+      1,
+      1,
+      1,
+      0.1
+    ],
+    "spot": [
+      0.62,
+      0.46,
+      0.32
+    ],
+    "tail": [
+      0.95,
+      0.94,
+      0.9
+    ]
   },
   "anims": {
     "idle": {
       "frames": 60,
       "channels": [
-        {"bone": "tail", "rot": ["z", 35], "rate": 3},
-        {"bone": "head", "rot": ["y", 6], "phase": 0.25},
-        {"bone": "body", "loc": ["z", 0.004], "rate": 2}
+        {
+          "bone": "tail",
+          "rot": [
+            "z",
+            35
+          ],
+          "rate": 3
+        },
+        {
+          "bone": "head",
+          "rot": [
+            "y",
+            6
+          ],
+          "phase": 0.25
+        },
+        {
+          "bone": "body",
+          "loc": [
+            "z",
+            0.004
+          ],
+          "rate": 2
+        }
       ]
     },
     "walk": {
       "frames": 16,
       "channels": [
-        {"bone": "leg_fl", "rot": ["x", 28]},
-        {"bone": "leg_br", "rot": ["x", 28]},
-        {"bone": "leg_fr", "rot": ["x", 28], "phase": 0.5},
-        {"bone": "leg_bl", "rot": ["x", 28], "phase": 0.5},
-        {"bone": "body", "loc": ["z", 0.012], "rate": 2, "abs": true},
-        {"bone": "head", "rot": ["x", 4], "rate": 2},
-        {"bone": "tail", "rot": ["z", 20], "rate": 2}
+        {
+          "bone": "leg_fl",
+          "rot": [
+            "x",
+            28
+          ]
+        },
+        {
+          "bone": "leg_br",
+          "rot": [
+            "x",
+            28
+          ]
+        },
+        {
+          "bone": "leg_fr",
+          "rot": [
+            "x",
+            28
+          ],
+          "phase": 0.5
+        },
+        {
+          "bone": "leg_bl",
+          "rot": [
+            "x",
+            28
+          ],
+          "phase": 0.5
+        },
+        {
+          "bone": "body",
+          "loc": [
+            "z",
+            0.012
+          ],
+          "rate": 2,
+          "abs": true
+        },
+        {
+          "bone": "head",
+          "rot": [
+            "x",
+            4
+          ],
+          "rate": 2
+        },
+        {
+          "bone": "tail",
+          "rot": [
+            "z",
+            20
+          ],
+          "rate": 2
+        }
       ]
     }
-  }
+  },
+  "kind": "dog",
+  "head_shape": [
+    1.0,
+    0.95,
+    0.9
+  ],
+  "ear_shape": "flop",
+  "eye": 1.0,
+  "tail_angle": 55,
+  "tail_curl": 90,
+  "tail_width": 1.0,
+  "tail_tip": 0.3,
+  "spots": [
+    [
+      0.0,
+      0.2,
+      0.5
+    ]
+  ]
 }

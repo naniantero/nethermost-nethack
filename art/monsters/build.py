@@ -612,7 +612,145 @@ def serpent(d):
     return bones
 
 
-BODY_PLANS = {"quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
+def _egg(name, bone, r, at, mat, segs=10, rings=7, rot=(0, 0, 0), front=1.0):
+    """A faceted ellipsoid with radii r (x, y, z); front scales the -Y half's
+    width and height, for a head that narrows to the face."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
+    for v in bm.verts:
+        k = 1.0 + (front - 1.0) * max(0.0, -v.co.y)
+        v.co = Vector((v.co.x * r[0] * k, v.co.y * r[1], v.co.z * r[2] * k))
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(at)) @ Euler(
+        [math.radians(a) for a in rot]).to_matrix().to_4x4(), verts=bm.verts)
+    return _obj(name, bone, bm, mat)
+
+
+def _tube(name, bone, pts, radii, mat, verts=6):
+    """A faceted tube along pts, radius radii[i] at each point, capped: tails."""
+    bm = bmesh.new()
+    rings = []
+    for i, p in enumerate(pts):
+        p = Vector(p)
+        fwd = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
+        side = fwd.cross(Vector((0, 0, 1)))
+        if side.length < 1e-4:
+            side = Vector((1, 0, 0))
+        side.normalize()
+        up = side.cross(fwd).normalized()
+        rings.append([bm.verts.new(p + (side * math.cos(a) + up * math.sin(a)) * radii[i])
+                      for a in (2 * math.pi * k / verts for k in range(verts))])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(verts):
+            bm.faces.new((a[k], a[(k + 1) % verts], b[(k + 1) % verts], b[k]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(name, bone, bm, mat)
+
+
+def pet(d):
+    """A rounder, cuter quadruped for the starting pets: egg-shaped body and
+    haunch, a big head (`head` is its width), eyes with a catch-light, tapered
+    legs on ball paws, a curved tail. Same bones as "quadruped", so its loops
+    and fight clips fit. `kind` "cat" gets cheek tufts and pointed ears with
+    pink insides; "dog" gets a snout and, with ear_shape "flop", hanging ears."""
+    L, W, H = d["body"]
+    leg, lw = d["leg"], d["leg_width"]
+    z = leg + H / 2
+    hs = d["head"]
+    cat = d.get("kind") == "cat"
+    hy, hz = -L / 2 - hs * 0.05, z + H / 2 + hs * 0.3 + d.get("head_lift", 0)
+    t, ta = d["tail"], math.radians(d.get("tail_angle", 40))
+    tail_root = (0, L / 2 - 0.01, z + H * 0.2)
+    bones = {
+        "body": ((0, L / 2, z), (0, -L / 2, z), None),
+        "head": ((0, -L / 2 + 0.02, z + H / 3), (0, hy, hz + hs / 2), "body"),
+        "tail": (tail_root, (0, L / 2 + t * math.cos(ta), z + H * 0.2 + t * math.sin(ta)), "body"),
+    }
+    legs = {}
+    for side, sx in (("l", 1), ("r", -1)):
+        for end, sy in (("f", -1), ("b", 1)):
+            x, y = sx * (W / 2 - lw * 0.6), sy * (L / 2 - lw * 1.1)
+            name = "leg_%s%s" % (end, side)
+            bones[name] = ((x, y, z), (x, y, 0), "body")
+            legs[name] = (x, y, end)
+
+    # body: chest egg, haunch egg, a pale belly under the chest
+    _egg("chest", "body", (W / 2, L * 0.34, H / 2), (0, -L * 0.15, z + H * 0.03), "fur")
+    _egg("haunch", "body", (W * 0.52, L * 0.3, H * 0.5), (0, L * 0.2, z - H * 0.02), "fur")
+    _egg("belly", "body", (W * 0.36, L * 0.3, H * 0.3), (0, -L * 0.12, z - H * 0.22), "belly")
+    _egg("bib", "body", (W * 0.36, H * 0.25, H * 0.36), (0, -L * 0.42, z + H * 0.08), "belly")
+    for i, (x, y, r) in enumerate(d.get("spots", [])):
+        _egg("spot", "body", (W * r * 0.55, L * r * 0.5, H * 0.12), (W * x, L * y, z + H * 0.43), "spot",
+             segs=8, rings=5)
+
+    # head
+    sw, sl, sh = d.get("head_shape", [1.0, 0.9, 0.85])
+    hr = (hs * sw / 2, hs * sl / 2, hs * sh / 2)
+    _egg("skull", "head", hr, (0, hy, hz), "fur", segs=12, rings=8)
+    front = hy - hr[1]
+    mz = d.get("muzzle", 0)
+    if cat:
+        for sx in (1, -1):   # cheek tufts
+            _egg("cheek", "head", (hr[0] * 0.42, hr[1] * 0.45, hr[2] * 0.34),
+                 (sx * hr[0] * 0.6, hy - hr[1] * 0.2, hz - hr[2] * 0.45), "fur", segs=8, rings=5)
+        _egg("muzzle", "head", (hr[0] * 0.42, hr[1] * 0.28, hr[2] * 0.3),
+             (0, front + hr[1] * 0.18, hz - hr[2] * 0.38), "muzzle", segs=8, rings=5)
+        nose_at = (0, front + hr[1] * 0.02, hz - hr[2] * 0.18)
+        nose_r = hs * 0.045
+    else:
+        _egg("muzzle", "head", (hs * 0.2, mz * 0.6 + hr[1] * 0.3, hs * 0.16),
+             (0, front - mz * 0.45, hz - hr[2] * 0.35), "muzzle", segs=8, rings=6, front=0.85)
+        nose_at = (0, front - mz * 1.0 - hr[1] * 0.2, hz - hr[2] * 0.22)
+        nose_r = hs * 0.065
+    _egg("nose", "head", (nose_r, nose_r * 0.7, nose_r * 0.7), nose_at, "nose", segs=6, rings=4)
+    es = d.get("eye", 1.0) * hs
+    for sx in (1, -1):
+        ex_, ey_, ez_ = sx * hr[0] * 0.48, front + hr[1] * 0.3, hz + hr[2] * 0.08
+        _egg("eye", "head", (es * 0.1, es * 0.06, es * 0.12 * (1.0 if cat else 0.95)), (ex_, ey_, ez_), "eye",
+             segs=8, rings=6)
+        _egg("glint", "head", (es * 0.035,) * 3, (ex_ + sx * es * 0.02, ey_ - es * 0.05, ez_ + es * 0.05),
+             "glint", segs=5, rings=3)
+        ex, tilt = d["ear"], d.get("ear_tilt", 12)
+        if d.get("ear_shape") == "flop":
+            _egg("ear", "head", (ex * 0.12, ex * 0.34, ex * 0.55),
+                 (sx * hr[0] * 0.98, hy - hr[1] * 0.05, hz + hr[2] * 0.05), "ear", segs=6, rings=4,
+                 rot=(0, sx * -12, 0))
+        else:
+            ez = hz + hr[2] * 0.75 + ex * 0.4
+            ax = sx * hr[0] * 0.55
+            cone("ear", "head", ex * 0.5, 0.0, ex, (ax, hy + hr[1] * 0.05, ez), "ear_out" if "ear_out" in MATS else "fur",
+                 rot=(-8, sx * tilt, 0), verts=4)
+            cone("ear_in", "head", ex * 0.3, 0.0, ex * 0.7, (ax * 1.02, hy + hr[1] * 0.05 - ex * 0.17, ez - ex * 0.08), "ear",
+                 rot=(-8, sx * tilt, 0), verts=4)
+
+    # legs: a taper to the ankle, a ball paw
+    for name, (x, y, end) in legs.items():
+        top = leg + H * 0.15
+        _tube(name, name, [(x, y, top), (x, y, leg * 0.5), (x, y, lw * 0.4)],
+              [lw * (0.7 if end == "b" else 0.6), lw * 0.45, lw * 0.4], "fur", verts=6)
+        _egg(name + "_paw", name, (lw * 0.55, lw * 0.65, lw * 0.4), (x, y - lw * 0.15, lw * 0.38), "paw",
+             segs=8, rings=5)
+
+    # tail: a curve up from the rump, thick at the root, a darker tip
+    curl = math.radians(d.get("tail_curl", 40))
+    n = 7
+    pts, radii = [], []
+    tw = lw * d.get("tail_width", 1.0)
+    for i in range(n):
+        f = i / (n - 1)
+        a = ta + curl * f * f
+        pts.append(Vector(tail_root) + Vector((0, math.cos(a) * t * f + math.sin(curl * f) * 0.0, math.sin(a) * t * f)))
+        radii.append(tw * (0.45 - 0.2 * f))
+    tm = "tail" if "tail" in MATS else "fur"
+    _tube("tail", "tail", pts, radii, "fur" if "tail_tip" in d else tm, verts=6)
+    if "tail_tip" in d:
+        k = int(n * (1 - d["tail_tip"]))
+        _tube("tail_tip", "tail", pts[k - 1:], [r * 1.08 for r in radii[k - 1:]], tm, verts=6)
+    return bones
+
+
+BODY_PLANS = {"pet": pet, "quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
               "serpent": serpent}
 
 # Loops each plan gets unless the JSON brings its own "anims".
@@ -705,6 +843,7 @@ DEFAULT_ANIMS = {
             {"bone": "body", "loc": ["z", 0.03], "phase": 0.25}]},
     },
 }
+DEFAULT_ANIMS["pet"] = DEFAULT_ANIMS["quadruped"]
 
 # One-shot clips for fights, added to every model whose JSON doesn't define them.
 # "rate": 0.5 is half a sine: 0 -> peak -> 0 (attack, hurt); "rate": 0.25 is a
@@ -758,6 +897,7 @@ ONESHOT_ANIMS = {
             {"bone": "head", "rot": ["x", 30], "rate": 0.25}]},
     },
 }
+ONESHOT_ANIMS["pet"] = ONESHOT_ANIMS["quadruped"]
 
 # Named loops a JSON can pick with "anims": "<name>" instead of spelling them
 # out. "off" holds a pose: the channel swings round it.
