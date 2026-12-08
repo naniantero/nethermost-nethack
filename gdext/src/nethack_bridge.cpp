@@ -181,8 +181,14 @@ void on_print_glyph(int win, int x, int y, const void *gi) {
     work.gclass[i] = (uint8_t)g.gclass;
     work.mon[i] = g.mon;
     work.glyph[i] = g.glyph;
-    if (g.terrain != NHB_T_NONE)
-        work.terrain[i] = (uint8_t)g.terrain;
+    int t = g.terrain;
+    if (t == NHB_T_NONE) {
+        t = nhb_terrain_under(x, y); // the door under a monster may have changed
+        if (t == NHB_T_STONE)
+            t = NHB_T_NONE; // a monster in rock: the rule below
+    }
+    if (t != NHB_T_NONE)
+        work.terrain[i] = (uint8_t)t;
     else if (work.terrain[i] == NHB_T_STONE && g.gclass != NHB_G_EFFECT)
         work.terrain[i] = NHB_T_FLOOR; // something stands here: ground under it
 }

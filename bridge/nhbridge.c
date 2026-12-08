@@ -70,6 +70,24 @@ static int cmap_terrain(int idx)
     }
 }
 
+/* Terrain of a map glyph, or NHB_T_NONE when it shows no ground. */
+static int glyph_terrain(int g)
+{
+    int idx;
+
+    if (!glyph_is_cmap(g))
+        return NHB_T_NONE;
+    idx = glyph_to_cmap(g);
+    return (idx <= S_water || glyph_is_trap(g)) ? cmap_terrain(idx) : NHB_T_NONE;
+}
+
+int nhb_terrain_under(int x, int y)
+{
+    if (!isok(x, y))
+        return NHB_T_NONE;
+    return glyph_terrain(cansee(x, y) ? back_to_glyph(x, y) : levl[x][y].glyph);
+}
+
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
 {
     const glyph_info *gi = (const glyph_info *) glyphinfo;

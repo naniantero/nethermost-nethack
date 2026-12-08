@@ -76,6 +76,9 @@ const char *nhb_glyph_name(int glyph, char *buf, int len);
 
 /* Decode the glyph_info pointer the window port passes to print_glyph. */
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out);
+/* Terrain under a monster, object or effect at (x, y): the real ground where the
+ * Hero sees the Tile, else the ground the Hero remembers; NHB_T_NONE if neither. */
+int nhb_terrain_under(int x, int y);
 
 /* Menus. An add_menu identifier is an opaque `anything` of nhb_any_size()
  * bytes; all zero means the line is not selectable (a heading or text).
