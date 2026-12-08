@@ -11,6 +11,7 @@ const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
 const LONG_PRESS := 0.45 # seconds a finger rests before the ring opens
 const TAP_SLOP := 16.0 # pixels a finger may drift and still tap
 const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar floats
+const TRAVEL_STEP := 0.12 # seconds per Tile while animating multi-step travel
 
 @onready var bridge: NetHackBridge = $Bridge
 @onready var level: LevelView = $Level
@@ -31,6 +32,14 @@ const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar 
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
+## Animate Hero movement tile-by-tile (including point-and-click travel).
+var animate_movement := true:
+	set(v):
+		animate_movement = v
+		if is_node_ready():
+			level.animate_movement = v
+		if not v and is_stepping():
+			flush_steps()
 var _awaiting := false # a Command is sent and its Snapshot hasn't arrived
 var _snap := {} # the last Snapshot, for the Command ring
 var _pointer := false # the last Command came from a mouse, touch or gamepad, not a key
@@ -40,9 +49,12 @@ var _hover_at: Variant = null # the last mouse point over the Level, or null
 var _pad_next := 0 # msec when a held stick or d-pad steps again; 0: not held
 var _pick := "" # an inventory verb's item letter: answers the item Menu its key opens next
 var _then := {} # keys to send once a travel ends on its Tile: {tile, keys} ("Go and pick up")
+var _step_queue: Array[Dictionary] = [] # queued intermediate + final Snapshots during travel
+var _step_timer := 0.0 # seconds until the next queued Snapshot applies
 
 
 func _ready() -> void:
+	level.animate_movement = animate_movement
 	bridge.snapshot.connect(_on_snapshot)
 	bridge.game_ended.connect(_on_game_ended)
 	menu.chosen.connect(_send_menu)
@@ -78,9 +90,55 @@ func _prepare_runtime() -> String:
 
 
 func _on_snapshot(s: Dictionary) -> void:
-	_awaiting = false
+	if not animate_movement:
+		if s.get("step", false):
+			messages.apply(s)
+			return
+		_apply_snapshot(s, false)
+		return
+	if s.get("step", false) or not _step_queue.is_empty() or _step_timer > 0.0:
+		_step_queue.append(s)
+		if _step_timer <= 0.0:
+			_advance_step()
+	else:
+		_apply_snapshot(s, false)
+
+
+func is_stepping() -> bool:
+	return not _step_queue.is_empty() or _step_timer > 0.0
+
+
+## Finish any queued travel animation immediately, preserving intermediate messages.
+func flush_steps() -> void:
+	if _step_queue.is_empty():
+		_step_timer = 0.0
+		return
+	for i in _step_queue.size() - 1:
+		messages.apply(_step_queue[i])
+	var last: Dictionary = _step_queue[_step_queue.size() - 1]
+	_step_queue.clear()
+	_step_timer = 0.0
+	_apply_snapshot(last, false)
+
+
+func _advance_step() -> void:
+	if _step_queue.is_empty():
+		_step_timer = 0.0
+		return
+	var s: Dictionary = _step_queue.pop_front()
+	_apply_snapshot(s, true)
+	if s.get("step", false) or not _step_queue.is_empty():
+		_step_timer = TRAVEL_STEP
+	else:
+		_step_timer = 0.0
+
+
+func _apply_snapshot(s: Dictionary, travelling: bool) -> void:
+	var is_step: bool = s.get("step", false)
+	if not is_step:
+		_awaiting = false
 	_snap = s
-	level.apply(s)
+	level.apply(s, TRAVEL_STEP if travelling else LevelView.HERO_STEP)
 	cam.follow(level.hero_position())
 	if s.has("hp"):
 		hud_hp.set_hp(s.hp, s.hp_max)
@@ -89,6 +147,9 @@ func _on_snapshot(s: Dictionary) -> void:
 	level_info.apply(s)
 	inventory.apply(s)
 	hotbar.apply(s)
+	if is_step:
+		messages.apply(s)
+		return
 	if s.get("events", []).any(func(e): return e.kind == "hero_die"):
 		death.start(cam, fade, _show_questions.bind(s)) # the Hero falls first
 	else:
@@ -151,6 +212,8 @@ func _on_game_ended(status: int) -> void:
 
 
 func _reset_for_new_game() -> void:
+	_step_queue.clear()
+	_step_timer = 0.0
 	level.reset()
 	death.reset(cam, fade)
 
@@ -287,7 +350,11 @@ func _pad_step() -> void:
 	_pad_next = now + int(Pad.REPEAT * 1000 * (2.0 if _pad_next == 0 else 1.0))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _step_timer > 0.0:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_advance_step()
 	_pad_step()
 	if hud_hp.visible:
 		hud_hp.place(cam.unproject_position(level.hero_drawn_position() + Vector3(0, HP_BAR_HEIGHT, 0)))
@@ -304,7 +371,9 @@ func _click(at: Vector2) -> bool:
 	var t: Variant = level.tile_at(cam, at)
 	if t == null:
 		return false
-	if staging():
+	if is_stepping():
+		flush_steps()
+	if staging() or menu.is_open() or _prompt_ring:
 		return true
 	_pointer = true
 	_awaiting = true
@@ -314,6 +383,8 @@ func _click(at: Vector2) -> bool:
 
 ## The Command ring for the Tile at a screen point, held open by the press.
 func _open_ring(at: Vector2) -> bool:
+	if is_stepping():
+		flush_steps()
 	var t: Variant = level.tile_at(cam, at)
 	if t == null or _snap.is_empty():
 		return false
@@ -323,10 +394,12 @@ func _open_ring(at: Vector2) -> bool:
 
 
 func _on_ring_chosen(entry: Dictionary) -> void:
+	if is_stepping():
+		flush_steps()
 	_pointer = true
 	_prompt_ring = false
 	if entry.has("travel"):
-		if staging():
+		if staging() or menu.is_open():
 			return
 		_awaiting = true
 		if entry.has("then"):
@@ -351,6 +424,8 @@ func _on_ring_cancelled() -> void:
 
 ## Commands wait while the Hero's death is staged.
 func _send_menu(picks: PackedInt32Array) -> void:
+	if is_stepping():
+		flush_steps()
 	if staging():
 		return
 	_awaiting = true
@@ -358,6 +433,8 @@ func _send_menu(picks: PackedInt32Array) -> void:
 
 
 func _send_key(k: int) -> void:
+	if is_stepping():
+		flush_steps()
 	if staging():
 		return
 	_awaiting = true

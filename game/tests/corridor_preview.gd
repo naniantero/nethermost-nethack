@@ -60,6 +60,13 @@ func _run() -> void:
 	for c in corridor:
 		var near: bool = absi(c.x - hero.x) <= 1 and absi(c.y - hero.y) <= 1
 		set_t.call(c.x, c.y, LevelView.T_CORRIDOR, LevelView.F_SEEN | (LevelView.F_CANSEE if near else 0))
+		# Mark surrounding stone as seen, except past the unexplored eastern tip (44, 5).
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var nx: int = c.x + dx
+				var ny: int = c.y + dy
+				if terrain[ny * W + nx] == LevelView.T_STONE and not (nx == 45 and ny >= 4 and ny <= 6):
+					flags[ny * W + nx] |= LevelView.F_SEEN | (LevelView.F_CANSEE if near else 0)
 	var i := hero.y * W + hero.x
 	gclass[i] = LevelView.G_MONSTER; mons[i] = pm("valkyrie"); chars[i] = 64; color[i] = 15
 

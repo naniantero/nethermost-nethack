@@ -30,13 +30,13 @@ func _on_snapshot(s: Dictionary) -> void:
 	asked = s.prompt
 
 
-## Wait for the next Snapshot; false on timeout.
+## Wait for the next final Snapshot (and any travel step playback); false on timeout.
 func next_snapshot(timeout := 5.0) -> bool:
 	var before := count
 	var end := Time.get_ticks_msec() + int(timeout * 1000)
-	while count == before and Time.get_ticks_msec() < end:
+	while (count == before or snap.get("step", false) or main.is_stepping()) and Time.get_ticks_msec() < end:
 		await process_frame
-	return count != before
+	return count != before and not snap.get("step", false) and not main.is_stepping()
 
 
 ## Waits for Snapshots until `cond` holds, at most `n` of them.
@@ -504,7 +504,8 @@ func _run() -> void:
 		main._unhandled_input(_motion(pet_at))
 		check("the Tip waits before showing", main.tip.shown() == "")
 		await create_timer(0.4).timeout
-		var with_hint := pet_name + "\n🖱 right: " + " · ".join(TileCommands.hint(snap, named))
+		var hint := TileCommands.hint(snap, named)
+		var with_hint := pet_name + ("" if hint.is_empty() else "\n🖱 right: " + " · ".join(hint))
 		check("the Tip names a named Tile after a pause, with the ring's first Commands", main.tip.shown() == with_hint,
 			"'%s' vs '%s'" % [main.tip.shown(), with_hint])
 		main._unhandled_input(_mouse(pet_at, MOUSE_BUTTON_LEFT, true))

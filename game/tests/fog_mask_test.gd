@@ -100,17 +100,22 @@ func _initialize() -> void:
 	vt[0][2 * C + 2] = LevelView.T_NONE # never seen
 	vt[0][2 * C + 3] = LevelView.T_NONE
 	vt[1][2 * C + 3] = LevelView.F_CANSEE # seen glyph on ground
+	vt[1][1 * C + 2] = LevelView.F_SEEN # seen solid stone
 	var vimg := FogMask.build_visibility(vt[0], vt[1])
 	check("vis size", vimg.get_width() == C and vimg.get_height() == R)
 	check("vis floor open", FogMask.vis_at_tile(vimg, Vector2i(12, 7)).r >= 0.99)
 	check("vis wall closed", FogMask.vis_at_tile(vimg, Vector2i(12, 5)).r <= 0.01)
 	check("vis stone closed", FogMask.vis_at_tile(vimg, Vector2i(1, 1)).r <= 0.01)
+	check("vis unseen stone is unexplored", FogMask.vis_at_tile(vimg, Vector2i(1, 1)).b >= 0.99)
+	check("vis seen stone is not unexplored", FogMask.vis_at_tile(vimg, Vector2i(2, 1)).b <= 0.01)
+	check("vis floor is not unexplored", FogMask.vis_at_tile(vimg, Vector2i(12, 7)).b <= 0.01)
 	check("vis open door open", FogMask.vis_at_tile(vimg, Vector2i(15, 7)).r >= 0.99)
 	var dx := FogMask.vis_at_tile(vimg, Vector2i(12, 9))
 	check("vis closed door along X", dx.r <= 0.01 and dx.g > 0.4 and dx.g < 0.6, str(dx))
 	var dz := FogMask.vis_at_tile(vimg, Vector2i(10, 7))
 	check("vis closed door along Z", dz.r <= 0.01 and dz.g >= 0.99, str(dz))
 	check("vis unseen T_NONE closed", FogMask.vis_at_tile(vimg, Vector2i(2, 2)).r <= 0.01)
+	check("vis unseen T_NONE is unexplored", FogMask.vis_at_tile(vimg, Vector2i(2, 2)).b >= 0.99)
 	check("vis seen T_NONE open", FogMask.vis_at_tile(vimg, Vector2i(3, 2)).r >= 0.99)
 
 	print("all passed" if fails == 0 else "%d failed" % fails)

@@ -124,5 +124,19 @@ func _initialize() -> void:
 	kind("border: out of bounds is nothing", t, -1, 0, "")
 	kind("border: corridor end at the edge", t, 4, 0, "rock")
 
+	# Unseen stone beside a corridor is unexplored, not a dead-end rock wall.
+	var tu := filled(LevelView.T_STONE)
+	var fu := filled(0)
+	for x in range(10, 14):
+		tu[5 * C + x] = LevelView.T_CORRIDOR
+		fu[5 * C + x] = LevelView.F_SEEN | LevelView.F_CANSEE
+	fu[4 * C + 12] = LevelView.F_SEEN # seen north rock wall
+	fu[6 * C + 12] = LevelView.F_SEEN # seen south rock wall
+	check("seen stone beside corridor is rock", LevelView.rock_kind(tu, 12, 4, fu) == "rock")
+	check("seen stone south of corridor is front_rock", LevelView.rock_kind(tu, 12, 6, fu) == "front_rock")
+	check("unseen stone ahead of corridor is nothing", LevelView.rock_kind(tu, 14, 5, fu) == "")
+	fu[5 * C + 14] = LevelView.F_SEEN # hero steps closer and sees it really is solid rock
+	check("seen stone at dead end is rock", LevelView.rock_kind(tu, 14, 5, fu) == "rock")
+
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

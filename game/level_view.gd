@@ -54,6 +54,15 @@ const FOG_FADE := 0.4
 const HERO_STEP := 0.16
 const HERO_WALK_MAX := 1.5
 const HERO_IDLE_AFTER := 0.15
+## When false, the Hero snaps between Tiles instead of tweening.
+var animate_movement := true:
+	set(v):
+		animate_movement = v
+		if not v and _hero_tween:
+			_hero_tween.kill()
+			_hero_tween = null
+			_hero.position = Vector3(_hero_tile.x, 0, _hero_tile.y)
+			_play(_hero_anim, "idle")
 ## The Hero's model: the role's species from game/nethackrc (Valkyrie).
 const HERO_MODEL := "res://models/monsters/valkyrie.glb"
 ## A light that wasn't on at its spot in the last Snapshot (a torch of a room
@@ -233,14 +242,18 @@ vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 	return vec3(f, h, wood);
 }
 
-vec2 vis_at(vec2 t) {
+vec3 vis_at(vec2 t) {
 	vec2 ti = floor(t + 0.5);
-	if (ti.x < 0.0 || ti.x >= 80.0 || ti.y < 0.0 || ti.y >= 21.0) return vec2(0.0);
-	return texture(vis_mask, (ti + 0.5) / vec2(80.0, 21.0)).rg;
+	if (ti.x < 0.0 || ti.x >= 80.0 || ti.y < 0.0 || ti.y >= 21.0) return vec3(0.0);
+	return texture(vis_mask, (ti + 0.5) / vec2(80.0, 21.0)).rgb;
 }
 
 bool tile_open(vec2 t) {
 	return vis_at(t).r > 0.5;
+}
+
+bool tile_unexplored(vec2 t) {
+	return vis_at(t).b > 0.5;
 }
 
 // Open ground (and doors) blurred by a Gaussian over Tile squares: (value, d/dx, d/dz).
@@ -253,12 +266,20 @@ vec2 tile_weight(float u) { // weight of a Tile at offset u, and its d/du
 	return vec2(phi(a) - phi(b), (gpdf(a) - gpdf(b)) / rock_blur);
 }
 bool field_open(vec2 t) {
-	vec2 v = vis_at(t);
+	vec3 v = vis_at(t);
 	return v.r > 0.5 || v.g > 0.25;
 }
-// 1 open; 0.5 a closed corner of a diagonal step, so the blur keeps the step a channel.
+// 1 open (or unexplored orthogonally beside open, so tunnels don't curve shut into fog);
+// 0.5 a closed corner of a diagonal step, so the blur keeps the step a channel.
 float field_w(vec2 t) {
 	if (field_open(t)) return 1.0;
+	if (tile_unexplored(t)) {
+		if (tile_open(t + vec2(1.0, 0.0)) || tile_open(t + vec2(-1.0, 0.0))
+				|| tile_open(t + vec2(0.0, 1.0)) || tile_open(t + vec2(0.0, -1.0))) {
+			return 1.0;
+		}
+		return 0.0;
+	}
 	for (int k = 0; k < 4; k++) {
 		vec2 d = vec2(k < 2 ? 1.0 : -1.0, (k & 1) == 0 ? 1.0 : -1.0);
 		if (field_open(t + vec2(d.x, 0.0)) && field_open(t + vec2(0.0, d.y)) && !field_open(t + d)) return 0.5;
@@ -328,7 +349,7 @@ float rock_wall_dist(vec2 p) {
 
 // True when a point belongs to an open seen Tile or the seen half of a closed door Tile.
 bool face_visible(vec2 t, vec3 wp) {
-	vec2 v = vis_at(t);
+	vec3 v = vis_at(t);
 	if (v.r > 0.5) return true;
 	if (v.g > 0.25) {
 		vec2 ti = floor(t + 0.5);
@@ -365,7 +386,7 @@ bool is_hidden(vec3 wp, vec3 n_base, float ly) {
 		return ground_field(wp.xz).x < rock_level - 0.1; // where rounded rock pulls back
 	}
 	if (surface == 4 && !is_front_door) {
-		vec2 tv = vis_at(tile_c);
+		vec3 tv = vis_at(tile_c);
 		if (tv.r > 0.5) return false;
 		if (tv.g > 0.25) {
 			if (n_base.y > 0.5) return true;
@@ -377,7 +398,7 @@ bool is_hidden(vec3 wp, vec3 n_base, float ly) {
 }
 
 bool is_solid_cutaway(vec2 t) {
-	vec2 v = vis_at(t);
+	vec3 v = vis_at(t);
 	return v.r < 0.5 && v.g < 0.25;
 }
 
@@ -405,22 +426,47 @@ float cutaway_dist(vec2 p, bool front_only) {
 	return d;
 }
 
-// Soft fade-to-black near cutaway boundaries (top of walls/rock, south cutaway edge of ground).
+// Continuous world-space distance from p to unexplored Tile squares (exact for d < 0.5).
+float unexplored_dist(vec2 p) {
+	vec2 base_t = floor(p);
+	float d = 1.0;
+	for (int dy = 0; dy <= 1; dy++) {
+		for (int dx = 0; dx <= 1; dx++) {
+			vec2 q = base_t + vec2(float(dx), float(dy));
+			if (tile_unexplored(q)) {
+				vec2 dq = max(abs(p - q) - 0.5, 0.0);
+				d = min(d, length(dq));
+			}
+		}
+	}
+	return d;
+}
+
+// Soft fade-to-black near cutaway boundaries (top of walls/rock, south cutaway edge of ground,
+// and edges meeting unexplored Tiles).
 float cutaway_fade(vec3 wp) {
+	float fade = 1.0;
 	if (surface == 2 || surface == 5 || (surface == 4 && !is_front_door)) {
 		float h = (surface == 5) ? rock_height : wall_height;
 		float n = (noise(wp.xz * 1.8) - 0.5) * 0.14;
-		return smoothstep(h - 0.03, h * 0.52 + n, wp.y);
+		fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
 	}
 	if (surface == 1 || surface == 3) {
 		float d = cutaway_dist(wp.xz, true);
 		if (surface == 3 && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
 		if (d < 0.55) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
-			return smoothstep(0.0, 0.40 + n, d);
+			fade *= smoothstep(0.0, 0.40 + n, d);
 		}
 	}
-	return 1.0;
+	if (surface == 1 || surface == 3 || surface == 5) {
+		float ud = unexplored_dist(wp.xz);
+		if (ud < 0.6) {
+			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
+			fade *= smoothstep(0.0, 0.45 + n, ud);
+		}
+	}
+	return fade;
 }
 
 // Grime over the finished colour: broad tone drift; on ground, dirt drifts against
@@ -742,7 +788,7 @@ func tile_at(cam: Camera3D, screen: Vector2) -> Variant:
 	return t
 
 
-func apply(s: Dictionary) -> void:
+func apply(s: Dictionary, step_time := HERO_STEP) -> void:
 	var terrain: PackedByteArray = s.terrain
 	var flags: PackedByteArray = s.flags
 	_hero_tile = s.hero
@@ -755,11 +801,11 @@ func apply(s: Dictionary) -> void:
 	_known = merge_terrain(_known_by_level.get(_level, PackedByteArray()) if changed else _known, terrain)
 	_clear_hero_tile()
 	_known_by_level[_level] = _known
-	_build_blocks(_known)
+	_build_blocks(_known, flags)
 	_apply_fog(_known, flags, changed)
 	_build_cards(s)
 	_build_lights(_known, flags, s.lights)
-	_place_hero(changed)
+	_place_hero(changed, step_time)
 	if _same_level:
 		_play_vanishes(s.get("vanishes", []))
 	fx.play(s.get("events", []), self)
@@ -902,26 +948,28 @@ func _hide_corpse(c: Node3D) -> void:
 ## change, the first Snapshot, or a jump longer than a step.
 ## While walking the body faces the step and plays its walk loop, back to idle
 ## HERO_IDLE_AFTER seconds after the last step, so held keys keep one stride.
-func _place_hero(changed: bool) -> void:
+func _place_hero(changed: bool, step_time := HERO_STEP) -> void:
 	var to := Vector3(_hero_tile.x, 0, _hero_tile.y)
 	var from := _hero.position
 	if _hero_tween:
 		_hero_tween.kill()
 		_hero_tween = null
-	if changed or not _hero.visible or from.distance_to(to) > HERO_WALK_MAX:
+	if not animate_movement or changed or not _hero.visible or from.distance_to(to) > HERO_WALK_MAX:
 		_hero.position = to
+		if from.distance_to(to) > 0.001 and not changed and _hero.visible:
+			_hero_body.look_at(_hero_body.global_position + (to - from), Vector3.UP, true)
 		_play(_hero_anim, "idle")
 	elif from.distance_to(to) > 0.001:
 		_hero_body.look_at(_hero_body.global_position + (to - from), Vector3.UP, true)
 		_play(_hero_anim, "walk")
 		_hero_tween = create_tween()
-		_hero_tween.tween_property(_hero, "position", to, HERO_STEP)
+		_hero_tween.tween_property(_hero, "position", to, step_time)
 		_hero_tween.tween_interval(HERO_IDLE_AFTER)
 		_hero_tween.tween_callback(_play.bind(_hero_anim, "idle"))
 	_hero.visible = true
 
 
-func _build_blocks(terrain: PackedByteArray) -> void:
+func _build_blocks(terrain: PackedByteArray, flags := PackedByteArray()) -> void:
 	var xf := {}
 	for k in _blocks:
 		xf[k] = []
@@ -960,7 +1008,7 @@ func _build_blocks(terrain: PackedByteArray) -> void:
 					xf.floor.append(rotated)
 					xf.bars.append(_door_transform(terrain, x, y, false))
 				T_STONE:
-					var rk := rock_kind(terrain, x, y)
+					var rk := rock_kind(terrain, x, y, flags)
 					if rk != "":
 						xf[rk].append(at)
 						xf.corridor.append(at) # ground where the wobble pulls the rock back
@@ -1071,11 +1119,14 @@ static func is_front_wall(terrain: PackedByteArray, x: int, y: int) -> bool:
 	return true
 
 
-## Rock around a corridor: "" unless the Tile is stone with a corridor among its
-## 8 neighbours. Cut low ("front_rock") by the front wall rule, and inside a
-## diagonal corridor step, so the step stays open to the eye; else "rock".
-static func rock_kind(terrain: PackedByteArray, x: int, y: int) -> String:
+## Rock around a corridor: "" unless the Tile is seen stone with a corridor among
+## its 8 neighbours. Unexplored stone stays empty so corridors don't look like dead ends.
+## Cut low ("front_rock") by the front wall rule, and inside a diagonal corridor step,
+## so the step stays open to the eye; else "rock".
+static func rock_kind(terrain: PackedByteArray, x: int, y: int, flags := PackedByteArray()) -> String:
 	if terrain_at(terrain, x, y) != T_STONE:
+		return ""
+	if flags.size() == COLS * ROWS and (flags[y * COLS + x] & (F_SEEN | F_CANSEE)) == 0:
 		return ""
 	var near := false
 	for dy in [-1, 0, 1]:
@@ -1157,11 +1208,13 @@ func _build_cards(s: Dictionary) -> void:
 				continue
 			if monsters[i] >= 0 and _place_model(monsters[i], x, y, models_used):
 				continue
+			var is_corpse := false
 			if g == G_OBJECT and i < glyphs.size():
 				var sp := NetHackBridge.corpse_species(glyphs[i])
-				if sp >= 0 and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
+				is_corpse = sp >= 0
+				if is_corpse and _place_corpse(sp, x, y, flags[i] & F_CANSEE != 0, killed.has(Vector2i(x, y)), corpses_used):
 					continue
-			if g == G_OBJECT:
+			if g == G_OBJECT and not is_corpse:
 				var kind: String = ItemMesh.ITEM_CHARS.get(chars[i], "")
 				if kind != "":
 					var spot := [x, y, colors[i], flags[i] & F_CANSEE != 0]

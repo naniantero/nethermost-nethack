@@ -40,7 +40,8 @@ static func at_tile(img: Image, t: Vector2i) -> Color:
 
 ## Crisp per-Tile visibility mask (C x R, nearest-filtered in the shader):
 ## R = 255 for seen open ground (not wall, stone, closed door, or unseen T_NONE),
-## G = 128 for a closed door along X (blocks N/S), 255 along Z (blocks E/W), 0 else.
+## G = 128 for a closed door along X (blocks N/S), 255 along Z (blocks E/W), 0 else,
+## B = 255 for unexplored (unseen T_STONE or unseen T_NONE), 0 else.
 static func build_visibility(terrain: PackedByteArray, flags: PackedByteArray) -> Image:
 	var data := PackedByteArray()
 	data.resize(C * R * 4)
@@ -49,14 +50,17 @@ static func build_visibility(terrain: PackedByteArray, flags: PackedByteArray) -
 			var i := y * C + x
 			var t := terrain[i]
 			var f := flags[i]
+			var seen := (f & (LevelView.F_SEEN | LevelView.F_CANSEE)) != 0
 			var open := t != LevelView.T_STONE and t != LevelView.T_WALL and t != LevelView.T_DOOR_CLOSED \
-				and (t != LevelView.T_NONE or (f & (LevelView.F_SEEN | LevelView.F_CANSEE)) != 0)
+				and (t != LevelView.T_NONE or seen)
+			var unexplored := (t == LevelView.T_STONE or t == LevelView.T_NONE) and not seen
 			var door_axis := 0
 			if t == LevelView.T_DOOR_CLOSED:
 				var in_row := LevelView.is_wall(terrain, x - 1, y) or LevelView.is_wall(terrain, x + 1, y)
 				door_axis = 128 if in_row else 255
 			data[i * 4] = 255 if open else 0
 			data[i * 4 + 1] = door_axis
+			data[i * 4 + 2] = 255 if unexplored else 0
 			data[i * 4 + 3] = 255
 	return Image.create_from_data(C, R, false, Image.FORMAT_RGBA8, data)
 

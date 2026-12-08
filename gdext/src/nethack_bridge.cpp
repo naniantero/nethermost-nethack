@@ -96,6 +96,7 @@ struct Snapshot {
     int menu_how = -1; // PICK_*; -1: no menu open
     std::string menu_prompt;
     std::vector<MenuLine> menu;
+    bool step = false; // intermediate step during travel/run; Core is not waiting for input
 };
 
 struct Command {
@@ -118,8 +119,8 @@ const char LETTERS[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 std::mutex mtx;
 std::condition_variable cmd_cv;
 std::deque<Command> commands;
-Snapshot published;
-bool published_new = false;
+std::deque<Snapshot> published_queue;
+uint64_t next_serial = 1;
 bool game_running = false;
 bool game_ended = false;
 int game_status = 0;
@@ -130,6 +131,7 @@ Snapshot work;
 std::vector<std::string> pending_messages;
 Window wins[MAX_WIN];
 bool saving = false; // after a Background save, answer every prompt with ESC
+int last_pub_x = -1, last_pub_y = -1, last_pub_depth = -1, last_pub_dnum = -1;
 
 void reset_work() {
     work = Snapshot();
@@ -145,13 +147,31 @@ void reset_work() {
     for (Window &w : wins)
         w = Window();
     saving = false;
+    last_pub_x = last_pub_y = last_pub_depth = last_pub_dnum = -1;
     nhb_reset_vanishes();
 }
 
-// Called on the Core thread while the Core waits for input: Core state is valid.
-void publish(const char *prompt, const char *choices = nullptr) {
+// Called on the Core thread while the Core waits for input (is_step = false) or
+// between steps of travel/run (is_step = true): Core state is valid.
+void publish(const char *prompt, const char *choices = nullptr, bool is_step = false) {
+    int hx = 0, hy = 0, depth = 0, dnum = 0;
+    nhb_hero(&hx, &hy, &depth, &dnum);
+    if (is_step) {
+        bool moved = (hx != last_pub_x || hy != last_pub_y || depth != last_pub_depth || dnum != last_pub_dnum);
+        if (!moved) {
+            std::lock_guard<std::mutex> lk(mtx);
+            bool same_pending = !published_queue.empty() && published_queue.back().step
+                && published_queue.back().hero_x == hx && published_queue.back().hero_y == hy
+                && published_queue.back().depth == depth && published_queue.back().dnum == dnum;
+            if (!same_pending)
+                return; // non-movement delay_output (zap, throw, etc.): ignore
+        }
+    }
     nhb_fill_tiles(work.flags);
-    nhb_hero(&work.hero_x, &work.hero_y, &work.depth, &work.dnum);
+    work.hero_x = hx;
+    work.hero_y = hy;
+    work.depth = depth;
+    work.dnum = dnum;
     nhb_light buf[MAX_LIGHTS];
     int n = nhb_get_lights(buf, MAX_LIGHTS);
     work.lights.assign(buf, buf + (n < MAX_LIGHTS ? n : MAX_LIGHTS));
@@ -164,19 +184,44 @@ void publish(const char *prompt, const char *choices = nullptr) {
     int ne = nhb_drain_events(ev, MAX_EVENTS);
     nhb_vanish vn[MAX_EVENTS];
     int nv = nhb_drain_vanishes(vn, MAX_EVENTS);
-    std::lock_guard<std::mutex> lk(mtx);
-    // A Snapshot the game thread hasn't taken yet is replaced: keep its events.
-    work.events = published_new ? std::move(published.events) : std::vector<nhb_event>();
-    work.events.insert(work.events.end(), ev, ev + ne);
-    work.vanishes = published_new ? std::move(published.vanishes) : std::vector<nhb_vanish>();
-    work.vanishes.insert(work.vanishes.end(), vn, vn + nv);
-    work.serial = published.serial + 1;
     work.prompt = prompt ? prompt : "";
     work.choices = prompt && choices ? choices : "";
-    published = work;
-    published.messages = std::move(pending_messages);
+    work.step = is_step;
+    {
+        std::lock_guard<std::mutex> lk(mtx);
+        bool merge_back = !published_queue.empty() && published_queue.back().step
+            && published_queue.back().hero_x == hx && published_queue.back().hero_y == hy
+            && published_queue.back().depth == depth && published_queue.back().dnum == dnum;
+        if (merge_back) {
+            Snapshot &prev = published_queue.back();
+            work.events = std::move(prev.events);
+            work.events.insert(work.events.end(), ev, ev + ne);
+            work.vanishes = std::move(prev.vanishes);
+            work.vanishes.insert(work.vanishes.end(), vn, vn + nv);
+            work.messages = std::move(prev.messages);
+            work.messages.insert(work.messages.end(),
+                                 std::make_move_iterator(pending_messages.begin()),
+                                 std::make_move_iterator(pending_messages.end()));
+            work.serial = next_serial++;
+            prev = work;
+        } else {
+            work.events.assign(ev, ev + ne);
+            work.vanishes.assign(vn, vn + nv);
+            work.messages = std::move(pending_messages);
+            work.serial = next_serial++;
+            if (published_queue.size() >= 256)
+                published_queue.pop_front();
+            published_queue.push_back(work);
+        }
+    }
+    work.events.clear();
+    work.vanishes.clear();
+    work.messages.clear();
     pending_messages.clear();
-    published_new = true;
+    last_pub_x = hx;
+    last_pub_y = hy;
+    last_pub_depth = depth;
+    last_pub_dnum = dnum;
 }
 
 // Block until the game thread queues a Command.
@@ -430,6 +475,9 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         if (pv[0]) *(int16_t *)pv[0] = cx;
         if (pv[1]) *(int16_t *)pv[1] = cy;
         if (pv[2]) *(int *)pv[2] = mod;
+    } else if (!std::strcmp(name, "shim_delay_output")) {
+        if (!saving)
+            publish(nullptr, nullptr, true);
     } else if (!std::strcmp(name, "shim_nhgetch")) {
         *(int *)ret = saving ? '\033' : wait_key(nullptr);
     } else if (!std::strcmp(name, "shim_yn_function")) {
@@ -540,8 +588,8 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
     {
         std::lock_guard<std::mutex> lk(mtx);
         commands.clear();
-        published = Snapshot();
-        published_new = false;
+        published_queue.clear();
+        next_serial = 1;
         game_ended = false;
         game_running = true;
     }
@@ -611,16 +659,17 @@ void NetHackBridge::save_and_stop() {
 }
 
 void NetHackBridge::_process(double) {
-    Snapshot s;
-    bool have = false, ended = false;
+    std::vector<Snapshot> batch;
+    bool ended = false;
     int status = 0;
     {
         std::lock_guard<std::mutex> lk(mtx);
-        if (published_new) {
-            s = std::move(published);
-            published.serial = s.serial;
-            published_new = false;
-            have = true;
+        if (!published_queue.empty()) {
+            batch.reserve(published_queue.size());
+            while (!published_queue.empty()) {
+                batch.push_back(std::move(published_queue.front()));
+                published_queue.pop_front();
+            }
         }
         if (game_ended && game_running) {
             ended = true;
@@ -628,9 +677,10 @@ void NetHackBridge::_process(double) {
             game_running = false;
         }
     }
-    if (have) {
+    for (const Snapshot &s : batch) {
         Dictionary d;
         d["serial"] = (int64_t)s.serial;
+        d["step"] = s.step;
         d["terrain"] = bytes(s.terrain, N);
         d["flags"] = bytes(s.flags, N);
         d["gclass"] = bytes(s.gclass, N);
