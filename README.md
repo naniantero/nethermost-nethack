@@ -33,6 +33,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | done, verified by `tests/inventory_test.gd` + smoke test + screenshot |
 | HUD phase 5 (spec 2026-12-08): message history window (Ctrl-P / Cmd-P, left column, tabs by type), getlin text field, `#` command list with autocomplete (the Bridge waits for the UI's answer) | done, verified by `TextInputTest` + `MessageHistoryTests` / `ExtCommandMatcherTests` + screenshot |
 | HUD phase 6 (spec 2026-12-08): minimap top-right (whole level, LevelInfo row under it, click travels), full-screen map (Ctrl-M / pad Back), getpos cursor (frame on the tile, info line with Travel here/Select and Cancel; mouse, stick, minimap move it); the Bridge publishes `getpos` | done, verified by `GetposTest` + `MinimapModelTests` / `GetposCursorTests` + screenshot |
+| HUD phase 7 (spec 2026-12-08): Character sheet on Ctrl-X (pad B closes): paper doll laid out like a body, weapons row below, empty slots faded; Str..Cha, AC, Lvl, XP, alignment, hunger, conditions; the Core's attributes text, its window answered at once | done, verified by `CharacterSheetTest` + `CharacterSheetTests` + screenshot |
 | Fog of war, animation from diffs | not started |
 
 ## Plan
@@ -73,8 +74,8 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # minimap: click travels; Ctrl-M (pad Back) opens the full map
                                  # `;` / `_`: a cursor on the map, confirm with . / Enter / A or the button
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
-godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text|getpos
-dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching, minimap, getpos cursor
+godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text|getpos|sheet
+dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching, minimap, getpos cursor, character sheet
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.

@@ -88,6 +88,13 @@ _Avoid_: action bar, quickbar, skill bar
 A Hotbar slot held for one item or spell letter, so auto-fill fills around it; it shows faded while the letter is gone.
 _Avoid_: lock, favourite
 
+**Character sheet**:
+The window Ctrl-X opens: the Paper doll, the Hero's stats and the Core's attributes text. A fixed UI name; elsewhere say Hero.
+
+**Paper doll**:
+The Character sheet's slots for what the Hero wields and wears (weapon, off-hand, alt weapon, quiver, armour pieces, amulet, rings, eyewear), filled from the inventory's worn slots; empty slots show faded.
+_Avoid_: equipment screen, loadout
+
 **Card**:
 A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
 _Avoid_: placeholder, billboard, sprite

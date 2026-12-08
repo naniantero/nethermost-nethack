@@ -593,7 +593,7 @@ public partial class InventoryColumn : Control
     /// "a blessed +1 long sword (weapon in hand)" -> "+1 long sword": the name without article,
     /// count, BUC or the worn note, for the tile.
     /// </summary>
-    private static string ShortName(string name)
+    internal static string ShortName(string name)
     {
         string n = name;
         int p = n.IndexOf(" (", System.StringComparison.Ordinal);

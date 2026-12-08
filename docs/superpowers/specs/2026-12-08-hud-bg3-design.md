@@ -124,6 +124,13 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
   faded. Filled from the worn/wielded flags in `invent`.
 - Stats: Str..Cha, AC, Lvl, XP, alignment, hunger, conditions.
 - The Ctrl-X attributes text: role, race, deity and luck hints. It already arrives as Menu text.
+- Look (phase 7 variants, picked A): a centred bronze box over a dimmed view. The doll is a 3-wide
+  grid shaped like a body (eyewear, helmet, amulet / cloak, body armour, shirt / rings and gloves /
+  boots) with the weapons row (weapon, off-hand, alt weapon, quiver) under it; Str..Cha boxes, the
+  info line and the attributes text on the right.
+- Ctrl-X opens it (gamepad in phase 8). Main answers the Core's Ctrl-X window at once, so the Core
+  does not wait while the sheet is open; a newer Snapshot refreshes the doll and stats. Esc, Ctrl-X
+  or pad B closes; any other key closes it and goes on.
 
 ### Tooltips
 - On map tiles (today's), items (full name, BUC, enchantment if known, the verbs), hotbar slots and

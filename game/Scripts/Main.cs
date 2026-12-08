@@ -63,6 +63,7 @@ public partial class Main : Node3D
     public Minimap Minimap { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
+    public CharacterSheetView Sheet { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
@@ -101,6 +102,7 @@ public partial class Main : Node3D
     private (TilePos Tile, int[] Keys)? _then;
     private readonly Queue<QueuedStep> _stepQueue = new();
     private double _stepTimer;
+    private bool _sheetAsked; // Ctrl-X sent: its attributes window opens the Character sheet
 
     public override void _Ready()
     {
@@ -131,6 +133,8 @@ public partial class Main : Node3D
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos" };
         AddChild(Getpos);
+        Sheet = new CharacterSheetView { Name = "Sheet" };
+        AddChild(Sheet);
 
         Level.AnimateMovement = _animateMovement;
         Bridge.SnapshotReceived += OnSnapshot;
@@ -264,6 +268,8 @@ public partial class Main : Node3D
         Minimap.Apply(snap);
         if (MapScreen.IsOpen())
             MapScreen.Apply(snap);
+        if (Sheet.IsOpen())
+            Sheet.Apply(snap);
         Inventory.Apply(raw);
         Hotbar.Apply(raw);
         if (snap.Step)
@@ -289,6 +295,21 @@ public partial class Main : Node3D
 
     public bool Staging() => Death.Staging();
 
+    /// <summary>
+    /// The Core's Ctrl-X window, after our Ctrl-X: show it as the Character sheet and answer the
+    /// window at once, so the Core does not wait while the sheet is open.
+    /// </summary>
+    private bool OpenSheet(Snapshot snap)
+    {
+        bool asked = _sheetAsked;
+        _sheetAsked = false;
+        if (!asked || snap.Menu == null || !CharacterSheet.IsAttributesText(snap.Menu))
+            return false;
+        Sheet.Open(snap, snap.Menu.Items.Select(i => i.Text).ToList());
+        SendMenu(System.Array.Empty<int>());
+        return true;
+    }
+
     private void ShowQuestions(Snapshot snap, Dictionary raw)
     {
         Messages.Apply(raw);
@@ -307,7 +328,7 @@ public partial class Main : Node3D
         {
             Getpos.Close();
         }
-        if (PickItem(snap) || AfterTravel(snap))
+        if (PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
             return;
         Menu.Apply(raw);
         var answers = PromptAnswers.ForPrompt(snap);
@@ -417,6 +438,17 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyHist && keyHist.Pressed && IsHistoryKey(keyHist))
         {
             History.Toggle(Messages.History);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keySheet && keySheet.Pressed && !keySheet.Echo && Sheet.IsOpen())
+        {
+            // Esc or Ctrl-X closes; any other key closes and goes on as usual.
+            Sheet.Close();
+            if (keySheet.Keycode != Key.Escape && KeyToCommand(keySheet) != 24)
+            {
+                _UnhandledInput(e);
+                return;
+            }
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyHistOpen && keyHistOpen.Pressed && History.IsOpen())
@@ -574,6 +606,12 @@ public partial class Main : Node3D
                 case JoyButton.B: Menu.Cancel(); break;
             }
             return;
+        }
+        if (Sheet.IsOpen())
+        {
+            Sheet.Close();
+            if (b == JoyButton.B)
+                return;
         }
         if (b == JoyButton.Back)
         {
@@ -801,6 +839,7 @@ public partial class Main : Node3D
             return;
         _awaiting = true;
         _lastKey = k;
+        _sheetAsked = k == 24; // Ctrl-X
         Bridge.SendKey(k);
     }
 
