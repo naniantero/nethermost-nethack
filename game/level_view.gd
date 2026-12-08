@@ -346,7 +346,7 @@ vec3 grime(vec3 c, vec3 wp, bool top) {
 		if (hash(cell + 31.0) > 0.975 - 0.12 * near) {
 			vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.5 + 0.25;
 			float pb = 1.0 - smoothstep(0.1, 0.25, length(fract(g) - at));
-			c = mix(c, vec3(0.5, 0.47, 0.42) * (0.7 + 0.6 * hash(cell)), pb);
+			c = mix(c, c * (0.45 + 0.2 * hash(cell)), pb); // dark pebbles, never brighter than the ground
 		}
 	}
 	if (surface == 2 && !top) {
