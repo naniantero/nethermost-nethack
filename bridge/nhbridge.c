@@ -320,6 +320,98 @@ const char *nhb_status_text(int fld, const void *ptr, char *buf, int len)
     return buf;
 }
 
+static const char *worn_slot(const struct obj *o)
+{
+    long m = o->owornmask;
+
+    if (m & W_WEP) return "weapon";
+    if (m & W_SWAPWEP) return u.twoweap ? "offhand" : "alt_weapon";
+    if (m & W_ARMS) return "offhand";
+    if (m & W_QUIVER) return "quiver";
+    if (m & W_ARMH) return "helmet";
+    if (m & W_ARMC) return "cloak";
+    if (m & W_ARM) return "body";
+    if (m & W_ARMU) return "shirt";
+    if (m & W_ARMG) return "gloves";
+    if (m & W_ARMF) return "boots";
+    if (m & W_AMUL) return "amulet";
+    if (m & W_RINGL) return "ring_left";
+    if (m & W_RINGR) return "ring_right";
+    if (m & W_TOOL) return "eyewear";
+    return "";
+}
+
+const char *nhb_buc_name(int buc)
+{
+    static const char *names[] = {"", "blessed", "uncursed", "cursed"};
+    return (buc >= 0 && buc <= NHB_BUC_CURSED) ? names[buc] : "";
+}
+
+int nhb_inventory(nhb_item *out, int max)
+{
+    int n = 0;
+    struct obj *o;
+
+    for (o = gi.invent; o && n < max; o = o->nobj) {
+        nhb_item *it = &out[n++];
+        glyph_info gli;
+
+        it->letter = o->invlet;
+        it->oclass_sym = (o->oclass >= 0 && o->oclass < MAXOCLASSES)
+                             ? def_oc_syms[(int) o->oclass].sym : '?';
+        it->glyph = obj_to_glyph(o, rn2_on_display_rng);
+        map_glyphinfo(0, 0, it->glyph, 0, &gli);
+        it->ch = gli.ttychar;
+        it->color = gli.gm.sym.color;
+        it->quan = o->quan;
+        it->buc = !o->bknown ? NHB_BUC_UNKNOWN
+                  : o->blessed ? NHB_BUC_BLESSED
+                  : o->cursed ? NHB_BUC_CURSED : NHB_BUC_UNCURSED;
+        it->slot = worn_slot(o);
+        snprintf(it->name, sizeof it->name, "%s", doname(o));
+    }
+    return n;
+}
+
+int nhb_spells(nhb_spell *out, int max)
+{
+    static const char *schools[] = {"attack", "healing", "divination",
+                                    "enchantment", "clerical", "escape", "matter"};
+    int i, n = 0;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL && n < max; i++) {
+        nhb_spell *sp = &out[n++];
+        int skill = spell_skilltype(spellid(i));
+
+        sp->letter = i < 26 ? 'a' + i : 'A' + i - 26;
+        sp->level = svs.spl_book[i].sp_lev;
+        sp->pw = SPELL_LEV_PW(sp->level);
+        sp->fail = nh_spell_fail(i);
+        sp->name = OBJ_NAME(objects[spellid(i)]);
+        sp->school = (skill >= P_FIRST_SPELL && skill <= P_LAST_SPELL)
+                         ? schools[skill - P_FIRST_SPELL] : "";
+        char ret[BUFSZ];
+        snprintf(sp->retention, sizeof sp->retention, "%s", nh_spell_retention(i, ret));
+    }
+    return n;
+}
+
+int nhb_status_color(int raw)
+{
+    int c = raw & 0x00FF; /* split_clridx() in botl.c */
+    return (c == NO_COLOR || c >= CLR_MAX) ? -1 : c;
+}
+
+int nhb_condition_names(long bits, const char **out, int max)
+{
+    int i, n = 0;
+
+    for (i = 0; i < CONDITION_COUNT && n < max; i++)
+        if (bits & conditions[i].mask)
+            out[n++] = conditions[i].text[0];
+    return n;
+}
+
 void nhb_test_blind(long turns)
 {
     make_blinded(turns, FALSE);

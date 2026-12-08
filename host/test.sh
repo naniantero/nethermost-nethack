@@ -84,5 +84,48 @@ NH_HOST_WIZARD=1 "$HOST" "$RT" "@B$(printf '\007')@Gjackal;$FIGHT@Q" >"$TMP/6.ou
 grep -q "Create what kind" "$TMP/6.out" && ! grep -qE '^event kind=(hit|miss|kill) ' "$TMP/6.out"
 check "blind Hero's fight gives no monster events" $? "$TMP/6.out"
 
+# 7: inventory for the HUD. A Valkyrie starts with a wielded spear, a
+# spare dagger and a worn small shield, BUC known (blessed or uncursed: random).
+RT="$TMP/rt7"; fresh_runtime "$RT"
+"$HOST" "$RT" "@Q" >"$TMP/7.out" 2>&1
+grep -qE '^invent letter=a class=\) qty=1 buc=(blessed|uncursed) slot=weapon .*name=.*spear' "$TMP/7.out" \
+    && grep -qE '^invent letter=b class=\) qty=1 buc=(blessed|uncursed) slot=alt_weapon .*name=.*dagger' "$TMP/7.out" \
+    && grep -qE '^invent letter=c class=\[ qty=1 buc=(blessed|uncursed) slot=offhand .*name=.*small shield' "$TMP/7.out"
+check "Valkyrie's starting inventory: letters, BUC, slots, names" $? "$TMP/7.out"
+
+# An item the Hero hasn't identified the BUC of: the wish makes it cursed, the
+# Hero doesn't know that, so the HUD must not either.
+RT="$TMP/rt8"; wiz_runtime "$RT"
+NH_HOST_WIZARD=1 "$HOST" "$RT" "$(printf '\027')@Gcursed dagger;@Q" >"$TMP/8.out" 2>&1
+grep -E '^invent .*name=.*dagger' "$TMP/8.out" | grep -v 'slot=alt_weapon' >"$TMP/8.wish"
+[ -s "$TMP/8.wish" ] && grep -q 'buc=unknown' "$TMP/8.wish" && ! grep -q 'cursed' "$TMP/8.wish"
+check "wished cursed dagger: BUC unknown, not leaked" $? "$TMP/8.out"
+
+# 8: spells for the HUD. A Priest knows the spell of each starting spellbook
+# (random books) at full retention; Pw cost is 5 per spell level; fail is a
+# percent. A Valkyrie knows none.
+RT="$TMP/rt9"; fresh_runtime "$RT"
+NH_HOST_ROLE=Priest "$HOST" "$RT" "@Q" >"$TMP/9.out" 2>&1
+awk '/^invent .*class=\+/ { books++ }
+     /^spell / { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+     n++; if (v["letter"] == sprintf("%c", 96 + n) && v["level"] >= 1 && v["pw"] == 5 * v["level"] &&
+         v["school"] ~ /^(attack|healing|divination|enchantment|clerical|escape|matter)$/ &&
+         v["fail"] >= 0 && v["fail"] <= 100 && v["retention"] == "100%") good++ }
+     END { exit !(books >= 1 && n == books && good == n) }' "$TMP/9.out"
+check "Priest's spells: one per starting book; letter, level, school, Pw, fail, retention" $? "$TMP/9.out"
+! grep -q '^spell ' "$TMP/7.out"; check "Valkyrie knows no spells" $? "$TMP/7.out"
+
+# 9: status details for the HUD. A hilite rule on HP makes the Core send a
+# percent and a colour (green = 2); a blinded Hero has the Blind condition.
+RT="$TMP/rt10"; fresh_runtime "$RT"
+NH_HOST_OPTIONS="statushilites:10,hilite_status:hitpoints/100%/green" "$HOST" "$RT" "@Q" >"$TMP/10.out" 2>&1
+grep -qE '^status fld=hp text=HP:[0-9]+ color=2 percent=100 change=-?[0-9]+$' "$TMP/10.out"
+check "HP status keeps the Core's colour and percent" $? "$TMP/10.out"
+RT="$TMP/rt11"; fresh_runtime "$RT"
+"$HOST" "$RT" "@Bs@Q" >"$TMP/11.out" 2>&1
+grep -qE '^conditions=(.* )?Blind( |$)' "$TMP/11.out" && grep -q '^conditions=' "$TMP/7.out" \
+    && ! grep -qE '^conditions=.*Blind' "$TMP/7.out"
+check "conditions list: Blind when blinded, not otherwise" $? "$TMP/11.out"
+
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $fails

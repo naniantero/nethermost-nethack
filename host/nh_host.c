@@ -14,7 +14,9 @@
  *   @B         blind the Hero (nhb_test_blind(200))
  * A script that runs out of keys quits. Each input wait prints the combat
  * events the Core recorded since the last one ("event kind=... at=...").
- * Env NH_HOST_WIZARD=1 starts in wizard mode (-D; sysconf WIZARDS must allow).
+ * Env NH_HOST_WIZARD=1 starts in wizard mode (-D; sysconf WIZARDS must allow);
+ * NH_HOST_ROLE sets the role, NH_HOST_OPTIONS appends options. Each @Q/@S also
+ * prints what the HUD reads: "invent ...", "spell ..." lines.
  *
  * Callback format string (see third_party/NetHack/sys/libnh/README.md):
  *   first char = return type, rest = args, all read from va_list:
@@ -78,6 +80,49 @@ static void dump_light(void)
     }
 }
 
+/* status_update, per BL_* field (include/botl.h): the last call's values. */
+#define BL_FIELDS 27
+#define BL_CONDITION 22
+static const char *const status_keys[BL_FIELDS] = {
+    "title", "str", "dx", "co", "in", "wi", "ch", "align", "score", "cap", "gold",
+    "ene", "enemax", "xp", "ac", "hd", "time", "hunger", "hp", "hpmax",
+    "leveldesc", "exp", "condition", "weapon", "armor", "terrain", "vers"};
+static struct { int set, chg, pct, color; char text[128]; } g_status[BL_FIELDS];
+static long g_cond_bits;
+
+/* What the HUD reads: inventory, spells, status details, conditions. */
+static void dump_hud(void)
+{
+    static nhb_item items[64];
+    int n = nhb_inventory(items, 64);
+
+    for (int i = 0; i < n; i++) {
+        const nhb_item *it = &items[i];
+        printf("invent letter=%c class=%c qty=%ld buc=%s slot=%s ch=%c color=%d name=%s\n",
+               it->letter, it->oclass_sym, it->quan,
+               it->buc ? nhb_buc_name(it->buc) : "unknown",
+               *it->slot ? it->slot : "-", it->ch, it->color, it->name);
+    }
+    static nhb_spell spells[52];
+    n = nhb_spells(spells, 52);
+    for (int i = 0; i < n; i++) /* name last: it has spaces */
+        printf("spell letter=%c level=%d school=%s pw=%d fail=%d retention=%s name=%s\n",
+               spells[i].letter, spells[i].level, spells[i].school, spells[i].pw,
+               spells[i].fail, spells[i].retention, spells[i].name);
+    for (int f = 0; f < BL_FIELDS; f++)
+        if (g_status[f].set && f != BL_CONDITION)
+            printf("status fld=%s text=%s color=%d percent=%d change=%d\n", status_keys[f],
+                   g_status[f].text, nhb_status_color(g_status[f].color), g_status[f].pct,
+                   g_status[f].chg);
+    const char *conds[64];
+    n = nhb_condition_names(g_cond_bits, conds, 64);
+    printf("conditions=");
+    for (int i = 0; i < n; i++)
+        printf("%s%s", i ? " " : "", conds[i]);
+    printf("\n");
+    fflush(stdout);
+}
+
 static const char *event_kind(int k)
 {
     static const char *names[] = {"?", "hit", "miss", "kill",
@@ -128,6 +173,18 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
                               ? (char) gi->ttychar : '?';
             g_glyphs++;
         }
+    } else if (!strcmp(name, "shim_status_update")) {
+        /* args: fld(i) ptr(p) chg(i) percent(i) color(i) colormasks(p) */
+        int f = iv[0];
+        if (f >= 0 && f < BL_FIELDS && pv[0]) {
+            g_status[f].set = 1;
+            g_status[f].chg = iv[1];
+            g_status[f].pct = iv[2];
+            g_status[f].color = iv[3];
+            nhb_status_text(f, pv[0], g_status[f].text, sizeof g_status[f].text);
+            if (f == BL_CONDITION)
+                g_cond_bits = *(const long *) pv[0];
+        }
     } else if (!strcmp(name, "shim_putstr")) {
         fprintf(stderr, "[msg] %s\n", (const char *) pv[0]);
     } else if (!strcmp(name, "shim_raw_print")) {
@@ -154,6 +211,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
             op = g_keys[g_key_pos++];
         if (!ch || ch == '@') {
             dump_light(); /* core state is still valid on this thread */
+            dump_hud();
             if (op == 'S') {
                 nh_request_save();
                 ch = '\033'; /* the Core saves before the next command */
@@ -230,9 +288,16 @@ int main(int argc, char **argv)
     setenv("HACKDIR", dir, 1);
     setenv("NETHACKDIR", dir, 1);
     if (chdir(dir) != 0) { perror("chdir runtime"); return 1; }
-    setenv("NETHACKOPTIONS",
-           "role:Valkyrie,race:human,gender:female,align:neutral,!autopickup,!tutorial,"
-           "!legacy,!news,!mail", 1);
+    /* Env NH_HOST_ROLE picks another role (race and alignment then the
+       role's first allowed); NH_HOST_OPTIONS appends options. */
+    char opts[1024];
+    const char *role = getenv("NH_HOST_ROLE"), *more = getenv("NH_HOST_OPTIONS");
+    snprintf(opts, sizeof opts,
+             "role:%s,race:human,gender:female,%s!autopickup,!tutorial,"
+             "!legacy,!news,!mail%s%s",
+             role ? role : "Valkyrie", role ? "" : "align:neutral,",
+             more ? "," : "", more ? more : "");
+    setenv("NETHACKOPTIONS", opts, 1);
     shim_graphics_set_callback(host_cb);
 
     int ngames = argc > 2 ? argc - 2 : 1;
@@ -241,6 +306,8 @@ int main(int argc, char **argv)
         g_key_pos = 0;
         g_events = g_glyphs = 0;
         g_next_win = 1;
+        memset(g_status, 0, sizeof g_status);
+        g_cond_bits = 0;
         memset(g_wintype, 0, sizeof g_wintype);
         for (int y = 0; y < ROWNO; y++)
             memset(g_map[y], ' ', COLNO);

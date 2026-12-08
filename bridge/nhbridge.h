@@ -123,6 +123,43 @@ int nhb_corpse_mon(int glyph);
  * "(16)", "St:17"); "" for a field the Core doesn't show. Written into buf
  * (len bytes); returns buf. */
 const char *nhb_status_text(int fld, const void *ptr, char *buf, int len);
+/* The Hero's inventory, for the HUD. BUC only when the Hero knows it. */
+enum { NHB_BUC_UNKNOWN = 0, NHB_BUC_BLESSED, NHB_BUC_UNCURSED, NHB_BUC_CURSED };
+typedef struct {
+    int letter;      /* invlet */
+    int oclass_sym;  /* class symbol: ')' '[' '!' ... */
+    int glyph, ch, color; /* the Glyph the map would show for it */
+    long quan;
+    int buc;         /* NHB_BUC_* */
+    const char *slot; /* static: "weapon", "offhand", "alt_weapon", "quiver",
+                         "helmet", "cloak", "body", "shirt", "gloves", "boots",
+                         "amulet", "ring_left", "ring_right", "eyewear"; "" */
+    char name[256];  /* doname(): "a +1 long sword (weapon in hand)" */
+} nhb_item;
+/* Copy up to max inventory items in order; returns the number copied.
+ * Calls doname(): Core thread only. */
+int nhb_inventory(nhb_item *out, int max);
+/* Name of a BUC value: "", "blessed", "uncursed", "cursed". */
+const char *nhb_buc_name(int buc);
+
+/* Spells the Hero knows, as the spell menu (+) lists them. */
+typedef struct {
+    int letter, level, pw, fail; /* fail: 0..100 percent */
+    const char *name;            /* static */
+    const char *school;          /* static: "attack", "healing", "divination",
+                                    "enchantment", "clerical", "escape", "matter" */
+    char retention[24];          /* "100%", "51%-75%", "(gone)" */
+} nhb_spell;
+/* Copy up to max known spells in menu order; returns the number copied. */
+int nhb_spells(nhb_spell *out, int max);
+
+/* Colour of a status_update colour argument: 0..15 (CLR_*), -1 for none
+ * (NO_COLOR or out of range). The attribute byte is dropped. */
+int nhb_status_color(int raw);
+/* Names of the set condition bits as the status line shows them ("Blind",
+ * "Stun", ...), in the Core's order. Up to max into out; returns count. */
+int nhb_condition_names(long bits, const char **out, int max);
+
 /* Test only: blind the Hero for turns turns. */
 void nhb_test_blind(long turns);
 

@@ -150,6 +150,18 @@ func _run() -> void:
 	check("status panel shows the status line", main.status_panel.text().contains("HP:"), main.status_panel.text())
 	var st: Dictionary = snap.get("status", {})
 	check("status line reaches the Snapshot", st.get("hp", "").begins_with("HP:") and st.get("str", "").begins_with("St:") and st.get("leveldesc", "").begins_with("Dlvl"), str(st))
+	# HUD data (phase 1): the Valkyrie's wielded spear, spells, status details.
+	var invent: Array = snap.get("invent", [])
+	var spear: Dictionary = invent[0] if invent.size() > 0 and invent[0] is Dictionary else {}
+	check("invent carries the wielded spear", spear.get("letter") == "a" and spear.get("class") == ")"
+		and spear.get("slot") == "weapon" and spear.get("quantity") == 1 and spear.get("buc") in ["blessed", "uncursed"]
+		and spear.get("glyph_ch") == ")" and spear.get("glyph") is int and spear.get("glyph_color") is int
+		and String(spear.get("name", "")).contains("spear"), str(spear))
+	check("spells is an Array (a Valkyrie knows none)", snap.get("spells") is Array and snap.spells.is_empty(), str(snap.get("spells")))
+	var hp_info: Dictionary = snap.get("status_info", {}).get("hp", {})
+	check("status_info keeps colour, percent, change", hp_info.get("color") is int and hp_info.get("percent") is int
+		and hp_info.get("change") is int, str(hp_info))
+	check("conditions is a list", snap.get("conditions") is PackedStringArray, str(snap.get("conditions")))
 	var corpses_ok := NetHackBridge.corpse_species(-1) == -1
 	for g in snap.glyphs:
 		if NetHackBridge.glyph_name(g).ends_with(" corpse") and NetHackBridge.corpse_species(g) < 0:
