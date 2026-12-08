@@ -146,6 +146,8 @@ func _run() -> void:
 	check("snapshot has hero HP", snap.get("hp") is int and snap.hp > 0 and snap.hp_max >= snap.hp,
 		"%s/%s" % [snap.get("hp"), snap.get("hp_max")])
 	check("snapshot has events", snap.get("events") is Array, str(snap.get("events")))
+	check("HP bar shows", main.hud_hp.visible)
+	check("status panel shows the status line", main.status_panel.text().contains("HP:"), main.status_panel.text())
 	var st: Dictionary = snap.get("status", {})
 	check("status line reaches the Snapshot", st.get("hp", "").begins_with("HP:") and st.get("str", "").begins_with("St:") and st.get("leveldesc", "").begins_with("Dlvl"), str(st))
 	var corpses_ok := NetHackBridge.corpse_species(-1) == -1

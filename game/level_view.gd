@@ -505,6 +505,8 @@ var _tile_models := {} # Vector2i -> Node3D: the monster model drawn on each Til
 var _dying := {} # Vector2i -> Node3D: killed monsters' models, still falling
 var _corpses := {} # species id -> Array[Node3D], pooled corpse models
 var _corpse_tiles := {} # Vector2i -> true: Tiles with a corpse model this Snapshot
+var _last_hp := -1 # the Hero's HP in the last Snapshot; -1: none yet
+const HP_DROP_COLOR := Color(1, 0.25, 0.2)
 ## (roughness, specular) of flat-shaded blocks that differ from the default 0.78, 0.35.
 const FLAT_FINISH := {
 	"tree": Vector2(0.92, 0.2),
@@ -611,6 +613,23 @@ func apply(s: Dictionary) -> void:
 	if _same_level:
 		_play_vanishes(s.get("vanishes", []))
 	fx.play(s.get("events", []), self)
+	_show_hp_drop(s)
+
+
+## The Hero lost HP since the last Snapshot on this Level: "-N" rises over the
+## Hero, whatever the cause (a bite, poison, a trap): the bar dropped, this says by how much.
+func _show_hp_drop(s: Dictionary) -> void:
+	if not s.has("hp"):
+		return
+	var hp: int = s.hp
+	if _same_level and _last_hp >= 0 and hp < _last_hp:
+		fx.word(Vector3(_hero_tile.x, 0, _hero_tile.y), "-%d" % (_last_hp - hp), HP_DROP_COLOR)
+	_last_hp = hp
+
+
+## Where the Hero is drawn now (between Tiles while walking).
+func hero_drawn_position() -> Vector3:
+	return _hero.position
 
 
 ## Short fading streak from each vanished monster's last seen Tile toward where
@@ -773,6 +792,7 @@ func _clear_hero_tile() -> void:
 ## same process can start on the same dungeon number and depth).
 func reset() -> void:
 	_forget_effects()
+	_last_hp = -1
 	_level = Vector2i(-1, -1)
 	_known = PackedByteArray()
 	_known_by_level.clear()

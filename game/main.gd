@@ -10,6 +10,7 @@ const DATA_FILES := ["nhdat", "symbols", "sysconf"]
 const EMPTY_FILES := ["perm", "record", "logfile", "xlogfile", "livelog"]
 const LONG_PRESS := 0.45 # seconds a finger rests before the ring opens
 const TAP_SLOP := 16.0 # pixels a finger may drift and still tap
+const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar floats
 
 @onready var bridge: NetHackBridge = $Bridge
 @onready var level: LevelView = $Level
@@ -18,6 +19,8 @@ const TAP_SLOP := 16.0 # pixels a finger may drift and still tap
 @onready var menu: MenuOverlay = $Menu
 @onready var ring: RadialMenu = $Ring
 @onready var tip: TileTip = $Tip
+@onready var hud_hp: HeroHpBar = $Hud/HpBar
+@onready var status_panel: StatusPanel = $Hud/Status
 
 ## Where the Core keeps its files and saves. Tests point it elsewhere.
 var runtime_dir := "user://nethack"
@@ -68,6 +71,10 @@ func _on_snapshot(s: Dictionary) -> void:
 	menu.apply(s)
 	level.apply(s)
 	cam.follow(level.hero_position())
+	if s.has("hp"):
+		hud_hp.set_hp(s.hp, s.hp_max)
+		hud_hp.visible = true
+	status_panel.apply(s)
 	var answers := PromptAnswers.for_prompt(s)
 	if _pointer and not answers.is_empty():
 		_prompt_ring = true
@@ -196,6 +203,8 @@ func _pad_step() -> void:
 
 func _process(_delta: float) -> void:
 	_pad_step()
+	if hud_hp.visible:
+		hud_hp.place(cam.unproject_position(level.hero_drawn_position() + Vector3(0, HP_BAR_HEIGHT, 0)))
 	if _hover_at != null:
 		_refresh_tip() # the camera eases under a still mouse
 	if not _touch.is_empty() and not _touch.moved and Time.get_ticks_msec() - _touch.msec >= LONG_PRESS * 1000:
