@@ -53,6 +53,9 @@ const FOG_FADE := 0.4
 ## further than HERO_WALK_MAX Tiles (teleport, level change) it snaps.
 const HERO_STEP := 0.16
 const HERO_WALK_MAX := 1.5
+const HERO_IDLE_AFTER := 0.15
+## The Hero's model: the role's species from game/nethackrc (Valkyrie).
+const HERO_MODEL := "res://models/monsters/valkyrie.glb"
 ## A light that wasn't on at its spot in the last Snapshot (a torch of a room
 ## just seen) comes up over LIGHT_FADE seconds.
 const LIGHT_FADE := 0.5
@@ -478,7 +481,9 @@ var _models := {} # species id -> Array[Node3D], pooled instances
 var _lights: Array[OmniLight3D] = []
 var _torches: Array[Node3D] = []
 var _time := 0.0
-var _hero: MeshInstance3D
+var _hero: Node3D # on the Hero's Tile, at ground level; carries the light
+var _hero_body: Node3D # the model (or a capsule), turned to face the step
+var _hero_anim: AnimationPlayer # null for the capsule
 var _hero_tile := Vector2i(-1, -1)
 var _hero_tween: Tween
 var _lit_spots := {} # Vector3 -> true: where lights were on after the last Snapshot
@@ -529,22 +534,31 @@ func _ready() -> void:
 		_blocks[k].material_override.set_shader_parameter("flat_roughness", FLAT_FINISH[k].x)
 		_blocks[k].material_override.set_shader_parameter("flat_specular", FLAT_FINISH[k].y)
 
-	_hero = MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.25
-	cap.height = 1.1
-	_hero.mesh = cap
-	_hero.material_override = _material(Color(0.85, 0.85, 0.95))
+	_hero = Node3D.new()
 	_hero.visible = false
 	add_child(_hero)
+	if ResourceLoader.exists(HERO_MODEL):
+		_hero_body = (load(HERO_MODEL) as PackedScene).instantiate()
+		_hero_anim = _hero_body.find_child("AnimationPlayer", true, false)
+		_play(_hero_anim, "idle")
+	else: # no model built: a capsule standing on the Tile
+		var mi := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.25
+		cap.height = 1.1
+		mi.mesh = cap
+		mi.material_override = _material(Color(0.85, 0.85, 0.95))
+		mi.position.y = 0.55
+		_hero_body = mi
+	_hero.add_child(_hero_body)
 	var hl := OmniLight3D.new()
 	hl.light_color = HERO_LIGHT_COLOR
 	hl.light_energy = HERO_LIGHT_ENERGY
 	hl.omni_range = HERO_LIGHT_RANGE
 	hl.omni_attenuation = 1.0
 	hl.shadow_enabled = false
-	hl.position = Vector3(0, HERO_LIGHT_Y - 0.55, HERO_LIGHT_TOWARD_CAMERA) # the capsule's centre sits at y = 0.55
-	_hero.add_child(hl)
+	hl.position = Vector3(0, HERO_LIGHT_Y, HERO_LIGHT_TOWARD_CAMERA)
+	_hero.add_child(hl) # the body turns, the light stays toward the camera
 
 
 func hero_position() -> Vector3:
@@ -582,16 +596,24 @@ func apply(s: Dictionary) -> void:
 
 ## Walks the Hero to its Tile from wherever it is drawn now; snaps on a Level
 ## change, the first Snapshot, or a jump longer than a step.
+## While walking the body faces the step and plays its walk loop, back to idle
+## HERO_IDLE_AFTER seconds after the last step, so held keys keep one stride.
 func _place_hero(changed: bool) -> void:
-	var to := Vector3(_hero_tile.x, 0.55, _hero_tile.y)
+	var to := Vector3(_hero_tile.x, 0, _hero_tile.y)
+	var from := _hero.position
 	if _hero_tween:
 		_hero_tween.kill()
 		_hero_tween = null
-	if changed or not _hero.visible or _hero.position.distance_to(to) > HERO_WALK_MAX:
+	if changed or not _hero.visible or from.distance_to(to) > HERO_WALK_MAX:
 		_hero.position = to
-	elif _hero.position.distance_to(to) > 0.001:
+		_play(_hero_anim, "idle")
+	elif from.distance_to(to) > 0.001:
+		_hero_body.look_at(_hero_body.global_position + (to - from), Vector3.UP, true)
+		_play(_hero_anim, "walk")
 		_hero_tween = create_tween()
 		_hero_tween.tween_property(_hero, "position", to, HERO_STEP)
+		_hero_tween.tween_interval(HERO_IDLE_AFTER)
+		_hero_tween.tween_callback(_play.bind(_hero_anim, "idle"))
 	_hero.visible = true
 
 

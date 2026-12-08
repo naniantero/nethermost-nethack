@@ -1,0 +1,30 @@
+{
+  "plan": "humanoid",
+  "scale": 1.0,
+  "note": "NetHack: valkyrie, white @; also the Hero (role Valkyrie in game/nethackrc). Tall, winged helm, braids, mail, cloak.",
+  "leg": 0.38,
+  "leg_width": 0.085,
+  "torso": [0.25, 0.14, 0.32],
+  "head": 0.2,
+  "arm": 0.33,
+  "arm_width": 0.068,
+  "nose": 0.14,
+  "hair": 0.3,
+  "helmet": 0.07,
+  "horns": [0.11, 60],
+  "cloak": 0.28,
+  "robe": 0.35,
+  "colors": {
+    "skin": [0.93, 0.78, 0.66],
+    "shirt": [0.62, 0.64, 0.68, 0.35],
+    "pants": [0.3, 0.25, 0.2],
+    "boots": [0.32, 0.2, 0.1],
+    "belt": [0.6, 0.45, 0.15],
+    "robe": [0.25, 0.32, 0.55],
+    "cloak": [0.55, 0.12, 0.1],
+    "eye": [0.2, 0.35, 0.6],
+    "hair": [0.9, 0.75, 0.4],
+    "helmet": [0.7, 0.7, 0.72, 0.3],
+    "horn": [0.95, 0.95, 0.92]
+  }
+}

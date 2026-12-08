@@ -67,8 +67,15 @@ func _initialize() -> void:
 	s.hero = Vector2i(63, 11)
 	view.apply(s)
 	check("step starts at the old Tile", is_equal_approx(view._hero.position.x, 62.0), str(view._hero.position))
+	# The Hero is the valkyrie model: it turns to the step and plays its walk loop.
+	var anim: AnimationPlayer = view._hero.find_child("AnimationPlayer", true, false)
+	check("hero is a model", anim != null)
+	check("hero faces the step", view._hero_body.global_basis.z.is_equal_approx(Vector3.RIGHT), str(view._hero_body.global_basis.z))
+	check("hero walks", anim != null and anim.current_animation == "walk", anim.current_animation if anim else "")
 	await create_timer(LevelView.HERO_STEP * 2).timeout
 	check("step ends on the new Tile", is_equal_approx(view._hero.position.x, 63.0), str(view._hero.position))
+	await create_timer(LevelView.HERO_IDLE_AFTER).timeout
+	check("hero idles after the step", anim != null and anim.current_animation == "idle", anim.current_animation if anim else "")
 	s.hero = Vector2i(70, 11)
 	view.apply(s)
 	check("a long jump snaps", is_equal_approx(view._hero.position.x, 70.0), str(view._hero.position))
