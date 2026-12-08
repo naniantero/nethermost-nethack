@@ -27,7 +27,7 @@ What the Core says is shown on a Tile: a letter and colour such as a red `D`.
 _Avoid_: symbol, char, sprite
 
 **Light source**:
-Anything the Core treats as giving light: a lamp, a lit room, a glowing monster. Light in the 3D view comes only from these.
+Anything the Core treats as giving light: a lamp, a lit room, a glowing monster. Light in the 3D view comes only from these, plus the Hero's faint light (reach 2), which shows the adjacent Tiles NetHack lets the Hero see in the dark.
 _Avoid_: lamp, light (alone)
 
 ### What the Hero sees

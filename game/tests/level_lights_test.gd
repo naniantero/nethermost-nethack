@@ -46,5 +46,20 @@ func _initialize() -> void:
 		str(mat.get_shader_parameter("glow_in_view")))
 	var cold: Vector3 = mat.get_shader_parameter("cold_fill")
 	check("cold fill 0.05", cold.is_equal_approx(Vector3(0.015, 0.02, 0.035)), str(cold))
+
+	# The Hero carries a faint light of reach 2, so a dark corridor around them reads.
+	var s := snap()
+	s.hero = Vector2i(60, 10) # out in the dark stone, away from the room
+	view.apply(s)
+	var near := func() -> Array:
+		return view.find_children("*", "OmniLight3D", true, false).filter(func(l: OmniLight3D):
+			return l.is_visible_in_tree() and Vector2(l.global_position.x, l.global_position.z).distance_to(Vector2(view._hero_tile)) < 0.3)
+	var hl: Array = near.call()
+	check("hero light on the Hero", hl.size() == 1, str(hl.size()))
+	check("hero light reach 2, no shadow", hl.size() == 1 and is_equal_approx(hl[0].omni_range, 2.0) and not hl[0].shadow_enabled,
+		str(hl.map(func(l): return [l.omni_range, l.shadow_enabled])))
+	s.hero = Vector2i(62, 11)
+	view.apply(s)
+	check("hero light follows", near.call().size() == 1)
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

@@ -207,7 +207,9 @@ func _run() -> void:
 	for l in main.level._lights:
 		lights += 1 if l.visible else 0
 		casters += 1 if l.visible and l.shadow_enabled else 0
-	check("lit area gets lights", lit == 0 or lights > 0, "%d lit tiles, %d lights" % [lit, lights])
+	var want_torches := LightLayout.torches(main.level._known, snap.flags).size()
+	check("lit area gets its torches", lights >= want_torches and (want_torches == 0 or lights > 0),
+		"%d lit tiles, %d lights, %d torches" % [lit, lights, want_torches])
 	var most: int = snap.lights.size() + LevelView.TORCH_SHADOWS
 	check("shadow casters bounded", casters <= most,
 		"%d casters, %d sources + torch shadows" % [casters, most])

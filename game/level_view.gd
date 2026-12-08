@@ -31,6 +31,13 @@ const TORCH_ATTENUATION := 1.6
 const TORCH_FLAME_Y := 0.9
 const TORCH_SHADOWS := 2 # only the torches nearest the Hero cast shadows
 const FLICKER := 0.15 # energy wanders within ±this
+## The Hero's own faint light: NetHack lets the Hero see adjacent Tiles even in
+## the dark, and with dark rooms (D1) a corridor around the Hero went black.
+const HERO_LIGHT_COLOR := Color(1.0, 0.85, 0.7)
+const HERO_LIGHT_ENERGY := 0.8
+const HERO_LIGHT_RANGE := 2.0
+const HERO_LIGHT_Y := 1.4 # above the Hero's head, a little toward the camera
+const HERO_LIGHT_TOWARD_CAMERA := 0.25
 const SOURCE_COLOR := Color(1.0, 0.72, 0.42)
 const SOURCE_ENERGY := 3.0
 ## Fog of war: blocks glow a little by themselves, so the Tiles the Hero sees
@@ -519,6 +526,14 @@ func _ready() -> void:
 	_hero.material_override = _material(Color(0.85, 0.85, 0.95))
 	_hero.visible = false
 	add_child(_hero)
+	var hl := OmniLight3D.new()
+	hl.light_color = HERO_LIGHT_COLOR
+	hl.light_energy = HERO_LIGHT_ENERGY
+	hl.omni_range = HERO_LIGHT_RANGE
+	hl.omni_attenuation = 1.0
+	hl.shadow_enabled = false
+	hl.position = Vector3(0, HERO_LIGHT_Y - 0.55, HERO_LIGHT_TOWARD_CAMERA) # the capsule's centre sits at y = 0.55
+	_hero.add_child(hl)
 
 
 func hero_position() -> Vector3:
