@@ -205,3 +205,8 @@ hover strip · inventory keeps its list · "Go and pick up" with guard · look B
 pages over 12 · `user://hotbar.cfg` · Items classes as above.
 Phase 5: history look B · text input look A · Ctrl-P and Cmd-P open our window.
 Phase 8: LB/RB cycle focus, no focus ring · D-pad inside the area · focus look B · sheet via More….
+Phase 8 tooltips: a resting pad focus (0.5 s) shows the focused thing's own tip beside the frame.
+Newcomer hints: one hint the first time (start, low HP, hostile monster, item underfoot, hunger,
+stairs down, altar, fountain/sink, closed door) · look 1a: callout beside the Tile, banner at the
+top centre when about no Tile · words follow the last device · pad A on the map = Got it, X = No
+more hints · `user://hints.cfg`; turning them back on waits for a settings menu.
