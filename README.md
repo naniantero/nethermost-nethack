@@ -30,7 +30,8 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Corridors: rock walls beside corridors, wobbly faces, full-width ground, remembered terrain (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
 | Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, per-stone tint (stone id in vertex alpha) in the block shader. Per instance: wall 538 tris, rock 160, floor 58 | done, verified by `tests/wall_mesh_test.gd` + preview screenshot; developer look pending |
 | HUD phase 2 (spec 2026-12-08): vitals (HP/Pw bars, Lvl + XP bar, condition icons with tooltips) at the bottom, Dlvl/gold/turn/AC box top-right; status text removed | done, verified by `tests/hud_test.gd` + smoke test + screenshot; a more graphic look later |
-| Fog of war, always-on inventory panel, animation from diffs | not started |
+| HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | done, verified by `tests/inventory_test.gd` + smoke test + screenshot |
+| Fog of war, animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -63,8 +64,10 @@ godot --path game                # play: arrows/hjklyubn move (Shift runs), left
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
                                  # gamepad: see game/pad.gd
+                                 # inventory column: click/tap an item for its verbs, Tab hides it
 godot --headless --path game -s res://tests/smoke_test.gd   # start, key move, click travel, lights, menus, ring, save
 godot --headless --path game -s res://tests/tile_commands_test.gd   # which Commands the ring offers per Tile
+godot --headless --path game -s res://tests/inventory_test.gd   # item verbs, tips, the inventory column
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
 and runs the Core there. Closing the window does a Background save; the next start restores it.

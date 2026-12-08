@@ -22,6 +22,7 @@ const HP_BAR_HEIGHT := 1.7 # world units above the Hero's feet where the HP bar 
 @onready var hud_hp: HeroHpBar = $Hud/HpBar
 @onready var vitals: Vitals = $Hud/Vitals
 @onready var level_info: LevelInfo = $Hud/LevelInfo
+@onready var inventory: InventoryColumn = $Hud/Inventory
 ## Black over the 3D view and the HUD, under the messages and menus: the
 ## Hero's death fades to it before the end-of-game questions.
 @onready var fade: ColorRect = $Fade/Black
@@ -36,6 +37,7 @@ var _prompt_ring := false # the ring open now answers the Core's prompt
 var _touch := {} # the finger down on the Level: {at, msec, moved}
 var _hover_at: Variant = null # the last mouse point over the Level, or null
 var _pad_next := 0 # msec when a held stick or d-pad steps again; 0: not held
+var _pick := "" # an inventory verb's item letter: answers the item Menu its key opens next
 
 
 func _ready() -> void:
@@ -45,6 +47,7 @@ func _ready() -> void:
 	menu.cancelled.connect(_send_key.bind(27))
 	ring.chosen.connect(_on_ring_chosen)
 	ring.cancelled.connect(_on_ring_cancelled)
+	inventory.chosen.connect(_on_item_verb)
 	_start()
 
 
@@ -81,6 +84,7 @@ func _on_snapshot(s: Dictionary) -> void:
 		hud_hp.visible = true
 	vitals.apply(s)
 	level_info.apply(s)
+	inventory.apply(s)
 	if s.get("events", []).any(func(e): return e.kind == "hero_die"):
 		death.start(cam, fade, _show_questions.bind(s)) # the Hero falls first
 	else:
@@ -94,6 +98,8 @@ func staging() -> bool:
 ## The Snapshot's messages, menu and prompt.
 func _show_questions(s: Dictionary) -> void:
 	messages.apply(s)
+	if _pick_item(s):
+		return
 	menu.apply(s)
 	var answers := PromptAnswers.for_prompt(s)
 	if _pointer and not answers.is_empty():
@@ -104,6 +110,21 @@ func _show_questions(s: Dictionary) -> void:
 		_prompt_ring = false
 		ring.close()
 	_refresh_tip() # last: the ring and menu state is settled
+
+
+## An inventory verb sent its key; the item Menu it opens is answered with the item's line, as if
+## the player picked it. Only the next Snapshot: anything else the Core asks is the player's.
+func _pick_item(s: Dictionary) -> bool:
+	var letter := _pick
+	_pick = ""
+	if letter == "":
+		return false
+	var items: Array = s.get("menu", {}).get("items", [])
+	for i in items.size():
+		if items[i].selectable and items[i].letter == letter:
+			_send_menu(PackedInt32Array([i]))
+			return true
+	return false
 
 
 func _on_game_ended(status: int) -> void:
@@ -133,6 +154,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not e.echo:
 			menu.handle_key(e)
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and e.keycode == KEY_TAB and not e.echo:
+		inventory.toggle()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and inventory.verbs_open():
+		inventory.close_verbs() # Esc only closes it; any other key goes on to the game
+		if e.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+		else:
+			_unhandled_input(e)
 	elif e is InputEventKey and e.pressed:
 		if e.echo and _awaiting:
 			return # key repeat: don't queue moves faster than the Core answers
@@ -149,6 +179,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton:
 		_hover_at = null # no Tip until the mouse moves again
 		tip.hide_tip()
+		if e.pressed:
+			inventory.close_verbs() # a click outside the context list
 		if e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if _click(e.position):
 				get_viewport().set_input_as_handled()
@@ -172,7 +204,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _refresh_tip() -> void:
 	if menu.is_open() or ring.is_open():
 		_hover_at = null # no Tip until the mouse moves again, wherever it went meanwhile
-	if _hover_at == null or _snap.is_empty():
+	if _hover_at == null or _snap.is_empty() or get_viewport().gui_get_hovered_control() != null:
 		tip.hide_tip()
 		return
 	var t: Variant = level.tile_at(cam, _hover_at)
@@ -272,6 +304,12 @@ func _on_ring_chosen(entry: Dictionary) -> void:
 		return
 	for k in entry.keys:
 		_send_key(k)
+
+
+## A verb from the inventory column's context list: its key, then its item picked in the Menu.
+func _on_item_verb(entry: Dictionary) -> void:
+	_pick = entry.get("pick", "")
+	_on_ring_chosen(entry)
 
 
 func _on_ring_cancelled() -> void:

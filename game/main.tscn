@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [ext_resource type="Script" path="res://level_view.gd" id="2"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://vitals.gd" id="9"]
 [ext_resource type="Script" path="res://level_info.gd" id="11"]
 [ext_resource type="Script" path="res://death_stage.gd" id="10"]
+[ext_resource type="Script" path="res://inventory_column.gd" id="12"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -47,6 +48,9 @@ script = ExtResource("9")
 
 [node name="LevelInfo" type="PanelContainer" parent="Hud"]
 script = ExtResource("11")
+
+[node name="Inventory" type="Control" parent="Hud"]
+script = ExtResource("12")
 
 [node name="Fade" type="CanvasLayer" parent="."]
 

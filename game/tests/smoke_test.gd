@@ -39,6 +39,13 @@ func next_snapshot(timeout := 5.0) -> bool:
 	return count != before
 
 
+## Waits for Snapshots until `cond` holds, at most `n` of them.
+func _until(cond: Callable, n := 4) -> void:
+	for i in n:
+		if not await next_snapshot() or cond.call():
+			return
+
+
 func _key(unicode: int, keycode := KEY_NONE) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.pressed = true
@@ -583,6 +590,42 @@ func _run() -> void:
 	check("the Tip stays inside the viewport", main.tip.shown() == "x"
 		and Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(tip_rect), str(tip_rect))
 	main.tip.hide_tip()
+
+	# HUD phase 3: the inventory column shows the pack; a verb from its context list is the Core's keys.
+	var col: InventoryColumn = main.inventory
+	var in_column := []
+	for g in col.groups():
+		in_column.append_array(g[1])
+	var letters: Array = snap.invent.map(func(it): return it.letter)
+	in_column.sort(); letters.sort()
+	check("the inventory column shows every item", in_column == letters and not in_column.is_empty(), "%s vs %s" % [in_column, letters])
+	var loose: Array = snap.invent.filter(func(it): return it.slot == "" and it["class"] != "$")
+	if loose.is_empty():
+		check("Drop from the context list drops the item", false, "nothing unworn to drop")
+	else:
+		var drop: String = loose[0].letter
+		col.open_verbs(drop)
+		col.pick_verb(col.verb_labels().find("Drop"))
+		await _until(func(): return not snap.invent.any(func(it): return it.letter == drop))
+		check("Drop from the context list drops the item", not snap.invent.any(func(it): return it.letter == drop),
+			"%s still in %s; prompt '%s' menu %s" % [drop, snap.invent.map(func(it): return it.letter),
+			snap.prompt, main.menu.lines() if main.menu.is_open() else []])
+	col.open_verbs("a")
+	col.pick_verb(col.verb_labels().find("Unwield"))
+	await _until(func(): return snap.invent.any(func(it): return it.letter == "a" and it.slot == ""))
+	var hand: Array = snap.invent.filter(func(it): return it.letter == "a")
+	check("Unwield from the context list empties the hands", hand.size() == 1 and hand[0].slot == "",
+		"%s; menu %s" % [hand, main.menu.lines() if main.menu.is_open() else []])
+	col.open_verbs("a")
+	col.pick_verb(col.verb_labels().find("Wield"))
+	await _until(func(): return snap.invent.any(func(it): return it.letter == "a" and it.slot == "weapon"))
+	hand = snap.invent.filter(func(it): return it.letter == "a")
+	check("Wield from the context list wields it again", hand.size() == 1 and hand[0].slot == "weapon", str(hand))
+	var was := col.is_collapsed() # a narrow window starts collapsed
+	main._unhandled_input(_key(9, KEY_TAB))
+	check("Tab collapses or shows the inventory column", col.is_collapsed() != was)
+	main._unhandled_input(_key(9, KEY_TAB))
+	check("Tab again flips it back", col.is_collapsed() == was)
 
 	main.bridge.save_and_stop()
 	var saves := DirAccess.get_files_at(RT + "/save")

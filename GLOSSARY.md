@@ -72,6 +72,14 @@ _Avoid_: dialog, popup, window
 A ring of Commands round the cursor (right button) or finger (long press), for the Tile under it first and every other Command one ring further; picked by direction.
 _Avoid_: radial menu (in docs), pie menu, action wheel
 
+**Inventory column**:
+The Hero's items down the right edge of the screen, always on, as tiles grouped by class; Tab or a narrow screen collapses it.
+_Avoid_: inventory panel, bag, backpack screen
+
+**Context list**:
+The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile; a pick sends the Core's key and picks the item in the Menu it opens.
+_Avoid_: action menu, item menu (that is the Core's Menu)
+
 **Card**:
 A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
 _Avoid_: placeholder, billboard, sprite
