@@ -12,7 +12,7 @@ namespace NetHack3D;
 /// commands, as Rows under the title, and the buttons for Back. A button names its key, or its pad
 /// button (Ⓧ the first action, Ⓐ Other…, Ⓑ Back) while a pad is connected.
 /// Hidden when the Tile holds nothing worth it. Without room beside the Hotbar (SetStrip) it is a strip as
-/// wide as the Hotbar above the HP/Pw bars: the title and the buttons on one line, one thing's name in
+/// wide as the Hotbar, over the HP/Pw bars (which hide meanwhile, Main.ShowVitals): the title and the buttons on one line, one thing's name in
 /// that line too, several things (or the Other… commands) under it.
 /// </summary>
 public partial class HerePanel : PanelContainer
@@ -304,7 +304,7 @@ public partial class HerePanel : PanelContainer
 
     /// <summary>
     /// Docked: bottom-left on the hotbar's bottom line, reaching to SetRight's edge. Strip: from the Hotbar's left
-    /// edge to SetStrip's right, PanelGap above the HP/Pw bars and Lvl diamond, growing upward.
+    /// edge to SetStrip's right, PanelGap above the Hotbar, over the HP/Pw bars and Lvl diamond, growing upward.
     /// </summary>
     private void Place()
     {
@@ -313,7 +313,7 @@ public partial class HerePanel : PanelContainer
         if (_strip)
         {
             Size = new Vector2(_stripRight - _stripLeft, size.Y);
-            Position = new Vector2(_stripLeft, view.Y - Size.Y - Vitals.TOP - HudTheme.PanelGap);
+            Position = new Vector2(_stripLeft, view.Y - Size.Y - Hotbar.BELOW - Hotbar.HEIGHT - HudTheme.PanelGap); // over the vitals
             return;
         }
         Size = new Vector2(Mathf.Max(size.X, _right - HudTheme.Edge), size.Y);

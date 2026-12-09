@@ -157,6 +157,7 @@ public partial class Main : Node3D
         Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
         Here.Other += () => OpenHereOther(false);
         Here.OtherChosen += OnRingChosen;
+        Here.VisibilityChanged += ShowVitals;
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos" };
@@ -166,13 +167,13 @@ public partial class Main : Node3D
         Focus = new PadFocus { Name = "PadFocus" };
         AddChild(Focus);
         Focus.Attach(this);
-        Hotbar.Above = Vitals.ShownRect;
+        Hotbar.Above = AboveHotbar;
         HoverTip = new HoverTip
         {
             Name = "HoverTip",
             // Beside the pack column; over the Hotbar a tip also clears the HP/Pw bars.
             Blocked = () => Inventory.VerbsOpen() || Hotbar.EditOpen() || Here.OtherOpen(),
-            Rule = c => (Inventory.IsAncestorOf(c), Hotbar.IsAncestorOf(c) ? Vitals.ShownRect() : new Rect2()),
+            Rule = c => (Inventory.IsAncestorOf(c), Hotbar.IsAncestorOf(c) ? AboveHotbar() : new Rect2()),
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -1172,7 +1173,14 @@ public partial class Main : Node3D
             Here.SetStrip(left, Inventory.IsCollapsed()
                 ? left + Hotbar.WIDTH
                 : Mathf.Min(left + Hotbar.WIDTH, view - HudTheme.Edge - InventoryColumn.WIDTH - gap));
+        ShowVitals();
     }
+
+    /// <summary>The Here strip covers the HP/Pw bars' row: the vitals hide while it shows (developer's choice, 2026-12-09).</summary>
+    private void ShowVitals() => Vitals.Visible = !(Here.Visible && Here.IsStrip());
+
+    /// <summary>What shows right above the Hotbar, for its tips to keep clear of: the vitals, or the Here strip over them.</summary>
+    private Rect2 AboveHotbar() => Vitals.Visible ? Vitals.ShownRect() : Here.GetGlobalRect();
 
     public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
 

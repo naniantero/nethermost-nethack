@@ -70,6 +70,8 @@ public static class HudLayoutTest
         ctx.Check("layout: the Here panel ends PanelGap from the hotbar, on its bottom line",
             Mathf.Abs(bar.Position.X - here.End.X - HudTheme.PanelGap) < 1 && Mathf.Abs(here.End.Y - bar.End.Y) < 1,
             $"here {here} hotbar {bar}");
+        ctx.Check("layout: docked beside the Hotbar, the Here panel leaves the vitals showing",
+            main.Here.Visible && main.Vitals.Visible);
         main.Here.Hide();
 
         ctx.Root.Size = new Vector2I(1280, 800);
@@ -146,7 +148,7 @@ public static class HudLayoutTest
 
     /// <summary>
     /// 1024 wide, no room beside the Hotbar: the Here panel is a strip as wide as the Hotbar, over its columns,
-    /// PanelGap above the status icons; one thing in the title's line, several under it.
+    /// PanelGap above the Hotbar over the vitals; one thing in the title's line, several under it.
     /// </summary>
     private static async Task NarrowHere(TestContext ctx, Main main)
     {
@@ -159,12 +161,13 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 bar = main.Hotbar.GetGlobalRect();
         Rect2 here = main.Here.GetGlobalRect();
-        float vitalsTop = ctx.Root.Size.Y - Vitals.TOP;
+        float barTop = ctx.Root.Size.Y - Hotbar.BELOW - Hotbar.HEIGHT; // the strip covers the vitals: it ends PanelGap above the Hotbar
         ctx.Check("layout: at 1024 the Here panel is a strip over the Hotbar's columns",
             main.Here.IsStrip() && Mathf.Abs(here.Position.X - bar.Position.X) < 1 && Mathf.Abs(here.Size.X - bar.Size.X) < 1,
             $"here {here} hotbar {bar}");
-        ctx.Check("layout: the strip ends PanelGap above the vitals",
-            Mathf.Abs(vitalsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} icons top {vitalsTop}");
+        ctx.Check("layout: the strip ends PanelGap above the Hotbar, over the vitals",
+            Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} hotbar top {barTop}");
+        ctx.Check("layout: the vitals hide under the strip", !main.Vitals.Visible);
         float oneLine = here.Size.Y;
         ctx.Check("layout: with one thing the strip is one line, lower than the Hotbar", oneLine < Hotbar.HEIGHT,
             $"height {oneLine}");
@@ -176,7 +179,7 @@ public static class HudLayoutTest
         await Settle(ctx);
         here = main.Here.GetGlobalRect();
         ctx.Check("layout: several things grow the strip upward, its bottom staying put",
-            here.Size.Y > oneLine && Mathf.Abs(vitalsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here}");
+            here.Size.Y > oneLine && Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here}");
         await Shot(ctx, "here_strip_three");
 
         // The Hero's own Tile has up to 7 commands: in columns, the strip stays below the screen's middle (the Hero).
@@ -204,6 +207,7 @@ public static class HudLayoutTest
         main.Inventory.Toggle();
         main.Here.CloseOther();
         main.Here.Hide();
+        ctx.Check("layout: without the strip the vitals show again", main.Vitals.Visible);
         ctx.Check("layout: the Hotbar draws over the Here panel (its Change to… grid)",
             main.Hotbar.GetIndex() > main.Here.GetIndex());
     }
