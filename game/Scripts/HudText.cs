@@ -42,9 +42,9 @@ public static class HudText
         TextRole.Row => HudTheme.TextLarge,
         TextRole.Hint => HudTheme.TextBody,
         TextRole.ItemName => HudTheme.TextBody,
-        TextRole.SlotLabel => HudTheme.TextCaption,
-        TextRole.Caption => HudTheme.TextCaption,
-        TextRole.Count => HudTheme.TextCaption,
+        TextRole.SlotLabel => HudTheme.TextSmall,
+        TextRole.Caption => HudTheme.TextSmall,
+        TextRole.Count => HudTheme.TextSmall,
         _ => HudTheme.TextBody,
     };
 

@@ -52,7 +52,7 @@ public partial class DragGhost : Control
         g.Size = new Vector2(s, s);
         p.AddChild(g);
 
-        var l = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
+        var l = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
         l.Text = letter;
         l.Position = new Vector2(s - 12, 1);
         p.AddChild(l);

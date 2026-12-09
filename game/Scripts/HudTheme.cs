@@ -48,8 +48,7 @@ public static class HudTheme
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
 
     // Type scale (serif). Use it through HudText roles; Vitals.TextLabel only for text over the 3D view
-    public const int TextCaption = 11;  // keys, letters, counts, slot names
-    public const int TextSmall = 12;    // item names on tiles
+    public const int TextSmall = 12;    // letters, counts, F-keys, slot names, Hotbar tabs, pack answers
     public const int TextBody = 14;     // info rows, list rows, section headings
     public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
     public const int TextTitle = 20;    // dialog titles, single big numbers, on-screen keyboard keys

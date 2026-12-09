@@ -326,7 +326,7 @@ public partial class Hotbar : Control
 
     private static Label MakeBadge()
     {
-        var l = Vitals.TextLabel(HudTheme.TextCaption, Colors.White);
+        var l = Vitals.TextLabel(HudTheme.TextSmall, Colors.White);
         l.AddThemeConstantOverride("outline_size", 3);
         var sb = new StyleBoxFlat { BgColor = BadgeColors["A"] };
         sb.SetCornerRadiusAll(7);

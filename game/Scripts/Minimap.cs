@@ -280,7 +280,7 @@ public partial class Minimap : VBoxContainer
         cap.AddThemeStyleboxOverride("panel", capBox);
         var key = new Label { Text = "Esc", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         key.AddThemeFontOverride("font", HudButton.SerifFont);
-        key.AddThemeFontSizeOverride("font_size", HudTheme.TextCaption - 1);
+        key.AddThemeFontSizeOverride("font_size", HudTheme.TextSmall - 1);
         key.AddThemeColorOverride("font_color", HudTheme.MutedSepia);
         cap.AddChild(key);
         cap.SetAnchorsPreset(LayoutPreset.CenterRight);

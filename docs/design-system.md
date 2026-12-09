@@ -21,13 +21,12 @@ not a raw number. If no token fits, add one here and in HudTheme.
 
 | Token | px | Where |
 |---|---|---|
-| `TextCaption` | 11 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot) |
-| `TextSmall` | 12 | pack answer buttons, Hotbar tabs (they are 18 px tall) |
+| `TextSmall` | 12 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot); pack answer buttons, Hotbar tabs (18 px tall) |
 | `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips |
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
 | `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
 
-Only these five sizes. No 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
+Only these four sizes (12 / 14 / 16 / 20, chosen 2026-12-09 from rendered variants). No 11, 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
 
 Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on pack tiles, `GlyphSlot` 24 in slots, 26 in menus, 45 % of a doll slot.
 
@@ -44,9 +43,9 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 | `Body` | `TextBody` | parchment | running text, tip lines, info rows |
 | `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |
 | `Hint` | `TextBody` | muted sepia | footer key hints, "3 more…", "0 of 8 hints seen" |
-| `SlotLabel` | `TextCaption` | parchment | a command's name under its Hotbar icon (shrinks to fit) |
-| `Caption` | `TextCaption` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (DEPTH, TURN…, letter-spaced capitals) |
-| `Count` | `TextCaption` | parchment | ×3 on a tile |
+| `SlotLabel` | `TextSmall` | parchment | a command's name under its Hotbar icon (shrinks to fit) |
+| `Caption` | `TextSmall` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (DEPTH, TURN…, letter-spaced capitals) |
+| `Count` | `TextSmall` | parchment | ×3 on a tile |
 
 **Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, tile tips) is outlined: that's `Vitals.TextLabel`.
 
