@@ -72,6 +72,18 @@ public static class CharacterSheetTest
         await ctx.WaitFrame();
         ctx.Check("sheet: Ctrl-X again closes it", !main.Sheet.IsOpen());
 
+        // Throw on the wielded sword: the Core's item Menu leaves it out as unlikely, behind
+        // "* (list everything)"; the verb goes through both Menus straight to the direction question.
+        main.Inventory.OpenVerbs("a");
+        main.Inventory.PickVerb(main.Inventory.VerbLabels().IndexOf("Throw"));
+        for (int i = 0; i < 6 && (snap == null || snap.Prompt.Length == 0); i++)
+            await NextSnap();
+        ctx.Check("sheet: Throw on an unlikely item asks the direction, no item Menu left",
+            snap != null && snap.Prompt.Contains("direction") && snap.Menu == null && !main.Menu.IsOpen(),
+            $"prompt='{snap?.Prompt}' menu={snap?.Menu?.Prompt}");
+        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.Escape });
+        await NextSnap();
+
         async Task OpenSheet()
         {
             ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.X, CtrlPressed = true });

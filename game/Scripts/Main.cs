@@ -403,18 +403,12 @@ public partial class Main : Node3D
     {
         string letter = _pick;
         _pick = "";
-        if (letter.Length == 0 || snap.Menu == null)
+        if (snap.Menu == null || ItemMenuPick.For(snap.Menu, letter) is not { } pick)
             return false;
-        var items = snap.Menu.Items;
-        for (int i = 0; i < items.Count; i++)
-        {
-            if (items[i].Selectable && items[i].Letter == letter)
-            {
-                SendMenu(new[] { i });
-                return true;
-            }
-        }
-        return false;
+        if (pick.Again)
+            _pick = letter; // the full list comes next, with "?" in place of "*": no loop
+        SendMenu(new[] { pick.Index });
+        return true;
     }
 
     private bool AfterTravel(Snapshot snap)
