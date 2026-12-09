@@ -188,6 +188,9 @@ technical checks plus an in-engine or native-scale visual inspection.
 - For this project's generated monster models (`art/monsters/build.py`, the "beast" plan,
   the standard views to render, and why creatures end up looking like balls stuck together),
   read `references/procedural-creatures.md`.
+- For human figures (the hero: proportions in head units, body volumes, face, clothing shells,
+  rig and skinning limits in Godot, the review checklist), read `references/procedural-humans.md`
+  after `procedural-creatures.md`.
 - For licenses, generated-media records, and provenance, read
   `references/provenance.md`.
 
