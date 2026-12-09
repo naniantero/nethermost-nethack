@@ -321,3 +321,15 @@ Render with `blender -b -P .../build.py -- valkyrie sheet --tag <round>`, then:
 - **Rotation signs on both humanoid rigs:** +x swings a hanging arm *back* and tips the chest
   *forward*; −x reaches forward. The attack clips and the shamble preset had it backwards
   (arms reached behind) until 2026-12-09. Render `--action attack --frame 6 --yaw 90` to check.
+
+## Polish (2026-12-09, hero-polish)
+
+- **Colour edges:** `Skin._cut_materials` cuts faces along each material border (a vertex where
+  the two scores cross on each edge, the face split between them) before the per-face material
+  pick, which now sums each face's normalised corner scores. Necklines, cuffs and belts are smooth
+  lines instead of face staircases. Applies to every skin model on its next rebuild (a few more tris along the borders).
+- **Cloak in the walk:** `off` 18 ± 8 at `rate` 2, `phase` 0.75: furthest back (26°) as each leg
+  is furthest back. The cloak rows also clear the skirt (`_skirt_r` + 0.15 b), or the skirt shows
+  through the back of the cloak at rest.
+- **Face:** painted eyebrows (`brow` colour, falls back to `hair`) at hd z 0.565 found with
+  `reach`, and a lower lip ball at y −0.385. Brows higher than that hide under the helm rim.

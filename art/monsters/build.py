@@ -823,8 +823,58 @@ class Skin:
         parts.append(ob)
         return ob
 
+    def _mat_scores(self, co):
+        """Material scores at points co: (material names, M x N), each element's field times its paint."""
+        import numpy as np
+        fc = np.maximum(self.field(co), 0.0)
+        mats = sorted({e["mat"] for e in self.els})
+        M = np.zeros((len(mats), len(co)), np.float32)
+        for i, e in enumerate(self.els):
+            if not e["neg"]:
+                M[mats.index(e["mat"])] += fc[i] * e["paint"]
+        return mats, M
+
+    def _cut_materials(self, ob):
+        """Cut the faces along the material borders, so a colour edge (neckline, cuff, belt) is a
+        smooth line and not the staircase of whole faces. An edge whose ends belong to different
+        materials gets a vertex where their scores cross; a face with two such vertices is split
+        between them."""
+        import numpy as np
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.verts.ensure_lookup_table()
+        _, M = self._mat_scores(np.array([v.co for v in bm.verts], np.float32))
+        top = M.argmax(0)
+        cut = {}   # face -> new verts on its edges
+        for e in list(bm.edges):
+            i, j = e.verts[0].index, e.verts[1].index
+            a, b = top[i], top[j]
+            if a == b:
+                continue
+            g0, g1 = M[a, i] - M[b, i], M[a, j] - M[b, j]   # g0 > 0 > g1 when both ends are sure
+            if g0 - g1 < 1e-9:
+                continue
+            t = g0 / (g0 - g1)
+            if not 0.08 < t < 0.92:   # the border is at a vertex already
+                continue
+            faces = list(e.link_faces)
+            v0 = e.verts[0]
+            _, nv = bmesh.utils.edge_split(e, v0, t)
+            for f in faces:
+                cut.setdefault(f, []).append(nv)
+        for f, vs in cut.items():
+            if len(vs) == 2 and f.is_valid:
+                try:
+                    bmesh.utils.face_split(f, vs[0], vs[1])
+                except ValueError:
+                    pass
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bm.to_mesh(ob.data)
+        bm.free()
+
     def _skin(self, ob):
         import numpy as np
+        self._cut_materials(ob)
         me = ob.data
         me.materials.clear()
         for m in MATS.values():
@@ -845,14 +895,11 @@ class Skin:
             vg = ob.vertex_groups.new(name=b)
             for vi in np.nonzero(W[j] > 0.02)[0]:
                 vg.add([int(vi)], float(W[j, vi]), "REPLACE")
-        cen = np.array([p.center for p in me.polygons], np.float32)
-        fc = np.maximum(self.field(cen), 0.0)
-        mats = sorted({e["mat"] for e in self.els})
-        M = np.zeros((len(mats), len(cen)), np.float32)
-        for i, e in enumerate(self.els):
-            if not e["neg"]:
-                M[mats.index(e["mat"])] += fc[i] * e["paint"]
-        pick = M.argmax(0)
+        # a face takes the material its corners score highest on together: a face cut at the
+        # border has two corners on the border (a tie) and the rest decide
+        mats, Mv = self._mat_scores(co)
+        Mv /= np.maximum(Mv.sum(0), 1e-9)
+        pick = np.array([Mv[:, list(p.vertices)].sum(1).argmax() for p in me.polygons], np.int64)
         for p, k in zip(me.polygons, pick):
             p.material_index = MAT_INDEX.get(mats[k], 0)
             p.use_smooth = True
@@ -1327,6 +1374,15 @@ def human(d):
                 scale=(er * 1.12, er * 0.45, er * 0.34), rot=(0, 0, yaw))
         eye_part("head", (er * 1.1, er * 0.45, er * 0.72), surf - f * er * d.get("eye_sink", 0.15), (0, -1, 0), er, rot=(0, 0, yaw),
                  shift=d.get("eye_shift", 0.0) * -s, segs=20, rings=12)
+    # eyebrows and a lower lip, painted onto the skin: a flat ellipsoid half sunk at the surface
+    brow_mat = "brow" if "brow" in MATS else "hair"
+    cb = Q(0, 0.0, 0.565)
+    for s in (1, -1):
+        n_ = Vector((s * 0.15, -0.36, 0.0)).normalized()
+        at = cb + n_ * (sk.reach(cb, n_, hd) - 0.006 * hd)
+        sk.ball(at, 1.0, brow_mat, "head", scale=(0.085 * hd, 0.03 * hd, 0.017 * hd), rot=(0, s * -7, s * 14),
+                paint=8.0)
+    sk.ball(Q(0, -0.385, 0.17), 1.0, "lip", "head", scale=(0.055 * hd, 0.03 * hd, 0.018 * hd), paint=8.0)
 
     arms_from = len(sk.els)
     # ---- arms: deltoid, upper arm, forearm (meaty top, box wrist), mitten hand
@@ -1391,7 +1447,7 @@ def human(d):
     sk_top, sk_hem = 4.85 * b, d.get("skirt", 3.2) * b
     no_arms = Skin()
     no_arms.els = sk.els[:arms_from] + sk.els[arms_to:]
-    rows, prev = [], None
+    rows, prev, skirt_rs = [], None, []   # skirt_rs: (z, radii) per row, so the cloak clears it
     nrow, nang = 7, 28
     for i in range(nrow if d.get("skirt") else 0):
         z = sk_top + (sk_hem - sk_top) * i / (nrow - 1)
@@ -1406,6 +1462,7 @@ def human(d):
             rs.append(r)
             row.append(cc + dr * r)
         rows.append(row)
+        skirt_rs.append((z, rs))
         prev = rs
 
     def skirt_w(co):
@@ -1437,6 +1494,18 @@ def human(d):
         rows, prev = [], None
         nrow, nang = 10, 15
         span = math.radians(d.get("cloak_span", 80))
+
+        def _skirt_r(z, a):
+            """The skirt's radius at height z, angle a (its own angles), 0 off the skirt; around (0, 0.04 b)."""
+            if not skirt_rs or not skirt_rs[-1][0] <= z <= skirt_rs[0][0]:
+                return 0.0
+            n = len(skirt_rs[0][1])
+            k = round((a % math.tau) / math.tau * n) % n
+            for (z0, r0), (z1, r1) in zip(skirt_rs, skirt_rs[1:]):
+                if z1 <= z <= z0:
+                    t = (z0 - z) / max(z0 - z1, 1e-9)
+                    return r0[k] + (r1[k] - r0[k]) * t + 0.04 * b * math.cos(a)   # cloak centre is 0.04 b ahead
+            return 0.0
         for i in range(nrow):
             z = c_top + (c_hem - c_top) * (i / (nrow - 1)) ** 0.9
             cc = Vector((0, 0.0, z))
@@ -1445,6 +1514,7 @@ def human(d):
                 a = -span + 2 * span * k / (nang - 1)
                 dr = Vector((math.sin(a), math.cos(a), 0))
                 r = _outer(no_arms, cc, dr, 1.5 * b) + 0.06 * b
+                r = max(r, _skirt_r(z, math.pi - a) + 0.15 * b)   # over the skirt (its slab is 0.1 b)
                 if prev:
                     r = max(r, prev[k] + 0.02 * b)
                 rs.append(r)
@@ -1628,7 +1698,7 @@ DEFAULT_ANIMS["human"] = {
     "walk": {"frames": 20, "channels": DEFAULT_ANIMS["humanoid"]["walk"]["channels"] + [
         {"bone": "shin_l", "rot": ["x", 22], "off": 22, "phase": 0.75},
         {"bone": "shin_r", "rot": ["x", 22], "off": 22, "phase": 0.25},
-        {"bone": "cloak", "rot": ["x", 4], "off": 14, "rate": 2},
+        {"bone": "cloak", "rot": ["x", 8], "off": 18, "rate": 2, "phase": 0.75},   # furthest back as each leg is
         {"bone": "forearm_l", "rot": ["x", 10], "off": 18, "phase": 0.5},
         {"bone": "forearm_r", "rot": ["x", 10], "off": 18}]},
 }
