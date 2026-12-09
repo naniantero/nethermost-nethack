@@ -15,7 +15,7 @@ Items view as in the spec, including prompt mode for the Core's one-item questio
 Remove: `InventoryColumn` (column, collapsed pack Icon, question mode), Tab's collapse, the
 `HudArea.Inventory` focus area. The Hotbar stays until issue 03.
 
-Settle open question 2 (Settings on the pad) with the developer before taking Start from Settings.
+Pad Start moves from Settings to the Hub; pad Back moves from the Map to Settings (answer 2a).
 Update GLOSSARY (remove Inventory column; Gamepad focus loses Inventory; Settings menu's pad
 button), `docs/design-system.md` (pack, bottom row), and the tests listed in the spec.
 

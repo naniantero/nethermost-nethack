@@ -6,8 +6,7 @@ Spec: `.scratch/hud-hub/spec.md` (Favourites, Removed: step 4)
 
 Favourites: star toggle in the Items and Spells views (pad Y, `*`, a star button), learned spells
 starred automatically, unstar sticks, stars saved per game, a star drops when its letter empties or
-changes kind. Opens with pad D-pad ↑ on the map, the ★ button by the Here panel, and a key (open
-question 1: default `~` and F1). A popover with letter keycaps; an item row opens its verbs, a spell
+changes kind. Opens with pad D-pad ↑ on the map, the ★ button by the Here panel, and a key (`~` and F1). A popover with letter keycaps; an item row opens its verbs, a spell
 row casts.
 
 Remove: `Hotbar` (tabs, slots, F1–F12, edit menu, drag and drop onto it), Hotbar Chords, Pins,

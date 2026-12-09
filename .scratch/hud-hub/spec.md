@@ -1,6 +1,6 @@
 # HUD Hub (Skyrim-style)
 
-Status: ready-for-agent (open questions at the end have a recommended default; work can start)
+Status: ready-for-agent
 
 The Hotbar and the inventory column go. A Hub of four full-screen views takes their place, plus
 Favourites for quick access. Decided with the developer in a grilling session on 2026-12-09.
@@ -60,7 +60,7 @@ Why: ADR 0008. Previous layout: ADR 0007 and `docs/superpowers/specs/2026-12-08-
 SkyUI's layout, not vanilla Skyrim's.
 - Left: item classes as a column of tabs (All, then only the classes the Hero carries: Weapons,
   Armour, Rings, Amulets, Tools, Food, Potions, Scrolls, Spellbooks, Wands, Gems, Other). Pad: LT/RT
-  steps the class (LB/RB is taken by the views). Keys: `[` and `]` (open question 3).
+  steps the class (LB/RB is taken by the views). Keys: `[` and `]`.
 - Middle: items as rows with columns: letter (keycap), glyph, name, BUC, worn/wielded mark.
   Count is part of the name ("3 Uncursed daggers"), as in the pick-up menu. The D-pad or stick
   moves the row cursor; the mouse wheel and a touch drag scroll.
@@ -100,12 +100,12 @@ Opening it sends Ctrl-X as today; the Ctrl-X key still opens it directly.
 
 ### ↓ Map (step 2, reframe only)
 `MapScreen` reframed as a full-screen view. A travels to its cursor (and closes the view), as today.
-Pad Back opens it directly today; see open question 2.
+Pad Back stops opening it (Back opens Settings); it is reached through the Hub (↓).
 
 ## Favourites (step 4)
 - A short list of starred items and spells. Every learned spell is starred automatically; items
   are starred by hand (Items view). Unstarring an auto-starred spell sticks.
-- Opens with one input: pad D-pad ↑ on the map, the ★ button, or a key (open question 1).
+- Opens with one input: pad D-pad ↑ on the map, the ★ button, or the keys `~` and F1.
 - A popover above the ★ button, not full screen: rows with the letter as a keycap, glyph or spell
   icon, and name; items first, then spells.
 - Picking an item row opens its verbs (the Context list); picking a spell casts it. Typing the
@@ -148,19 +148,19 @@ what it adds:
 - Vitals: fade when full, return on a change.
 - Screenshots at 1280×800 and 1600×900 for each new view (hud-shot states).
 
-## Open questions (recommended default first)
+## Answered questions (developer, 2026-12-09)
 1. Favourites key. Unbound in our NetHack fork: `~`, `{`, `}`; F1–F12 free up in step 4. `` ` `` is
    taken (#knownclass), Q is quiver.
    - 1a `~`: free in NetHack, but a dead key on Nordic layouts (Option-¨ on a Finnish Mac).
    - 1b F1: one key on every layout, but Mac laptops need fn.
    - 1c both.
-   Default: 1c.
+   Answer: 1c, `~` and F1.
 2. Settings menu on the pad. Start opens Settings today (not inventory, as the grilling assumed);
    the Hub takes Start.
-   - 2a Pad Back (View) opens Settings; the Map is reached through the Hub (↓). Default.
+   - 2a Pad Back (View) opens Settings; the Map is reached through the Hub (↓). Answer: 2a.
    - 2b Back keeps the Map; Settings becomes a fifth entry in the Hub (centre).
    Esc on the map and the ≡ button keep opening Settings either way.
 3. Items class step on keys: `[` / `]` (default) or Ctrl-Tab. `[` is NetHack's "show armour",
-   but inside the view keys don't go to the Core.
+   but inside the view keys don't go to the Core. Answer: `[` / `]`.
 4. Should the Core's own `Z` spell Menu open the Spells view in prompt mode, like getobj opens the
-   Items view? Default: yes, in step 3.
+   Items view? Answer: yes, in step 3.
