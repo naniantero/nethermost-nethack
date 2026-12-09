@@ -45,7 +45,7 @@ public static class ItemQuestionTest
         ctx.Check("itemq: w asks in the pack column, no dialog", main.Inventory.Asking() && !main.Menu.IsOpen());
         HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift }); // keyboard keycaps, whatever ran before
         ctx.Check("itemq: the extras and Cancel are buttons",
-            string.Join("|", main.Inventory.AskButtonTexts()) == "Bare hands [-]|List everything [*]|Cancel [Esc]",
+            string.Join("|", main.Inventory.AskButtonTexts()) == "Bare hands [-]|Cancel [Esc]",
             string.Join("|", main.Inventory.AskButtonTexts()));
         HudButton.NoteDevice(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
         ctx.Check("itemq: on the pad, Cancel's keycap turns to Ⓑ",
@@ -63,12 +63,15 @@ public static class ItemQuestionTest
 
         main.SendKey('w');
         await ctx.WaitSeconds(0.5);
-        await Key(ctx, Godot.Key.Asterisk, '*');
-        await ctx.WaitSeconds(0.5);
-        ctx.Check("itemq: * asks again with every item lit",
-            main.Inventory.Asking() && main.Inventory.AskIndex("c") != null && main.Inventory.AskIndex("d") != null);
-        await Key(ctx, Godot.Key.Escape);
-        await ctx.WaitSeconds(0.4);
+        ctx.Check("itemq: a dimmed tile answers too", main.Inventory.AskAnswer("c") is { Again: true });
+        main.Inventory.Activate("c");
+        await ctx.WaitSeconds(0.8);
+        snap = main.CurrentSnapshot!;
+        ctx.Check("itemq: clicking the dimmed shield goes through list everything, no list left open",
+            !main.Inventory.Asking() && snap.Menu == null && !main.Menu.IsOpen(), snap.Menu?.Prompt ?? "");
+        if (snap.Prompt.Length > 0)
+            await Key(ctx, Godot.Key.Escape);
+        await ctx.WaitSeconds(0.3);
 
         if (!main.Inventory.IsCollapsed())
             main.Inventory.Toggle();

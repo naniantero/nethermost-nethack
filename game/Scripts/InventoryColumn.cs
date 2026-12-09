@@ -285,8 +285,8 @@ public partial class InventoryColumn : Control
 
     public void toggle() => Toggle();
 
-    /// <summary>An offered item, or an extra answer, picked: the Menu line to send.</summary>
-    public event System.Action<int>? Answered;
+    /// <summary>An item, or an extra answer, picked: its letter and how to answer the Menu with it.</summary>
+    public event System.Action<string, ItemMenuPick>? Answered;
 
     /// <summary>The question's Cancel button.</summary>
     public event System.Action? AskCancelled;
@@ -307,8 +307,9 @@ public partial class InventoryColumn : Control
             c.QueueFree();
         foreach (var extra in q.Extras)
         {
-            int index = extra.Index;
-            _askButtons.AddChild(AskButton(ExtraLabel(extra.Text), extra.Letter, () => Answered?.Invoke(index)));
+            var pick = new ItemMenuPick(extra.Index, false);
+            string letter = extra.Letter;
+            _askButtons.AddChild(AskButton(ExtraLabel(extra.Text), letter, () => Answered?.Invoke(letter, pick)));
         }
         _askCancel = AskButton("Cancel", HudButton.PadKeys() ? "Ⓑ" : "Esc", () => AskCancelled?.Invoke());
         _askButtons.AddChild(_askCancel);
@@ -333,16 +334,16 @@ public partial class InventoryColumn : Control
 
     public bool Asking() => _ask != null;
 
-    /// <summary>The Menu line for a key typed during the question (a pack letter or an extra's), or null.</summary>
-    public int? AskIndex(string letter)
+    /// <summary>How to answer with a key typed during the question (a pack letter or an extra's), or null.</summary>
+    public ItemMenuPick? AskAnswer(string letter)
     {
         if (_ask == null)
             return null;
-        if (_ask.IndexOf(letter) is int i)
-            return i;
+        if (_ask.Answer(letter) is { } pick)
+            return pick;
         foreach (var extra in _ask.Extras)
             if (extra.Letter == letter)
-                return extra.Index;
+                return new ItemMenuPick(extra.Index, false);
         return null;
     }
 
@@ -359,10 +360,10 @@ public partial class InventoryColumn : Control
                 Punch(letter);
             OpenVerbs(letter);
         }
-        else if (_ask.IndexOf(letter) is int i)
+        else if (_ask.Answer(letter) is { } pick)
         {
             Punch(letter);
-            Answered?.Invoke(i);
+            Answered?.Invoke(letter, pick);
         }
     }
 

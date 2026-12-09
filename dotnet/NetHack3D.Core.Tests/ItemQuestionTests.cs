@@ -39,8 +39,49 @@ public class ItemQuestionTests
         Assert.Equal(1, q.IndexOf("a"));
         Assert.Equal(2, q.IndexOf("b"));
         Assert.Null(q.IndexOf("d"));
-        Assert.Equal(new[] { new ItemQuestionExtra(4, "-", "your bare hands"), new ItemQuestionExtra(5, "*", "(list everything)") }, q.Extras);
+        Assert.Equal(new[] { new ItemQuestionExtra(4, "-", "your bare hands") }, q.Extras);
     }
+
+    [Fact]
+    public void AnOfferedItemIsAnsweredOnItsOwnLine()
+    {
+        var q = ItemQuestion.From(WieldWithEverything(), Pack)!;
+        Assert.Equal(new ItemMenuPick(1, false), q.Answer("a"));
+    }
+
+    [Fact]
+    public void AnItemLeftOutIsAnsweredThroughListEverything()
+    {
+        // The food ration is no likely weapon: "*" shows the whole pack, then its letter is picked.
+        var q = ItemQuestion.From(WieldWithEverything(), Pack)!;
+        Assert.Equal(new ItemMenuPick(5, true), q.Answer("d"));
+    }
+
+    [Fact]
+    public void ListLikelyCandidatesIsNoExtra()
+    {
+        var menu = new MenuData(1, "What do you want to use or apply?", new[]
+        {
+            Obj("a", "a +1 spear (weapon in right hand)"),
+            Head("Special"),
+            Extra("?", "(list likely candidates)"),
+        });
+
+        var q = ItemQuestion.From(menu, Pack)!;
+
+        Assert.Empty(q.Extras);
+        Assert.Null(q.Answer("d"));
+    }
+
+    private static MenuData WieldWithEverything() => new(1, "What do you want to wield?", new[]
+    {
+        Head("Weapons"),
+        Obj("a", "a +1 spear (weapon in right hand)"),
+        Obj("b", "a +0 dagger (alternate weapon; not wielded)"),
+        Head("Special"),
+        Extra("-", "your bare hands"),
+        Extra("*", "(list everything)"),
+    });
 
     [Fact]
     public void AMenuOfManyPicksStaysADialog()

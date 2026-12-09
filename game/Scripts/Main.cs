@@ -150,8 +150,8 @@ public partial class Main : Node3D
         GetNode("Hud").AddChild(Minimap);
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
-        Inventory.Answered += i => AnswerAsk(i);
-        Inventory.AskCancelled += () => AnswerAsk(null);
+        Inventory.Answered += AnswerAsk;
+        Inventory.AskCancelled += CancelAsk;
         Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
         Here.Other += () => OpenHereOther(false);
         Here.OtherChosen += OnRingChosen;
@@ -571,11 +571,11 @@ public partial class Main : Node3D
             {
                 int k = KeyToCommand(keyAsk);
                 if (keyAsk.Keycode == Key.Escape)
-                    AnswerAsk(null);
-                else if (k > 0 && Inventory.AskIndex(((char)k).ToString()) is int i)
+                    CancelAsk();
+                else if (k > 0 && Inventory.AskAnswer(((char)k).ToString()) is { } pick)
                 {
                     Inventory.Punch(((char)k).ToString());
-                    AnswerAsk(i);
+                    AnswerAsk(((char)k).ToString(), pick);
                 }
             }
             GetViewport().SetInputAsHandled();
@@ -759,7 +759,7 @@ public partial class Main : Node3D
     {
         if (Inventory.Asking() && b == JoyButton.B)
         {
-            AnswerAsk(null);
+            CancelAsk();
             return;
         }
         if (Menu.IsOpen())
@@ -1080,14 +1080,21 @@ public partial class Main : Node3D
     private void OnMenuCancelled() => SendKey(27);
 
     /// <summary>The pack column's item question answered with a Menu line, or cancelled (null).</summary>
-    private void AnswerAsk(int? index)
+    /// <summary>Answers the pack column's question; an item left out goes through "list everything" first.</summary>
+    private void AnswerAsk(string letter, ItemMenuPick pick)
     {
         if (!Inventory.Asking() || _awaiting)
-            return; // the next Snapshot ends the question (or asks the next one, after "list everything")
-        if (index is int i)
-            SendMenu(new[] { i });
-        else
-            SendKey(27);
+            return; // the next Snapshot ends the question
+        if (pick.Again)
+            _pick = letter; // PickItem answers the full list that comes next
+        SendMenu(new[] { pick.Index });
+    }
+
+    private void CancelAsk()
+    {
+        if (!Inventory.Asking() || _awaiting)
+            return;
+        SendKey(27);
     }
 
     public void SendMenu(int[] picks)
