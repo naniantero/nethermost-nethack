@@ -32,19 +32,10 @@ public partial class RadialMenu : CanvasLayer
     public const float GAP = 0.03f; // radians between segments
     public const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
     public const float STILL = 12.0f; // a release this near the press counts as not moved
-    public static readonly Color FILL = new(0.04f, 0.04f, 0.06f, 0.82f);
-    public static readonly Color HOVER = new(0.35f, 0.28f, 0.1f, 0.92f);
-    public static readonly Color TEXT = new(0.92f, 0.92f, 0.88f);
-    public static readonly Color PICKED = HudTheme.HoverGold;
-    public static readonly Color TITLE = new(0.6f, 0.75f, 1.0f);
 
     private const float RING_PAD = 24.0f;
     private const float RING_R = OUTER + RING_PAD;
 
-    private static readonly SystemFont SerifFont = new()
-    {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-    };
 
     private static readonly System.Collections.Generic.Dictionary<string, string> ExtraIcons = new()
     {
@@ -420,21 +411,21 @@ public partial class RadialMenu : CanvasLayer
 
             var icon = IconFor(label);
             const float w = 104.0f;
-            int fontSize = label.Length > 11 ? 13 : 14;
+            var (shown, fontSize) = Fit(label, w);
             if (icon != null)
             {
                 const float iconSz = 18.0f;
                 var iconRect = new Rect2(at.X - iconSz * 0.5f, at.Y - 17.0f, iconSz, iconSz);
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
                 Vector2 textPos = new(at.X - w * 0.5f, at.Y + 15.0f);
-                _labelsLayer.DrawStringOutline(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, 4, outline);
-                _labelsLayer.DrawString(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, fg);
+                _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, 4, outline);
+                _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, fg);
             }
             else
             {
                 Vector2 textPos = new(at.X - w * 0.5f, at.Y + 5.0f);
-                _labelsLayer.DrawStringOutline(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, 4, outline);
-                _labelsLayer.DrawString(SerifFont, textPos, label, HorizontalAlignment.Center, w, fontSize, fg);
+                _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, 4, outline);
+                _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, fg);
             }
         }
 
@@ -444,8 +435,22 @@ public partial class RadialMenu : CanvasLayer
             float cw = (INNER - 8.0f) * 2.0f;
             Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + 5.0f);
             Color cCol = _stack.Count > 0 ? HudTheme.GoldAccent : HudTheme.BronzeBright;
-            _labelsLayer.DrawStringOutline(SerifFont, cPos, mid, HorizontalAlignment.Center, cw, 13, 4, outline);
-            _labelsLayer.DrawString(SerifFont, cPos, mid, HorizontalAlignment.Center, cw, 13, cCol);
+            var (cText, cSize) = Fit(mid, cw);
+            _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, 4, outline);
+            _labelsLayer.DrawString(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, cCol);
         }
+    }
+
+    /// <summary>`text` at TextBody if it fits `width`, else TextSmall, else TextSmall cut short with "…".</summary>
+    private static (string Text, int Px) Fit(string text, float width)
+    {
+        var font = HudButton.SerifFont;
+        float Width(string t, int px) => font.GetStringSize(t, HorizontalAlignment.Left, -1, px).X;
+        if (Width(text, HudTheme.TextBody) <= width)
+            return (text, HudTheme.TextBody);
+        string t = text;
+        while (t.Length > 1 && Width(t + (t == text ? "" : "…"), HudTheme.TextSmall) > width)
+            t = t[..^1].TrimEnd();
+        return (t == text ? text : t + "…", HudTheme.TextSmall);
     }
 }

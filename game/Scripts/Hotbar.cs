@@ -36,8 +36,6 @@ public partial class Hotbar : Control
         ["items"] = "Items",
         ["spells"] = "Spells",
     };
-    public static readonly Color DIM = new(0.6f, 0.55f, 0.45f);
-    public static readonly Color GOLD = new(1.0f, 0.88f, 0.55f);
     public const float LONG_PRESS = 0.45f; // seconds a finger rests on a slot before its list opens
 
     public static float long_press() => LONG_PRESS;
@@ -144,7 +142,7 @@ public partial class Hotbar : Control
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
             Accepts = _ => true, // a drop between the slots cancels the drag
         };
-        HudTheme.ApplyPanelShader(frame, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 4.0f, cornerAccent: 0.95f, margin: 0);
+        HudTheme.ApplyDockedFrame(frame, margin: 0);
         AddChild(frame);
 
         for (int i = 0; i < TABS.Length; i++)
@@ -201,11 +199,11 @@ public partial class Hotbar : Control
         float ax = TABS_W + HudTheme.SpaceM + HotbarSlots.Slots * (SLOT + GAP);
         _prev = MakeArrow("▴", new Vector2(ax, PAD - 2), -1);
         _next = MakeArrow("▾", new Vector2(ax, PAD + SLOT - 18), 1);
-        _pageLabel = MakeLabel("", TextRole.Caption, DIM, new Rect2(ax, PAD + SLOT / 2.0f - 7, 22, 14));
+        _pageLabel = MakeLabel("", TextRole.Caption, null, new Rect2(ax, PAD + SLOT / 2.0f - 7, 22, 14));
         AddChild(_pageLabel);
 
         _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        HudTheme.ApplyPanelShader(_menu, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 6);
+        HudTheme.ApplyPopoverFrame(_menu);
         _menu.Hide();
         AddChild(_menu);
 
@@ -269,6 +267,7 @@ public partial class Hotbar : Control
         };
         HudButton.Style(b, ButtonKind.Row, HudTheme.TextSmall);
         HudButton.SetPadding(b, HudTheme.SpaceXs);
+        b.FocusMode = FocusModeEnum.None; // the pad turns pages with the D-pad
         b.Pressed += () => Turn(step);
         AddChild(b);
         return b;
@@ -326,8 +325,7 @@ public partial class Hotbar : Control
 
     private static Label MakeBadge()
     {
-        var l = Vitals.TextLabel(HudTheme.TextSmall, Colors.White);
-        l.AddThemeConstantOverride("outline_size", 3);
+        var l = HudText.Make(TextRole.Count, color: Colors.White);
         var sb = new StyleBoxFlat { BgColor = BadgeColors["A"] };
         sb.SetCornerRadiusAll(7);
         sb.SetBorderWidthAll(1);
@@ -508,7 +506,7 @@ public partial class Hotbar : Control
                 Text = lines[j].Label,
                 Alignment = HorizontalAlignment.Left,
             };
-            HudButton.Style(b, ButtonKind.Row);
+            HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
             b.Pressed += () => PickEdit(idx);
             _menuBox.AddChild(b);
         }
@@ -941,9 +939,9 @@ public partial class HotbarSlotTile : DragTile
         if (Entry.TryGetValue("item", out var itemVar))
             return InventoryColumn.TipPanel(itemVar.AsGodotDictionary());
         var p = new PanelContainer();
-        HudTheme.ApplyPanelShader(p, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 8);
+        HudTheme.ApplyPopoverFrame(p);
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 2);
+        v.AddThemeConstantOverride("separation", HudTheme.RowGap);
         p.AddChild(v);
         string[] lines = forText.Split('\n');
         for (int i = 0; i < lines.Length; i++)

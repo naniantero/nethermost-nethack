@@ -45,15 +45,13 @@ public partial class DragGhost : Control
         mat.SetShaderParameter("hover_t", 1.0f);
         AddChild(p);
 
-        var g = Vitals.TextLabel(HudTheme.GlyphSlot, glyphColor);
-        g.Text = glyph;
+        var g = HudText.Glyph(glyph, HudTheme.GlyphSlot, glyphColor);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
         g.Size = new Vector2(s, s);
         p.AddChild(g);
 
-        var l = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
-        l.Text = letter;
+        var l = HudText.Make(TextRole.Caption, letter);
         l.Position = new Vector2(s - 12, 1);
         p.AddChild(l);
 

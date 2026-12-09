@@ -79,7 +79,7 @@ public partial class MenuOverlay : CanvasLayer
             GrowHorizontal = Control.GrowDirection.Both,
             GrowVertical = Control.GrowDirection.Both,
         };
-        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(panel);
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
         _root.AddChild(panel);
 

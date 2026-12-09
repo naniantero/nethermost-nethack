@@ -33,18 +33,18 @@ public partial class HerePanel : PanelContainer
     public HerePanel()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 12);
+        HudTheme.ApplyDockedFrame(this);
         CustomMinimumSize = new Vector2(MinWidth, 0);
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 4);
-        _rows.AddThemeConstantOverride("separation", 2);
+        v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+        _rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
         v.AddChild(_title);
         v.AddChild(_rows);
         v.AddChild(_more);
         var sep = new HSeparator();
-        sep.AddThemeConstantOverride("separation", 8);
+        sep.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(sep);
-        _buttons.AddThemeConstantOverride("separation", 8);
+        _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
         AddChild(v);
         Hide();
@@ -102,10 +102,8 @@ public partial class HerePanel : PanelContainer
     {
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        var g = HudText.Make(TextRole.ItemName, color: NetHackPalette.At(it.GlyphColor));
-        g.AddThemeFontSizeOverride("font_size", HudTheme.GlyphRow);
-        g.Text = it.GlyphCh != "" ? it.GlyphCh : it.ItemClass;
-        g.CustomMinimumSize = new Vector2(14, 0);
+        var g = HudText.Glyph(it.GlyphCh != "" ? it.GlyphCh : it.ItemClass, HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor));
+        g.CustomMinimumSize = new Vector2(HudTheme.GlyphRow, 0);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         var name = HudText.Make(TextRole.ItemName);
         name.Text = it.Name;

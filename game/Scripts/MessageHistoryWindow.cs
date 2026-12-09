@@ -33,7 +33,7 @@ public partial class MessageHistoryWindow : CanvasLayer
     {
         MessageKind.Combat => CombatColor,
         MessageKind.Item => ItemColor,
-        _ => Vitals.TEXT,
+        _ => HudTheme.ParchmentText,
     };
 
     public override void _Ready()
@@ -42,7 +42,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         _panel = new PanelContainer { Position = Vector2.Zero };
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 0.0f, cornerAccent: 0.45f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(_panel);
         AddChild(_panel);
 
         var v = new VBoxContainer();

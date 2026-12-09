@@ -65,6 +65,14 @@ public static class HudText
         return l;
     }
 
+    /// <summary>A glyph (a NetHack character standing in for a thing) inside a panel, at a HudTheme.Glyph* size.</summary>
+    public static Label Glyph(string text, int px, Color color)
+    {
+        var l = Make(TextRole.ItemName, text, color);
+        l.AddThemeFontSizeOverride("font_size", px);
+        return l;
+    }
+
     /// <summary>Gives an existing label `role`'s look.</summary>
     public static void Apply(Label l, TextRole role, Color? color = null)
     {

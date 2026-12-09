@@ -22,17 +22,17 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | Token | px | Where |
 |---|---|---|
 | `TextSmall` | 12 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot); pack answer buttons, Hotbar tabs (18 px tall) |
-| `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips |
+| `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips, radial menu labels, popover and docked buttons |
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
 | `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
 
 Only these four sizes (12 / 14 / 16 / 20, chosen 2026-12-09 from rendered variants). No 11, 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
 
-Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on pack tiles, `GlyphSlot` 24 in slots, 26 in menus, 45 % of a doll slot.
+Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on item tiles, `GlyphSlot` 24 in slots and the dragged item, `GlyphDoll` 28 in doll slots. Build them with `HudText.Glyph(text, HudTheme.Glyph*, colour)`.
 
 ## Text roles
 
-Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and serif face. Pass a colour only for state (picked, BUC, school of magic, faded).
+Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and serif face. Pass a colour only for state (picked, BUC, school of magic, faded), or for text on a coloured fill (the white letter on a pad-chord badge).
 
 | Role | Size | Colour | Where |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 | `Caption` | `TextSmall` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (DEPTH, TURN…, letter-spaced capitals) |
 | `Count` | `TextSmall` | parchment | ×3 on a tile |
 
-**Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, tile tips) is outlined: that's `Vitals.TextLabel`.
+**Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, radial menu labels, the drag ghost's "✕ Unpin") is outlined, always 4 px: that's `Vitals.TextLabel`. Every other label is `HudText.Make` or `HudText.Glyph`. One font: `HudButton.SerifFont`.
 
 ## Item tile
 
@@ -60,10 +60,12 @@ Section headings use title case ("Comestibles").
 
 | Role | Look | Used by |
 |---|---|---|
-| Docked panel | `ApplyPanelShader`, `ObsidianBg`, 2 px bronze frame, `PanelPad` | Minimap, pack, Hotbar |
-| Popover | `ApplyPanelShader`, `ObsidianDeep`, `PopoverPad` (`PanelPad` if it has buttons) | tips, context lists, hotbar menu, hints |
-| Dialog | `ApplyPanelShader`, `ObsidianDeep`, `DialogPad`, a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Character sheet, settings, text prompt, map, message history |
+| Docked panel | `HudTheme.ApplyDockedFrame`: `ObsidianBg`, 2 px bronze frame, `PanelPad` | Minimap, LevelInfo, pack, Hotbar, Here panel, getpos bar |
+| Popover | `HudTheme.ApplyPopoverFrame`: `ObsidianDeep`, `PopoverPad` (`hasButtons`: `PanelPad`) | tile and item tips, context lists, Hotbar edit menu, hints |
+| Dialog | `HudTheme.ApplyDialogFrame`: `ObsidianDeep`, 2.5 px frame, `DialogPad`; a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Character sheet, settings, text prompt, map, message history |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled) | item tiles, Hotbar slots |
+
+Never call `ApplyPanelShader` for one of these surfaces; use its helper so the frames can't drift. A tip sits `TipGap` (12) from what it describes.
 
 Colours are the `HudTheme` palette: obsidian (`ObsidianBg`, `ObsidianDeep`), bronze (`BronzeDark`, `BronzeMid`, `BronzeBright`), gold (`GoldAccent`; `HoverGold` under the pointer; `CursorGold` for the cursor), text (`ParchmentText`, `MutedSepia`), BUC (`Buc*`). No new `new Color(...)` in HUD code without a token.
 
@@ -92,7 +94,8 @@ Rules:
 - Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
 - Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
 - A key hint goes in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`). The one exception is the HUD menu button, whose `Esc` sits in a keycap (developer's choice, 2026-12-09).
-- Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers, `TextSmall` in the pack.
+- Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers (Here panel, hints, getpos, context lists, Hotbar edit menu), `TextSmall` in the pack and Hotbar tabs/arrows.
+- `FocusMode.None` on buttons the pad reaches another way (Hotbar tabs and page arrows: D-pad; pack answers: the tiles). Lists the pad walks with GUI focus (context lists, the Hotbar edit menu) keep focus.
 
 ## Layout rules
 

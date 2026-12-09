@@ -38,7 +38,7 @@ public partial class HintView : CanvasLayer
     public HintView()
     {
         Layer = 1; // over the HUD, under the MenuOverlay
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PanelPad);
+        HudTheme.ApplyPopoverFrame(_panel, hasButtons: true);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         _body.AutowrapMode = TextServer.AutowrapMode.WordSmart;

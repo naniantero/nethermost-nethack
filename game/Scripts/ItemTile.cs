@@ -29,8 +29,7 @@ public static class ItemTile
         };
         t.AddChild(well);
 
-        var g = HudText.Make(TextRole.ItemName, glyphCh, glyphColor);
-        g.AddThemeFontSizeOverride("font_size", HudTheme.GlyphTile);
+        var g = HudText.Glyph(glyphCh, HudTheme.GlyphTile, glyphColor);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
         g.ClipText = true; // before Size

@@ -13,9 +13,6 @@ public partial class TileTip : CanvasLayer
     public const float DELAY = 0.3f;
     public static readonly Vector2 OFFSET = new(16, 16); // right of and below the pointer
 
-    private static readonly Color PanelFill = new(0.04f, 0.04f, 0.06f, 0.82f);
-    private static readonly Color TextColor = new(0.92f, 0.92f, 0.88f);
-
     public PanelContainer _panel { get; private set; } = null!;
     private Label _label = null!;
     private Vector2 _at = Vector2.Zero;
@@ -27,9 +24,8 @@ public partial class TileTip : CanvasLayer
     {
         Layer = 1; // over the MessageLog (added before it), under the MenuOverlay
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PopoverPad);
-        _label = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
-        _label.AddThemeConstantOverride("outline_size", 3);
+        HudTheme.ApplyPopoverFrame(_panel);
+        _label = HudText.Make(TextRole.Body);
         _panel.AddChild(_label);
         AddChild(_panel);
         _panel.Hide();

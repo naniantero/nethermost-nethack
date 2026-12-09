@@ -32,7 +32,7 @@ public partial class SettingsView : CanvasLayer
         Layer = 2; // over the hints and the HUD
         _dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_dim);
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(_panel);
         _panel.CustomMinimumSize = new Vector2(Width, 0);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.SectionGap);

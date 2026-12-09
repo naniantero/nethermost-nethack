@@ -57,6 +57,22 @@ public static class HudTheme
     public const int GlyphRow = 16;     // a glyph at the start of a text row (Here panel)
     public const int GlyphTile = 19;    // pack tiles
     public const int GlyphSlot = 24;    // Hotbar slots, the dragged item
+    public const int GlyphDoll = 28;    // Character sheet doll slots
+
+    public const float TipGap = SpaceL; // a tip's distance from the thing it describes
+
+    /// <summary>A modal dialog's frame: menus, Character sheet, settings, text prompt, map, message history.</summary>
+    public static ShaderMaterial ApplyDialogFrame(Control target) =>
+        ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
+
+    /// <summary>A popover's frame: tips, context lists, the Hotbar menu; `PanelPad` inside when it has buttons (hints).</summary>
+    public static ShaderMaterial ApplyPopoverFrame(Control target, bool hasButtons = false) =>
+        ApplyPanelShader(target, ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f,
+            margin: hasButtons ? PanelPad : PopoverPad);
+
+    /// <summary>A docked panel's frame: Minimap, LevelInfo, pack, Hotbar, Here panel. `margin` 0 for hand-placed content.</summary>
+    public static ShaderMaterial ApplyDockedFrame(Control target, int margin = PanelPad) =>
+        ApplyPanelShader(target, ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: margin);
 
     private static Shader? _panelShader;
     private static Shader? _barShader;

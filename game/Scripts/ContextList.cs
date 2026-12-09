@@ -20,7 +20,7 @@ public partial class ContextList : PanelContainer
     public ContextList()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PopoverPad);
+        HudTheme.ApplyPopoverFrame(this);
         Hide();
         _box = new VBoxContainer();
         _box.AddThemeConstantOverride("separation", 0);
@@ -51,7 +51,7 @@ public partial class ContextList : PanelContainer
                 Text = _verbs[i]["label"].AsString(),
                 Alignment = HorizontalAlignment.Left,
             };
-            HudButton.Style(b, ButtonKind.Row);
+            HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
             b.Pressed += () => Pick(idx);
             _box.AddChild(b);
         }

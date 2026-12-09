@@ -30,7 +30,7 @@ public partial class MapScreen : CanvasLayer
         _root.AddChild(dim);
 
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(_panel);
         _root.AddChild(_panel);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
@@ -53,7 +53,6 @@ public partial class MapScreen : CanvasLayer
 
     public bool IsOpen() => Visible;
 
-    private const float TipGap = 12;
     private Snapshot? _snap;
     private Control? _tip;
     private string _tipText = "";
@@ -164,7 +163,7 @@ public partial class MapScreen : CanvasLayer
         float half = View.Size.Y / MapConstants.Rows / 2 + 4; // past the glow
         var size = _tip.GetCombinedMinimumSize();
         var view = _root.GetViewportRect().Size;
-        float y = c.Y > view.Y / 2 ? c.Y - half - size.Y - TipGap : c.Y + half + TipGap;
+        float y = c.Y > view.Y / 2 ? c.Y - half - size.Y - HudTheme.TipGap : c.Y + half + HudTheme.TipGap;
         _tip.Size = size;
         _tip.Position = new Vector2(
             Mathf.Clamp(c.X - size.X / 2, 0, Mathf.Max(0, view.X - size.X)),

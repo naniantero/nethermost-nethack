@@ -35,18 +35,18 @@ public partial class GetposView : CanvasLayer
         AddChild(_frame);
 
         _box = new PanelContainer();
-        _box.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.88f)));
+        HudTheme.ApplyDockedFrame(_box);
         AddChild(_box);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         _box.AddChild(row);
-        _info = HudText.Make(TextRole.Row);
+        _info = HudText.Make(TextRole.Body);
         _info.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_info);
         ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
-        HudButton.Style(ConfirmButton, ButtonKind.Primary);
+        HudButton.Style(ConfirmButton, ButtonKind.Primary, HudTheme.TextBody);
         CancelButton = new Button { Text = "✖ Cancel  [Esc]", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
-        HudButton.Style(CancelButton, ButtonKind.Secondary);
+        HudButton.Style(CancelButton, ButtonKind.Secondary, HudTheme.TextBody);
         row.AddChild(CancelButton); // Secondary first, the Primary at the end
         row.AddChild(ConfirmButton);
         ConfirmButton.Pressed += Confirm;

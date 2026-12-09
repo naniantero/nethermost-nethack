@@ -81,7 +81,6 @@ public partial class PadFocus : CanvasLayer
 
     /// <summary>How long the focus rests on one thing before its tip shows.</summary>
     public const double TipDelay = 0.5;
-    private const float TipGap = 12;
 
     private Control? _tip;
     private string _tipText = "";
@@ -223,7 +222,7 @@ public partial class PadFocus : CanvasLayer
     {
         foreach (var b in root.FindChildren("*", nameof(Button), true, false).OfType<Button>())
         {
-            if (b.IsVisibleInTree() && !b.IsQueuedForDeletion())
+            if (b.IsVisibleInTree() && !b.IsQueuedForDeletion() && b.FocusMode != Control.FocusModeEnum.None)
             {
                 b.GrabFocus();
                 return;
@@ -399,7 +398,7 @@ public partial class PadFocus : CanvasLayer
         Vector2 at;
         if (_focus.Area == HudArea.Inventory)
         {
-            float x = r.GetCenter().X > view.X / 2 ? r.Position.X - size.X - TipGap : r.End.X + TipGap;
+            float x = r.GetCenter().X > view.X / 2 ? r.Position.X - size.X - HudTheme.TipGap : r.End.X + HudTheme.TipGap;
             at = new Vector2(x, r.Position.Y);
         }
         else
@@ -410,7 +409,7 @@ public partial class PadFocus : CanvasLayer
             var vitals = _main.Vitals.GetGlobalRect();
             if (_focus.Area == HudArea.Hotbar && x < vitals.End.X && x + size.X > vitals.Position.X)
                 top = Mathf.Min(top, vitals.Position.Y);
-            float y = r.GetCenter().Y > view.Y / 2 ? top - size.Y - TipGap : r.End.Y + TipGap;
+            float y = r.GetCenter().Y > view.Y / 2 ? top - size.Y - HudTheme.TipGap : r.End.Y + HudTheme.TipGap;
             at = new Vector2(x, y);
         }
         _tip.Size = size;

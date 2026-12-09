@@ -15,8 +15,7 @@ public partial class CharacterSheetView : CanvasLayer
     [Signal]
     public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
 
-    private static readonly Color Faded = new(Vitals.TEXT, 0.35f);
-    private static readonly Color Bg = new(0.06f, 0.05f, 0.04f, 0.94f);
+    private static readonly Color Faded = new(HudTheme.ParchmentText, 0.35f);
 
     /// <summary>The body-shaped grid, 3 columns; "" leaves a cell empty.</summary>
     private static readonly string[] BodyGrid =
@@ -68,7 +67,7 @@ public partial class CharacterSheetView : CanvasLayer
         _root.AddChild(dim);
 
         _panel = new PanelContainer();
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(_panel);
         _root.AddChild(_panel);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceXxl);
@@ -301,7 +300,7 @@ public partial class CharacterSheetView : CanvasLayer
     {
         var it = slot.Item;
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", 2);
+        col.AddThemeConstantOverride("separation", HudTheme.RowGap);
         var tile = new PanelContainer
         {
             CustomMinimumSize = new Vector2(size, size),
@@ -328,9 +327,8 @@ public partial class CharacterSheetView : CanvasLayer
                 tile.AcceptEvent();
             }
         };
-        var g = HudText.Make(TextRole.ItemName, color: it == null ? new Color(HudTheme.MutedSepia, 0.28f) : NetHackPalette.At(it.GlyphColor));
-        g.AddThemeFontSizeOverride("font_size", (int)(size * 0.45f)); // a glyph scales with its slot
-        g.Text = it?.GlyphCh ?? EmptyGlyph[slot.Id];
+        var g = HudText.Glyph(it?.GlyphCh ?? EmptyGlyph[slot.Id], HudTheme.GlyphDoll,
+            it == null ? new Color(HudTheme.MutedSepia, 0.28f) : NetHackPalette.At(it.GlyphColor));
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
         tile.AddChild(g);

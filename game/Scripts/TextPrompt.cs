@@ -16,8 +16,6 @@ namespace NetHack3D;
 public partial class TextPrompt : CanvasLayer
 {
     public const int MAX_SHOWN = 8;
-    private static readonly Color Gold = new(1.0f, 0.88f, 0.55f);
-    private static readonly Color Dim = new(0.6f, 0.55f, 0.45f);
 
     /// <summary>The typed answer: a line of text, or a `#` command's name.</summary>
     public event Action<string>? Submitted;
@@ -34,7 +32,6 @@ public partial class TextPrompt : CanvasLayer
     private int _hot;
     private PadKeyboard _kb = new();
     private VBoxContainer _keys = null!;
-    private Font _font = null!;
     private bool _ltHeld, _rtHeld;
     private Vector2I _stick;
 
@@ -49,7 +46,7 @@ public partial class TextPrompt : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(600, 0) };
-        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
+        HudTheme.ApplyDialogFrame(panel);
         center.AddChild(panel);
 
         var v = new VBoxContainer();
@@ -65,10 +62,9 @@ public partial class TextPrompt : CanvasLayer
         _hash.Text = "#";
         row.AddChild(_hash);
         _field = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MaxLength = 255 };
-        var font = _title.GetThemeFont("font");
-        _field.AddThemeFontOverride("font", font);
-        _field.AddThemeFontSizeOverride("font_size", HudTheme.TextLarge);
-        _field.AddThemeColorOverride("font_color", HudTheme.ParchmentText);
+        _field.AddThemeFontOverride("font", HudButton.SerifFont);
+        _field.AddThemeFontSizeOverride("font_size", HudText.Size(TextRole.Row));
+        _field.AddThemeColorOverride("font_color", HudText.Color(TextRole.Row));
         _field.AddThemeColorOverride("caret_color", HudTheme.GoldAccent);
         var boxNormal = Vitals.FrameBox(new Color(0.03f, 0.024f, 0.018f, 0.96f), 1);
         boxNormal.BorderColor = HudTheme.BronzeMid;
@@ -85,7 +81,6 @@ public partial class TextPrompt : CanvasLayer
         row.AddChild(_field);
         v.AddChild(row);
 
-        _font = font;
         _keys = new VBoxContainer { Visible = false };
         _keys.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         v.AddChild(_keys);
@@ -281,7 +276,7 @@ public partial class TextPrompt : CanvasLayer
         };
         b.SetBorderWidthAll(hot ? 2 : 1);
         b.SetCornerRadiusAll(3);
-        b.SetContentMarginAll(2);
+        b.SetContentMarginAll(HudTheme.SpaceXs);
         if (hot)
         {
             b.ShadowColor = new Color(1f, 0.8f, 0.35f, 0.55f);
@@ -294,10 +289,9 @@ public partial class TextPrompt : CanvasLayer
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(width, 40), MouseFilter = Control.MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", hot ? HotKeyBox : KeyBox);
-        var l = Vitals.TextLabel(HudTheme.TextTitle, hot ? HudTheme.GoldAccent
+        var l = HudText.Make(TextRole.Title, color: hot ? HudTheme.GoldAccent
             : label == "OK" ? HudTheme.GoldAccent
             : special ? HudTheme.MutedSepia : HudTheme.ParchmentText);
-        l.AddThemeFontOverride("font", _font);
         l.Text = label == "OK" && _request?.Kind == "ext_cmd" ? "Run" : label == "⇧" ? "⇧ Aa" : label;
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;

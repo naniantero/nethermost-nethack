@@ -26,14 +26,14 @@ public partial class LevelInfo : PanelContainer
 
     private static readonly FontVariation CapsFont = new()
     {
-        BaseFont = new SystemFont { FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" } },
+        BaseFont = HudButton.SerifFont,
         SpacingGlyph = 2,
     };
 
     public LevelInfo()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 0);
+        HudTheme.ApplyDockedFrame(this, margin: 0);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);

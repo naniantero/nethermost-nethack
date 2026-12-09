@@ -19,10 +19,6 @@ public partial class MessageLog : CanvasLayer
 
     public static int max_lines() => MAX_LINES;
 
-    private static readonly SystemFont SerifFont = new()
-    {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-    };
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
@@ -136,7 +132,7 @@ public partial class MessageLog : CanvasLayer
 
     private static void Style(Label l, int size, Color color)
     {
-        l.AddThemeFontOverride("font", SerifFont);
+        l.AddThemeFontOverride("font", HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);
         l.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.015f, 0.01f, 0.94f));

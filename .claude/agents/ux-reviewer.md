@@ -40,7 +40,9 @@ Go through each; skip the ones that don't apply.
 **Text and tiles**
 - Text in a panel is `HudText.Make/Apply(TextRole.X)`. Flag `Vitals.TextLabel` inside a panel (it
   outlines: only for text straight over the 3D view), a local `Style(label, size, colour)` helper, and a
-  colour passed to a role that isn't a state (picked, BUC, school, faded).
+  colour passed to a role that isn't a state (picked, BUC, school, faded). Glyphs are `HudText.Glyph`
+  at a `HudTheme.Glyph*` size. A surface frame is `ApplyDialogFrame/ApplyPopoverFrame/ApplyDockedFrame`,
+  never a raw `ApplyPanelShader` or StyleBox.
 - The same thing looks the same everywhere: an item is drawn with `ItemTile.Fill`, never a second
   hand-built tile; a heading is `Heading` in every panel. Compare the new text against an existing
   screen that shows the same kind of thing.

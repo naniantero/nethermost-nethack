@@ -79,7 +79,7 @@ public partial class MinimapView : Control
                     continue;
                 var c = cell switch
                 {
-                    MinimapCell.Wall => Vitals.FRAME,
+                    MinimapCell.Wall => HudTheme.BronzeMid,
                     MinimapCell.Corridor => Corridor,
                     MinimapCell.Door => Door,
                     MinimapCell.Water => Water,
@@ -94,7 +94,7 @@ public partial class MinimapView : Control
         }
         bool large = px >= 8; // the full-screen map: markers fit in their tile
         float m = large ? px * 0.9f : Math.Max(px * 1.6f, 5f);
-        var font = ThemeDB.FallbackFont;
+        var font = HudButton.SerifFont;
         foreach (var mk in Model.Markers)
         {
             var ctr = new Vector2((mk.At.X + 0.5f) * px, (mk.At.Y + 0.5f) * py);
@@ -181,7 +181,7 @@ public partial class Minimap : VBoxContainer
         TopRow.AddChild(MenuButton);
 
         MapPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        HudTheme.ApplyPanelShader(MapPanel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
+        HudTheme.ApplyDockedFrame(MapPanel);
         AddChild(MapPanel);
         View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
         MapPanel.AddChild(View);
@@ -278,10 +278,9 @@ public partial class Minimap : VBoxContainer
         capBox.SetBorderWidthAll(1);
         capBox.SetCornerRadiusAll(2);
         cap.AddThemeStyleboxOverride("panel", capBox);
-        var key = new Label { Text = "Esc", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        key.AddThemeFontOverride("font", HudButton.SerifFont);
-        key.AddThemeFontSizeOverride("font_size", HudTheme.TextSmall - 1);
-        key.AddThemeColorOverride("font_color", HudTheme.MutedSepia);
+        var key = HudText.Make(TextRole.Caption, "Esc");
+        key.HorizontalAlignment = HorizontalAlignment.Center;
+        key.VerticalAlignment = VerticalAlignment.Center;
         cap.AddChild(key);
         cap.SetAnchorsPreset(LayoutPreset.CenterRight);
         cap.OffsetLeft = -10 - keyW; cap.OffsetRight = -10; cap.OffsetTop = -9; cap.OffsetBottom = 9;

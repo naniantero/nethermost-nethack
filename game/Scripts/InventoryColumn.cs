@@ -52,11 +52,13 @@ public partial class InventoryColumn : Control
         ['_'] = "Chains",
     };
 
-    public static readonly System.Collections.Generic.Dictionary<string, Color> BucColors = new()
+    /// <summary>The colour of a BUC line in text: blessed and cursed in their frame colours, the rest quiet.</summary>
+    public static Color BucTextColor(string buc) => buc switch
     {
-        ["blessed"] = new Color(0.45f, 0.8f, 1.0f),
-        ["uncursed"] = new Color(0.85f, 0.82f, 0.75f),
-        ["cursed"] = new Color(1.0f, 0.3f, 0.25f),
+        "blessed" => HudTheme.BucBlessed,
+        "cursed" => HudTheme.BucCursed,
+        "uncursed" => HudTheme.ParchmentText,
+        _ => HudTheme.MutedSepia,
     };
 
     public static readonly Color NO_BUC = new(0.3f, 0.26f, 0.2f);
@@ -87,11 +89,6 @@ public partial class InventoryColumn : Control
 
     private static readonly Regex ArticleRegex = new(@"^(an? |the |\d+ )", RegexOptions.Compiled);
 
-    private static readonly SystemFont SerifFont = new()
-    {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-    };
-
 
     private readonly System.Collections.Generic.Dictionary<string, Dictionary> _items = new(); // letter -> invent entry
     private readonly System.Collections.Generic.Dictionary<string, InventoryItem> _coreItems = new();
@@ -121,13 +118,6 @@ public partial class InventoryColumn : Control
     private bool _openedForAsk; // the column was collapsed when the question came: collapse again after
     private Control? _tip; // the long-press tip, or null
 
-    private static StyleBoxFlat MakeTileBox(Color border)
-    {
-        var sb = Vitals.FrameBox(new Color(0.1f, 0.08f, 0.06f, 0.95f), 2);
-        sb.BorderColor = border;
-        return sb;
-    }
-
     public InventoryColumn()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -138,7 +128,7 @@ public partial class InventoryColumn : Control
             GrowHorizontal = GrowDirection.Begin,
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
         };
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
+        HudTheme.ApplyDockedFrame(_panel);
         _panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         _panel.OffsetLeft = -WIDTH - HudTheme.Edge;
         _panel.OffsetRight = -HudTheme.Edge;
@@ -381,6 +371,7 @@ public partial class InventoryColumn : Control
     private static Button AskButton(string text, System.Action pressed)
     {
         var b = HudButton.Make(ButtonKind.Secondary, text, HudTheme.TextSmall);
+        b.FocusMode = FocusModeEnum.None; // the pad answers on the tiles
         b.Pressed += pressed;
         return b;
     }
@@ -530,7 +521,7 @@ public partial class InventoryColumn : Control
 
         var line = new ColorRect
         {
-            Color = new Color(Vitals.FRAME, 0.6f),
+            Color = new Color(HudTheme.BronzeMid, 0.6f),
             CustomMinimumSize = new Vector2(0, 1),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
@@ -691,13 +682,13 @@ public partial class InventoryColumn : Control
     {
         var coreItem = ToInventoryItem(it);
         var p = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        HudTheme.ApplyPanelShader(p, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 8);
+        HudTheme.ApplyPopoverFrame(p);
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 2);
+        v.AddThemeConstantOverride("separation", HudTheme.RowGap);
         p.AddChild(v);
 
         string[] lines = ItemVerbs.Tip(coreItem).Split('\n');
-        Color bucColor = BucColors.TryGetValue(coreItem.Buc, out var bc) ? bc : new Color(0.6f, 0.6f, 0.6f);
+        Color bucColor = BucTextColor(coreItem.Buc);
         Color[] colors = { HudTheme.GoldAccent, bucColor, HudTheme.ParchmentText };
         for (int i = 0; i < lines.Length; i++)
         {

@@ -18,8 +18,6 @@ public partial class Vitals : Control
     public static readonly Vector2 BAR = new(250, 20);
     public const float ICON = 34.0f;
     public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
-    public static readonly Color FRAME = new(0.62f, 0.5f, 0.3f);
-    public static readonly Color TEXT = new(0.92f, 0.85f, 0.7f);
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
@@ -281,11 +279,11 @@ public partial class Vitals : Control
         var sb = new StyleBoxFlat
         {
             BgColor = bg,
-            BorderColor = FRAME,
+            BorderColor = HudTheme.BronzeMid,
         };
         sb.SetBorderWidthAll(border);
         sb.SetCornerRadiusAll(2);
-        sb.SetContentMarginAll(8);
+        sb.SetContentMarginAll(HudTheme.SpaceM);
         return sb;
     }
 
@@ -297,16 +295,12 @@ public partial class Vitals : Control
     };
 
     public static StyleBoxFlat frame_box(Color bg, int border = 1) => FrameBox(bg, border);
-    public static Color frame_color() => FRAME;
-    public static Color text_color() => TEXT;
+    public static Color frame_color() => HudTheme.BronzeMid;
+    public static Color text_color() => HudTheme.ParchmentText;
     public static Dictionary kind_color() => KindColorsDict;
     public static string icon_kind(string name) =>
         IconDefs.TryGetValue(name, out var def) ? def.Kind : "info";
 
-    private static readonly SystemFont SerifFont = new()
-    {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-    };
 
     /// <summary>
     /// A label in the HUD's serif face, outlined so it reads over the 3D view.
@@ -314,7 +308,7 @@ public partial class Vitals : Control
     public static Label TextLabel(int px, Color color)
     {
         var l = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        l.AddThemeFontOverride("font", SerifFont);
+        l.AddThemeFontOverride("font", HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", px);
         l.AddThemeColorOverride("font_color", color);
         l.AddThemeConstantOverride("outline_size", 4);
@@ -497,8 +491,8 @@ public partial class Vitals : Control
         }
         else
         {
-            var l = TextLabel(HudTheme.TextLarge, c);
-            l.Text = Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name);
+            var l = HudText.Glyph(Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name),
+                HudTheme.GlyphRow, c);
             l.HorizontalAlignment = HorizontalAlignment.Center;
             l.VerticalAlignment = VerticalAlignment.Center;
             l.Size = new Vector2(ICON, ICON);
