@@ -120,8 +120,11 @@ This idea comes from runevision's procedural creatures work.
   (clamp sampler). Check that it shows in Godot.
 - Blender runs of `build.py` started in parallel fail silently. Run them one after another.
 
-- The Godot import drops untracked `*_albedo.png` and `.import` files into
-  `game/models/monsters/`. Delete them; don't commit them.
+- A textured GLB's `.glb.import` must say `gltf/embedded_image_handling=3` (embed uncompressed).
+  With the default 1 (extract), Godot writes `<id>_<id>_albedo.png` / `_eye.png` (+ `.import`)
+  next to the GLB and the imported scene depends on them: deleting them breaks loading
+  ("Failed loading resource ... .scn", null hero in `LevelView._Ready`). Set it for every new
+  textured model, then run `Godot --headless --path game --import`.
 - Check vertex and triangle counts after export (dog about 19.5k triangles, kitten about 15k).
   The `tris` key in the JSON sets the decimate budget.
 
