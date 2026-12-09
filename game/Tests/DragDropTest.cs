@@ -11,6 +11,7 @@ namespace NetHack3D.Tests;
 /// Drag and drop on the HUD, by real mouse events: an inventory tile onto a hotbar slot pins it,
 /// a slot onto another slot moves (or swaps) it, a slot dropped off the bar unpins it, the bar's
 /// frame cancels. A drag never sends the Core keys; a click still uses the slot, on release.
+/// Then by finger: touch events through Input, which emulates the mouse as on a device.
 /// </summary>
 public static class DragDropTest
 {
@@ -108,10 +109,67 @@ public static class DragDropTest
         await ctx.WaitFrame();
         ctx.Check("dnd: a click uses the slot on release", chosen == 1, chosen.ToString());
 
+        // The same by finger: real touch events through Input, which makes the mouse events from them.
+        await ctx.WaitSeconds(0.5); // the click's turn rebuilds the pack: no tile is freed under the finger
+        chosen = 0;
+        await TouchDrag(ctx, Mid(inv.Tile(weapon)!), Mid(hb.SlotNode(4)));
+        ctx.Check("dnd touch: inventory tile onto a slot pins it", hb.Tab() == "items" && Pin(4) == weapon, $"{hb.Tab()} 4={Pin(4)}");
+        ctx.Check("dnd touch: dragging opened no context list", !inv.VerbsOpen());
+        await TouchDrag(ctx, Mid(hb.SlotNode(4)), Mid(hb.SlotNode(7)));
+        ctx.Check("dnd touch: slot onto a free slot moves the pin", Pin(7) == weapon && Pin(4) == "", $"4={Pin(4)} 7={Pin(7)}");
+        await TouchDrag(ctx, Mid(hb.SlotNode(7)), offBar);
+        ctx.Check("dnd touch: slot dropped off the bar unpins it", !Enumerable.Range(0, HotbarSlots.Slots).Any(i => Pin(i) == weapon), Pin(7));
+        ctx.Check("dnd touch: no drag sent the Core keys", chosen == 0, chosen.ToString());
+        ctx.Check("dnd touch: no edit list opened", !hb.EditOpen());
+
+        // A finger that rests first: the long press opens the edit list, the drag then closes it.
+        await TouchDrag(ctx, Mid(inv.Tile(weapon)!), Mid(hb.SlotNode(4)));
+        await TouchDrag(ctx, Mid(hb.SlotNode(4)), Mid(hb.SlotNode(5)), hold: Hotbar.LONG_PRESS + 0.2);
+        ctx.Check("dnd touch: held, then dragged, still moves the pin", Pin(5) == weapon && Pin(4) == "", $"4={Pin(4)} 5={Pin(5)}");
+        ctx.Check("dnd touch: the drag closed the long press's list", !hb.EditOpen());
+        ctx.Check("dnd touch: holding sent no Core keys", chosen == 0, chosen.ToString());
+
+        at = Mid(hb.SlotNode(2));
+        hb.SetTab("common");
+        await ctx.WaitFrame();
+        Touch(at, true);
+        await ctx.WaitFrame();
+        Touch(at, false);
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        ctx.Check("dnd touch: a tap uses the slot once", chosen == 1, chosen.ToString());
+
         main.QueueFree();
         await ctx.WaitFrame();
         Hotbar.StoreDefault = otherStore;
         DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Store));
+    }
+
+    private static void Touch(Vector2 at, bool pressed)
+    {
+        Input.ParseInputEvent(new InputEventScreenTouch { Index = 0, Position = at, Pressed = pressed });
+        Input.FlushBufferedEvents();
+    }
+
+    /// <summary>A finger down at `from` (resting `hold` seconds), along to `to`, up: Input makes the mouse events, as on a device.</summary>
+    private static async Task TouchDrag(TestContext ctx, Vector2 from, Vector2 to, double hold = 0)
+    {
+        Touch(from, true);
+        await ctx.WaitFrame();
+        if (hold > 0)
+            await ctx.WaitSeconds(hold);
+        Vector2 prev = from;
+        for (int s = 1; s <= 6; s++)
+        {
+            Vector2 p = from.Lerp(to, s / 6.0f);
+            Input.ParseInputEvent(new InputEventScreenDrag { Index = 0, Position = p, Relative = p - prev });
+            Input.FlushBufferedEvents();
+            prev = p;
+            await ctx.WaitFrame();
+        }
+        Touch(to, false);
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
     }
 
     /// <summary>Press at `from`, move past the drag threshold, move to `to`, release.</summary>
