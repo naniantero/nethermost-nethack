@@ -11,6 +11,8 @@ namespace NetHack3D;
 /// </summary>
 public partial class MinimapView : Control
 {
+    public override GodotObject _MakeCustomTooltip(string forText) => HudTip.Panel(forText);
+
     public static readonly Color Floor = new(0.42f, 0.36f, 0.27f);
     public static readonly Color Corridor = new(0.32f, 0.28f, 0.22f);
     public static readonly Color Door = new(0.75f, 0.5f, 0.25f);
@@ -172,14 +174,14 @@ public partial class Minimap : VBoxContainer
         TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         TopRow.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         AddChild(TopRow);
-        MapButton = HudButton.Icon("cmd_overview", "Map (Ctrl-M)", BUTTON);
+        MapButton = HudButton.Icon("cmd_overview", "Map\nCtrl-M", BUTTON);
         MapButton.Visible = false;
         TopRow.AddChild(MapButton);
 
         MapPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         HudTheme.ApplyDockedFrame(MapPanel);
         AddChild(MapPanel);
-        View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
+        View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Minimap\nClick to travel · Ctrl-M: full map" };
         MapPanel.AddChild(View);
 
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);

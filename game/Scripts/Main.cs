@@ -140,7 +140,7 @@ public partial class Main : Node3D
         LevelInfo.GetParent().RemoveChild(LevelInfo);
         Minimap.AddInfo(LevelInfo);
         Minimap.MapButton.Pressed += () => ToggleMap();
-        MenuButton = HudButton.Icon("cmd_menu", "Game menu (Esc · Start)", Minimap.BUTTON);
+        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Start", Minimap.BUTTON);
         MenuButton.Name = "MenuButton";
         MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
         MenuButton.Pressed += () => OpenSettings();

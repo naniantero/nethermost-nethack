@@ -464,7 +464,7 @@ public partial class Vitals : Control
     /// </summary>
     private static Control IconTile(Dictionary icon)
     {
-        var tile = new Panel { CustomMinimumSize = new Vector2(ICON, ICON) };
+        var tile = new TipPanel { CustomMinimumSize = new Vector2(ICON, ICON) };
         string kind = icon["kind"].AsString();
         string name = icon["name"].AsString();
         string tip = icon["tip"].AsString();

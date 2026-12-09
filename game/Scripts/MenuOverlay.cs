@@ -299,7 +299,7 @@ public partial class MenuOverlay : CanvasLayer
         int glyphColor = it.TryGetValue("glyph_color", out var gcVar) ? gcVar.AsInt32() : 7;
 
         int idx = i;
-        var t = new Panel
+        var t = new TipPanel
         {
             CustomMinimumSize = TILE,
             MouseFilter = Control.MouseFilterEnum.Stop,

@@ -155,7 +155,7 @@ public partial class InventoryColumn : Control
         _askButtons.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
         _askBox.AddChild(_askButtons);
 
-        _tab = HudButton.Icon("cmd_inventory", "Inventory (i)", Minimap.BUTTON);
+        _tab = HudButton.Icon("cmd_inventory", "Inventory\ni", Minimap.BUTTON);
         _tab.GrowHorizontal = GrowDirection.Begin;
         var key = HudText.Make(TextRole.Caption);
         key.Text = "i";

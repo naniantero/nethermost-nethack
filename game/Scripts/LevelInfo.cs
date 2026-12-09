@@ -23,6 +23,7 @@ public partial class LevelInfo : PanelContainer
     };
 
     private readonly System.Collections.Generic.Dictionary<string, Label> _labels = new();
+    private const string TileMeta = "tile"; // a value Label's tile, which carries the tip
 
     private static readonly FontVariation CapsFont = new()
     {
@@ -51,7 +52,7 @@ public partial class LevelInfo : PanelContainer
 
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)
     {
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, MouseFilter = MouseFilterEnum.Pass };
+        var margin = new TipMargin { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, MouseFilter = MouseFilterEnum.Pass };
         margin.AddThemeConstantOverride("margin_left", 10);
         margin.AddThemeConstantOverride("margin_right", HudTheme.SpaceS);
         margin.AddThemeConstantOverride("margin_top", 7);
@@ -79,6 +80,7 @@ public partial class LevelInfo : PanelContainer
         value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         box.AddChild(value);
         col.AddChild(box);
+        value.SetMeta(TileMeta, margin);
         return value;
     }
 
@@ -112,7 +114,8 @@ public partial class LevelInfo : PanelContainer
         string depth = DepthText(dlvl);
         _labels["dlvl"].Text = depth;
         _labels["dlvl"].AddThemeFontSizeOverride("font_size", depth.Length > SHORT_VALUE ? HudTheme.TextBody : HudTheme.TextTitle);
-        _labels["dlvl"].TooltipText = dlvl;
+        ((Control)_labels["dlvl"].GetMeta(TileMeta)).TooltipText =
+            depth.Length > SHORT_VALUE ? "Dungeon level\n" + depth : "Dungeon level"; // a long name may be cut short
         _labels["gold"].Text = gold;
         _labels["turn"].Text = turn;
         _labels["ac"].Text = ac;

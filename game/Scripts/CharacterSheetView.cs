@@ -301,7 +301,7 @@ public partial class CharacterSheetView : CanvasLayer
         var it = slot.Item;
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        var tile = new PanelContainer
+        var tile = new TipPanelContainer
         {
             CustomMinimumSize = new Vector2(size, size),
             TooltipText = it?.Name ?? slot.Name + " (empty)",

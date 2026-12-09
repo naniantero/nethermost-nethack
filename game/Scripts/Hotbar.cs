@@ -264,12 +264,12 @@ public partial class Hotbar : Control
 
     private Button MakeArrow(string text, Vector2 at, int step)
     {
-        var b = new Button
+        var b = new TipButton
         {
             Text = text,
             Position = at,
             Size = new Vector2(22, 20),
-            TooltipText = step > 0 ? "Next page (PgDn)" : "Previous page (PgUp)",
+            TooltipText = step > 0 ? "Next page\nPgDn" : "Previous page\nPgUp",
         };
         HudButton.Style(b, ButtonKind.Row, HudTheme.TextSmall);
         HudButton.SetPadding(b, HudTheme.SpaceXs);
@@ -948,18 +948,6 @@ public partial class HotbarSlotTile : DragTile
     {
         if (Entry.TryGetValue("item", out var itemVar))
             return InventoryColumn.TipPanel(itemVar.AsGodotDictionary());
-        var p = new PanelContainer();
-        HudTheme.ApplyPopoverFrame(p);
-        var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        p.AddChild(v);
-        string[] lines = forText.Split('\n');
-        for (int i = 0; i < lines.Length; i++)
-        {
-            var l = HudText.Make(i == 0 ? TextRole.Subtitle : TextRole.Body);
-            l.Text = lines[i];
-            v.AddChild(l);
-        }
-        return p;
+        return HudTip.Panel(forText);
     }
 }

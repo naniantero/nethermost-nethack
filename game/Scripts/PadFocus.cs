@@ -336,7 +336,7 @@ public partial class PadFocus : CanvasLayer
                     return ("", () => null);
                 return (tile.TooltipText, () => tile._MakeCustomTooltip(tile.TooltipText) as Control);
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
-                return ("Map (A)", () => TextPanel("Map (A)"));
+                return ("Map\nⒶ", () => TextPanel("Map\nⒶ"));
             case HudArea.Minimap:
                 string text = TileTipText(_main.CurrentSnapshot, _focus.Cursor);
                 return (text, () => TextPanel(text));
@@ -358,13 +358,7 @@ public partial class PadFocus : CanvasLayer
     }
 
     /// <summary>Plain lines in the hotbar's tip look (title line first).</summary>
-    public static Control? TextPanel(string text)
-    {
-        var maker = new HotbarSlotTile();
-        var panel = maker._MakeCustomTooltip(text) as Control;
-        maker.Free();
-        return panel;
-    }
+    public static Control? TextPanel(string text) => HudTip.Panel(text);
 
     private void ShowTip()
     {

@@ -181,7 +181,7 @@ public static class HudButton
     /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack).</summary>
     public static Button Icon(string icon, string tip, Vector2 size)
     {
-        var b = new Button
+        var b = new TipButton
         {
             CustomMinimumSize = size,
             TooltipText = tip,

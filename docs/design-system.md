@@ -68,7 +68,9 @@ Section headings use title case ("Comestibles").
 | Dialog | `HudTheme.ApplyDialogFrame`: `ObsidianDeep`, 2.5 px frame, `DialogPad`; a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Character sheet, settings, text prompt, map, message history |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled) | item tiles, Hotbar slots |
 
-Never call `ApplyPanelShader` for one of these surfaces; use its helper so the frames can't drift. A tip sits `TipGap` (12) from what it describes.
+Never call `ApplyPanelShader` for one of these surfaces; use its helper so the frames can't drift. A tip anchored to a thing (pad focus, the full map) sits `TipGap` (12) from it; a hover tip follows Godot's placement by the pointer.
+
+Hover tips: never Godot's own tooltip (grey box, sans font). A control with a `TooltipText` is a `TipButton`, `TipPanel`, `TipPanelContainer` or `TipMargin` (`game/Scripts/HudTip.cs`), or overrides `_MakeCustomTooltip`; plain text goes through `HudTip.Panel`: a popover, the first line a gold `Subtitle` that names the thing, the rest `Body`. Keys and usage go on the next line, never in the title: "Game menu\nEsc · Start", like a Hotbar slot's "Pray\nF2". Items use the item tip (`InventoryColumn.TipPanel`).
 
 Colours are the `HudTheme` palette: obsidian (`ObsidianBg`, `ObsidianDeep`), bronze (`BronzeDark`, `BronzeMid`, `BronzeBright`), gold (`GoldAccent`; `HoverGold` under the pointer; `CursorGold` for the cursor), text (`ParchmentText`, `MutedSepia`), BUC (`Buc*`). No new `new Color(...)` in HUD code without a token.
 
