@@ -391,7 +391,10 @@ public partial class InventoryColumn : Control
         return b;
     }
 
-    /// <summary>Lights the offered tiles and dims the rest while asking; plain tiles otherwise.</summary>
+    /// <summary>
+    /// Lights the offered tiles and dims the rest while asking, their letters shown (a letter answers
+    /// only then); plain tiles without letters otherwise.
+    /// </summary>
     private void ShowAsk()
     {
         foreach (var (letter, tile) in _tiles)
@@ -399,6 +402,8 @@ public partial class InventoryColumn : Control
             bool dim = _ask != null && _ask.IndexOf(letter) == null;
             tile.Modulate = dim ? new Color(1, 1, 1, 0.3f) : Colors.White;
             tile.MouseDefaultCursorShape = dim ? CursorShape.Arrow : CursorShape.PointingHand;
+            if (tile.GetNodeOrNull<Control>(ItemTile.KeycapName) is Control cap)
+                cap.Visible = _ask != null;
         }
     }
 

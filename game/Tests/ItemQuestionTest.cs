@@ -34,6 +34,8 @@ public static class ItemQuestionTest
         ctx.Check("itemq: i opens no Core menu", !main.Menu.IsOpen());
         await Key(ctx, Godot.Key.I);
         ctx.Check("itemq: i again shows it", main.Inventory.IsCollapsed() == wasCollapsed);
+        bool Letter(string l) => main.Inventory.Tile(l)?.GetNodeOrNull<Control>(ItemTile.KeycapName)?.Visible == true;
+        ctx.Check("itemq: no letters on the pack's tiles when nothing asks", !Letter("a") && !Letter("b"));
 
         main.SendKey('w');
         await ctx.WaitSeconds(0.5);
@@ -51,12 +53,13 @@ public static class ItemQuestionTest
         HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
         ctx.Check("itemq: the shield is dimmed, the dagger lit",
             main.Inventory.Tile("c")!.Modulate.A < 0.5f && main.Inventory.Tile("b")!.Modulate.A > 0.9f);
+        ctx.Check("itemq: while asking, the tiles show their letters", Letter("b") && Letter("c"));
         await Shot(ctx, "itemq_ask");
 
         await Key(ctx, Godot.Key.Escape);
         await ctx.WaitSeconds(0.4);
         ctx.Check("itemq: Esc cancels the question", !main.Inventory.Asking() && main.CurrentSnapshot!.Menu == null);
-        ctx.Check("itemq: the tiles are plain again", main.Inventory.Tile("c")!.Modulate.A > 0.9f);
+        ctx.Check("itemq: the tiles are plain again, without letters", main.Inventory.Tile("c")!.Modulate.A > 0.9f && !Letter("c"));
 
         main.SendKey('w');
         await ctx.WaitSeconds(0.5);

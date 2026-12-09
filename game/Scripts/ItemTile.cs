@@ -13,6 +13,9 @@ public static class ItemTile
     public const float Height = 44;
     private const float Pad = HudTheme.TilePad - 2; // the well sits just inside the ~2 px frame
     private const float Well = 24;
+    /// <summary>The letter keycap's node name: the pack shows it only while the Core asks for an item.</summary>
+    public const string KeycapName = "Keycap";
+
     public const float CornerCol = HudButton.KeycapHeight; // the keycap and count column at the right
     private const float IconSize = 16;
 
@@ -66,7 +69,9 @@ public static class ItemTile
         nm.Size = new Vector2(nameW, size.Y);
         t.AddChild(nm);
 
-        HudButton.PlaceKeycap(t, HudButton.Keycap(letter, frame, frameWidth));
+        var cap = HudButton.Keycap(letter, frame, frameWidth);
+        cap.Name = KeycapName;
+        HudButton.PlaceKeycap(t, cap);
         return nm;
     }
 
