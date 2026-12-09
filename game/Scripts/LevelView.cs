@@ -779,6 +779,38 @@ void fragment() {
 }
 """;
 
+    /// <summary>Stairs arrows lean back to face the follow camera, so they read at its steep angle.</summary>
+    private static readonly Basis ArrowFacing = new(Vector3.Right, -1.0f);
+
+    private const string ArrowShaderCode = """
+shader_type spatial;
+render_mode shadows_disabled;
+// Stairs marker: a red arrow that sways and bobs; dim where the stairs are only remembered.
+global uniform sampler2D fog_now;
+global uniform sampler2D fog_was;
+global uniform float fog_blend;
+varying float vis;
+void vertex() {
+	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float ph = o.x * 1.3 + o.z * 0.7;
+	float a = sin(TIME * 1.3 + ph) * 0.35;
+	mat2 r = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
+	VERTEX.xz = r * VERTEX.xz;
+	NORMAL.xz = r * NORMAL.xz;
+	VERTEX += (inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0)) * sin(TIME * 2.0 + ph) * 0.035; // world-up bob
+	vec2 fuv = clamp((o.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+	vec2 fog = mix(textureLod(fog_was, fuv, 0.0).rg, textureLod(fog_now, fuv, 0.0).rg, fog_blend);
+	vis = smoothstep(0.15, 0.85, fog.r);
+}
+void fragment() {
+	vec3 red = vec3(0.78, 0.025, 0.02) * COLOR.g;
+	ALBEDO = red * mix(0.35, 1.0, vis);
+	ROUGHNESS = 0.3;
+	SPECULAR = 0.6;
+	EMISSION = red * mix(0.15, 0.7, vis);
+}
+""";
+
     private struct LightState
     {
         public Color BaseColor;
@@ -864,6 +896,8 @@ void fragment() {
     private Vector2I _level = new(-1, -1);
     private byte[] _knownField = Array.Empty<byte>();
     private readonly Dictionary<Vector2I, byte[]> _knownByLevel = new();
+    private readonly Dictionary<Vector2I, Dictionary<int, int>> _featureCharsByLevel = new();
+    private Dictionary<int, int> _featureChars = new();
     private bool _sameLevel;
     private readonly Dictionary<Vector2I, Node3D> _tileModels = new();
     private readonly HashSet<Vector2I> _corpseTiles = new();
@@ -897,7 +931,20 @@ void fragment() {
         ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
         AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), 0.21f);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
-        AddBlock("feature", EnvMesh.Feature(), new Color(0.7f, 0.7f, 0.8f), 0.27f);
+        AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), 0.27f); // altar, and any unknown feature
+        AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), 0.27f);
+        AddBlock("fountain_water", EnvMesh.FountainWater(), new Color(0.1f, 0.25f, 0.6f), 0.27f, SurfWater);
+        AddBlock("throne", EnvMesh.Throne(), new Color(0.78f, 0.58f, 0.22f), 0.27f);
+        AddBlock("sink", EnvMesh.Sink(), new Color(0.62f, 0.64f, 0.66f), 0.27f);
+        AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), 0.27f);
+        AddBlock("arrow_up", EnvMesh.Arrow(), new Color(1, 1, 1), 1.08f);
+        AddBlock("arrow_down", EnvMesh.Arrow(), new Color(1, 1, 1), 0.42f);
+        var arrowMat = new ShaderMaterial { Shader = new Shader { Code = ArrowShaderCode } };
+        foreach (var k in new[] { "arrow_up", "arrow_down" })
+        {
+            Blocks[k].MaterialOverride = arrowMat;
+            Blocks[k].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
         AddBlock("water", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.1f, 0.25f, 0.6f), -0.15f, SurfWater);
@@ -1000,6 +1047,7 @@ void fragment() {
         ClearHeroTile();
         _knownByLevel[_level] = _known;
 
+        RememberFeatures(s, changed);
         BuildBlocks(_known, flags);
         ApplyFog(_known, flags, changed);
         BuildCards(s, events);
@@ -1257,13 +1305,18 @@ void fragment() {
                     case TerrainKind.StairsUp:
                         _blockTransforms["floor"].Add(rotated);
                         _blockTransforms["stairs_up"].Add(at);
+                        _blockTransforms["arrow_up"].Add(new Transform3D(ArrowFacing, at.Origin));
                         break;
                     case TerrainKind.StairsDown: // the stairwell is its own floor: it opens downward
                         _blockTransforms["stairs_down"].Add(at);
+                        _blockTransforms["arrow_down"].Add(new Transform3D(ArrowFacing * new Basis(Vector3.Back, Mathf.Pi), at.Origin));
                         break;
                     case TerrainKind.Feature:
                         _blockTransforms["floor"].Add(rotated);
-                        _blockTransforms["feature"].Add(at);
+                        string fk = FeatureBlock(_featureChars.GetValueOrDefault(y * Cols + x, '_'));
+                        _blockTransforms[fk].Add(at);
+                        if (fk == "fountain")
+                            _blockTransforms["fountain_water"].Add(at);
                         break;
                     case TerrainKind.Tree:
                         _blockTransforms["floor"].Add(rotated);
@@ -1318,7 +1371,43 @@ void fragment() {
         _level = new Vector2I(-1, -1);
         _knownField = Array.Empty<byte>();
         _knownByLevel.Clear();
+        _featureCharsByLevel.Clear();
+        _featureChars = new Dictionary<int, int>();
     }
+
+    /// <summary>
+    /// Feature symbols (altar _, fountain {, throne \, sink #, grave |) per Tile of this Level, kept
+    /// from when the Tile last showed its terrain, so an object dropped on an altar keeps it an altar.
+    /// </summary>
+    private void RememberFeatures(Godot.Collections.Dictionary s, bool changed)
+    {
+        if (changed || !_featureCharsByLevel.ContainsKey(_level))
+        {
+            if (!_featureCharsByLevel.TryGetValue(_level, out var d))
+            {
+                d = new Dictionary<int, int>();
+                _featureCharsByLevel[_level] = d;
+            }
+            _featureChars = d;
+        }
+        var terrain = s["terrain"].AsByteArray();
+        var gclass = s["gclass"].AsByteArray();
+        var chars = s["chars"].AsInt32Array();
+        for (int i = 0; i < terrain.Length && i < chars.Length; i++)
+        {
+            if ((TerrainKind)terrain[i] == TerrainKind.Feature && (GlyphClass)gclass[i] == GlyphClass.Terrain)
+                _featureChars[i] = chars[i];
+        }
+    }
+
+    public static string FeatureBlock(int ch) => ch switch
+    {
+        '{' => "fountain",
+        '\\' => "throne",
+        '#' => "sink",
+        '|' => "grave",
+        _ => "feature",
+    };
 
     public void reset() => Reset();
 
@@ -1471,7 +1560,7 @@ void fragment() {
                 var g = (GlyphClass)gclass[i];
                 var t = (TerrainKind)terrain[i];
                 bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
-                    || (g == GlyphClass.Terrain && (t is TerrainKind.Feature || chars[i] == 94)); // stairs read as 3D, no Card
+                    || (g == GlyphClass.Terrain && chars[i] == 94); // stairs and features read as 3D; traps keep their Card
                 var pos2 = new Vector2I(x, y);
                 if (!card || pos2 == _heroTile)
                     continue;

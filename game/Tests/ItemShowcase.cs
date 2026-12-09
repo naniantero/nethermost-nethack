@@ -5,7 +5,7 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// Renders every floor item kind, both staircases and an altar in a lit room, for judging item looks.
+/// Renders every floor item kind, both staircases and every dungeon feature in a lit room, for judging item looks.
 /// Run: OUT=/abs/dir godot-mono --path game -s res://Tests/ItemShowcase.cs
 /// Writes OUT/items_game.png (gameplay camera) and OUT/items_close.png (close-up).
 /// </summary>
@@ -64,8 +64,11 @@ public partial class ItemShowcase : SceneTree
         chars[11 * C + 33] = '<';
         terrain[11 * C + 41] = (byte)TerrainKind.StairsDown;
         chars[11 * C + 41] = '>';
-        terrain[11 * C + 39] = (byte)TerrainKind.Feature;
-        chars[11 * C + 39] = '_';
+        foreach (var (fx, fy, ch) in new[] { (39, 11, '_'), (32, 12, '{'), (35, 12, '\\'), (39, 12, '#'), (42, 12, '|') })
+        {
+            terrain[fy * C + fx] = (byte)TerrainKind.Feature;
+            chars[fy * C + fx] = ch;
+        }
 
         s["terrain"] = terrain;
         s["chars"] = chars; // Variant copies arrays: fill first, then store
@@ -89,9 +92,10 @@ public partial class ItemShowcase : SceneTree
         Root.GetTexture().GetImage().SavePng(outDir + "/items_stairs.png");
 
         main.Cam.Zoom = 0.26f;
-        foreach (var (name, x) in new[] { ("stairs_up", 33), ("stairs_down", 41), ("altar", 39) })
+        foreach (var (name, x, y) in new[] { ("stairs_up", 33, 11), ("stairs_down", 41, 11), ("altar", 39, 11),
+            ("fountain", 32, 12), ("throne", 35, 12), ("sink", 39, 12), ("grave", 42, 12) })
         {
-            main.Cam.Follow(new Vector3(x, 0, 11));
+            main.Cam.Follow(new Vector3(x, 0, y));
             for (int i = 0; i < 50; i++)
                 await Frame();
             Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");

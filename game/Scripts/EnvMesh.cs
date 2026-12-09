@@ -286,19 +286,248 @@ public partial class EnvMesh : RefCounted
     public static ArrayMesh bars(float height) => Bars(height);
 
     /// <summary>
-    /// Carved stepped stone altar / pedestal (0.6x0.54x0.6, centred at origin).
+    /// Stone altar: stepped plinth, a carved block with a recessed front panel, and an
+    /// overhanging top slab (0.76x0.56x0.6; base at y = -0.27, where LevelView places features).
     /// </summary>
-    public static ArrayMesh Feature()
+    public static ArrayMesh Feature() => Altar();
+
+    public static ArrayMesh feature() => Feature();
+
+    private const float FeatureBase = -0.27f;
+
+    public static ArrayMesh Altar()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        AddBevelBox(st, -0.30f, 0.30f, -0.27f, -0.15f, -0.30f, 0.30f, 0.02f, new Color(1.0f, 0.78f, 1.0f, 1.0f));
-        AddBevelBox(st, -0.22f, 0.22f, -0.15f, 0.15f, -0.22f, 0.22f, 0.02f, new Color(1.0f, 0.9f, 1.0f, 1.0f));
-        AddBevelBox(st, -0.29f, 0.29f, 0.15f, 0.27f, -0.29f, 0.29f, 0.022f, new Color(1.0f, 1.0f, 1.0f, 1.0f));
+        float y = FeatureBase;
+        AddBevelBox(st, -0.38f, 0.38f, y, y + 0.07f, -0.30f, 0.30f, 0.02f, new Color(1.0f, 0.70f, 1.0f, 1.0f));
+        AddBevelBox(st, -0.33f, 0.33f, y + 0.07f, y + 0.12f, -0.26f, 0.26f, 0.015f, new Color(1.0f, 0.78f, 1.0f, 1.0f));
+        AddBevelBox(st, -0.27f, 0.27f, y + 0.12f, y + 0.44f, -0.20f, 0.20f, 0.02f, new Color(1.0f, 0.86f, 1.0f, 1.0f));
+        // recessed panel on the front, a darker inset with a raised border
+        AddBox(st, -0.20f, 0.20f, y + 0.17f, y + 0.39f, 0.195f, 0.205f, new Color(1.0f, 0.55f, 1.0f, 1.0f), false);
+        AddBox(st, -0.07f, 0.07f, y + 0.20f, y + 0.36f, 0.200f, 0.212f, new Color(1.0f, 0.80f, 1.0f, 1.0f), false);
+        AddBevelBox(st, -0.34f, 0.34f, y + 0.44f, y + 0.53f, -0.26f, 0.26f, 0.025f, new Color(1.0f, 1.0f, 1.0f, 1.0f));
+        // a pair of short pillar-candles on the slab
+        foreach (float cx in new[] { -0.22f, 0.22f })
+            AddLatheY(st, new Vector3(cx, y + 0.53f, -0.12f), new (float, float, float)[]
+            {
+                (0.000f, 0.032f, 0.95f), (0.11f, 0.030f, 1.0f), (0.12f, 0.018f, 0.8f), (0.135f, 0.004f, 0.6f),
+            }, 8);
         return st.Commit();
     }
 
-    public static ArrayMesh feature() => Feature();
+    /// <summary>Round stone basin with a central pillar and an upper bowl (water is its own block).</summary>
+    public static ArrayMesh Fountain()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float y = FeatureBase;
+        // basin wall: outer face, rim, inner face
+        AddLatheY(st, new Vector3(0, y, 0), new (float, float, float)[]
+        {
+            (0.00f, 0.44f, 0.70f), (0.16f, 0.44f, 0.85f), (0.19f, 0.42f, 1.00f), (0.19f, 0.37f, 1.00f),
+            (0.17f, 0.36f, 0.70f), (0.04f, 0.36f, 0.45f),
+        }, 16);
+        // pillar, upper bowl and finial
+        AddLatheY(st, new Vector3(0, y, 0), new (float, float, float)[]
+        {
+            (0.04f, 0.09f, 0.6f), (0.10f, 0.07f, 0.75f), (0.36f, 0.06f, 0.9f), (0.40f, 0.10f, 0.9f),
+            (0.44f, 0.17f, 1.0f), (0.47f, 0.18f, 1.0f), (0.47f, 0.15f, 0.8f), (0.45f, 0.13f, 0.6f),
+            (0.45f, 0.04f, 0.7f), (0.52f, 0.035f, 0.9f), (0.56f, 0.012f, 1.0f),
+        }, 12);
+        return st.Commit();
+    }
+
+    /// <summary>Disc of water inside the fountain basin and its upper bowl (drawn as SurfWater).</summary>
+    public static ArrayMesh FountainWater()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var c = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        AddDisc(st, new Vector3(0, FeatureBase + 0.15f, 0), 0.365f, 16, c);
+        AddDisc(st, new Vector3(0, FeatureBase + 0.455f, 0), 0.14f, 12, c);
+        return st.Commit();
+    }
+
+    /// <summary>Throne: dais, seat, armrests and a tall back with a pointed crest.</summary>
+    public static ArrayMesh Throne()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float y = FeatureBase;
+        AddBevelBox(st, -0.40f, 0.40f, y, y + 0.06f, -0.40f, 0.40f, 0.02f, new Color(1.0f, 0.55f, 1.0f, 1.0f));
+        AddBevelBox(st, -0.26f, 0.26f, y + 0.06f, y + 0.30f, -0.22f, 0.24f, 0.02f, new Color(1.0f, 0.80f, 1.0f, 1.0f));
+        AddBevelBox(st, -0.24f, 0.24f, y + 0.30f, y + 0.34f, -0.20f, 0.22f, 0.012f, new Color(1.0f, 0.62f, 1.0f, 1.0f)); // cushion
+        foreach (float sx in new[] { -1.0f, 1.0f })
+        {
+            AddBevelBox(st, sx * 0.26f - 0.04f, sx * 0.26f + 0.04f, y + 0.06f, y + 0.46f, -0.22f, 0.24f, 0.015f, new Color(1.0f, 0.92f, 1.0f, 1.0f));
+            AddLatheY(st, new Vector3(sx * 0.26f, y + 0.46f, 0.20f), new (float, float, float)[]
+            {
+                (0.0f, 0.045f, 0.9f), (0.03f, 0.05f, 1.0f), (0.06f, 0.03f, 1.0f), (0.07f, 0.0f, 0.9f),
+            }, 8);
+        }
+        // back: a slab, then a pointed crest
+        AddBevelBox(st, -0.26f, 0.26f, y + 0.30f, y + 0.92f, -0.28f, -0.18f, 0.02f, new Color(1.0f, 0.88f, 1.0f, 1.0f));
+        var cCrest = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        var p0 = new Vector3(-0.26f, y + 0.92f, -0.18f); var p1 = new Vector3(0.26f, y + 0.92f, -0.18f);
+        var p2 = new Vector3(0.0f, y + 1.10f, -0.18f);
+        var q0 = new Vector3(-0.26f, y + 0.92f, -0.28f); var q1 = new Vector3(0.26f, y + 0.92f, -0.28f);
+        var q2 = new Vector3(0.0f, y + 1.10f, -0.28f);
+        AddTriCols(st, p0, p1, p2, Vector3.Back, cCrest, cCrest, cCrest);
+        AddTriCols(st, q0, q1, q2, Vector3.Forward, cCrest, cCrest, cCrest);
+        AddQuad(st, p0, p2, q2, q0, new Vector3(-1, 1, 0), cCrest);
+        AddQuad(st, p2, p1, q1, q2, new Vector3(1, 1, 0), cCrest);
+        AddLatheY(st, new Vector3(0, y + 1.09f, -0.23f), new (float, float, float)[]
+        {
+            (0.0f, 0.02f, 1.0f), (0.03f, 0.045f, 1.0f), (0.07f, 0.0f, 1.0f),
+        }, 8);
+        return st.Commit();
+    }
+
+    /// <summary>Sink: a stone washstand with a sunken basin, a pipe and a tap.</summary>
+    public static ArrayMesh Sink()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float y = FeatureBase;
+        var cStone = new Color(1.0f, 0.85f, 1.0f, 1.0f);
+        AddBevelBox(st, -0.12f, 0.12f, y, y + 0.30f, -0.18f, 0.06f, 0.015f, new Color(1.0f, 0.70f, 1.0f, 1.0f)); // pedestal
+        // counter frame round the basin opening
+        float top = y + 0.40f, bot = y + 0.30f;
+        AddBevelBox(st, -0.34f, 0.34f, bot, top, -0.30f, -0.16f, 0.015f, cStone);
+        AddBevelBox(st, -0.34f, 0.34f, bot, top, 0.16f, 0.26f, 0.015f, cStone);
+        AddBevelBox(st, -0.34f, -0.22f, bot, top, -0.16f, 0.16f, 0.015f, cStone);
+        AddBevelBox(st, 0.22f, 0.34f, bot, top, -0.16f, 0.16f, 0.015f, cStone);
+        AddBox(st, -0.22f, 0.22f, bot - 0.02f, bot + 0.005f, -0.16f, 0.16f, new Color(1.0f, 0.25f, 1.0f, 1.0f), false); // basin floor
+        // tap: a pipe up from the back, bent forward
+        var cTap = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        AddBox(st, -0.02f, 0.02f, top, top + 0.16f, -0.25f, -0.21f, cTap, false);
+        AddBox(st, -0.02f, 0.02f, top + 0.12f, top + 0.16f, -0.25f, -0.10f, cTap, true);
+        AddBox(st, -0.05f, 0.05f, top + 0.16f, top + 0.18f, -0.25f, -0.21f, cTap, true);
+        return st.Commit();
+    }
+
+    /// <summary>Grave: a weathered round-topped headstone behind a low mound of earth.</summary>
+    public static ArrayMesh Grave()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float y = FeatureBase;
+        var cStone = new Color(1.0f, 0.92f, 1.0f, 1.0f);
+        const float hw = 0.20f, z0 = -0.34f, z1 = -0.25f, shoulder = 0.40f;
+        // headstone outline: rectangle with a semicircular top, extruded in z
+        var outline = new System.Collections.Generic.List<Vector2> { new(-hw, 0.0f), new(hw, 0.0f), new(hw, shoulder) };
+        const int arc = 8;
+        for (int k = 1; k < arc; k++)
+        {
+            float a = Mathf.Pi * k / arc;
+            outline.Add(new Vector2(Mathf.Cos(a) * hw, shoulder + Mathf.Sin(a) * hw));
+        }
+        outline.Add(new Vector2(-hw, shoulder));
+        var cf = new Vector3(0, y + shoulder * 0.6f, z1);
+        var cb = new Vector3(0, y + shoulder * 0.6f, z0);
+        for (int k = 0; k < outline.Count; k++)
+        {
+            var a = outline[k];
+            var b = outline[(k + 1) % outline.Count];
+            var af = new Vector3(a.X, y + a.Y, z1); var bf = new Vector3(b.X, y + b.Y, z1);
+            var ab = new Vector3(a.X, y + a.Y, z0); var bb = new Vector3(b.X, y + b.Y, z0);
+            AddTriCols(st, af, bf, cf, Vector3.Back, cStone, cStone, cStone);
+            AddTriCols(st, bb, ab, cb, Vector3.Forward, cStone, cStone, cStone);
+            var mid = (a + b) * 0.5f - new Vector2(0, shoulder * 0.6f);
+            AddQuad(st, ab, bb, bf, af, new Vector3(mid.X, mid.Y, 0), new Color(1.0f, 0.78f, 1.0f, 1.0f));
+        }
+        // carved cross on the face
+        var cCut = new Color(1.0f, 0.5f, 1.0f, 1.0f);
+        AddBox(st, -0.018f, 0.018f, y + 0.24f, y + 0.50f, z1, z1 + 0.006f, cCut, false);
+        AddBox(st, -0.08f, 0.08f, y + 0.40f, y + 0.436f, z1, z1 + 0.006f, cCut, false);
+        // earth mound in front: low, long, bevelled, a little humped
+        AddBevelBox(st, -0.17f, 0.17f, y, y + 0.05f, -0.22f, 0.36f, 0.03f, new Color(1.0f, 0.40f, 1.0f, 1.0f));
+        AddBevelBox(st, -0.13f, 0.13f, y + 0.05f, y + 0.085f, -0.16f, 0.30f, 0.03f, new Color(1.0f, 0.46f, 1.0f, 1.0f));
+        return st.Commit();
+    }
+
+    /// <summary>
+    /// A chunky arrow pointing up (+y), 0.42 tall, centred at the origin, for the stairs markers.
+    /// </summary>
+    public static ArrayMesh Arrow()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Vector2[] o =
+        {
+            new(-0.065f, -0.21f), new(0.065f, -0.21f), new(0.065f, 0.0f), new(0.17f, 0.0f),
+            new(0.0f, 0.21f), new(-0.17f, 0.0f), new(-0.065f, 0.0f),
+        };
+        const float d = 0.045f;
+        var cFace = new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        var cSide = new Color(1.0f, 0.65f, 1.0f, 1.0f);
+        // faces: shaft quad + head triangle, both sides
+        foreach (float z in new[] { d, -d })
+        {
+            var n = new Vector3(0, 0, Mathf.Sign(z));
+            Vector3 P(Vector2 q) => new(q.X, q.Y, z);
+            AddQuad(st, P(o[0]), P(o[1]), P(o[2]), P(o[6]), n, cFace);
+            AddTriCols(st, P(o[3]), P(o[4]), P(o[5]), n, cFace, cFace, cFace);
+        }
+        for (int k = 0; k < o.Length; k++)
+        {
+            var a = o[k];
+            var b = o[(k + 1) % o.Length];
+            var e = b - a;
+            var outN = new Vector3(e.Y, -e.X, 0);
+            AddQuad(st, new Vector3(a.X, a.Y, -d), new Vector3(b.X, b.Y, -d), new Vector3(b.X, b.Y, d), new Vector3(a.X, a.Y, d), outN, cSide);
+        }
+        return st.Commit();
+    }
+
+    private static void AddDisc(SurfaceTool st, Vector3 c, float r, int sides, Color col)
+    {
+        for (int s = 0; s < sides; s++)
+        {
+            float a0 = Mathf.Tau * s / sides, a1 = Mathf.Tau * (s + 1) / sides;
+            AddTriCols(st, c, c + new Vector3(Mathf.Cos(a0) * r, 0, Mathf.Sin(a0) * r),
+                c + new Vector3(Mathf.Cos(a1) * r, 0, Mathf.Sin(a1) * r), Vector3.Up, col, col, col);
+        }
+    }
+
+    /// <summary>
+    /// Lathe round the y axis through `at`; profile (y, radius, shade). The top is capped when
+    /// the last radius is above 0. `scale` squashes it; `baseCol` sets the other channels.
+    /// </summary>
+    private static void AddLatheY(SurfaceTool st, Vector3 at, (float Y, float R, float Shade)[] profile, int sides,
+        Vector3? scale = null, Color? baseCol = null)
+    {
+        var sc = scale ?? Vector3.One;
+        var bc = baseCol ?? new Color(1.0f, 1.0f, 1.0f, 1.0f);
+        Vector3 P(int i, int s)
+        {
+            float a = Mathf.Tau * s / sides;
+            return at + new Vector3(Mathf.Cos(a) * profile[i].R * sc.X, profile[i].Y * sc.Y, Mathf.Sin(a) * profile[i].R * sc.Z);
+        }
+        for (int i = 0; i < profile.Length - 1; i++)
+        {
+            var col = new Color(bc.R, profile[i + 1].Shade, bc.B, bc.A);
+            for (int s = 0; s < sides; s++)
+            {
+                var a = P(i, s); var b = P(i, s + 1); var c = P(i + 1, s + 1); var d = P(i + 1, s);
+                // the profile's own slope gives the side: traced upward it faces out, downward in
+                float dr = profile[i + 1].R - profile[i].R, dy = (profile[i + 1].Y - profile[i].Y) * sc.Y;
+                float am = Mathf.Tau * (s + 0.5f) / sides;
+                var outN = new Vector3(Mathf.Cos(am) * dy, -dr, Mathf.Sin(am) * dy);
+                if (outN.LengthSquared() < 1e-10f) outN = Vector3.Up;
+                AddQuad(st, a, b, c, d, outN, col);
+            }
+        }
+        int last = profile.Length - 1;
+        if (profile[last].R > 0.0001f)
+        {
+            var center = at + new Vector3(0, profile[last].Y * sc.Y, 0);
+            var col = new Color(bc.R, profile[last].Shade, bc.B, bc.A);
+            for (int s = 0; s < sides; s++)
+                AddTriCols(st, P(last, s), P(last, s + 1), center, Vector3.Up, col, col, col);
+        }
+    }
 
     private static void AddFlagstone(SurfaceTool st, float x0, float x1, float z0, float z1,
         float baseY, float mortar, float bevel, float minH, float maxH, int seed)

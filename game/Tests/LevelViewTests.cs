@@ -45,6 +45,8 @@ public static class LevelViewTests
         var wantFill = new Vector3(0.3f, 0.4f, 0.7f) * 0.05f;
         foreach (var kv in view.Blocks)
         {
+            if (kv.Key.StartsWith("arrow_"))
+                continue; // stairs arrows: their own emissive shader, not the block one
             var m = (ShaderMaterial)kv.Value.MaterialOverride;
             ctx.Check($"{kv.Key} keeps fog glow",
                 Mathf.IsEqualApprox(m.GetShaderParameter("glow_in_view").AsSingle(), 0.08f)
