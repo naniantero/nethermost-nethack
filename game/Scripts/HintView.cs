@@ -8,23 +8,25 @@ namespace NetHack3D;
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
 /// arrow on that Tile, or a banner at the top centre when it is about nothing on the map. It names
 /// the pad's buttons or the keys, after the device last used. "Got it" closes it; "No more hints"
-/// turns the hints off until Settings turns them back on.
+/// turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
 {
     private const float Width = 440;
     private const float BannerWidth = 560;
+    private const float NoteWidth = 380;
     private const float BannerTop = 70;
     private const float Gap = 60;
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Label _title = Vitals.TextLabel(17, HudTheme.GoldAccent);
     private readonly Label _body = Vitals.TextLabel(14, HudTheme.ParchmentText);
-    private readonly Label _back = Vitals.TextLabel(12, HudTheme.MutedSepia);
+    private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _gotIt = new();
     private readonly Button _noMore = new();
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };
     private NewcomerHint? _card;
+    private bool _note; // the Off note is up
     private bool _pad;
 
     /// <summary>The screen point of a Tile, or null when it is off screen.</summary>
@@ -51,9 +53,9 @@ public partial class HintView : CanvasLayer
             buttons.AddChild(b);
         }
         v.AddChild(buttons);
-        _back.HorizontalAlignment = HorizontalAlignment.Right;
-        v.AddChild(_back);
         _panel.AddChild(v);
+        _dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_dim);
         AddChild(_arrow);
         AddChild(_panel);
         _gotIt.Pressed += PressGotIt;
@@ -61,7 +63,10 @@ public partial class HintView : CanvasLayer
         Close();
     }
 
-    public bool IsOpen() => _card != null;
+    public bool IsOpen() => _card != null || _note;
+
+    /// <summary>True while the Off note ("Hints are off") is up.</summary>
+    public bool NoteOpen() => _note;
 
     /// <summary>The id of the card on show, or "".</summary>
     public string ShownId() => _card?.Id ?? "";
@@ -82,37 +87,67 @@ public partial class HintView : CanvasLayer
 
     public void PressGotIt()
     {
+        if (_note)
+        {
+            Close();
+            return;
+        }
         Close();
         GotIt?.Invoke();
     }
 
     public void PressNoMore()
     {
+        if (_note)
+            return;
         Close();
         NoMore?.Invoke();
+        _note = true;
+        _title.Text = "Hints are off";
+        Words();
+        _noMore.Hide();
+        _dim.Show();
+        _panel.Show();
+        Place();
     }
 
     /// <summary>Takes the card away without Got it (what it was about is gone).</summary>
     public void Close()
     {
         _card = null;
+        _note = false;
         _panel.Hide();
         _arrow.Hide();
+        _dim.Hide();
+        _noMore.Show();
     }
 
     private void Words()
     {
+        if (_note)
+        {
+            _body.Text = _pad ? "Turn them back on in Settings (Start)." : "Turn them back on in Settings (Esc).";
+            _gotIt.Text = _pad ? "Ⓐ OK" : "OK";
+            return;
+        }
         if (_card == null)
             return;
         _body.Text = _pad ? _card.PadText : _card.KeysText;
         _gotIt.Text = _pad ? "Ⓐ Got it" : "Got it";
         _noMore.Text = _pad ? "Ⓧ No more hints" : "No more hints";
-        _back.Text = _pad ? "Turn them back on in Settings (Start)" : "Turn them back on in Settings (Esc)";
     }
 
     /// <summary>Notes the device last used; the card's words follow it. Never takes the event.</summary>
     public override void _Input(InputEvent e)
     {
+        // The Off note is modal: Enter, Space or Esc closes it and goes no further.
+        if (_note && e is InputEventKey { Pressed: true } k
+            && k.Keycode is Key.Enter or Key.KpEnter or Key.Space or Key.Escape)
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         bool pad = e is InputEventJoypadButton || (e is InputEventJoypadMotion m && Mathf.Abs(m.AxisValue) > 0.5f);
         bool other = e is InputEventKey || e is InputEventMouseButton;
         if ((pad || other) && pad != _pad)
@@ -124,7 +159,7 @@ public partial class HintView : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (_card != null)
+        if (_card != null || _note)
             Place();
     }
 
@@ -132,10 +167,16 @@ public partial class HintView : CanvasLayer
     {
         var view = _panel.GetViewport().GetVisibleRect().Size;
         Vector2? at = _card?.Target is TilePos t ? ScreenOf(t) : null;
-        float w = at == null ? BannerWidth : Width;
+        float w = _note ? NoteWidth : at == null ? BannerWidth : Width;
         _panel.CustomMinimumSize = new Vector2(w, 0);
         _panel.Size = new Vector2(w, 0);
         var size = _panel.GetCombinedMinimumSize();
+        if (_note)
+        {
+            _arrow.Hide();
+            _panel.Position = (view - size) / 2;
+            return;
+        }
         if (at is not Vector2 p)
         {
             _arrow.Hide();

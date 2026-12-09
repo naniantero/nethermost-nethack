@@ -38,6 +38,22 @@ public static class HintsTest
         main.Hints.PressNoMore();
         await ctx.WaitFrame();
         ctx.Check("hints: No more hints closes the card", main.Hints.ShownId() == "");
+        ctx.Check("hints: No more hints opens the Off note in the middle of the screen",
+            main.Hints.NoteOpen() && Mathf.Abs(main.Hints.CardRect().GetCenter().X - 800) < 40
+                && Mathf.Abs(main.Hints.CardRect().GetCenter().Y - 450) < 60,
+            main.Hints.CardRect().ToString());
+        await Pad(ctx, JoyButton.A);
+        ctx.Check("hints: A closes the Off note", !main.Hints.IsOpen() && !main.Ring.IsOpen());
+
+        // The Hero starts on the up staircase: the Here panel names it, bottom-left.
+        var here = main.Here;
+        ctx.Check("here: the panel shows on the start staircase", here.Visible, string.Join("|", here.ButtonTexts()));
+        ctx.Check("here: it offers Go up and Other…",
+            here.Actions.Count > 0 && here.Actions[0].Label == "Go up" && here.ButtonTexts()[^1].EndsWith("Other…"),
+            string.Join("|", here.ButtonTexts()));
+        ctx.Check("here: it sits bottom-left",
+            here.GetGlobalRect().Position.X < 40 && here.GetGlobalRect().End.Y > 900 - 40,
+            here.GetGlobalRect().ToString());
         main.QueueFree();
         await ctx.WaitFrame();
 

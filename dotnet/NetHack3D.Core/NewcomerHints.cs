@@ -39,12 +39,14 @@ public sealed class NewcomerHints
     }
 
     /// <summary>The shown card against a new Snapshot: a card about a Tile points at its thing where
-    /// it is now, or is null once the thing is gone (the door opened, the monster left); a card about
-    /// no Tile stays until Got it.</summary>
+    /// it is now, or is null once the thing is gone (the door opened, the monster left) or the Hero
+    /// stands on its Tile (the Here panel takes over there); a card about no Tile stays until Got it.</summary>
     public NewcomerHint? Follow(NewcomerHint shown, Snapshot s, Func<int, string> glyphName)
     {
         if (shown.Target == null)
             return shown;
+        if (shown.Target == s.Hero)
+            return null;
         return Candidates(s, glyphName).FirstOrDefault(c => c.Id == shown.Id);
     }
 
@@ -56,7 +58,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { "start", "low_hp", "monster", "item_here", "hungry", "stairs", "altar", "fountain", "door" };
+        { "start", "low_hp", "monster", "hungry", "stairs", "altar", "fountain", "door" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -130,16 +132,6 @@ public sealed class NewcomerHints
                 "Walk into it to attack. Rest the cursor on it first to see what it is: some are best left alone.",
                 "Walk into it to attack, or click it. Rest the mouse on it first to see what it is: some are best left alone.",
                 mon);
-        }
-
-        if (s.Messages.Any(m => m.StartsWith("You see here", StringComparison.Ordinal)
-                || m.StartsWith("There are several objects here", StringComparison.Ordinal)
-                || m.StartsWith("Things that are here", StringComparison.Ordinal)))
-        {
-            yield return new NewcomerHint("item_here", "Something on the floor",
-                "Pick it up from the Command ring (A, then Pick up) or Pick up on the hotbar.",
-                "Pick it up with , or g, or right-click yourself and choose Pick up.",
-                s.Hero);
         }
 
         if (s.Status.TryGetValue("hunger", out var hunger) && hunger != "")

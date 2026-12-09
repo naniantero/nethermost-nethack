@@ -124,16 +124,33 @@ public class NewcomerHintsTests
     }
 
     [Fact]
-    public void AnItemUnderTheHero_PointsAtTheHero()
+    public void AnItemUnderTheHero_GivesNoHint_TheHerePanelShowsIt()
     {
         var h = PastStart();
-        Assert.Null(h.Next(Room(messages: "You hear a door open."), Name));
-        var card = h.Next(Room(messages: "You see here a dagger."), Name);
-        Assert.Equal("item_here", card?.Id);
-        Assert.Equal(Hero, card!.Target);
+        Assert.Null(h.Next(Room(messages: "You see here a dagger."), Name));
+        Assert.Null(h.Next(Room(messages: "There are several objects here."), Name));
+    }
 
-        var h2 = PastStart();
-        Assert.Equal("item_here", h2.Next(Room(messages: "There are several objects here."), Name)?.Id);
+    [Fact]
+    public void ATileHint_Closes_WhenTheHeroStandsOnItsTile()
+    {
+        var h = PastStart();
+        var s = Room();
+        var stairs = new TilePos(13, 5);
+        Put(s, stairs, GlyphClass.Terrain, 5, TerrainKind.StairsDown);
+        var card = h.Next(s, Name);
+        Assert.Equal("stairs", card?.Id);
+
+        var there = Room();
+        there = new Snapshot
+        {
+            Terrain = there.Terrain, Flags = there.Flags, GClass = there.GClass, Monsters = there.Monsters,
+            Glyphs = there.Glyphs, Hp = 16, HpMax = 16, Hero = stairs,
+        };
+        there.Terrain[stairs.Index] = (byte)TerrainKind.StairsDown;
+        // Another staircase still in view: the card about these closes all the same.
+        Put(there, new TilePos(20, 5), GlyphClass.Terrain, 5, TerrainKind.StairsDown);
+        Assert.Null(h.Follow(card!, there, Name));
     }
 
     [Fact]
@@ -179,7 +196,7 @@ public class NewcomerHintsTests
         var h = PastStart(path);
         Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
         Assert.Equal(2, h.SeenCount);
-        Assert.Equal(9, NewcomerHints.Total);
+        Assert.Equal(8, NewcomerHints.Total);
 
         h.ForgetSeen();
         Assert.Equal(0, h.SeenCount);

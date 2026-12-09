@@ -54,7 +54,7 @@ constexpr int MAX_LIGHTS = 64;
 constexpr int MAX_EVENTS = 64;
 constexpr int BL_FIELDS = 27; // include/botl.h MAXBLSTATS
 constexpr int BL_CONDITION = 22; // include/botl.h
-constexpr int MAX_ITEMS = 128, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
+constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
 constexpr int ECM_EXACTMATCH = 0x02; // include/func_tab.h
 constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
 // A text question the Core waits on (Snapshot "text_input").
@@ -95,6 +95,9 @@ struct Snapshot {
     int status_color[BL_FIELDS] = {}, status_percent[BL_FIELDS] = {}, status_change[BL_FIELDS] = {};
     long condition_bits = 0;
     std::vector<nhb_item> invent; // state, not events: the newest Snapshot wins
+    std::vector<nhb_item> here;   // objects on the Hero's Tile (nhb_here)
+    int here_total = 0;
+    std::string here_feature;
     std::vector<nhb_spell> spells;
     std::vector<std::string> messages;
     std::string prompt;
@@ -195,6 +198,10 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
     nhb_hp(&work.hp, &work.hp_max);
     static nhb_item items[MAX_ITEMS]; // Core thread only
     work.invent.assign(items, items + nhb_inventory(items, MAX_ITEMS));
+    static nhb_item here[MAX_HERE]; // Core thread only
+    char feature[256];
+    work.here.assign(here, here + nhb_here(here, MAX_HERE, &work.here_total, feature, sizeof feature));
+    work.here_feature = feature;
     nhb_spell spells[MAX_SPELLS];
     work.spells.assign(spells, spells + nhb_spells(spells, MAX_SPELLS));
     nhb_event ev[MAX_EVENTS];
@@ -850,6 +857,21 @@ void NetHackBridge::_process(double) {
             invent.push_back(e);
         }
         d["invent"] = invent;
+        Array here;
+        for (const nhb_item &it : s.here) {
+            Dictionary e;
+            e["class"] = String::chr(it.oclass_sym);
+            e["glyph"] = it.glyph;
+            e["glyph_ch"] = it.ch > 0 ? String::chr(it.ch) : String();
+            e["glyph_color"] = it.color;
+            e["quantity"] = (int64_t)it.quan;
+            e["buc"] = String(nhb_buc_name(it.buc));
+            e["name"] = String::utf8(it.name);
+            here.push_back(e);
+        }
+        d["here"] = here;
+        d["here_total"] = s.here_total;
+        d["here_feature"] = String::utf8(s.here_feature.c_str());
         Array spells;
         for (const nhb_spell &sp : s.spells) {
             Dictionary e;

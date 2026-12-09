@@ -73,6 +73,7 @@ public partial class Main : Node3D
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
     public static string HintsDefault { get; set; } = "user://hints.cfg";
     public HintView Hints { get; private set; } = null!;
+    public HerePanel Here { get; private set; } = null!;
     public SettingsView Settings { get; private set; } = null!;
     private NewcomerHints _hints = null!;
 
@@ -140,6 +141,10 @@ public partial class Main : Node3D
         Minimap.SettingsButton.Pressed += () => OpenSettings();
         Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
+        Here = new HerePanel { Name = "Here" };
+        GetNode("Hud").AddChild(Here);
+        Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
+        Here.Other += OpenHeroRing;
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos" };
@@ -320,6 +325,7 @@ public partial class Main : Node3D
             Sheet.Apply(snap);
         Inventory.Apply(raw);
         Hotbar.Apply(raw);
+        Here.Apply(snap);
         Focus.Refit();
         if (snap.Step)
         {
@@ -744,23 +750,32 @@ public partial class Main : Node3D
         _pointer = true;
         switch (b)
         {
-            case JoyButton.A:
-                if (_snap != null)
-                {
-                    var t = _snap.Hero;
-                    _promptRing = false;
-                    Tip.HideTip();
-                    Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-                        ToEntryArray(TileCommands.ForTile(_snap, t)),
-                        TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName),
-                        false);
-                }
-                break;
+            case JoyButton.A: OpenHeroRing(); break;
             case JoyButton.B: SendKey(27); break;
-            case JoyButton.X: SendKey(','); break;
+            case JoyButton.X:
+                // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
+                if (Here.Actions.Count > 0)
+                    OnRingChosen(InventoryColumn.ToEntryDict(Here.Actions[0]));
+                else
+                    SendKey(',');
+                break;
             case JoyButton.Y: SendKey('s'); break;
             case JoyButton.Start: OpenSettings(); break;
         }
+    }
+
+    /// <summary>The Command ring on the Hero's own Tile (pad A, the Here panel's Other…).</summary>
+    private void OpenHeroRing()
+    {
+        if (_snap == null)
+            return;
+        var t = _snap.Hero;
+        _promptRing = false;
+        Tip.HideTip();
+        Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
+            ToEntryArray(TileCommands.ForTile(_snap, t)),
+            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName),
+            false);
     }
 
     private void PadStep()

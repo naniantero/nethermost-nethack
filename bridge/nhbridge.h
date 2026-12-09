@@ -139,6 +139,12 @@ typedef struct {
 /* Copy up to max inventory items in order; returns the number copied.
  * Calls doname(): Core thread only. */
 int nhb_inventory(nhb_item *out, int max);
+/* What lies on the Hero's own Tile, as ':' would show it by sight: up to max
+ * objects into out (returns how many), every object counted in *total, and the
+ * dungeon feature there ("staircase down", "fountain", "altar to Tyr (lawful)")
+ * into feature, "" for none. Nothing while Blind, Underwater or engulfed.
+ * Calls doname(): Core thread only. */
+int nhb_here(nhb_item *out, int max, int *total, char *feature, int flen);
 /* Name of a BUC value: "", "blessed", "uncursed", "cursed". */
 const char *nhb_buc_name(int buc);
 

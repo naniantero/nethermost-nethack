@@ -358,28 +358,55 @@ const char *nhb_buc_name(int buc)
     return (buc >= 0 && buc <= NHB_BUC_CURSED) ? names[buc] : "";
 }
 
+static void fill_item(nhb_item *it, struct obj *o)
+{
+    glyph_info gli;
+
+    it->letter = o->invlet;
+    it->oclass_sym = (o->oclass >= 0 && o->oclass < MAXOCLASSES)
+                         ? def_oc_syms[(int) o->oclass].sym : '?';
+    it->glyph = obj_to_glyph(o, rn2_on_display_rng);
+    map_glyphinfo(0, 0, it->glyph, 0, &gli);
+    it->ch = gli.ttychar;
+    it->color = gli.gm.sym.color;
+    it->quan = o->quan;
+    it->buc = !o->bknown ? NHB_BUC_UNKNOWN
+              : o->blessed ? NHB_BUC_BLESSED
+              : o->cursed ? NHB_BUC_CURSED : NHB_BUC_UNCURSED;
+    it->slot = worn_slot(o);
+    snprintf(it->name, sizeof it->name, "%s", doname(o));
+}
+
 int nhb_inventory(nhb_item *out, int max)
 {
     int n = 0;
     struct obj *o;
 
-    for (o = gi.invent; o && n < max; o = o->nobj) {
-        nhb_item *it = &out[n++];
-        glyph_info gli;
+    for (o = gi.invent; o && n < max; o = o->nobj)
+        fill_item(&out[n++], o);
+    return n;
+}
 
-        it->letter = o->invlet;
-        it->oclass_sym = (o->oclass >= 0 && o->oclass < MAXOCLASSES)
-                             ? def_oc_syms[(int) o->oclass].sym : '?';
-        it->glyph = obj_to_glyph(o, rn2_on_display_rng);
-        map_glyphinfo(0, 0, it->glyph, 0, &gli);
-        it->ch = gli.ttychar;
-        it->color = gli.gm.sym.color;
-        it->quan = o->quan;
-        it->buc = !o->bknown ? NHB_BUC_UNKNOWN
-                  : o->blessed ? NHB_BUC_BLESSED
-                  : o->cursed ? NHB_BUC_CURSED : NHB_BUC_UNCURSED;
-        it->slot = worn_slot(o);
-        snprintf(it->name, sizeof it->name, "%s", doname(o));
+int nhb_here(nhb_item *out, int max, int *total, char *feature, int flen)
+{
+    int n = 0;
+    struct obj *o;
+    char fbuf[BUFSZ];
+    const char *f;
+
+    *total = 0;
+    if (feature && flen > 0)
+        feature[0] = '\0';
+    /* What ':' would tell the Hero by sight; nothing when they could only feel it. */
+    if (!isok(u.ux, u.uy) || Blind || Underwater || u.uswallow)
+        return 0;
+    f = dfeature_at(u.ux, u.uy, fbuf);
+    if (f && feature && flen > 0)
+        snprintf(feature, flen, "%s", f);
+    for (o = svl.level.objects[u.ux][u.uy]; o; o = o->nexthere) {
+        if (n < max)
+            fill_item(&out[n++], o);
+        (*total)++;
     }
     return n;
 }

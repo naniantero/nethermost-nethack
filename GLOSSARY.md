@@ -116,8 +116,12 @@ A dead monster's model lying darkened on its side where the Core shows its corps
 _Avoid_: body, ragdoll
 
 **Newcomer hint**:
-A short one-time explainer the first time something happens (game start, a monster in view, low HP, stairs…), beside the Tile it is about or at the top centre; on by default, "No more hints" turns them off until the Settings menu turns them back on.
+A short one-time explainer the first time something happens (game start, a monster in view, low HP, stairs…), beside the Tile it is about or at the top centre; one about a Tile closes when the Hero stands on it. On by default; "No more hints" turns them off and says in a small modal that the Settings menu turns them back on.
 _Avoid_: tutorial popup, hint card (a Card is a monster's tile)
+
+**Here panel**:
+The bottom-left panel naming what lies on the Hero's own Tile (its feature and objects, as `:` would show them by sight) over up to two quick actions (Go down, Pick up, Loot, Quaff…) and "Other…" for the Command ring. It shows each action's key, or its pad button while a pad is connected: X does the first action, A opens the ring. Core model: `HereActions`.
+_Avoid_: tile info, floor panel
 
 **Settings menu**:
 The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Start or the ⚙ by the minimap; first holds the Newcomer hints switch and "Show seen hints again".

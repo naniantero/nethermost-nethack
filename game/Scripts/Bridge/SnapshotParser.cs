@@ -36,6 +36,9 @@ public static class SnapshotParser
             StatusInfo = ParseStatusInfo(d),
             Conditions = GetStrings(d, "conditions"),
             Invent = ParseInvent(d),
+            Here = ParseInvent(d, "here"),
+            HereTotal = GetOrDefault(d, "here_total", 0).AsInt32(),
+            HereFeature = GetOrDefault(d, "here_feature", "").AsString(),
             Spells = ParseSpells(d),
             Messages = GetStrings(d, "messages"),
             Prompt = GetOrDefault(d, "prompt", "").AsString(),
@@ -159,9 +162,9 @@ public static class SnapshotParser
         return result;
     }
 
-    private static InventoryItem[] ParseInvent(Dictionary d)
+    private static InventoryItem[] ParseInvent(Dictionary d, string key = "invent")
     {
-        if (!d.TryGetValue("invent", out var v))
+        if (!d.TryGetValue(key, out var v))
             return System.Array.Empty<InventoryItem>();
         var arr = v.AsGodotArray();
         var list = new InventoryItem[arr.Count];
