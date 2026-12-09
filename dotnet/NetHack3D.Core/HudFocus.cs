@@ -12,8 +12,8 @@ public enum HudArea
 /// <summary>
 /// What the HUD shows now, as far as the gamepad's focus cares: the Hotbar's slot and tab
 /// counts, the Inventory column's tile count per class group (each group starts a new row of
-/// `InventoryColumns`), whether the column is shown, and where the Hero is (the Minimap
-/// cursor starts there).
+/// `InventoryColumns`), whether the column is shown, where the Hero is (the Minimap
+/// cursor starts there) and whether the Minimap has shrunk to its map button (narrow screens).
 /// </summary>
 public readonly record struct HudLayout(
     int HotbarSlots,
@@ -24,7 +24,8 @@ public readonly record struct HudLayout(
     int InventoryColumns = 2,
     int HotbarTab = 0,
     int HotbarPages = 1,
-    int HotbarPage = 0);
+    int HotbarPage = 0,
+    bool MinimapCollapsed = false);
 
 /// <summary>
 /// The gamepad's focus on the HUD. LB/RB step through the areas shown; within the focused area the
@@ -79,7 +80,7 @@ public sealed class HudFocus
             case HudArea.Inventory:
                 Tile = InventoryStep(Tile, dx, dy, GridCells(layout));
                 break;
-            case HudArea.Minimap:
+            case HudArea.Minimap when !layout.MinimapCollapsed:
                 Cursor = new TilePos(
                     Math.Clamp(Cursor.X + dx, 0, MapConstants.Cols - 1),
                     Math.Clamp(Cursor.Y + dy, 0, MapConstants.Rows - 1));

@@ -133,9 +133,11 @@ public partial class Main : Node3D
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
         Minimap = new Minimap { Name = "Minimap" };
-        GetNode("Hud").AddChild(Minimap);
         LevelInfo.GetParent().RemoveChild(LevelInfo);
-        Minimap.Column.AddChild(LevelInfo);
+        Minimap.AddInfo(LevelInfo);
+        Minimap.MapButton.Pressed += ToggleMap;
+        Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
+        GetNode("Hud").AddChild(Minimap);
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos" };

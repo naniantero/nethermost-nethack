@@ -144,4 +144,16 @@ public class HudFocusTests
         f.Fit(Layout(groups: new[] { 2 }, inventoryShown: false));
         Assert.Equal(HudArea.Map, f.Area);
     }
+
+    [Fact]
+    public void A_collapsed_minimap_stays_in_the_ring_but_the_D_pad_moves_no_cursor_there()
+    {
+        var layout = Layout() with { Hero = new TilePos(10, 5), MinimapCollapsed = true };
+        Assert.Contains(HudArea.Minimap, HudFocus.Choices(layout));
+
+        var f = new HudFocus();
+        f.Focus(HudArea.Minimap, layout);
+        f.Move(1, 1, layout);
+        Assert.Equal(new TilePos(10, 5), f.Cursor);
+    }
 }

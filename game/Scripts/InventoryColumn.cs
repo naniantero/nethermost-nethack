@@ -24,7 +24,7 @@ public partial class InventoryColumn : Control
     public const float WIDTH = 2 * 140.0f + 6 + 16;
     public static readonly Vector2 TILE = new(140, 34);
     public const int GAP = 6;
-    public const float TOP = 12 + Minimap.MAP_H + 56; // under the Minimap (map, LevelInfo row, frame)
+    public const float TOP = 12 + Minimap.MAP_H + 56; // under the Minimap (map, LevelInfo row, frame) until SetTop
     public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) starts collapsed
     public const float LONG_PRESS = 0.45f; // seconds a finger rests on a tile before its tip shows
     public const string ORDER = MapConstants.InventoryOrder;
@@ -102,6 +102,7 @@ public partial class InventoryColumn : Control
     private string _burden = "";
     private bool _collapsed;
     private bool _narrow;
+    private float _top = TOP;
     private string _verbsFor = ""; // the letter whose context list is open, or ""
     private readonly List<Dictionary> _verbs = new();
     private string _pressLetter = "";
@@ -288,6 +289,18 @@ public partial class InventoryColumn : Control
     public void toggle() => Toggle();
 
     public bool IsCollapsed() => _collapsed;
+
+    /// <summary>Where the column (or its tab) starts: under the Minimap's frame.</summary>
+    public void SetTop(float y)
+    {
+        _top = y;
+        _panel.OffsetTop = y;
+        _tab.OffsetTop = y;
+        FitHeight();
+    }
+
+    /// <summary>The column's rect on screen, or the tab's while collapsed.</summary>
+    public Rect2 ShownRect() => _collapsed ? _tab.GetGlobalRect() : _panel.GetGlobalRect();
     public bool is_collapsed() => IsCollapsed();
 
     /// <summary>The tile for an item letter (for input and tests), or null.</summary>
@@ -410,7 +423,7 @@ public partial class InventoryColumn : Control
     private void FitHeight()
     {
         float burdenExtra = _burdenLabel.Visible ? _burdenLabel.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
-        float room = GetViewportRect().Size.Y - TOP - 16.0f - 16.0f - burdenExtra;
+        float room = GetViewportRect().Size.Y - _top - 16.0f - 16.0f - burdenExtra;
         float y = Mathf.Clamp(_list.GetCombinedMinimumSize().Y, 0.0f, Mathf.Max(room, TILE.Y));
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, y);
         _panel.ResetSize();

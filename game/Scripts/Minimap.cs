@@ -137,31 +137,87 @@ public partial class MinimapView : Control
 
 /// <summary>
 /// The minimap in the HUD's top-right corner: the whole level at the inventory column's width,
-/// with Dlvl, turn, gold and AC (LevelInfo) in a row under it. The inventory column starts
-/// under it (InventoryColumn.TOP).
+/// with Dlvl, turn, gold and AC (LevelInfo) in a row under it. On a narrow screen the map
+/// shrinks to a map button at the row's left; the button opens the full map. The inventory
+/// column starts GAP_BELOW under the frame.
 /// </summary>
 public partial class Minimap : PanelContainer
 {
     public const float MAP_W = InventoryColumn.WIDTH - 16;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
+    public const float GAP_BELOW = 20;
+    public static readonly Vector2 BUTTON = new(40, 40);
 
     public MinimapView View { get; }
     public VBoxContainer Column { get; }
+    /// <summary>The row under the map: the map button (narrow screens) and LevelInfo.</summary>
+    public HBoxContainer InfoRow { get; }
+    /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
+    public Button MapButton { get; }
     public MinimapModel? Model => View.Model;
+
+    private bool _collapsed;
 
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 8);
+        CustomMinimumSize = new Vector2(InventoryColumn.WIDTH, 0);
         Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         Column.AddThemeConstantOverride("separation", 4);
         AddChild(Column);
         View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
         Column.AddChild(View);
+        InfoRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        InfoRow.AddThemeConstantOverride("separation", 10);
+        Column.AddChild(InfoRow);
+        MapButton = new Button
+        {
+            CustomMinimumSize = BUTTON,
+            TooltipText = "Map (Ctrl-M)",
+            Icon = HudTheme.LoadIcon("cmd_overview"),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
+            FocusMode = FocusModeEnum.None,
+            Visible = false,
+        };
+        MapButton.AddThemeConstantOverride("icon_max_width", 24);
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+            MapButton.AddThemeColorOverride(state, HudTheme.GoldAccent);
+        MapButton.AddThemeStyleboxOverride("normal", Vitals.FrameBox(new Color(0.10f, 0.08f, 0.06f, 0.9f), 1));
+        MapButton.AddThemeStyleboxOverride("hover", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
+        MapButton.AddThemeStyleboxOverride("pressed", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
+        InfoRow.AddChild(MapButton);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
         OffsetRight = -12;
         OffsetTop = 12;
+    }
+
+    public override void _Ready()
+    {
+        GetViewport().SizeChanged += Fit;
+        Fit();
+    }
+
+    /// <summary>Puts LevelInfo in the row beside the map button.</summary>
+    public void AddInfo(Control info)
+    {
+        info.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        InfoRow.AddChild(info);
+    }
+
+    public bool IsCollapsed() => _collapsed;
+
+    /// <summary>A screen narrower than InventoryColumn.NARROW shows the map button instead of the map.</summary>
+    private void Fit()
+    {
+        _collapsed = GetViewportRect().Size.X < InventoryColumn.NARROW;
+        View.Visible = !_collapsed;
+        MapButton.Visible = _collapsed;
+        ResetSize();
+        OffsetLeft = -InventoryColumn.WIDTH - 12; // reset_size keeps the left edge; keep the right one
+        OffsetRight = -12;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));

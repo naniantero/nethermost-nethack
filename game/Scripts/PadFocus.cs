@@ -102,6 +102,8 @@ public partial class PadFocus : CanvasLayer
                 return _main.Hotbar.SlotNode(_focus.Slot).GetGlobalRect();
             case HudArea.Inventory:
                 return _main.Inventory.Tile(Letter()) is Control t ? t.GetGlobalRect() : new Rect2();
+            case HudArea.Minimap when _main.Minimap.IsCollapsed():
+                return _main.Minimap.MapButton.GetGlobalRect();
             case HudArea.Minimap:
                 var v = _main.Minimap.View;
                 var p = v.GetGlobalRect().Position + v.PointOf(_focus.Cursor);
@@ -134,7 +136,8 @@ public partial class PadFocus : CanvasLayer
             _main.CurrentSnapshot?.Hero ?? new TilePos(0, 0),
             HotbarTab: System.Array.IndexOf(Hotbar.TABS, _main.Hotbar.Tab()),
             HotbarPages: _main.Hotbar.PageCount(),
-            HotbarPage: _main.Hotbar.Page());
+            HotbarPage: _main.Hotbar.Page(),
+            MinimapCollapsed: _main.Minimap.IsCollapsed());
     }
 
     /// <summary>The letter of the focused Inventory tile, in the column's order.</summary>
@@ -202,6 +205,9 @@ public partial class PadFocus : CanvasLayer
             case HudArea.Inventory:
                 _main.Inventory.OpenVerbs(Letter());
                 FocusFirstButton(_main.Inventory);
+                break;
+            case HudArea.Minimap when _main.Minimap.IsCollapsed():
+                _main.Minimap.MapButton.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case HudArea.Minimap:
                 _main.Minimap.View.Click(_focus.Cursor);
@@ -274,7 +280,7 @@ public partial class PadFocus : CanvasLayer
     private void Changed()
     {
         var mini = _main.Minimap.View;
-        if (_focus.Area == HudArea.Minimap)
+        if (_focus.Area == HudArea.Minimap && !_main.Minimap.IsCollapsed())
             mini.Cursor = _focus.Cursor;
         else if (!_main.Getpos.IsOpen())
             mini.Cursor = null;
@@ -327,6 +333,8 @@ public partial class PadFocus : CanvasLayer
                 if (_main.Inventory.Tile(Letter()) is not Control tile)
                     return ("", () => null);
                 return (tile.TooltipText, () => tile._MakeCustomTooltip(tile.TooltipText) as Control);
+            case HudArea.Minimap when _main.Minimap.IsCollapsed():
+                return ("Map (A)", () => TextPanel("Map (A)"));
             case HudArea.Minimap:
                 string text = MinimapText();
                 return (text, () => TextPanel(text));

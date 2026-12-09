@@ -205,6 +205,21 @@ public static class GamepadFocusTest
             hb.Page() == 0 && main.Focus.Model.Slot == 11, $"page {hb.Page()} slot {main.Focus.Model.Slot}");
         await Pad(JoyButton.B);
 
+        // A narrow screen: the minimap is a map button; the focus lands on it and A opens the full map.
+        ctx.Root.Size = new Vector2I(1000, 620);
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        await Pad(JoyButton.LeftShoulder);
+        ctx.Check("focus: LB reaches the collapsed minimap", main.Focus.Area == HudArea.Minimap, main.Focus.Area.ToString());
+        ctx.Check("focus: the frame is on the map button",
+            main.Focus.ItemRect() == main.Minimap.MapButton.GetGlobalRect(), $"{main.Focus.ItemRect()}");
+        ctx.Check("focus: no minimap cursor while collapsed", main.Minimap.View.Cursor == null);
+        await Pad(JoyButton.A);
+        ctx.Check("focus: A on the map button opens the full map", main.MapScreen.IsOpen());
+        await Pad(JoyButton.Back);
+        ctx.Check("focus: Back closes the full map", !main.MapScreen.IsOpen());
+        ctx.Root.Size = new Vector2I(1600, 900);
+
         main.QueueFree();
         await ctx.WaitFrame();
         Hotbar.StoreDefault = otherStore;
