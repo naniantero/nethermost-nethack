@@ -39,8 +39,8 @@ public partial class DragGhost : Control
     {
         _offBar = offBar;
         MouseFilter = MouseFilterEnum.Ignore;
-        float s = Hotbar.SLOT;
-        var p = new Panel { Size = new Vector2(s, s), Position = new Vector2(-s * 0.3f, -s * 0.3f), Modulate = new Color(1, 1, 1, 0.85f), MouseFilter = MouseFilterEnum.Ignore };
+        float s = Hotbar.SLOT, h = Hotbar.SLOT_H; // the Hotbar slot it drops into
+        var p = new Panel { Size = new Vector2(s, h), Position = new Vector2(-s * 0.3f, -s * 0.3f), Modulate = new Color(1, 1, 1, 0.85f), MouseFilter = MouseFilterEnum.Ignore };
         var mat = HudTheme.ApplySlotShader(p, HudTheme.GoldAccent, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
         mat.SetShaderParameter("hover_t", 1.0f);
         AddChild(p);
@@ -48,7 +48,7 @@ public partial class DragGhost : Control
         var g = HudText.Glyph(glyph, HudTheme.GlyphSlot, glyphColor);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
-        g.Size = new Vector2(s, s);
+        g.Size = new Vector2(s, h);
         p.AddChild(g);
 
         var l = HudText.Make(TextRole.Caption, letter);

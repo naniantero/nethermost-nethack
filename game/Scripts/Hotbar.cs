@@ -19,14 +19,19 @@ public partial class Hotbar : Control
     [Signal]
     public delegate void chosenEventHandler(Dictionary entry);
 
-    public const float SLOT = 56.0f;
+    public const float SLOT = 56.0f; // a slot's width: twelve of them and the Here panel share a 1600 px screen with the pack
+    public const float SLOT_H = 64.0f; // its height: the icon, air, then the name
     public const float GAP = HudTheme.TileGap;
     public const float TABS_W = 100.0f;
     public const float PAD = HudTheme.PanelPad; // the frame to the slots, top and bottom
-    public const float HEIGHT = SLOT + 2 * PAD;
-    private const float LABEL_Y = SLOT - HudTheme.TilePad - 14; // a slot's name, TilePad above its bottom
+    public const float HEIGHT = SLOT_H + 2 * PAD;
+    private const float LABEL_H = 14; // a slot name's line
+    private const float LABEL_Y = SLOT_H - HudTheme.TilePad - LABEL_H; // a slot's name, TilePad above its bottom
     private const float ICON = 22;
-    private const float ICON_Y = (LABEL_Y - ICON) * 0.5f + 3; // the icon centred in the room above the name
+    private const float ICON_Y = LABEL_Y - HudTheme.SpaceM - ICON; // the icon, SpaceM of air above the name
+    private const float TAB_W = TABS_W - PAD - HudTheme.SpaceM;
+    private const float TAB_H = 20; // three tabs stacked beside the slots, TAB_STEP apart: 3 × 20 + 2 × 2 = SLOT_H
+    private const float TAB_STEP = (SLOT_H - 3 * TAB_H) / 2;
     public const float BELOW = HudTheme.Edge; // pixels from the screen's bottom: the line the Here panel and pack end on too
     public const float WIDTH = TABS_W + 8.0f + HotbarSlots.Slots * (SLOT + GAP) + 26.0f; // the page arrows at the end
     public static readonly string[] TABS = { "common", "items", "spells" };
@@ -152,8 +157,8 @@ public partial class Hotbar : Control
             HudButton.SetPadding(t, 0, HudTheme.SpaceM);
             t.FocusMode = FocusModeEnum.None;
             t.Alignment = HorizontalAlignment.Left;
-            t.Position = new Vector2(PAD, PAD + i * (SLOT + 1) / 3.0f);
-            t.Size = new Vector2(TABS_W - PAD - HudTheme.SpaceM, (SLOT - 2) / 3.0f);
+            t.Position = new Vector2(PAD, PAD + i * (TAB_H + TAB_STEP));
+            t.Size = new Vector2(TAB_W, TAB_H);
             t.ButtonDown += () => SetTab(tabId);
             AddChild(t);
             _tabNodes[tabId] = t;
@@ -163,7 +168,7 @@ public partial class Hotbar : Control
         {
             Color = new Color(HudTheme.BronzeMid, 0.55f),
             Position = new Vector2(TABS_W, PAD),
-            Size = new Vector2(1, SLOT),
+            Size = new Vector2(1, SLOT_H),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(sep);
@@ -174,7 +179,7 @@ public partial class Hotbar : Control
             var s = new HotbarSlotTile
             {
                 Position = new Vector2(TABS_W + HudTheme.SpaceM + i * (SLOT + GAP), PAD),
-                Size = new Vector2(SLOT, SLOT),
+                Size = new Vector2(SLOT, SLOT_H),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
             var slotMat = HudTheme.ApplySlotShader(s, HudTheme.BronzeMid, filled: false, borderPx: 1.5f, cornerRadius: 2.5f);
@@ -198,8 +203,8 @@ public partial class Hotbar : Control
 
         float ax = TABS_W + HudTheme.SpaceM + HotbarSlots.Slots * (SLOT + GAP);
         _prev = MakeArrow("▴", new Vector2(ax, PAD - 2), -1);
-        _next = MakeArrow("▾", new Vector2(ax, PAD + SLOT - 18), 1);
-        _pageLabel = MakeLabel("", TextRole.Caption, null, new Rect2(ax, PAD + SLOT / 2.0f - 7, 22, 14));
+        _next = MakeArrow("▾", new Vector2(ax, PAD + SLOT_H - 18), 1);
+        _pageLabel = MakeLabel("", TextRole.Caption, null, new Rect2(ax, PAD + SLOT_H / 2.0f - 7, 22, 14));
         AddChild(_pageLabel);
 
         _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
@@ -779,7 +784,6 @@ public partial class Hotbar : Control
         foreach (string t in TABS)
         {
             HudButton.SetSelected(_tabNodes[t], t == _tab);
-            HudButton.SetPadding(_tabNodes[t], 0, HudTheme.SpaceM);
         }
 
         for (int i = 0; i < _slotNodes.Count; i++)
@@ -811,7 +815,7 @@ public partial class Hotbar : Control
             string label = e["label"].AsString();
 
             node.AddChild(MakeGlyph(glyphCh, NetHackPalette.At(glyphColor), new Rect2(0, 2, SLOT, LABEL_Y - 2)));
-            node.AddChild(FitLabel(MakeLabel(InventoryColumn.Capitalise(label), TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, 14))));
+            node.AddChild(FitLabel(MakeLabel(InventoryColumn.Capitalise(label), TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, LABEL_H))));
             node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(letterX, 2, 12, 12), HorizontalAlignment.Left));
             if (qty > 1)
                 node.AddChild(MakeLabel($"×{qty}", TextRole.Count, null, new Rect2(0, 16, SLOT - 4, 12), HorizontalAlignment.Right));
@@ -834,12 +838,12 @@ public partial class Hotbar : Control
             {
                 node.AddChild(MakeGlyph("✦", schoolColor, new Rect2(0, 2, SLOT, LABEL_Y - 2)));
             }
-            node.AddChild(MakeLabel($"{pw} Pw", TextRole.SlotLabel, HudTheme.ManaBlue, new Rect2(0, LABEL_Y, SLOT, 14)));
+            node.AddChild(MakeLabel($"{pw} Pw", TextRole.SlotLabel, HudTheme.ManaBlue, new Rect2(0, LABEL_Y, SLOT, LABEL_H)));
             node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(letterX, 2, 12, 12), HorizontalAlignment.Left));
         }
         else if (faded)
         {
-            node.AddChild(MakeLabel(e["label"].AsString(), TextRole.SlotLabel, HudTheme.MutedSepia, new Rect2(0, 0, SLOT, SLOT - 10)));
+            node.AddChild(MakeLabel(e["label"].AsString(), TextRole.SlotLabel, HudTheme.MutedSepia, new Rect2(0, 0, SLOT, SLOT_H - 10)));
         }
         else if (e.Count > 0)
         {
@@ -858,7 +862,7 @@ public partial class Hotbar : Control
                 string icon = Icons.TryGetValue(label, out var ic) ? ic : (label.Length > 0 ? label[..1] : "");
                 node.AddChild(MakeGlyph(icon, HudTheme.GoldAccent, new Rect2(0, 2, SLOT, LABEL_Y - 2)));
             }
-            node.AddChild(FitLabel(MakeLabel(shortLabel, TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, 14))));
+            node.AddChild(FitLabel(MakeLabel(shortLabel, TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, LABEL_H))));
         }
 
         if (pinned)

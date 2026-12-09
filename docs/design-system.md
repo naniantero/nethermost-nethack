@@ -23,7 +23,7 @@ not a raw number. If no token fits, add one here and in HudTheme.
 
 | Token | px | Where |
 |---|---|---|
-| `TextSmall` | 12 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot); pack answer buttons, Hotbar tabs (18 px tall) |
+| `TextSmall` | 12 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot); pack answer buttons, Hotbar tabs (20 px tall) |
 | `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips, radial menu labels, popover and docked buttons |
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
 | `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
@@ -53,7 +53,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 
 ## Item tile
 
-One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a well on the left with the glyph (`GlyphTile`), or for a worn or wielded item its gold slot icon (sword, shield, ring…) instead; the `ItemName` on one line at 14, or two at 12; the letter in a keycap top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the well is 24 wide, the corner column one keycap wide. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are square and have their own layout, with the same roles.
+One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a well on the left with the glyph (`GlyphTile`), or for a worn or wielded item its gold slot icon (sword, shield, ring…) instead; the `ItemName` on one line at 14, or two at 12; the letter in a keycap top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the well is 24 wide, the corner column one keycap wide. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are 56 wide, 64 tall (twelve must fit beside the Here panel and the pack at 1600) and have their own layout, with the same roles: the icon, `SpaceM` of air, the name `TilePad` above the bottom.
 
 Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`InventoryColumn.Capitalise`).
 Section headings use title case ("Comestibles").
@@ -79,7 +79,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 |---|---|---|---|
 | `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, OK in a pick-any menu, the Here panel's default action |
 | `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
-| `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
+| `Row` | flat, no frame, square corners; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
 | HUD menu (`Minimap.MakeMenuButton`) | raised: filled, bright bronze frame with a heavier bottom edge, top shine, drop shadow; ≡ icon, parchment text, `Esc` keycap top-right | the one docked entry to the game menu, top right over the minimap; **only this button** | ≡ Menu [Esc] |
 | `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | map, collapsed pack |

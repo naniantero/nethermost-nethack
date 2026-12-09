@@ -102,6 +102,7 @@ public static class HudButton
     /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text.</summary>
     public static void SetSelected(Button b, bool selected)
     {
+        var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a tight Row (SetPadding) keeps its padding
         if (selected)
         {
             var sb = Box(ButtonKind.Row, SelectedFill, null);
@@ -113,6 +114,24 @@ public static class HudButton
         else
         {
             Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
+        }
+        if (keep != null)
+            CopyMargins(b, keep);
+    }
+
+    private static void CopyMargins(Button b, StyleBoxFlat from)
+    {
+        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        {
+            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
+            {
+                var sb = (StyleBoxFlat)src.Duplicate();
+                sb.ContentMarginLeft = from.ContentMarginLeft;
+                sb.ContentMarginRight = from.ContentMarginRight;
+                sb.ContentMarginTop = from.ContentMarginTop;
+                sb.ContentMarginBottom = from.ContentMarginBottom;
+                b.AddThemeStyleboxOverride(k, sb);
+            }
         }
     }
 
@@ -148,8 +167,8 @@ public static class HudButton
     public static StyleBoxFlat CursorFrame(int marginX, int marginY)
     {
         var sb = new StyleBoxFlat { BgColor = new Color(HudTheme.CursorGold, 0.12f), BorderColor = HudTheme.CursorGold };
-        sb.SetBorderWidthAll(1);
-        sb.SetCornerRadiusAll(2);
+        sb.SetBorderWidthAll(2);
+        sb.SetCornerRadiusAll(0); // square with a 2 px edge, like a Row's cursor frame
         sb.ContentMarginLeft = sb.ContentMarginRight = marginX;
         sb.ContentMarginTop = sb.ContentMarginBottom = marginY;
         return sb;
@@ -228,7 +247,7 @@ public static class HudButton
     /// <summary>Sets the content margins of the button's boxes (a tight Row such as the Hotbar's page arrows or tabs); `x` defaults to `px`.</summary>
     public static void SetPadding(Button b, int px, int? x = null)
     {
-        foreach (string k in new[] { "normal", "hover", "pressed", "disabled", "focus" })
+        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
         {
             if (b.GetThemeStylebox(k) is StyleBoxFlat src)
             {
@@ -273,7 +292,7 @@ public static class HudButton
             sb.BorderColor = c;
             sb.SetBorderWidthAll(1);
         }
-        sb.SetCornerRadiusAll(kind == ButtonKind.Toggle ? 10 : 2);
+        sb.SetCornerRadiusAll(kind switch { ButtonKind.Toggle => 10, ButtonKind.Row => 0, _ => 2 }); // Rows square: the selected one's gold bar runs edge to edge
         if (kind == ButtonKind.Row)
         {
             sb.ContentMarginLeft = HudTheme.SpaceM;
