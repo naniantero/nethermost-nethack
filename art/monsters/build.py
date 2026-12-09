@@ -371,12 +371,13 @@ def humanoid(d):
     return bones
 
 
-def _dome(name, bone, r, h, at, mat, sub=1, squash=1.0):
-    """A low-poly dome: an icosphere cut flat at its base."""
+def _dome(name, bone, r, h, at, mat, sub=1, squash=1.0, base=-0.15):
+    """A low-poly dome: an icosphere cut flat at `base` (in h; 0 = the equator, so
+    a dome at z 0 sits on the floor instead of sinking into it)."""
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
     for v in bm.verts:
-        v.co = Vector((v.co.x * r, v.co.y * r * squash, max(v.co.z, -0.15) * h))
+        v.co = Vector((v.co.x * r, v.co.y * r * squash, max(v.co.z, base) * h))
     bmesh.ops.translate(bm, vec=Vector(at), verts=bm.verts)
     return _obj(name, bone, bm, mat)
 
@@ -403,12 +404,12 @@ def blob(d):
         _dome("cap", "body", cr, ch, (0, 0, sh - ch * 0.1), "body")
         top = sh + ch * 0.8
     else:
-        _dome("body", "body", r, h, (0, 0, 0), "body", sub=d.get("smooth", 1))
+        _dome("body", "body", r, h, (0, 0, 0), "body", sub=d.get("smooth", 1), base=0)
         top = h * 0.9
         for i in range(d.get("lumps", 0)):
             a = 2 * math.pi * (i / d["lumps"] + _rand(i) * 0.2)
             lr = r * (0.35 + _rand(i + 9) * 0.2)
-            _dome("lump", "body", lr, h * 0.6, (math.cos(a) * r * 0.7, math.sin(a) * r * 0.7, 0), "body")
+            _dome("lump", "body", lr, h * 0.6, (math.cos(a) * r * 0.7, math.sin(a) * r * 0.7, 0), "body", base=0)
     for i in range(d.get("fronds", 0)):       # lichen: leafy lobes round the base
         a = 2 * math.pi * i / d["fronds"] + _rand(i) * 0.5
         fr = r * (0.3 + _rand(i + 3) * 0.15)
@@ -570,6 +571,15 @@ def _along(name, bone, a, b, w, h, mat, taper=1.0):
     return _obj(name, bone, bm, mat)
 
 
+def _catmull(pts, t):
+    """The Catmull-Rom curve through pts at parameter t (t = i is pts[i])."""
+    i = min(int(t), len(pts) - 2)
+    u = t - i
+    p0, p1, p2, p3 = (Vector(pts[max(0, min(len(pts) - 1, k))]) for k in (i - 1, i, i + 1, i + 2))
+    return tuple(0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u
+                        + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u))
+
+
 def serpent(d):
     """A body of chained segments in an S on the floor, the neck raised: snakes,
     and with `face` the human-headed naga hatchlings. `length` is the body
@@ -614,6 +624,12 @@ def serpent(d):
         t0, t1 = i / n, (i + 1) / n
         w0, w1 = (Wd * min(1.0, 0.3 + 1.4 * t) * (1 - max(0.0, t - 0.85) * 1.5) for t in (t0, t1))
         mat = "stripe" if "stripe" in MATS and i % 2 else "body"
+        if coil:   # a coil bends hard: boxes fan into wedges (rubble), so round tubes on a smooth curve
+            sub = [_catmull(pts, i + j / 4) for j in range(5)]
+            ob = _tube("seg", name, sub, [(w0 + (w1 - w0) * j / 4) * 0.5 for j in range(5)], mat, verts=10)
+            for p_ in ob.data.polygons:
+                p_.use_smooth = True
+            continue
         _along("seg", name, pts[i], pts[i + 1], w0, w0 * 0.85, mat, taper=w1 / w0)
         if "belly" in MATS and pts[i][2] < Wd:
             _along("belly", name, (pts[i][0], pts[i][1], pts[i][2] - w0 * 0.3), (pts[i + 1][0], pts[i + 1][1],

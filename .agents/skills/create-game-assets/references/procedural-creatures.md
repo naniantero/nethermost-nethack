@@ -127,6 +127,10 @@ Fix the pose, not the scale: `wing_fold` sweeps dragon wings back along the flan
 `tail_curl` bends a quadruped's tail round the hip, `coil` winds a serpent into a spiral with
 the neck rising from it (snakes are measured along the body curve, so coiling keeps their size).
 Aim for a floor footprint under about 2 tiles; the measure script's x/y extents show it.
+A coiled serpent's segments are round tubes on a Catmull-Rom curve through the bones' points
+(boxes fanned into wedges and read as rubble); `coil` 0.85 keeps a 5 m python at ~0.6 tiles.
+Blob domes are cut at their equator (`_dome(base=0)`): cut lower and the model sinks below the
+floor. The iguana's tail lies curled (`tail_curl` 150): 1.0 tile instead of 1.6.
 
 ## Pipeline gotchas
 

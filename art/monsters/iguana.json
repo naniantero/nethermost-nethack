@@ -16,6 +16,7 @@
   "tail": 0.45,
   "tail_angle": -8,
   "tail_width": 1.6,
+  "tail_curl": 150,
   "colors": {
     "fur": [0.45, 0.5, 0.3],
     "belly": [0.6, 0.6, 0.45],

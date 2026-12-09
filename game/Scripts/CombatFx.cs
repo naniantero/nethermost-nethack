@@ -16,6 +16,7 @@ public partial class CombatFx : Node3D
     public const float WordTime = 0.8f;
     public const float WordRise = 0.6f;
     public const float WordY = 1.3f;
+    public const float WordGap = 0.35f;
     public const float FlashTime = 0.25f;
     public static readonly Color FlashColor = new(1, 0.15f, 0.1f, 0.6f);
     public const float KnockDist = 0.15f;
@@ -351,7 +352,7 @@ void fragment() {
                     SquashStretch(view.BodyOf(attacker), new Vector3(0.88f, 1.12f, 1.12f), 0.16f);
                 }
                 if (kind == "hit")
-                    Word(at3, "Hit", HitColor);
+                    Word(at3, "Hit", HitColor, WordHeight(target));
                 ApplyFeedback(
                     at3,
                     trauma: isHeroHit ? 0.48f : 0.34f,
@@ -371,7 +372,7 @@ void fragment() {
                     Attack(view, attacker, at3 - from3);
                     SquashStretch(view.BodyOf(attacker), new Vector3(0.92f, 1.08f, 1.08f), 0.14f);
                 }
-                Word(at3, "Miss", MissColor);
+                Word(at3, "Miss", MissColor, WordHeight(target));
                 Feedback(FeedbackTier.Small, at3);
                 break;
 
@@ -391,7 +392,7 @@ void fragment() {
                 if (view.Dying.TryGetValue(at, out var dying))
                     Fall(dying, view.CorpseFollows(at));
                 Blood(at3);
-                Word(at3, "Killed", KillColor);
+                Word(at3, "Killed", KillColor, WordHeight(dying ?? target));
                 ApplyFeedback(
                     at3,
                     trauma: 0.72f,
@@ -487,7 +488,7 @@ void fragment() {
     /// <summary>
     /// A billboard word rising WordRise and fading over WordTime, then freed.
     /// </summary>
-    public Label3D Word(Vector3 at, string text, Color color)
+    public Label3D Word(Vector3 at, string text, Color color, float y = WordY)
     {
         var l = new Label3D
         {
@@ -501,7 +502,7 @@ void fragment() {
             Modulate = color,
         };
         AddChild(l);
-        l.GlobalPosition = at + new Vector3(0, WordY, 0);
+        l.GlobalPosition = at + new Vector3(0, y, 0);
         var tw = l.CreateTween().SetParallel();
         tw.TweenProperty(l, "position:y", l.Position.Y + WordRise, WordTime).SetEase(Tween.EaseType.Out);
         tw.TweenProperty(l, "modulate:a", 0.0f, WordTime).SetEase(Tween.EaseType.In);
@@ -775,6 +776,22 @@ void fragment() {
         var b = BoundsOf(model);
         float h = b is Aabb box ? Mathf.Max(box.Position.Y + box.Size.Y * HitFraction, 0.05f) : DefaultHitHeight;
         model.SetMeta("hit_h", h);
+        return h;
+    }
+
+    /// <summary>
+    /// Where a floating word starts: WordGap above the model's rest-pose top, so it
+    /// clears a giant's head and doesn't float high over a newt; kept in the
+    /// "word_h" meta. WordY (just over the hero) without a model.
+    /// </summary>
+    public static float WordHeight(Node3D? model)
+    {
+        if (model == null || !IsInstanceValid(model))
+            return WordY;
+        if (model.HasMeta("word_h"))
+            return model.GetMeta("word_h").AsSingle();
+        float h = BoundsOf(model) is Aabb box ? box.Position.Y + box.Size.Y + WordGap : WordY;
+        model.SetMeta("word_h", h);
         return h;
     }
 
