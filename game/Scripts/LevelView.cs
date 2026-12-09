@@ -26,6 +26,10 @@ public partial class LevelView : Node3D
     public const float TorchEnergy = 1.5f;
     public const float TorchRange = 4.5f;
     public const float TorchAttenuation = 1.6f;
+    public static readonly Color CandleColor = new(1.0f, 0.7f, 0.38f);
+    public const float CandleEnergy = 0.55f;
+    public const float CandleRange = 2.2f;
+    public const float CandleLightY = 1.0f; // a little over the altar's candle flames
     public const float TorchFlameY = 0.9f;
     public const int TorchShadows = 2;
     public const float TorchShadowBlur = 1.5f;
@@ -2017,6 +2021,16 @@ void fragment() {
         {
             Torches[j].Visible = false;
             _torchEmbers[j].Emitting = false;
+        }
+
+        // altar candles: a small warm light over each known altar, no shadows
+        for (int i = 0; i < terrain.Length; i++)
+        {
+            if ((TerrainKind)terrain[i] != TerrainKind.Feature || _featureChars.GetValueOrDefault(i, '_') != '_')
+                continue;
+            int idx = used++;
+            EnsureLight(idx);
+            SetLight(idx, new Vector3(i % Cols, CandleLightY, i / Cols - 0.1f), CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
         }
         for (int j = 0; j < Lights.Count; j++)
             Lights[j].Visible = j < used;
