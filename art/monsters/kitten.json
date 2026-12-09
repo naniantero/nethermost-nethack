@@ -199,7 +199,8 @@
       "z_from": 0.15,
       "on": [
         "fur",
-        "tail"
+        "tail",
+        "ear_out"
       ]
     }
   }

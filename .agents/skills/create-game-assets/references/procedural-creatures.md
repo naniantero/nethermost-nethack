@@ -34,20 +34,31 @@ view hides.
   torso masses (ribcage, withers, loin, croup, belly). Then check the top view: the body should
   narrow at the waist.
 - **Oversized forechest or ribcage balls** read as a muscular bulldog chest from the front.
-  Cats and young animals are narrow there. This is still an open issue on the kitten (2026-12-09).
+  Cats and young animals are narrow there. For the cat: a keel-shaped forechest ellipsoid
+  (narrow in x, deep in z) instead of a round ball, ribs and croup at 0.74 of the dog's width,
+  thinner scapula/thigh ellipsoids, and legs set closer in (front x = W * 0.25), so the chest
+  tucks in between the front legs. Check the front and top views.
 
 ## Placement rules learned the hard way
 
 - **Eyes:** put the eye on the skull ellipsoid's surface, along a normalised direction, then
   sink it inward by a fraction of its radius. Carve a negative socket ball and add a soft brow
   ball above. Eyes at the centre end up buried. Eyes that are too big or not sunk deep enough
-  bulge. Check bulge in the front and top views. The kitten still bulges with factor 0.072 and
-  sink 0.5.
+  bulge. Check bulge in the front and top views.
+- **Almond eyes (cat):** don't shape the outline with a negative socket ball (it leaves a dark
+  AO crater). Find the skin with `Skin.reach` along the eye direction and set an eyeball
+  (wider than tall, outer corner tilted up, yawed to face along the direction) behind it, so
+  only its front cap pokes through and the skin cuts the almond outline. Sink 0.48 er: 0.62
+  buries it, 0.25 bulges. A small brow ball above forms the upper lid.
+- **Close-ups:** `still --zoom 4 --head --yaw 20 --pitch 10` aims at the head bone. The face
+  problems (eyes, patches, puffy muzzle) don't show in the sheet's 256px cells.
 - **Accessories (collars, tags):** fit them with `Skin.reach(at, dir)`, which samples the
   field, so they touch the actual surface. Hand-picked radii sink into the neck or float.
 - **Thin parts (ears, toes)** take the neighbouring material because the field is dominated
   by the body. Raise their `paint` weight (ears 6, toes 2) so the face material follows the
-  part.
+  part. A strong weight at the base of a chain bleeds onto the head, and those faces miss
+  the fur's stripes: square patches on the forehead. Ramp it with `paint_end` (ears 1 to 8),
+  and list the ear material in the stripes' `on` too.
 - **Tiny detail** such as individual toes does not read at game distance. Don't spend the
   triangle budget there.
 

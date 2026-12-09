@@ -694,9 +694,11 @@ class Skin:
                              rot=Euler([math.radians(a) for a in rot]).to_matrix(),
                              bones=bones if isinstance(bones, dict) else {bones: 1.0}))
 
-    def chain(self, pts, radii, mat, bones, scale=(1, 1, 1), rot=(0, 0, 0), bones_end=None, paint=1.0):
+    def chain(self, pts, radii, mat, bones, scale=(1, 1, 1), rot=(0, 0, 0), bones_end=None, paint=1.0,
+              paint_end=None):
         """Balls along a polyline, radius tapering through `radii` (one per point).
-        bones_end blends the weights from `bones` at the start to it at the end."""
+        bones_end blends the weights from `bones` at the start to it at the end;
+        paint_end likewise ramps the paint weight (a strong base bleeds onto neighbours)."""
         pts = [Vector(p) for p in pts]
         segs = list(zip(pts, pts[1:], radii, radii[1:]))
         total = sum((b - a).length for a, b, _, _ in segs)
@@ -713,7 +715,11 @@ class Skin:
                     w = {k: v * (1 - g) for k, v in _w(bones).items()}
                     for k, v in _w(bones_end).items():
                         w[k] = w.get(k, 0.0) + v * g
-                self.ball(a.lerp(b, f), r, mat, w, scale, rot, alone=False, paint=paint)
+                pw = paint
+                if paint_end is not None:
+                    g = (run + t) / total if total else 0.0
+                    pw = paint + (paint_end - paint) * g
+                self.ball(a.lerp(b, f), r, mat, w, scale, rot, alone=False, paint=pw)
                 t += max(r / self.chain_k * self.CHAIN_STEP * min(scale), 1e-4)
             run += seg
 
@@ -803,11 +809,12 @@ def _w(b):
     return b if isinstance(b, dict) else {b: 1.0}
 
 
-def _sphere(name, bone, r, at, mat, segs=16, rings=10):
+def _sphere(name, bone, r, at, mat, segs=16, rings=10, rot=(0, 0, 0)):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
+    m = Euler([math.radians(a) for a in rot]).to_matrix()
     for v in bm.verts:
-        v.co = Vector((v.co.x * r[0], v.co.y * r[1], v.co.z * r[2])) + Vector(at)
+        v.co = m @ Vector((v.co.x * r[0], v.co.y * r[1], v.co.z * r[2])) + Vector(at)
     ob = _obj(name, bone, bm, mat)
     for p in ob.data.polygons:
         p.use_smooth = True
@@ -838,12 +845,17 @@ def beast(d):
     z = leg + H / 2
     sk = Skin()
 
-    # torso: ribcage, withers, forechest, loin (the waist tucks up), croup
-    sk.ball((0, -L * 0.17, z - H * 0.04), 1.0, "fur", "body", scale=(W * 0.5, L * 0.27, H * 0.5))
+    # torso: ribcage, withers, forechest, loin (the waist tucks up), croup.
+    # A cat is slight: narrow ribs, a keel of a forechest, a slim croup.
+    nw = 0.74 if cat else 1.0
+    sk.ball((0, -L * 0.17, z - H * 0.04), 1.0, "fur", "body", scale=(W * 0.5 * nw, L * 0.27, H * 0.5))
     sk.ball((0, -L * 0.3, z + H * 0.2), H * 0.3, "fur", "body")
-    sk.ball((0, -L * 0.41, z - H * 0.06), H * 0.3, "belly", "body")
-    sk.ball((0, L * 0.14, z + H * 0.1), 1.0, "fur", "body", scale=(W * 0.36, L * 0.22, H * 0.34))
-    sk.ball((0, L * 0.34, z + H * 0.08), 1.0, "fur", "body", scale=(W * 0.43, L * 0.18, H * 0.39))
+    if cat:
+        sk.ball((0, -L * 0.38, z - H * 0.1), 1.0, "belly", "body", scale=(H * 0.14, H * 0.24, H * 0.28))
+    else:
+        sk.ball((0, -L * 0.41, z - H * 0.06), H * 0.3, "belly", "body")
+    sk.ball((0, L * 0.14, z + H * 0.1), 1.0, "fur", "body", scale=(W * 0.36 * nw, L * 0.22, H * 0.34))
+    sk.ball((0, L * 0.34, z + H * 0.08), 1.0, "fur", "body", scale=(W * 0.43 * nw, L * 0.18, H * 0.39))
     sk.ball((0, -L * 0.12, z - H * 0.3), 1.0, "belly", "body", scale=(W * 0.32, L * 0.2, H * 0.2))
 
     # neck into head
@@ -857,9 +869,9 @@ def beast(d):
     face = hy - sy_
     if cat:
         for s in (1, -1):
-            sk.ball((s * sx_ * 0.55, hy - sy_ * 0.35, hz - sz_ * 0.45), sx_ * 0.42, "fur", "head")
-            sk.ball((s * sx_ * 0.18, face + sy_ * 0.1, hz - sz_ * 0.42), sx_ * 0.24, "muzzle", "head")
-        sk.ball((0, face + sy_ * 0.22, hz - sz_ * 0.65), sx_ * 0.2, "muzzle", "head")
+            sk.ball((s * sx_ * 0.5, hy - sy_ * 0.3, hz - sz_ * 0.45), sx_ * 0.34, "fur", "head")
+            sk.ball((s * sx_ * 0.15, face + sy_ * 0.2, hz - sz_ * 0.44), sx_ * 0.17, "muzzle", "head")
+        sk.ball((0, face + sy_ * 0.3, hz - sz_ * 0.66), sx_ * 0.15, "muzzle", "head")
         nose = (0, face - sy_ * 0.02, hz - sz_ * 0.18)
         nose_r = (hs * 0.045, hs * 0.03, hs * 0.03)
     else:
@@ -879,10 +891,26 @@ def beast(d):
     for s in (1, -1):
         n_ = Vector((s * 0.5, -(0.8 if cat else 0.84), 0.22 if cat else 0.2)).normalized()
         e = Vector((0, hy, hz)) + Vector((n_.x * sx_, n_.y * sy_, n_.z * sz_)) - n_ * er * (0.5 if cat else 0.35)
+        if cat:
+            # almond: an eyeball set behind the skin, only its front cap showing, so the lids
+            # (the skin around it) cut the outline; outer corner raised, a soft brow above
+            yaw = math.degrees(math.atan2(n_.x, -n_.y))
+            rot = (0, -s * 12, yaw)
+            f = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))
+            c = Vector((0, hy, hz))
+            surf = c + n_ * sk.reach(c, n_, hs)
+            e = surf - f * er * 0.48
+            sk.ball(surf + Vector((s * er * 0.1, er * 0.25, er * 0.85)), er * 0.45, "fur", "head")  # brow
+            _sphere("eye", "head", (er * 1.15, er * 0.8, er * 0.85), e, "eye", rot=rot)
+            _sphere("pupil", "head", (er * 0.16, er * 0.08, er * 0.7), e + f * er * 0.74, "pupil", segs=10,
+                    rings=6, rot=rot)
+            _sphere("glint", "head", (er * 0.12,) * 3, e + f * er * 0.74 + Vector((s * er * 0.3, 0, er * 0.3)),
+                    "glint", segs=6, rings=4)
+            continue
         sk.ball(e + Vector((0, -er * 0.3, 0)), er * 1.05, "fur", "head", neg=True)
         sk.ball(e + Vector((s * er * 0.1, er * 0.5, er * 0.9)), er * 0.75, "fur", "head")  # brow
         _sphere("eye", "head", (er, er, er), e, "eye")
-        pr = (er * 0.18, er * 0.3, er * 0.75) if cat else (er * 0.55, er * 0.3, er * 0.55)
+        pr = (er * 0.55, er * 0.3, er * 0.55)
         _sphere("pupil", "head", pr, e + Vector((s * er * 0.1, -er * 0.8, 0)), "pupil", segs=10, rings=6)
         _sphere("glint", "head", (er * 0.16,) * 3, e + Vector((s * er * 0.3, -er * 0.95, er * 0.35)), "glint",
                 segs=6, rings=4)
@@ -900,7 +928,7 @@ def beast(d):
             base = Vector((s * sx_ * 0.55, hy + sy_ * 0.05, hz + sz_ * 0.6))
             tip = base + Vector((s * ex * 0.3, ex * 0.05, ex * 0.95))
             sk.chain([base, tip], [ex * 0.42, ex * 0.05], "ear_out" if "ear_out" in MATS else "ear", "head",
-                     scale=(1, 0.28, 1), paint=6.0)
+                     scale=(1, 0.28, 1), paint=1.0, paint_end=8.0)
 
     # legs
     bones = {
@@ -908,7 +936,7 @@ def beast(d):
         "head": ((0, -L * 0.42, z + H * 0.35), (0, hy, hz + sz_), "body"),
     }
     for s, side in ((1, "l"), (-1, "r")):
-        x = s * W * 0.32
+        x = s * W * (0.25 if cat else 0.32)
         n = "leg_f" + side
         sh_ = (x, -L * 0.4, z - H * 0.12)
         elbow = (x, -L * 0.3, z - H * 0.58)
@@ -916,20 +944,20 @@ def beast(d):
         paw = (x, -L * 0.34, lw * 0.22)
         bones[n] = (sh_, (x, -L * 0.33, 0), "body")
         sk.ball((x * 0.8, -L * 0.33, z + H * 0.08), 1.0, "fur", {"body": 0.6, n: 0.4},
-                scale=(W * 0.16, L * 0.1, H * 0.4), rot=(-25, 0, 0))
+                scale=(W * (0.1 if cat else 0.16), L * 0.1, H * 0.4), rot=(-25, 0, 0))
         sk.chain([sh_, elbow], [lw * 0.55, lw * 0.36], "fur", {"body": 0.3, n: 0.7}, bones_end=n)
         sk.chain([elbow, wrist, paw], [lw * 0.34, lw * 0.22, lw * 0.22], "fur", n)
         _paw(sk, x, -L * 0.35, lw, n)
 
         n = "leg_b" + side
-        x = s * W * 0.34
+        x = s * W * (0.28 if cat else 0.34)
         hip = (x, L * 0.34, z)
         stifle = (x * 1.05, L * 0.25, leg * 0.72)
         hock = (x, L * 0.45, leg * 0.3)
         paw = (x, L * 0.42, lw * 0.22)
         bones[n] = (hip, (x, L * 0.42, 0), "body")
         sk.ball((x * 0.85, L * 0.32, z - H * 0.12), 1.0, "fur", {"body": 0.4, n: 0.6},
-                scale=(W * 0.2, L * 0.14, H * 0.46), rot=(-25, 0, 0))
+                scale=(W * (0.14 if cat else 0.2), L * 0.14, H * 0.46), rot=(-25, 0, 0))
         sk.chain([hip, stifle], [lw * 0.6, lw * 0.42], "fur", {"body": 0.3, n: 0.7}, bones_end=n)
         sk.chain([stifle, hock, paw], [lw * 0.4, lw * 0.22, lw * 0.21], "fur", n)
         _paw(sk, x, L * 0.41, lw, n)
@@ -1456,7 +1484,10 @@ else:
     corners = [mesh.matrix_world @ Vector(c) for c in mesh.bound_box]
     dims = Vector([max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)])
     target = Vector([(max(c[i] for c in corners) + min(c[i] for c in corners)) / 2 for i in range(3)])
-    dist = max(max(dims) * 1.8, 0.8)
+    dist = max(max(dims) * 1.8, 0.8) / opt("--zoom", 1.0)
+    if "--head" in argv and "head" in rig.pose.bones:  # close-up: aim at the middle of the head bone
+        hb = rig.pose.bones["head"]
+        target = rig.matrix_world @ ((hb.head + hb.tail) / 2)
 
     def aim(yaw_deg, pitch_deg):  # pitch 85 = from above; 0 = level
         yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
