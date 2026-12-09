@@ -1,7 +1,7 @@
 """Build one monster model in Blender from data: art/monsters/<id>.json.
 
   blender -b -P art/monsters/build.py -- <id> glb          -> game/models/monsters/<id>.glb
-  blender -b -P art/monsters/build.py -- <id> still [--yaw D] [--pitch D] [--action A --frame F]
+  blender -b -P art/monsters/build.py -- <id> still|sheet [--yaw D] [--pitch D] [--tag T] [--cell PX] [--action A --frame F]
                                                             -> art/monsters/out/<id>_*.png
 
 <id> is the Core's species name with spaces as underscores ("little dog" ->
@@ -1448,25 +1448,54 @@ else:
     sun.data.energy = 3
     sun.rotation_euler = Euler((math.radians(50), 0, math.radians(30)))
     scene.collection.objects.link(sun)
-    yaw = math.radians(opt("--yaw", 35))
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
+    cam.data.lens = 50
+    scene.camera = cam
     bpy.context.view_layer.update()
     corners = [mesh.matrix_world @ Vector(c) for c in mesh.bound_box]
     dims = Vector([max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)])
-    size = max(dims)
     target = Vector([(max(c[i] for c in corners) + min(c[i] for c in corners)) / 2 for i in range(3)])
-    dist = max(size * 1.8, 0.8)
-    pitch = math.radians(opt("--pitch", 22.8))  # 85 = from above; 0 = level
-    flat = dist * math.cos(pitch)
-    cam.location = target + Vector((math.sin(yaw) * -flat, -math.cos(yaw) * flat, dist * math.sin(pitch)))
-    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = 50
-    scene.camera = cam
-    os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
-    suffix = "_%s%d" % (act_name, frame) if act_name else ""
-    if "--pitch" in argv:
-        suffix += "_pitch%d" % opt("--pitch", 0)
-    scene.render.filepath = os.path.join(HERE, "out", "%s_yaw%d%s.png" % (MON_ID, math.degrees(yaw), suffix))
-    bpy.ops.render.render(write_still=True)
-    print("wrote", scene.render.filepath)
+    dist = max(max(dims) * 1.8, 0.8)
+
+    def aim(yaw_deg, pitch_deg):  # pitch 85 = from above; 0 = level
+        yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
+        flat = dist * math.cos(pitch)
+        cam.location = target + Vector((math.sin(yaw) * -flat, -math.cos(yaw) * flat, dist * math.sin(pitch)))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+
+    out_dir = os.path.join(HERE, "out")
+    os.makedirs(out_dir, exist_ok=True)
+    tag = opt("--tag", "")
+    suffix = ("_%s%d" % (act_name, frame) if act_name else "") + ("_" + tag if tag else "")
+    if MODE == "sheet":
+        import numpy
+        # front, three-quarter, side, top in one 2x2 image: one cheap look per review round
+        views, cell = [(0, 22.8), (35, 22.8), (90, 10), (0, 85)], opt("--cell", 256)
+        scene.render.resolution_x = scene.render.resolution_y = cell
+        sheet = numpy.zeros((cell * 2, cell * 2, 4), dtype=numpy.float32)
+        tmp = os.path.join(out_dir, "_cell.png")
+        for i, (y, p) in enumerate(views):
+            aim(y, p)
+            scene.render.filepath = tmp
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(tmp, check_existing=False)
+            px = numpy.array(img.pixels[:], dtype=numpy.float32).reshape(cell, cell, 4)
+            bpy.data.images.remove(img)
+            r, c = 1 - i // 2, i % 2  # Blender pixel rows run bottom-up
+            sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = px
+        os.remove(tmp)
+        out = bpy.data.images.new("sheet", cell * 2, cell * 2, alpha=True)
+        out.pixels[:] = sheet.ravel()
+        out.filepath_raw = os.path.join(out_dir, "%s_sheet%s.png" % (MON_ID, suffix))
+        out.file_format = "PNG"
+        out.save()
+        print("wrote", out.filepath_raw)
+    else:
+        yaw_deg, pitch_deg = opt("--yaw", 35), opt("--pitch", 22.8)
+        aim(yaw_deg, pitch_deg)
+        if "--pitch" in argv:
+            suffix = "_pitch%d" % pitch_deg + suffix
+        scene.render.filepath = os.path.join(out_dir, "%s_yaw%d%s.png" % (MON_ID, yaw_deg, suffix))
+        bpy.ops.render.render(write_still=True)
+        print("wrote", scene.render.filepath)

@@ -8,15 +8,16 @@ copy of the metaball field, then the albedo is baked.
 ## Review loop: always render these views
 
 ```
-B=/Users/janimatkala/dev/nethack/art/monsters/build.py
-blender -b -P $B -- <id> still --yaw 0              # front: chest width, eye bulge, leg stance
-blender -b -P $B -- <id> still --yaw 35             # three-quarter: the in-game read
-blender -b -P $B -- <id> still --yaw 90             # side: back line, muzzle length, tail
-blender -b -P $B -- <id> still --yaw 0 --pitch 85   # top: body taper, shoulder/hip width
+blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- <id> sheet --tag before
 ```
 
-Output goes to `art/monsters/out/<id>_yaw<D>[_pitch<D>].png`. Read caches images by path, so
-copy a render to a new name before you look at a changed version. Judge each view against a
+`sheet` renders one 512px 2x2 image (about 350 tokens): front (chest width, eye bulge, legs),
+three-quarter (the in-game read), side (back line, muzzle, tail), top (body taper,
+shoulder/hip width). Use `--tag` to give each round its own file name. Read caches images by
+path, so reusing a name shows the old image. For a single big view, use
+`still --yaw D [--pitch D]`. Use `--cell 384` only when 256px is too small to judge a detail.
+
+Output goes to `art/monsters/out/`. Judge each view against a
 real photo of the animal from the same angle, not from memory. Silhouettes matter most at game
 distance. The front and top views catch most of the "cartoon" problems that the three-quarter
 view hides.
