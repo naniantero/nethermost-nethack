@@ -42,7 +42,8 @@ public static class HudTheme
     public const int TilePad = 6;          // slot/tile frame to its content (the frame itself is ~2 px)
     public const int TileGap = 6;          // between tiles and slots
     public const int SectionGap = SpaceL;  // between groups in a panel
-    public const int HeadingGap = SpaceS;  // section heading to its content
+    public const int HeadingGap = SpaceM;  // section heading to its content
+    public const int GroupGap = SpaceXl;   // between sections of a list (pack groups): twice HeadingGap
     public const int PanelGap = SpaceXl;   // between two docked panels
     public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
@@ -51,6 +52,7 @@ public static class HudTheme
     public const int TextSmall = 12;    // letters, counts, F-keys, slot names, Hotbar tabs, pack answers
     public const int TextBody = 14;     // info rows, list rows, section headings
     public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
+    public const int TextKey = 10;      // the key in a keycap (HudButton.Keycap): the one size under the scale
     public const int TextTitle = 20;    // dialog titles, single big numbers, on-screen keyboard keys
 
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.

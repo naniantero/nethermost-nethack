@@ -8,7 +8,9 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | Token | px | Where |
 |---|---|---|
 | `SpaceXs` / `RowGap` | 2 | between rows of a list (rows carry their own padding) |
-| `SpaceS` / `HeadingGap` | 4 | icon to its text; section heading to its tiles |
+| `SpaceS` | 4 | icon to its text |
+| `HeadingGap` | 8 | section heading to its tiles (= `SpaceM`) |
+| `GroupGap` | 16 | between sections of a list, pack groups (twice `HeadingGap`) |
 | `SpaceM` | 8 | items in a row; tabs to the slots |
 | `TilePad` | 6 | a slot's or tile's frame to its content (glyph, name, letter) |
 | `TileGap` | 6 | between tiles and slots, in both directions |
@@ -26,7 +28,7 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
 | `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
 
-Only these four sizes (12 / 14 / 16 / 20, chosen 2026-12-09 from rendered variants). No 11, 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
+Only these four sizes (12 / 14 / 16 / 20, chosen 2026-12-09 from rendered variants). No 11, 13, 15 or 18: pick the token above or below. Two exceptions: the key in a keycap is `TextKey` 10 (developer's choice, 2026-12-09), and a slot name may shrink to fit (down to 9, `Hotbar.FitLabel`). An item tile's name that doesn't fit one line at 14 goes on two lines at 12, so it keeps air in the tile.
 
 Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on item tiles, `GlyphSlot` 24 in slots and the dragged item, `GlyphDoll` 28 in doll slots. Build them with `HudText.Glyph(text, HudTheme.Glyph*, colour)`.
 
@@ -51,7 +53,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 
 ## Item tile
 
-One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a glyph well on the left (`GlyphTile`), the `ItemName` on up to two lines, the letter top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the glyph well is 24 wide, the corner column 10. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are square and have their own layout, with the same roles.
+One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a well on the left with the glyph (`GlyphTile`), or for a worn or wielded item its gold slot icon (sword, shield, ring…) instead; the `ItemName` on one line at 14, or two at 12; the letter in a keycap top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the well is 24 wide, the corner column one keycap wide. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are square and have their own layout, with the same roles.
 
 Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`InventoryColumn.Capitalise`).
 Section headings use title case ("Comestibles").
@@ -79,7 +81,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 | `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
 | `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
-| HUD menu (`Minimap.MakeMenuButton`) | raised: filled, bright bronze frame with a heavier bottom edge, top shine, drop shadow; ≡ icon, parchment text, the key in an `Esc` keycap | the one docked entry to the game menu, top right over the minimap; **only this button** | ≡ Menu [Esc] |
+| HUD menu (`Minimap.MakeMenuButton`) | raised: filled, bright bronze frame with a heavier bottom edge, top shine, drop shadow; ≡ icon, parchment text, `Esc` keycap top-right | the one docked entry to the game menu, top right over the minimap; **only this button** | ≡ Menu [Esc] |
 | `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | map, collapsed pack |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
@@ -93,7 +95,8 @@ States, the same on every kind:
 Rules:
 - Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
 - Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
-- A key hint goes in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`). The one exception is the HUD menu button, whose `Esc` sits in a keycap (developer's choice, 2026-12-09).
+- A button's own key (item letter, Hotbar F-key, the Menu button's Esc) is a **keycap** (`HudButton.Keycap` + `PlaceKeycap`), always in the button's top-right corner: a dark cap that shares the button's top and right edges and draws only its left and bottom sides, in the button's own frame colour and width; the key at `TextKey` 10. In a Hotbar item slot the item letter moves top-left (after the pin).
+- Text buttons in dialogs and popovers still say their keys in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`).
 - Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers (Here panel, hints, getpos, context lists, Hotbar edit menu), `TextSmall` in the pack and Hotbar tabs/arrows.
 - `FocusMode.None` on buttons the pad reaches another way (Hotbar tabs and page arrows: D-pad; pack answers: the tiles). Lists the pad walks with GUI focus (context lists, the Hotbar edit menu) keep focus.
 

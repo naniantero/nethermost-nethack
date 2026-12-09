@@ -795,6 +795,8 @@ public partial class Hotbar : Control
         node.TooltipText = SlotTip(e, i);
 
         bool faded = e.TryGetValue("faded", out var fVar) && fVar.AsBool();
+        bool pinned = e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool();
+        float letterX = HudTheme.TilePad - 1 + (pinned ? 12 : 0); // the item letter top left, after the pin
         bool hasEntry = e.Count > 0 && !faded;
         mat.SetShaderParameter("filled", hasEntry ? 1.0f : 0.0f);
         mat.SetShaderParameter("border_color", hasEntry ? HudTheme.BronzeMid : HudTheme.BronzeDark);
@@ -810,9 +812,9 @@ public partial class Hotbar : Control
 
             node.AddChild(MakeGlyph(glyphCh, NetHackPalette.At(glyphColor), new Rect2(0, 2, SLOT, LABEL_Y - 2)));
             node.AddChild(FitLabel(MakeLabel(InventoryColumn.Capitalise(label), TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, 14))));
-            node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(0, 2, SLOT - 4, 12), HorizontalAlignment.Right));
+            node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(letterX, 2, 12, 12), HorizontalAlignment.Left));
             if (qty > 1)
-                node.AddChild(MakeLabel($"×{qty}", TextRole.Count, null, new Rect2(0, 15, SLOT - 4, 12), HorizontalAlignment.Right));
+                node.AddChild(MakeLabel($"×{qty}", TextRole.Count, null, new Rect2(0, 16, SLOT - 4, 12), HorizontalAlignment.Right));
         }
         else if (e.TryGetValue("spell", out var spellVar))
         {
@@ -833,7 +835,7 @@ public partial class Hotbar : Control
                 node.AddChild(MakeGlyph("✦", schoolColor, new Rect2(0, 2, SLOT, LABEL_Y - 2)));
             }
             node.AddChild(MakeLabel($"{pw} Pw", TextRole.SlotLabel, HudTheme.ManaBlue, new Rect2(0, LABEL_Y, SLOT, 14)));
-            node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(0, 2, SLOT - 4, 12), HorizontalAlignment.Right));
+            node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(letterX, 2, 12, 12), HorizontalAlignment.Left));
         }
         else if (faded)
         {
@@ -859,21 +861,24 @@ public partial class Hotbar : Control
             node.AddChild(FitLabel(MakeLabel(shortLabel, TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, 14))));
         }
 
-        if (e.TryGetValue("pinned", out var pinVar) && pinVar.AsBool())
+        if (pinned)
         {
             var pinSvg = HudTheme.MakeIconRect("badge_pin", new Vector2(10, 10), HudTheme.GoldAccent);
             if (pinSvg != null)
             {
-                pinSvg.Position = new Vector2(SLOT - 13, 3);
+                pinSvg.Position = new Vector2(HudTheme.TilePad - 1, 4);
                 node.AddChild(pinSvg);
             }
             else
             {
-                node.AddChild(MakeLabel("◆", TextRole.Caption, HudTheme.GoldAccent, new Rect2(SLOT - 13, 2, 11, 11)));
+                node.AddChild(MakeLabel("◆", TextRole.Caption, HudTheme.GoldAccent, new Rect2(HudTheme.TilePad - 1, 2, 11, 11)));
             }
         }
 
-        node.AddChild(MakeLabel($"F{i + 1}", TextRole.Caption, hasEntry ? HudTheme.MutedSepia : new Color(HudTheme.MutedSepia, 0.55f), new Rect2(4, 2, 24, 12), HorizontalAlignment.Left));
+        var fkey = HudButton.Keycap($"F{i + 1}", hasEntry ? HudTheme.BronzeMid : HudTheme.BronzeDark, 1.5f);
+        if (!hasEntry)
+            fkey.Modulate = new Color(1, 1, 1, 0.55f);
+        HudButton.PlaceKeycap(node, fkey);
     }
 
     /// <summary>The slot's tip: an item's own tip, a spell's numbers, a Command's name; the F-key last.</summary>

@@ -254,7 +254,7 @@ public partial class Minimap : VBoxContainer
             sb.BorderWidthBottom = 2;
             sb.SetCornerRadiusAll(3);
             sb.ContentMarginLeft = 10;
-            sb.ContentMarginRight = 10 + keyW + HudTheme.SpaceM;
+            sb.ContentMarginRight = keyW;
             sb.ContentMarginTop = sb.ContentMarginBottom = HudTheme.SpaceS;
             return sb;
         }
@@ -273,18 +273,7 @@ public partial class Minimap : VBoxContainer
         shine.OffsetLeft = 3; shine.OffsetRight = -3; shine.OffsetTop = 1; shine.OffsetBottom = 2;
         b.AddChild(shine);
 
-        var cap = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var capBox = new StyleBoxFlat { BgColor = new Color(0.07f, 0.055f, 0.035f, 1f), BorderColor = new Color(0.35f, 0.29f, 0.17f) };
-        capBox.SetBorderWidthAll(1);
-        capBox.SetCornerRadiusAll(2);
-        cap.AddThemeStyleboxOverride("panel", capBox);
-        var key = HudText.Make(TextRole.Caption, "Esc");
-        key.HorizontalAlignment = HorizontalAlignment.Center;
-        key.VerticalAlignment = VerticalAlignment.Center;
-        cap.AddChild(key);
-        cap.SetAnchorsPreset(LayoutPreset.CenterRight);
-        cap.OffsetLeft = -10 - keyW; cap.OffsetRight = -10; cap.OffsetTop = -9; cap.OffsetBottom = 9;
-        b.AddChild(cap);
+        HudButton.PlaceKeycap(b, HudButton.Keycap("Esc", new Color(HudTheme.BronzeBright, 0.85f), 1));
         return b;
     }
 

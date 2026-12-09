@@ -63,18 +63,6 @@ public partial class InventoryColumn : Control
 
     public static readonly Color NO_BUC = new(0.3f, 0.26f, 0.2f);
 
-    public static readonly System.Collections.Generic.Dictionary<string, string> Badges = new()
-    {
-        ["weapon"] = "⚔",
-        ["offhand"] = "⛨",
-        ["alt_weapon"] = "⚔",
-        ["quiver"] = "➶",
-        ["ring_left"] = "◯",
-        ["ring_right"] = "◯",
-        ["amulet"] = "◯",
-        ["eyewear"] = "◉",
-    };
-
     public static readonly System.Collections.Generic.Dictionary<string, string> BadgeIcons = new()
     {
         ["weapon"] = "badge_weapon",
@@ -146,7 +134,7 @@ public partial class InventoryColumn : Control
         col.AddChild(_scroll);
 
         _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", HudTheme.SectionGap);
+        _list.AddThemeConstantOverride("separation", HudTheme.GroupGap);
         _scroll.AddChild(_list);
 
         _burdenLabel = HudText.Make(TextRole.Body, color: Vitals.KindColors["info"]);
@@ -556,26 +544,9 @@ public partial class InventoryColumn : Control
         t.GuiInput += (e) => OnTileInput(e, letter);
         t.DragFrom = _ => DragFromTile(t, coreItem);
 
-        bool equipped = coreItem.Slot != "";
-        const float badge = 14;
-        float reserve = equipped ? badge + HudTheme.SpaceS : 0;
+        string? wellIcon = coreItem.Slot != "" ? (BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield") : null;
         ItemTile.Fill(t, TILE, coreItem.GlyphCh, NetHackPalette.At(coreItem.GlyphColor), ShortName(coreItem.Name),
-            letter, (int)coreItem.Quantity, reserve);
-        if (equipped)
-        {
-            string iconKey = BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield";
-            var badgeSvg = HudTheme.MakeIconRect(iconKey, new Vector2(badge, badge), HudTheme.GoldAccent);
-            if (badgeSvg != null)
-            {
-                badgeSvg.Position = new Vector2(TILE.X - HudTheme.TilePad - ItemTile.CornerCol - badge, (TILE.Y - badge) * 0.5f); // beside the letter column
-                t.AddChild(badgeSvg);
-            }
-            else
-            {
-                string b = Badges.TryGetValue(coreItem.Slot, out var bb) ? bb : "⛨";
-                ItemTile.Corner(t, b, TextRole.Caption, LayoutPreset.TopRight, (int)ItemTile.CornerCol + 2, HudTheme.GoldAccent);
-            }
-        }
+            letter, (int)coreItem.Quantity, border, borderPx, wellIcon);
         return t;
     }
 

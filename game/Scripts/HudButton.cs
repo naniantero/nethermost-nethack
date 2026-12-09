@@ -185,6 +185,46 @@ public static class HudButton
         return b;
     }
 
+    public const float KeycapHeight = 13;
+    private static readonly Color KeycapFill = new(0.07f, 0.055f, 0.035f, 0.96f);
+
+    /// <summary>
+    /// A key the player presses for this thing (item letter, F-key, Esc): a dark cap in its button's
+    /// top-right corner, always there, sharing the button's top and right edges. It draws only its left
+    /// and bottom sides, in the button's own frame `line` colour and `width`, so it reads as part of
+    /// the frame. The key is TextKey (10), the one size under the type scale. Add it with <see cref="PlaceKeycap"/>.
+    /// </summary>
+    public static PanelContainer Keycap(string key, Color line, float width)
+    {
+        int w = Mathf.Max(1, Mathf.RoundToInt(width));
+        var cap = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var box = new StyleBoxFlat { BgColor = KeycapFill, BorderColor = line };
+        box.BorderWidthLeft = box.BorderWidthBottom = w;
+        box.CornerRadiusBottomLeft = 2;
+        box.ContentMarginLeft = box.ContentMarginRight = 3;
+        box.ContentMarginTop = box.ContentMarginBottom = 0;
+        cap.AddThemeStyleboxOverride("panel", box);
+        var l = HudText.Make(TextRole.Caption, key, HudTheme.ParchmentText);
+        l.AddThemeFontSizeOverride("font_size", HudTheme.TextKey);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        l.VerticalAlignment = VerticalAlignment.Center;
+        cap.AddChild(l);
+        cap.CustomMinimumSize = new Vector2(KeycapHeight, KeycapHeight);
+        cap.SetMeta("keycap_inset", w);
+        return cap;
+    }
+
+    /// <summary>Puts a keycap made by <see cref="Keycap"/> into `parent`'s top-right corner, just inside its frame line.</summary>
+    public static void PlaceKeycap(Control parent, PanelContainer cap)
+    {
+        int inset = cap.GetMeta("keycap_inset").AsInt32();
+        parent.AddChild(cap);
+        cap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        cap.GrowHorizontal = Control.GrowDirection.Begin;
+        cap.OffsetRight = -inset;
+        cap.OffsetTop = inset;
+    }
+
     /// <summary>Sets the content margins of the button's boxes (a tight Row such as the Hotbar's page arrows or tabs); `x` defaults to `px`.</summary>
     public static void SetPadding(Button b, int px, int? x = null)
     {
