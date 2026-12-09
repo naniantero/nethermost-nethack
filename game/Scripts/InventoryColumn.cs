@@ -104,7 +104,6 @@ public partial class InventoryColumn : Control
     private bool _narrow;
     private float _top = TOP;
     private string _verbsFor = ""; // the letter whose context list is open, or ""
-    private readonly List<Dictionary> _verbs = new();
     private string _pressLetter = "";
     private string _clickLetter = ""; // the tile a left button went down on; it opens on release
     private Control? _dragSource;
@@ -115,8 +114,7 @@ public partial class InventoryColumn : Control
     private readonly ScrollContainer _scroll;
     private readonly Label _burdenLabel;
     private readonly Button _tab;
-    private readonly PanelContainer _menu; // the context list
-    private readonly VBoxContainer _menuBox;
+    private readonly ContextList _menu;
     private Control? _tip; // the long-press tip, or null
 
     private static StyleBoxFlat MakeButtonBox(Color bg)
@@ -186,14 +184,9 @@ public partial class InventoryColumn : Control
         _tab.Hide();
         AddChild(_tab);
 
-        _menu = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        HudTheme.ApplyPanelShader(_menu, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 6);
-        _menu.Hide();
+        _menu = new ContextList();
+        _menu.chosen += e => EmitSignal(SignalName.chosen, e);
         AddChild(_menu);
-
-        _menuBox = new VBoxContainer();
-        _menuBox.AddThemeConstantOverride("separation", 0);
-        _menu.AddChild(_menuBox);
     }
 
     public override void _Ready()
@@ -314,76 +307,28 @@ public partial class InventoryColumn : Control
             return;
         HideTip();
         _verbsFor = letter;
-        _verbs.Clear();
-        foreach (var entry in ItemVerbs.ForItem(coreItem))
-            _verbs.Add(ToEntryDict(entry));
-
-        foreach (Node c in _menuBox.GetChildren())
-            c.QueueFree();
-
-        var head = Vitals.TextLabel(14, new Color(0.85f, 0.72f, 0.45f));
-        head.Text = ShortName(coreItem.Name);
-        _menuBox.AddChild(head);
-
-        for (int i = 0; i < _verbs.Count; i++)
-        {
-            int idx = i;
-            var b = new Button
-            {
-                Text = _verbs[i]["label"].AsString(),
-                Alignment = HorizontalAlignment.Left,
-            };
-            StyleButton(b, 16);
-            b.Pressed += () => PickVerb(idx);
-            _menuBox.AddChild(b);
-        }
-
-        _menu.ResetSize();
-        Control t = _tiles[letter];
-        Rect2 at = t.GetGlobalRect();
-        Vector2 sz = _menu.GetCombinedMinimumSize();
-        Vector2 view = GetViewportRect().Size;
-        _menu.Position = new Vector2(
-            at.Position.X - sz.X - 8.0f,
-            Mathf.Clamp(at.Position.Y, 8.0f, Mathf.Max(8.0f, view.Y - sz.Y - 8.0f)));
-        _menu.Show();
+        _menu.Open(coreItem, _tiles[letter].GetGlobalRect());
     }
 
     public void open_verbs(string letter) => OpenVerbs(letter);
 
-    public bool VerbsOpen() => _verbsFor != "";
+    public bool VerbsOpen() => _menu.IsOpen();
     public bool verbs_open() => VerbsOpen();
 
     /// <summary>The open context list's verbs, in order.</summary>
-    public Godot.Collections.Array VerbLabels()
-    {
-        var result = new Godot.Collections.Array();
-        if (!VerbsOpen())
-            return result;
-        foreach (var v in _verbs)
-            result.Add(v["label"]);
-        return result;
-    }
+    public Godot.Collections.Array VerbLabels() => _menu.Labels();
 
     public Godot.Collections.Array verb_labels() => VerbLabels();
 
     /// <summary>Picks verb i of the open context list: closes it and sends its keys out.</summary>
-    public void PickVerb(int i)
-    {
-        if (!VerbsOpen() || i < 0 || i >= _verbs.Count)
-            return;
-        Dictionary e = _verbs[i];
-        CloseVerbs();
-        EmitSignal(SignalName.chosen, e);
-    }
+    public void PickVerb(int i) => _menu.Pick(i);
 
     public void pick_verb(int i) => PickVerb(i);
 
     public void CloseVerbs()
     {
         _verbsFor = "";
-        _verbs.Clear();
-        _menu.Hide();
+        _menu.Close();
     }
 
     public void close_verbs() => CloseVerbs();

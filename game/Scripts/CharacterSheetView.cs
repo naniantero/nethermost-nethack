@@ -12,6 +12,9 @@ namespace NetHack3D;
 /// </summary>
 public partial class CharacterSheetView : CanvasLayer
 {
+    [Signal]
+    public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
+
     private static readonly Color Faded = new(Vitals.TEXT, 0.35f);
     private static readonly Color Bg = new(0.06f, 0.05f, 0.04f, 0.94f);
 
@@ -44,6 +47,12 @@ public partial class CharacterSheetView : CanvasLayer
     private readonly VBoxContainer _text;
     private readonly ScrollContainer _scroll;
     private readonly Dictionary<string, Control> _slots = new();
+    private readonly ContextList _verbs;
+    private readonly Control _glow; // the pad cursor's gold frame, over the panel
+    private readonly List<string[]> _rows = new(); // slot ids per screen row, for the pad cursor
+    private int _row;
+    private int _col;
+    private bool _padUsed; // the frame shows once the pad moved or acted in this opening
     private IReadOnlyList<string> _lines = System.Array.Empty<string>();
     private CharacterSheet? _sheet;
 
@@ -101,6 +110,27 @@ public partial class CharacterSheetView : CanvasLayer
         var hint = Vitals.TextLabel(13, Faded);
         hint.Text = "Ctrl-X / Esc closes";
         right.AddChild(hint);
+
+        _root.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true })
+                CloseVerbs();
+        };
+        _glow = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _glow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _glow.Draw += () =>
+        {
+            if (_padUsed && _slots.TryGetValue(FocusedSlot(), out var t))
+                PadFocus.DrawGlow(_glow, t.GetGlobalRect());
+        };
+        _root.AddChild(_glow);
+        _verbs = new ContextList();
+        _verbs.chosen += e =>
+        {
+            Close();
+            EmitSignal(SignalName.chosen, e);
+        };
+        _root.AddChild(_verbs);
     }
 
     public bool IsOpen() => Visible;
@@ -110,11 +140,98 @@ public partial class CharacterSheetView : CanvasLayer
     {
         _lines = attributeLines;
         Apply(s);
+        _row = _rows.Count - 1; // the weapon row
+        _col = 0;
+        _padUsed = false;
         Visible = true;
         Layout();
     }
 
-    public void Close() => Visible = false;
+    public void Close()
+    {
+        CloseVerbs();
+        Visible = false;
+    }
+
+    /// <summary>Opens the Context list of a filled slot's item beside it; an empty slot opens nothing.</summary>
+    public void OpenSlotVerbs(string id)
+    {
+        var item = _sheet?.Slots.FirstOrDefault(s => s.Id == id)?.Item;
+        if (item == null || !_slots.TryGetValue(id, out var tile))
+            return;
+        _verbs.Open(item, tile.GetGlobalRect(), right: true);
+    }
+
+    public bool VerbsOpen() => _verbs.IsOpen();
+
+    /// <summary>The open Context list's verbs, in order.</summary>
+    public Godot.Collections.Array VerbLabels() => _verbs.Labels();
+
+    /// <summary>Picks verb i of the open Context list: the sheet closes and its keys go out.</summary>
+    public void PickVerb(int i) => _verbs.Pick(i);
+
+    public void CloseVerbs() => _verbs.Close();
+
+    /// <summary>The slot the pad cursor is on.</summary>
+    public string FocusedSlot() => _rows.Count == 0 ? "" : _rows[_row][Mathf.Clamp(_col, 0, _rows[_row].Length - 1)];
+
+    /// <summary>The D-pad: along a row, or to the next row's slot nearest on screen.</summary>
+    public void MoveCursor(int dx, int dy)
+    {
+        _padUsed = true;
+        if (dy != 0)
+        {
+            int to = Mathf.Clamp(_row + dy, 0, _rows.Count - 1);
+            if (to != _row)
+            {
+                float x = SlotRect(FocusedSlot()).GetCenter().X;
+                _row = to;
+                _col = 0;
+                for (int i = 1; i < _rows[to].Length; i++)
+                    if (Mathf.Abs(SlotRect(_rows[to][i]).GetCenter().X - x) < Mathf.Abs(SlotRect(_rows[to][_col]).GetCenter().X - x))
+                        _col = i;
+            }
+        }
+        else
+            _col = Mathf.Clamp(_col + dx, 0, _rows[_row].Length - 1);
+        _glow.QueueRedraw();
+    }
+
+    /// <summary>A pad button while the sheet is open; false for one that should close it and go on.</summary>
+    public bool PadButton(JoyButton b)
+    {
+        _padUsed = true;
+        _glow.QueueRedraw();
+        switch (b)
+        {
+            case JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight:
+                return true; // moved in MoveCursor, with repeat
+            case JoyButton.A when VerbsOpen():
+                // The list's focused line; ui_accept has no pad button by default.
+                if (_root.GetViewport().GuiGetFocusOwner() is Button line)
+                    line.EmitSignal(BaseButton.SignalName.Pressed);
+                return true;
+            case JoyButton.A:
+                OpenSlotVerbs(FocusedSlot());
+                foreach (var btn in _verbs.FindChildren("*", nameof(Button), true, false).OfType<Button>())
+                    if (!btn.IsQueuedForDeletion())
+                    {
+                        btn.GrabFocus();
+                        break;
+                    }
+                return true;
+            case JoyButton.B when VerbsOpen():
+                CloseVerbs();
+                return true;
+            case JoyButton.B:
+                Close();
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>A slot's rect on screen (for input and tests).</summary>
+    public Rect2 SlotRect(string id) => _slots.TryGetValue(id, out var c) ? c.GetGlobalRect() : default;
 
     /// <summary>Refreshes the doll and stats from a newer Snapshot; the attributes text stays.</summary>
     public void Apply(Snapshot s)
@@ -129,6 +246,11 @@ public partial class CharacterSheetView : CanvasLayer
             _body.AddChild(id == "" ? new Control() : SlotTile(Slot(id), 64));
         foreach (string id in WeaponRow)
             _weapons.AddChild(SlotTile(Slot(id), 58));
+        _rows.Clear();
+        for (int r = 0; r < BodyGrid.Length; r += 3)
+            _rows.Add(BodyGrid.Skip(r).Take(3).Where(id => id != "").ToArray());
+        _rows.Add(WeaponRow);
+        _glow.QueueRedraw();
 
         Clear(_abilities);
         foreach (var (label, value) in _sheet.Abilities)
@@ -195,6 +317,17 @@ public partial class CharacterSheetView : CanvasLayer
         if (it != null)
             mat.SetShaderParameter("active_t", 0.25f);
         HudTheme.AttachSlotJuice(tile, mat);
+        string id = slot.Id;
+        tile.GuiInput += e =>
+        {
+            // A click or a tap opens on release, like an inventory tile.
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+            {
+                if (!mb.Pressed)
+                    OpenSlotVerbs(id);
+                tile.AcceptEvent();
+            }
+        };
         var g = Vitals.TextLabel((int)(size * 0.45f),
             it == null ? new Color(0.6f, 0.55f, 0.45f, 0.28f) : NetHackPalette.At(it.GlyphColor));
         g.Text = it?.GlyphCh ?? EmptyGlyph[slot.Id];

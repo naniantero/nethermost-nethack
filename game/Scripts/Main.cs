@@ -167,6 +167,7 @@ public partial class Main : Node3D
         Ring.cancelled += OnRingCancelled;
         Inventory.chosen += OnItemVerb;
         Hotbar.chosen += OnItemVerb;
+        Sheet.chosen += OnItemVerb;
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
         TextInput.Cancelled += () => SendKey(27);
@@ -651,9 +652,9 @@ public partial class Main : Node3D
         }
         if (Sheet.IsOpen())
         {
-            Sheet.Close();
-            if (b == JoyButton.B)
+            if (Sheet.PadButton(b))
                 return;
+            Sheet.Close(); // any other button closes it and goes on
         }
         if (b == JoyButton.Back)
         {
@@ -722,6 +723,13 @@ public partial class Main : Node3D
                 ? new Vector2I(Mathf.Sign(v.X), 0)
                 : new Vector2I(0, Mathf.Sign(v.Y));
             Menu.MoveCursor(dir);
+        }
+        else if (Sheet.IsOpen())
+        {
+            if (Sheet.VerbsOpen())
+                return; // the list's buttons have the D-pad
+            Sheet.MoveCursor(Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? Mathf.Sign(v.X) : 0,
+                Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? 0 : Mathf.Sign(v.Y));
         }
         else if (Getpos.IsOpen())
         {

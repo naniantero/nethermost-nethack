@@ -81,7 +81,7 @@ The HUD area the gamepad works in (map, Hotbar, Inventory column or minimap), st
 _Avoid_: selection, cursor (that is getpos)
 
 **Context list**:
-The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile; a pick sends the Core's key and picks the item in the Menu it opens.
+The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile or its filled Paper doll slot; a pick sends the Core's key and picks the item in the Menu it opens.
 _Avoid_: action menu, item menu (that is the Core's Menu)
 
 **Hotbar**:

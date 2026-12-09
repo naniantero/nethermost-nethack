@@ -418,10 +418,15 @@ public partial class PadFocus : CanvasLayer
         if (!FrameShown())
             return;
         _canvas.DrawRect(AreaRect().Grow(3), new Color(Gold, 0.35f), false, 1.5f);
-        var item = ItemRect();
+        DrawGlow(_canvas, ItemRect());
+    }
+
+    /// <summary>The focused thing's gold glow frame, drawn on `on` (whose origin is the screen's).</summary>
+    public static void DrawGlow(CanvasItem on, Rect2 item)
+    {
         for (int i = 4; i >= 1; i--)
-            _canvas.DrawRect(item.Grow(2 + i * 2), new Color(Gold, 0.10f), false, 3);
-        _canvas.DrawRect(item.Grow(2), Gold, false, 3);
-        _canvas.DrawRect(item, new Color(Gold, 0.12f));
+            on.DrawRect(item.Grow(2 + i * 2), new Color(Gold, 0.10f), false, 3);
+        on.DrawRect(item.Grow(2), Gold, false, 3);
+        on.DrawRect(item, new Color(Gold, 0.12f));
     }
 }

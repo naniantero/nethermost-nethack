@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using NetHack3D.Core;
@@ -70,6 +71,85 @@ public static class CharacterSheetTest
         ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.X, CtrlPressed = true });
         await ctx.WaitFrame();
         ctx.Check("sheet: Ctrl-X again closes it", !main.Sheet.IsOpen());
+
+        async Task OpenSheet()
+        {
+            ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.X, CtrlPressed = true });
+            await NextSnap();
+            await NextSnap();
+        }
+
+        async Task Click(Vector2 at)
+        {
+            ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            await ctx.WaitFrame();
+            ctx.Root.PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left });
+            await ctx.WaitFrame();
+            ctx.Root.PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = false });
+            await ctx.WaitFrame();
+        }
+
+        // A filled slot opens the same Context list as its inventory tile; an empty one doesn't.
+        await OpenSheet();
+        await Click(main.Sheet.SlotRect("helmet").GetCenter());
+        ctx.Check("sheet: an empty slot opens no Context list", !main.Sheet.VerbsOpen());
+        await Click(main.Sheet.SlotRect("weapon").GetCenter());
+        ctx.Check("sheet: clicking the weapon slot opens its Context list", main.Sheet.VerbsOpen());
+        main.Inventory.OpenVerbs("a");
+        var invLabels = main.Inventory.VerbLabels();
+        main.Inventory.CloseVerbs();
+        ctx.Check("sheet: the same verbs as the inventory tile",
+            main.Sheet.VerbLabels().ToString() == invLabels.ToString(), main.Sheet.VerbLabels().ToString());
+
+        // A pick closes the sheet and the keys go out.
+        main.Sheet.PickVerb(main.Sheet.VerbLabels().IndexOf("Unwield"));
+        ctx.Check("sheet: a pick closes the sheet", !main.Sheet.IsOpen());
+        await NextSnap();
+        ctx.Check("sheet: the pick reached the Core",
+            snap!.Invent.Any(it => it.Letter == "a" && it.Slot == ""), "weapon still wielded");
+
+        async Task Pad(JoyButton b)
+        {
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+        }
+
+        // On the pad the D-pad moves over the slots, A opens a filled one's list, B backs out.
+        await OpenSheet();
+        ctx.Check("sheet: the pad cursor starts on the weapon slot", main.Sheet.FocusedSlot() == "weapon",
+            main.Sheet.FocusedSlot());
+        await Pad(JoyButton.DpadUp);
+        ctx.Check("sheet: up leaves the weapon row for the body", main.Sheet.IsOpen() && main.Sheet.FocusedSlot() == "boots",
+            main.Sheet.FocusedSlot());
+        await Pad(JoyButton.DpadRight);
+        ctx.Check("sheet: right in a row with one slot stays", main.Sheet.FocusedSlot() == "boots", main.Sheet.FocusedSlot());
+        await Pad(JoyButton.DpadDown);
+        ctx.Check("sheet: down goes to the nearest slot below", main.Sheet.FocusedSlot() == "offhand",
+            main.Sheet.FocusedSlot());
+        await Pad(JoyButton.DpadLeft);
+        ctx.Check("sheet: left moves along the row", main.Sheet.FocusedSlot() == "weapon", main.Sheet.FocusedSlot());
+        await Pad(JoyButton.DpadRight);
+        await Pad(JoyButton.A);
+        ctx.Check("sheet: A opens the shield's Context list", main.Sheet.VerbsOpen());
+        await Pad(JoyButton.B);
+        ctx.Check("sheet: B closes the list, the sheet stays", !main.Sheet.VerbsOpen() && main.Sheet.IsOpen());
+        await Pad(JoyButton.A);
+        int takeOff = main.Sheet.VerbLabels().IndexOf("Take off");
+        for (int i = 0; i < takeOff; i++)
+            await Pad(JoyButton.DpadDown);
+        await Pad(JoyButton.A);
+        ctx.Check("sheet: D-pad and A pick in the list", !main.Sheet.IsOpen(), main.Sheet.VerbLabels().ToString());
+        await NextSnap();
+        ctx.Check("sheet: the pad pick reached the Core",
+            snap!.Invent.All(it => it.Slot != "offhand"), "shield still worn");
+
+        await OpenSheet();
+        await Pad(JoyButton.B);
+        ctx.Check("sheet: B with no list closes the sheet", !main.Sheet.IsOpen());
 
         main.QueueFree();
         await ctx.WaitFrame();

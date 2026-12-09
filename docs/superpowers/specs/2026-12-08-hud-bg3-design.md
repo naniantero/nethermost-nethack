@@ -135,6 +135,9 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - A paper doll with these slots: weapon, off-hand/shield, alt weapon, quiver, helmet, cloak, body
   armour, shirt, gloves, boots, amulet, left ring, right ring, blindfold/lenses. Empty slots show
   faded. Filled from the worn/wielded flags in `invent`.
+- A click, tap or pad A on a filled slot opens the item's Context list beside it; a pick closes
+  the sheet and sends the keys. On the pad the D-pad moves a gold-framed cursor over the slots
+  (starting on the weapon), B closes the list, then the sheet.
 - Stats: Str..Cha, AC, Lvl, XP, alignment, hunger, conditions.
 - The Ctrl-X attributes text: role, race, deity and luck hints. It already arrives as Menu text.
 - Look (phase 7 variants, picked A): a centred bronze box over a dimmed view. The doll is a 3-wide
