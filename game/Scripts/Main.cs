@@ -67,6 +67,7 @@ public partial class Main : Node3D
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
     public PadFocus Focus { get; private set; } = null!;
+    public HoverTip HoverTip { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
@@ -162,6 +163,15 @@ public partial class Main : Node3D
         Focus = new PadFocus { Name = "PadFocus" };
         AddChild(Focus);
         Focus.Attach(this);
+        Hotbar.Above = Vitals.ShownRect;
+        HoverTip = new HoverTip
+        {
+            Name = "HoverTip",
+            // Beside the pack column; over the Hotbar a tip also clears the HP/Pw bars.
+            Blocked = () => Inventory.VerbsOpen() || Hotbar.EditOpen(),
+            Rule = c => (Inventory.IsAncestorOf(c), Hotbar.IsAncestorOf(c) ? Vitals.ShownRect() : new Rect2()),
+        };
+        AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
         Hints = new HintView { Name = "Hints" };
         AddChild(Hints);

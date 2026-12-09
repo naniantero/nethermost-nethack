@@ -86,6 +86,31 @@ public static class HudLayoutTest
         Rect2 list = inv.VerbsRect();
         ctx.Check("layout: its context list ends above the hotbar", inv.VerbsOpen() && list.End.Y <= barTop - 8 + 0.5f,
             $"list {list} hotbar top {barTop}");
+        inv.CloseVerbs();
+
+        // The mouse's hover tip sits beside what it describes, never on it, and over the Hotbar clears the bars.
+        var slot = main.Hotbar.SlotNode(1);
+        Vector2 at = slot.GetGlobalRect().GetCenter();
+        ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        await ctx.WaitSeconds(HoverTip.Delay + 0.3);
+        Rect2 tipR = main.HoverTip.ShownRect();
+        Rect2 bars = main.Vitals.ShownRect();
+        ctx.Check("layout: a hovered Hotbar slot shows its tip", main.HoverTip.Shown() == slot.TooltipText,
+            $"'{main.HoverTip.Shown()}' vs '{slot.TooltipText}'");
+        ctx.Check("layout: the hover tip covers neither its slot nor the HP/Pw bars",
+            !tipR.Intersects(slot.GetGlobalRect()) && !tipR.Intersects(bars) && tipR.End.Y <= bars.Position.Y,
+            $"tip {tipR} slot {slot.GetGlobalRect()} bars {bars}");
+        ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        ctx.Check("layout: moving off hides the hover tip", main.HoverTip.Shown() == "", main.HoverTip.Shown());
+
+        main.Hotbar.OpenEdit(2);
+        await Settle(ctx);
+        Rect2 edit = main.Hotbar.EditRect();
+        ctx.Check("layout: the Hotbar edit list opens above the HP/Pw bars",
+            edit.HasArea() && edit.End.Y <= bars.Position.Y, $"edit {edit} bars {bars}");
+        main.Hotbar.CloseEdit();
 
         main.QueueFree();
         await ctx.WaitFrame();

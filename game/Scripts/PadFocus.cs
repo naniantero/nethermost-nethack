@@ -386,30 +386,9 @@ public partial class PadFocus : CanvasLayer
     {
         if (_tip == null)
             return;
-        var r = ItemRect();
-        var size = _tip.GetCombinedMinimumSize();
-        var view = _canvas.GetViewportRect().Size;
-        Vector2 at;
-        if (_focus.Area == HudArea.Inventory)
-        {
-            float x = r.GetCenter().X > view.X / 2 ? r.Position.X - size.X - HudTheme.TipGap : r.End.X + HudTheme.TipGap;
-            at = new Vector2(x, r.Position.Y);
-        }
-        else
-        {
-            float top = r.Position.Y;
-            float x = r.GetCenter().X - size.X / 2;
-            // The vitals sit right above the hotbar: a hotbar tip goes above them, not over the HP bar.
-            var vitals = _main.Vitals.GetGlobalRect();
-            if (_focus.Area == HudArea.Hotbar && x < vitals.End.X && x + size.X > vitals.Position.X)
-                top = Mathf.Min(top, vitals.Position.Y);
-            float y = r.GetCenter().Y > view.Y / 2 ? top - size.Y - HudTheme.TipGap : r.End.Y + HudTheme.TipGap;
-            at = new Vector2(x, y);
-        }
-        _tip.Size = size;
-        _tip.Position = new Vector2(
-            Mathf.Clamp(at.X, 0, Mathf.Max(0, view.X - size.X)),
-            Mathf.Clamp(at.Y, 0, Mathf.Max(0, view.Y - size.Y)));
+        // The vitals sit right above the hotbar: a hotbar tip goes above them, not over the HP bar.
+        var under = _focus.Area == HudArea.Hotbar ? _main.Vitals.ShownRect() : new Rect2();
+        HudTip.Place(_tip, ItemRect(), _canvas.GetViewportRect().Size, _focus.Area == HudArea.Inventory, under);
     }
 
     /// <summary>Look B: the area faintly lit, a soft glow round the focused thing.</summary>

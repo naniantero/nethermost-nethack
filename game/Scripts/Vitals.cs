@@ -162,6 +162,18 @@ public partial class Vitals : Control
         OffsetRight = WIDTH / 2.0f + dx;
     }
 
+    /// <summary>What shows on screen: the bars and level diamond, and the status icons row when it has
+    /// icons. A tip or popover over the Hotbar clears this, not the empty icons row's room.</summary>
+    private const float BarsY = ICON + 16.0f; // the bars' top, under the icons row
+    private const float DiamondRise = 15.0f; // the level diamond's tip over the bars' top (a 32 px square at 45°, 8 px up)
+
+    public Rect2 ShownRect()
+    {
+        var r = GetGlobalRect();
+        float top = _iconRow.GetChildCount() > 0 ? r.Position.Y : r.Position.Y + BarsY - DiamondRise;
+        return new Rect2(r.Position.X, top, r.Size.X, r.End.Y - top);
+    }
+
     public Vitals()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -175,7 +187,7 @@ public partial class Vitals : Control
         _iconRow.AddThemeConstantOverride("separation", HudTheme.TileGap);
         AddChild(_iconRow);
 
-        float y = ICON + 16.0f;
+        float y = BarsY;
         (_hpMat, _hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.025f, 0.025f, 0.92f),
             new Color(0.88f, 0.21f, 0.16f), new Color(0.42f, 0.05f, 0.05f), mirrorX: false);
         (_pwMat, _pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),

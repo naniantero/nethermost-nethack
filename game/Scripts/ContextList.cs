@@ -59,7 +59,7 @@ public partial class ContextList : PanelContainer
         ResetSize();
         Vector2 sz = GetCombinedMinimumSize();
         Vector2 view = GetViewportRect().Size;
-        float x = right ? at.End.X + 8.0f : at.Position.X - sz.X - 8.0f;
+        float x = right ? at.End.X + HudTheme.TipGap : at.Position.X - sz.X - HudTheme.TipGap;
         GlobalPosition = new Vector2(
             Mathf.Clamp(x, 8.0f, Mathf.Max(8.0f, view.X - sz.X - 8.0f)),
             Mathf.Clamp(at.Position.Y, 8.0f, Mathf.Max(8.0f, Mathf.Min(view.Y - 8.0f, bottom) - sz.Y)));

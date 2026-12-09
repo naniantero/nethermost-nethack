@@ -657,7 +657,7 @@ public partial class InventoryColumn : Control
         _tip.SetMeta("text", ItemVerbs.Tip(coreItem));
         AddChild(_tip);
         Rect2 at = _tiles[letter].GetGlobalRect();
-        _tip.Position = new Vector2(at.Position.X - _tip.GetCombinedMinimumSize().X - 8.0f, at.Position.Y);
+        _tip.Position = new Vector2(at.Position.X - _tip.GetCombinedMinimumSize().X - HudTheme.TipGap, at.Position.Y);
     }
 
     private void HideTip()

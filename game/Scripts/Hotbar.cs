@@ -431,6 +431,9 @@ public partial class Hotbar : Control
 
     public void open_edit(int i) => OpenEdit(i);
 
+    /// <summary>What sits right over the bar (the Vitals): the edit list opens above it, not on it.</summary>
+    public Func<Rect2>? Above { get; set; }
+
     public bool EditOpen() => _editSlot >= 0;
     public bool edit_open() => EditOpen();
 
@@ -466,6 +469,9 @@ public partial class Hotbar : Control
     }
 
     public void close_edit() => CloseEdit();
+
+    /// <summary>The open edit list on screen (empty when shut).</summary>
+    public Rect2 EditRect() => _menu.Visible ? _menu.GetGlobalRect() : new Rect2();
 
     /// <summary>The Change to… list: Empty, then every Command.</summary>
     private void OpenChange(int i)
@@ -517,7 +523,15 @@ public partial class Hotbar : Control
         _menu.ResetSize();
         Vector2 sz = _menu.GetCombinedMinimumSize();
         float x = Mathf.Clamp(_slotNodes[i].Position.X, 0.0f, WIDTH - sz.X);
-        _menu.Position = new Vector2(x, -sz.Y - 6.0f);
+        // TipGap over the slot, and over the Vitals where they overlap: never on the HP numbers.
+        float top = 0;
+        if (Above?.Invoke() is { } r)
+        {
+            float gx = GlobalPosition.X + x;
+            if (gx < r.End.X && gx + sz.X > r.Position.X)
+                top = Mathf.Min(top, r.Position.Y - GlobalPosition.Y);
+        }
+        _menu.Position = new Vector2(x, top - sz.Y - HudTheme.TipGap);
         _menu.Show();
     }
 

@@ -82,7 +82,7 @@ public static class GamepadFocusTest
         string slotTip = main.Hotbar.SlotNode(0).TooltipText;
         ctx.Check("focus: a resting focus shows the hotbar slot's tip",
             slotTip != "" && main.Focus.ShownTip() == slotTip, $"'{main.Focus.ShownTip()}' vs '{slotTip}'");
-        var vitals = main.Vitals.GetGlobalRect();
+        var vitals = main.Vitals.ShownRect();
         ctx.Check("focus: the hotbar tip clears the HP and Pw bars",
             !main.Focus.ShownTipRect().Intersects(vitals), $"tip {main.Focus.ShownTipRect()} vitals {vitals}");
 
