@@ -174,4 +174,40 @@ public class NewcomerHintsTests
         Assert.Equal(id, card?.Id);
         Assert.Equal(at, card!.Target);
     }
+
+    [Fact]
+    public void TheDoorHint_GoesOnceTheDoorIsOpen()
+    {
+        var h = PastStart();
+        var s = Room();
+        var at = new TilePos(20, 8);
+        Put(s, at, GlyphClass.Terrain, 6, TerrainKind.DoorClosed);
+        var card = h.Next(s, Name)!;
+        var opened = Room();
+        Put(opened, at, GlyphClass.Terrain, 0, TerrainKind.DoorOpen);
+        Assert.Equal(card, h.Follow(card, s, Name));
+        Assert.Null(h.Follow(card, opened, Name));
+    }
+
+    [Fact]
+    public void TheMonsterHint_FollowsTheMonster_AndGoesWhenItDoes()
+    {
+        var h = PastStart();
+        var s = Room();
+        Put(s, new TilePos(20, 8), GlyphClass.Monster, 1);
+        var card = h.Next(s, Name)!;
+        var moved = Room();
+        Put(moved, new TilePos(21, 8), GlyphClass.Monster, 1);
+        Assert.Equal(new TilePos(21, 8), h.Follow(card, moved, Name)?.Target);
+        Assert.Null(h.Follow(card, Room(), Name));
+    }
+
+    [Fact]
+    public void AHintAboutNoTile_StaysUntilGotIt()
+    {
+        var h = PastStart();
+        var card = h.Next(Room(hunger: "Hungry"), Name)!;
+        Assert.Equal("hungry", card.Id);
+        Assert.Equal(card, h.Follow(card, Room(), Name));
+    }
 }

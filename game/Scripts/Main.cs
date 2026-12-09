@@ -631,6 +631,14 @@ public partial class Main : Node3D
     /// <summary>A Newcomer hint, when one is due and nothing else asks for the player.</summary>
     private void OfferHint(Snapshot snap)
     {
+        if (Hints.Shown() is NewcomerHint shown)
+        {
+            var now = _hints.Follow(shown, snap, NetHackBridgeClient.GlyphName);
+            if (now == null)
+                Hints.Close();
+            else if (now != shown)
+                Hints.Show(now);
+        }
         if (Hints.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)

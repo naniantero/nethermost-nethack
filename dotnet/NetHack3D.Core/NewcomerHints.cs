@@ -38,6 +38,16 @@ public sealed class NewcomerHints
         return null;
     }
 
+    /// <summary>The shown card against a new Snapshot: a card about a Tile points at its thing where
+    /// it is now, or is null once the thing is gone (the door opened, the monster left); a card about
+    /// no Tile stays until Got it.</summary>
+    public NewcomerHint? Follow(NewcomerHint shown, Snapshot s, Func<int, string> glyphName)
+    {
+        if (shown.Target == null)
+            return shown;
+        return Candidates(s, glyphName).FirstOrDefault(c => c.Id == shown.Id);
+    }
+
     public void TurnOff()
     {
         On = false;

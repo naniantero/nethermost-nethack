@@ -63,6 +63,9 @@ public partial class HintView : CanvasLayer
     /// <summary>The id of the card on show, or "".</summary>
     public string ShownId() => _card?.Id ?? "";
 
+    /// <summary>The card on show, or null.</summary>
+    public NewcomerHint? Shown() => _card;
+
     public Rect2 CardRect() => _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
 
     public void Show(NewcomerHint card)
@@ -86,7 +89,8 @@ public partial class HintView : CanvasLayer
         NoMore?.Invoke();
     }
 
-    private void Close()
+    /// <summary>Takes the card away without Got it (what it was about is gone).</summary>
+    public void Close()
     {
         _card = null;
         _panel.Hide();

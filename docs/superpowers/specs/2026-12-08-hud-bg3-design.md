@@ -239,5 +239,6 @@ trigger + D-pad turns the page · the focused D-pad runs on past F12 / F1 onto t
 Phase 8 tooltips: a resting pad focus (0.5 s) shows the focused thing's own tip beside the frame.
 Newcomer hints: one hint the first time (start, low HP, hostile monster, item underfoot, hunger,
 stairs down, altar, fountain/sink, closed door) · look 1a: callout beside the Tile, banner at the
-top centre when about no Tile · words follow the last device · pad A on the map = Got it, X = No
+top centre when about no Tile · a Tile card follows its thing and goes once it is gone (door opened,
+monster left) · words follow the last device · pad A on the map = Got it, X = No
 more hints · `user://hints.cfg`; turning them back on waits for a settings menu.
