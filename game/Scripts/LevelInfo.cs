@@ -33,7 +33,7 @@ public partial class LevelInfo : PanelContainer
     public LevelInfo()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.SpaceS);
+        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 0);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
@@ -52,16 +52,16 @@ public partial class LevelInfo : PanelContainer
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)
     {
         var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, MouseFilter = MouseFilterEnum.Pass };
-        margin.AddThemeConstantOverride("margin_left", HudTheme.SpaceM);
+        margin.AddThemeConstantOverride("margin_left", 10);
         margin.AddThemeConstantOverride("margin_right", HudTheme.SpaceS);
-        margin.AddThemeConstantOverride("margin_top", HudTheme.SpaceXs);
-        margin.AddThemeConstantOverride("margin_bottom", HudTheme.SpaceXs);
+        margin.AddThemeConstantOverride("margin_top", 7);
+        margin.AddThemeConstantOverride("margin_bottom", 6);
         row.AddChild(margin);
         var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", 0);
+        col.AddThemeConstantOverride("separation", 1);
         margin.AddChild(col);
 
-        var key = Vitals.TextLabel(HudTheme.TextCaption - 1, HudTheme.MutedSepia);
+        var key = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
         key.AddThemeFontOverride("font", CapsFont);
         key.Text = name.ToUpperInvariant();
         col.AddChild(key);
@@ -74,7 +74,7 @@ public partial class LevelInfo : PanelContainer
             box.AddChild(icon);
         }
         var value = Vitals.TextLabel(HudTheme.TextTitle, color);
-        value.AddThemeConstantOverride("outline_size", 3);
+        value.AddThemeConstantOverride("outline_size", 0);
         value.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         value.ClipText = true;
         value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -87,6 +87,7 @@ public partial class LevelInfo : PanelContainer
     {
         Color = new Color(HudTheme.BronzeDark, 0.9f),
         CustomMinimumSize = new Vector2(1, 0),
+        SizeFlagsVertical = Control.SizeFlags.Fill,
         MouseFilter = MouseFilterEnum.Ignore,
     });
 
