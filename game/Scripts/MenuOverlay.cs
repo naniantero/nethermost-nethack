@@ -113,7 +113,7 @@ public partial class MenuOverlay : CanvasLayer
         footer.AddChild(_hint);
         _cancelButton = HudButton.Make(ButtonKind.Secondary, "Cancel");
         _okButton = HudButton.Make(ButtonKind.Primary, "OK");
-        foreach (var b in new[] { _cancelButton, _okButton }) // Secondary first, the Primary at the end
+        foreach (var b in new[] { _okButton, _cancelButton }) // the Primary first, then the Secondary
         {
             b.FocusMode = Control.FocusModeEnum.None;
             footer.AddChild(b);

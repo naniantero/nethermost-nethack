@@ -7,8 +7,10 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Here panel, bottom-left: what lies on the Hero's own Tile (its feature and objects, as ':'
-/// would show them) over its quick actions (HereActions) and "Other…" for the Command ring. A button
-/// names its key, or its pad button (Ⓧ the first action, Ⓐ Other…) while a pad is connected.
+/// would show them) over its quick actions (HereActions) and "Other…" for the Tile's other commands,
+/// a Context list just above the panel. The buttons share the row's width, the Primary (the default
+/// action) first, Other… last. A button names its key, or its pad button (Ⓧ the first action,
+/// Ⓐ Other…) while a pad is connected.
 /// Hidden when the Tile holds nothing worth it.
 /// </summary>
 public partial class HerePanel : PanelContainer
@@ -22,12 +24,16 @@ public partial class HerePanel : PanelContainer
     private readonly Label _more = HudText.Make(TextRole.Hint);
     private readonly HBoxContainer _buttons = new();
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
+    private readonly ContextList _other = new() { TopLevel = true };
 
     /// <summary>An action button: its entry's keys go to the Core.</summary>
     public event Action<CommandEntry>? Chosen;
 
-    /// <summary>"Other…": the Command ring on the Hero.</summary>
+    /// <summary>"Other…" pressed: Main answers with OpenOther.</summary>
     public event Action? Other;
+
+    /// <summary>A line of the Other… list: its entry's keys go to the Core.</summary>
+    public event Action<Godot.Collections.Dictionary>? OtherChosen;
 
     public HerePanel()
     {
@@ -48,8 +54,32 @@ public partial class HerePanel : PanelContainer
         _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
         AddChild(v);
+        _other.chosen += e => OtherChosen?.Invoke(e);
+        AddChild(_other);
         Hide();
     }
+
+    /// <summary>Opens the Tile's other commands under `title`, just above the panel; the pad gets its first line.</summary>
+    public void OpenOther(string title, IEnumerable<Godot.Collections.Dictionary> entries, bool pad)
+    {
+        if (!Visible)
+            return;
+        _other.OpenAbove(title, entries, GetGlobalRect());
+        if (pad)
+            Callable.From(_other.FocusFirst).CallDeferred(); // its lines are built this frame
+    }
+
+    public bool OtherOpen() => _other.IsOpen();
+
+    /// <summary>The Other… list's lines, in order.</summary>
+    public Godot.Collections.Array OtherLabels() => _other.Labels();
+
+    public Rect2 OtherRect() => _other.GetGlobalRect();
+
+    /// <summary>Picks line i of the Other… list: it closes and the entry goes out.</summary>
+    public void PickOther(int i) => _other.Pick(i);
+
+    public void CloseOther() => _other.Close();
 
     public override void _EnterTree() => HudButton.PadKeysChanged += Buttons;
 
@@ -71,6 +101,7 @@ public partial class HerePanel : PanelContainer
     {
         if (!HereActions.Worth(s))
         {
+            CloseOther();
             Hide();
             _actions = Array.Empty<CommandEntry>();
             return;
@@ -124,15 +155,20 @@ public partial class HerePanel : PanelContainer
             _buttons.RemoveChild(c);
             c.QueueFree();
         }
-        // Secondary first, the Primary (the default action) at the end of the row.
-        AddButton("Other…", HudButton.PadKeys() ? "Ⓐ" : "", ButtonKind.Secondary, () => Other?.Invoke());
-        for (int n = 1; n <= _actions.Count; n++)
+        // The Primary (the default action) first, Other… last.
+        for (int i = 0; i < _actions.Count; i++)
         {
-            int i = n % _actions.Count; // 1, 2, … then 0
             var e = _actions[i];
             string key = HudButton.PadKeys() ? (i == 0 ? "Ⓧ" : "") : HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
             AddButton(e.Label, key, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
         }
+        AddButton("Other…", HudButton.PadKeys() ? "Ⓐ" : "", ButtonKind.Secondary, () =>
+        {
+            if (OtherOpen())
+                CloseOther();
+            else
+                Other?.Invoke();
+        });
     }
 
     /// <summary>An action button; the default action (Ⓧ on a pad) is the Primary.</summary>
@@ -141,6 +177,7 @@ public partial class HerePanel : PanelContainer
         var b = HudButton.Make(kind, text, HudTheme.TextBody);
         HudButton.SetKey(b, key);
         b.FocusMode = FocusModeEnum.None;
+        b.SizeFlagsHorizontal = SizeFlags.ExpandFill; // the buttons share the row's whole width
         b.Pressed += pressed;
         _buttons.AddChild(b);
     }

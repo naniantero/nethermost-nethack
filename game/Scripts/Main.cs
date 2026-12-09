@@ -153,7 +153,8 @@ public partial class Main : Node3D
         Inventory.Answered += i => AnswerAsk(i);
         Inventory.AskCancelled += () => AnswerAsk(null);
         Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
-        Here.Other += OpenHeroRing;
+        Here.Other += () => OpenHereOther(false);
+        Here.OtherChosen += OnRingChosen;
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos" };
@@ -168,7 +169,7 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             // Beside the pack column; over the Hotbar a tip also clears the HP/Pw bars.
-            Blocked = () => Inventory.VerbsOpen() || Hotbar.EditOpen(),
+            Blocked = () => Inventory.VerbsOpen() || Hotbar.EditOpen() || Here.OtherOpen(),
             Rule = c => (Inventory.IsAncestorOf(c), Hotbar.IsAncestorOf(c) ? Vitals.ShownRect() : new Rect2()),
         };
         AddChild(HoverTip);
@@ -617,9 +618,10 @@ public partial class Main : Node3D
             _pointer = false;
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keyInv && keyInv.Pressed && Inventory.VerbsOpen())
+        else if (e is InputEventKey keyInv && keyInv.Pressed && (Inventory.VerbsOpen() || Here.OtherOpen()))
         {
             Inventory.CloseVerbs();
+            Here.CloseOther();
             if (keyInv.Keycode == Key.Escape)
                 GetViewport().SetInputAsHandled();
             else
@@ -663,6 +665,7 @@ public partial class Main : Node3D
             if (mb.Pressed)
             {
                 Inventory.CloseVerbs();
+                Here.CloseOther();
                 Hotbar.CloseEdit();
             }
             if (mb.Pressed && Inventory.Asking())
@@ -800,6 +803,15 @@ public partial class Main : Node3D
         }
         if (Focus.Chord(b))
             return;
+        if (Here.OtherOpen())
+        {
+            // The list's buttons have the D-pad; A takes the focused line (ui_accept has no pad button), B closes.
+            if (b == JoyButton.A && GetViewport().GuiGetFocusOwner() is Button line)
+                line.EmitSignal(BaseButton.SignalName.Pressed);
+            else if (b is JoyButton.B or JoyButton.A)
+                Here.CloseOther();
+            return;
+        }
         if (Hints.IsOpen() && Focus.Area == HudArea.Map && b is JoyButton.A or JoyButton.X)
         {
             if (b == JoyButton.A)
@@ -813,7 +825,7 @@ public partial class Main : Node3D
         _pointer = true;
         switch (b)
         {
-            case JoyButton.A: OpenHeroRing(); break;
+            case JoyButton.A: OpenHereOther(true); break;
             case JoyButton.B: SendKey(27); break;
             case JoyButton.X:
                 // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
@@ -827,7 +839,28 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>The Command ring on the Hero's own Tile (pad A, the Here panel's Other…).</summary>
+    /// <summary>
+    /// The Hero's own Tile's commands (pad Ⓐ, the Here panel's Other…): a list just above the Here
+    /// panel; the Command ring on the Hero while the panel is hidden.
+    /// </summary>
+    private void OpenHereOther(bool pad)
+    {
+        if (_snap == null)
+            return;
+        if (!Here.Visible)
+        {
+            OpenHeroRing();
+            return;
+        }
+        var t = _snap.Hero;
+        Tip.HideTip();
+        var entries = new List<Dictionary>();
+        foreach (var entry in TileCommands.ForTile(_snap, t))
+            entries.Add(ToEntryDict(entry));
+        Here.OpenOther(TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName), entries, pad);
+    }
+
+    /// <summary>The Command ring on the Hero's own Tile.</summary>
     private void OpenHeroRing()
     {
         if (_snap == null)
@@ -849,6 +882,11 @@ public partial class Main : Node3D
             return;
         }
         // In a focused HUD area the D-pad moves there; the left stick still walks.
+        if (Here.OtherOpen())
+        {
+            _padNext = 0;
+            return; // the Other… list's buttons have the D-pad
+        }
         bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && Focus.Poll();
         // A held trigger keeps the D-pad for Hotbar Chords (page turns).
         var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();

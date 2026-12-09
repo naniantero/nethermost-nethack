@@ -84,7 +84,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 
 | Kind | Look | When | Examples |
 |---|---|---|---|
-| `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, OK in a pick-any menu, the Here panel's default action |
+| `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, first in its button row (developer's choice, 2026-12-09) | Resume, Confirm (getpos), Got it, OK in a pick-any menu, the Here panel's default action |
 | `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
 | `Row` | flat, no frame, square corners; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
@@ -100,7 +100,7 @@ States, the same on every kind:
 
 Rules:
 - Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
-- Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
+- Never two Primaries side by side. In a button row: Primary first, then the Secondaries (getpos ✔ ✖, OK Cancel, Got it · No more hints, Here panel Quaff · Dip · Other…).
 - A button's own key (item letter, Hotbar F-key, Esc) is a **keycap**, the key at `TextKey` 10, never in the label. Two placements (developer's choice, 2026-12-09):
   - On a slot or tile (item tiles, Hotbar slots): in the top-right corner (`HudButton.Keycap` + `PlaceKeycap`), a dark cap that shares the tile's top and right edges and draws only its left and bottom sides, in the frame's colour and width (gold, 2 px, under the cursor). In a Hotbar item slot the item letter moves top-left (after the pin).
   - On a text button (`HudButton.SetKey(button, key)`): a small box of its own, 1 px in the button's frame colour (gold under the cursor), centred on the words' capitals. A `Row` (menu line) shows it before its words; a Primary, Secondary or Toggle right after its words, `SpaceS` apart, the words and the cap centred together, even on a full-width button (Resume). Examples: Cancel, OK, Resume, getpos ✔/✖, the Here panel's actions, the pack's question answers, hint buttons, NetHack menu lines.
@@ -117,5 +117,5 @@ Rules:
 - Icons are 24×24 white SVGs (1.85 stroke, 14% fill), tinted with Modulate, drawn at 14 px (badges) or 22 px (commands).
 - The top-left corner holds the game menu ≡ (an `Icon`, `Edge` in); the message log starts `SpaceL` right of it (`MessageLog.LEFT`). Top right, the Minimap starts at `Edge`; its row of buttons above the map shows only on a narrow screen, with the Map icon.
 - The bottom row, Here panel | Hotbar | pack, ends on one line `Edge` above the screen's bottom with `PanelGap` between the panels (`Main.LayoutBottom`). While the pack is shown and the screen has room, the Hotbar moves right to sit `PanelGap` from it, and the Here panel stretches to `PanelGap` from the Hotbar. Without room (Deck) the Hotbar stays centred and the pack stops `PanelGap` above it.
-- The Here panel is at least `Hotbar.HEIGHT` tall, so its top lines up with the Hotbar's; with things listed it grows upward, its buttons keeping to the bottom. Without room beside the Hotbar (1024 wide) it is `MinWidth` (320) wide, wider only for its buttons, and sits `PanelGap` above the HP/Pw bars (`Vitals.TOP`), never over the Hotbar. A long title or item name ends in "…"; it never widens the panel.
+- The Here panel is at least `Hotbar.HEIGHT` tall, so its top lines up with the Hotbar's; with things listed it grows upward, its buttons keeping to the bottom. Without room beside the Hotbar (1024 wide) it is `MinWidth` (320) wide, wider only for its buttons, and sits `PanelGap` above the HP/Pw bars (`Vitals.TOP`), never over the Hotbar. A long title or item name ends in "…"; it never widens the panel. Its buttons share the row's width: the Primary first, Other… last. Other… (and pad Ⓐ) opens a Context list of the Tile's commands `PanelGap` above the panel, on its left edge; with the panel hidden, Ⓐ opens the Command ring on the Hero.
 - Set `ClipText` before `Size` on a Label. Otherwise the label grows to fit its text and moves off centre.

@@ -47,8 +47,8 @@ public partial class GetposView : CanvasLayer
         HudButton.Style(ConfirmButton, ButtonKind.Primary, HudTheme.TextBody);
         CancelButton = new Button { Text = "✖ Cancel", FocusMode = Control.FocusModeEnum.None };
         HudButton.Style(CancelButton, ButtonKind.Secondary, HudTheme.TextBody);
-        row.AddChild(CancelButton); // Secondary first, the Primary at the end
-        row.AddChild(ConfirmButton);
+        row.AddChild(ConfirmButton); // the Primary first, then the Secondary
+        row.AddChild(CancelButton);
         ConfirmButton.Pressed += Confirm;
         CancelButton.Pressed += () => Cancelled?.Invoke();
     }

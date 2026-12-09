@@ -26,10 +26,10 @@ public static class SettingsTest
         ctx.Check("settings: Esc closes it", !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.A);
-        ctx.Check("settings: (A opens the Command ring)", main.Ring.IsOpen());
+        ctx.Check("settings: (A opens the Other… list)", main.Here.OtherOpen());
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc with the Command ring open closes the ring, not Settings",
-            !main.Ring.IsOpen() && !main.Settings.IsOpen());
+        ctx.Check("settings: Esc with the Other… list open closes the list, not Settings",
+            !main.Here.OtherOpen() && !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.Start);
         ctx.Check("settings: Start on the map opens Settings", main.Settings.IsOpen());

@@ -162,8 +162,14 @@ public static class GamepadFocusTest
         ctx.Check("focus: no tip on the map", main.Focus.ShownTip() == "", main.Focus.ShownTip());
 
         await Pad(JoyButton.A);
-        ctx.Check("focus: A on the map opens the Command ring", main.Ring.IsOpen());
+        ctx.Check("focus: A on the map opens the Here panel's Other… list above it",
+            main.Here.OtherOpen() && !main.Ring.IsOpen() && main.Here.OtherLabels().Contains("Search")
+                && main.Here.OtherRect().End.Y <= main.Here.GetGlobalRect().Position.Y,
+            $"{main.Here.OtherRect()} {main.Here.GetGlobalRect()}");
+        ctx.Check("focus: the list's first line has the pad focus",
+            main.GetViewport().GuiGetFocusOwner() is Button fb && fb.Text == main.Here.OtherLabels()[0].AsString());
         await Pad(JoyButton.B);
+        ctx.Check("focus: B closes the Other… list", !main.Here.OtherOpen());
 
         async Task Trigger(JoyAxis t, bool held)
         {

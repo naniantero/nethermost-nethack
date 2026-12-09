@@ -46,10 +46,10 @@ public partial class HintView : CanvasLayer
         v.AddChild(_body);
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
-        // Secondary first, the Primary at the end of the row.
+        // The Primary first, then the Secondary.
         HudButton.Style(_noMore, ButtonKind.Secondary, HudTheme.TextBody);
         HudButton.Style(_gotIt, ButtonKind.Primary, HudTheme.TextBody);
-        foreach (var b in new[] { _noMore, _gotIt })
+        foreach (var b in new[] { _gotIt, _noMore })
         {
             b.FocusMode = Control.FocusModeEnum.None;
             buttons.AddChild(b);
