@@ -1244,20 +1244,31 @@ def human(d):
         return Vector((x * b, y * b, z * b))
 
     chin = 7 * b + (h - hd)
-    # ---- torso: ribcage, waist, pelvis; glutes, bust, shoulder blades
-    sk.ball(P(0, 0.02, 6.0), 1.0, "shirt", "chest", scale=(0.68 * b, 0.5 * b, 0.8 * b), rot=(-6, 0, 0))
-    sk.ball(P(0, 0.0, 5.15), 1.0, "shirt", {"chest": 0.5, "body": 0.5}, scale=(0.5 * b, 0.4 * b, 0.4 * b))
-    sk.ball(P(0, 0.04, 4.55), 1.0, "pants", "body", scale=(0.78 * b, 0.52 * b, 0.46 * b))
+    # build: Loomis's female (default) or male mannikin. Male: shoulders and ribcage
+    # broader, waist straighter (less taper), pelvis and hip joints narrower.
+    male = d.get("build") == "male"
+    shw = 1.1 if male else 1.0                   # shoulder width
+    hipx = (0.38 if male else 0.42) * b          # hip joint x
+    # ---- torso: ribcage, waist, pelvis; glutes, bust or pectorals, shoulder blades
+    sk.ball(P(0, 0.02, 6.0), 1.0, "shirt", "chest", scale=((0.78 if male else 0.68) * b, (0.53 if male else 0.5) * b,
+                                                           0.8 * b), rot=(-6, 0, 0))
+    sk.ball(P(0, 0.0, 5.15), 1.0, "shirt", {"chest": 0.5, "body": 0.5},
+            scale=((0.62 if male else 0.5) * b, (0.44 if male else 0.4) * b, (0.46 if male else 0.4) * b))
+    sk.ball(P(0, 0.04, 4.55), 1.0, "pants", "body", scale=((0.66 if male else 0.78) * b, (0.48 if male else 0.52) * b,
+                                                           0.46 * b))
     for s in (1, -1):
-        sk.ball(P(s * 0.36, 0.32, 4.25), 0.36 * b, "pants", "body")
-        if d.get("bust", 1.0):
+        sk.ball(P(s * (0.31 if male else 0.36), 0.3, 4.25), (0.31 if male else 0.36) * b, "pants", "body")
+        if male and s == 1:    # pectorals as one plate across the chest: two balls read as a bust
+            sk.ball(P(0, -0.26, 6.15), 1.0, "shirt", "chest", scale=(0.62 * b, 0.12 * b, 0.22 * b))
+        elif not male and d.get("bust", 1.0):
             sk.ball(P(s * 0.34, -0.3, 5.92), 0.25 * b * d.get("bust", 1.0), "shirt", "chest")
-        sk.ball(P(s * 0.38, 0.3, 6.25), 1.0, "shirt", "chest", scale=(0.3 * b, 0.16 * b, 0.36 * b))
+        sk.ball(P(s * 0.38 * shw, 0.3, 6.25), 1.0, "shirt", "chest", scale=(0.3 * b, 0.16 * b, 0.36 * b))
     # neck into head; trapezius slopes, not a shelf
     neck_top = Vector((0, 0.06 * hd, chin + 0.22 * hd))
-    sk.chain([P(0, 0.06, 6.55), neck_top], [0.28 * b, 0.24 * b], "skin", "chest", bones_end="head", paint=3.0)
+    sk.chain([P(0, 0.06, 6.55), neck_top], [(0.31 if male else 0.28) * b, (0.26 if male else 0.24) * b], "skin",
+             "chest", bones_end="head", paint=3.0)
     for s in (1, -1):
-        sk.chain([P(0, 0.14, 6.85), P(s * 0.74, 0.06, 6.6)], [0.24 * b, 0.13 * b], "shirt", "chest")
+        sk.chain([P(0, 0.14, 6.85), P(s * 0.74 * shw, 0.06, 6.6)], [0.24 * b, 0.13 * b], "shirt", "chest")
     torso_n = len(sk.els)    # the cloak and skirt drape over these elements only
 
     # ---- head (in head units hd from the chin)
@@ -1311,13 +1322,13 @@ def human(d):
     al = math.radians(d.get("arm_angle", 12))
     for s, side in ((1, "l"), (-1, "r")):
         arm, fore = "arm_" + side, "forearm_" + side
-        sh = P(s * 0.82, 0.02, 6.55)
+        sh = P(s * 0.82 * shw, 0.02, 6.55)
         elbow = sh + Vector((s * math.sin(al), 0.02, -math.cos(al))) * 1.45 * b
         fdir = Vector((s * math.sin(al) * 0.7, -0.2, -1)).normalized()
         wrist = elbow + fdir * 1.15 * b
         bones[arm] = (tuple(sh), tuple(elbow), "chest")
         bones[fore] = (tuple(elbow), tuple(wrist), arm)
-        sk.ball(P(s * 0.86, -0.02, 6.42), 1.0, "shirt", {"chest": 0.35, arm: 0.65},
+        sk.ball(P(s * 0.86 * shw, -0.02, 6.42), 1.0, "shirt", {"chest": 0.35, arm: 0.65},
                 scale=(0.2 * b, 0.24 * b, 0.32 * b), rot=(0, s * -12, 0))
         sk.chain([sh, elbow], [0.22 * b, 0.16 * b], "shirt", arm)
         sk.ball(sh.lerp(elbow, 0.45) + Vector((0, -0.08 * b, 0)), 0.15 * b, "shirt", arm)            # biceps
@@ -1339,11 +1350,11 @@ def human(d):
     # ---- legs: thigh, knee, calf (inner head low), shin into the boot, foot
     for s, side in ((1, "l"), (-1, "r")):
         leg, shin = "leg_" + side, "shin_" + side
-        hip, knee, ankle = P(s * 0.42, 0.0, 4.25), P(s * 0.3, -0.05, 2.1), P(s * 0.28, 0.05, 0.34)
+        hip, knee, ankle = Vector((s * hipx, 0, 4.25 * b)), P(s * 0.3, -0.05, 2.1), P(s * 0.28, 0.05, 0.34)
         bones[leg] = (tuple(hip), tuple(knee), "body")
         bones[shin] = (tuple(knee), tuple(ankle), leg)
         sk.chain([hip, knee], [0.44 * b, 0.24 * b], "pants", {"body": 0.25, leg: 0.75}, bones_end=leg)
-        sk.ball(P(s * 0.52, 0.02, 3.9), 1.0, "pants", leg, scale=(0.3 * b, 0.36 * b, 0.5 * b))          # outer thigh
+        sk.ball(P(s * (hipx / b + 0.1), 0.02, 3.9), 1.0, "pants", leg, scale=(0.3 * b, 0.36 * b, 0.5 * b))          # outer thigh
         sk.ball(knee + Vector((0, -0.04 * b, 0.02 * b)), 0.2 * b, "pants", leg)                         # kneecap
         top = P(s * 0.29, 0.0, 1.45)
         sk.chain([knee, top], [0.21 * b, 0.2 * b], "pants", shin)
@@ -1358,8 +1369,6 @@ def human(d):
     sk.build("skin", d.get("res", 0.003), d.get("tris", 18000))
     if "--bare" in argv:    # review the body and face without clothes over them
         return bones
-
-    hipx = 0.42 * b
 
     # ---- skirt: the mail hauberk's hem, hanging from the waist, split weights so it
     # follows the thighs in the walk without tearing

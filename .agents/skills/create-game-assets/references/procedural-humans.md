@@ -314,8 +314,10 @@ Render with `blender -b -P .../build.py -- valkyrie sheet --tag <round>`, then:
 - New keys: `ears` [length hd, degrees swept back] (elf ears; 0.5 hd shows at the play camera),
   `hair_long` (b height the hair at the back reaches), `long_sleeves`, `bust` (0 for men).
 - `skirt` 3.55 is a tunic; 1.6 with a `robe` colour is an apron-robe (shopkeeper).
-- The body is still the female figure: men read soft in the hips. A `build: male` option
-  (shoulders, waist, hips) is open.
+- `build: "male"` (Loomis male mannikin): shoulders ×1.1, ribcage wider and deeper, straighter
+  waist, narrower pelvis, hip joints 0.38 b (female 0.42), smaller glutes, thicker neck, one flat
+  chest plate. Two pectoral balls read as a bust at 3/4 view (the gap between them): use one.
+  Default is the female figure; men also set `bust: 0`.
 - **Rotation signs on both humanoid rigs:** +x swings a hanging arm *back* and tips the chest
   *forward*; −x reaches forward. The attack clips and the shamble preset had it backwards
   (arms reached behind) until 2026-12-09. Render `--action attack --frame 6 --yaw 90` to check.
