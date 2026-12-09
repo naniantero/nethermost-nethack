@@ -185,6 +185,9 @@ technical checks plus an in-engine or native-scale visual inspection.
   `references/raster-pipeline.md`.
 - For concept-to-mesh, textures, glTF/GLB, LOD, collision, and runtime validation, read
   `references/three-d-pipeline.md`.
+- For this project's generated monster models (`art/monsters/build.py`, the "beast" plan,
+  the standard views to render, and why creatures end up looking like balls stuck together),
+  read `references/procedural-creatures.md`.
 - For licenses, generated-media records, and provenance, read
   `references/provenance.md`.
 

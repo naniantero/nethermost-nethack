@@ -1,7 +1,7 @@
 """Build one monster model in Blender from data: art/monsters/<id>.json.
 
   blender -b -P art/monsters/build.py -- <id> glb          -> game/models/monsters/<id>.glb
-  blender -b -P art/monsters/build.py -- <id> still [--yaw D] [--action A --frame F]
+  blender -b -P art/monsters/build.py -- <id> still [--yaw D] [--pitch D] [--action A --frame F]
                                                             -> art/monsters/out/<id>_*.png
 
 <id> is the Core's species name with spaces as underscores ("little dog" ->
@@ -1457,12 +1457,16 @@ else:
     size = max(dims)
     target = Vector([(max(c[i] for c in corners) + min(c[i] for c in corners)) / 2 for i in range(3)])
     dist = max(size * 1.8, 0.8)
-    cam.location = target + Vector((math.sin(yaw) * -dist, -math.cos(yaw) * dist, dist * 0.42))
+    pitch = math.radians(opt("--pitch", 22.8))  # 85 = from above; 0 = level
+    flat = dist * math.cos(pitch)
+    cam.location = target + Vector((math.sin(yaw) * -flat, -math.cos(yaw) * flat, dist * math.sin(pitch)))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 50
     scene.camera = cam
     os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
     suffix = "_%s%d" % (act_name, frame) if act_name else ""
+    if "--pitch" in argv:
+        suffix += "_pitch%d" % opt("--pitch", 0)
     scene.render.filepath = os.path.join(HERE, "out", "%s_yaw%d%s.png" % (MON_ID, math.degrees(yaw), suffix))
     bpy.ops.render.render(write_still=True)
     print("wrote", scene.render.filepath)
