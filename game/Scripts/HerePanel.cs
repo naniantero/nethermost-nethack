@@ -304,7 +304,7 @@ public partial class HerePanel : PanelContainer
 
     /// <summary>
     /// Docked: bottom-left on the hotbar's bottom line, reaching to SetRight's edge. Strip: from the Hotbar's left
-    /// edge to SetStrip's right, PanelGap above the status icons over the HP/Pw bars, growing upward.
+    /// edge to SetStrip's right, PanelGap above the HP/Pw bars and Lvl diamond, growing upward.
     /// </summary>
     private void Place()
     {

@@ -120,6 +120,11 @@ public static class HudLayoutTest
             at = icon.GetGlobalRect().GetCenter();
             ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             await ctx.WaitSeconds(HoverTip.Delay + 0.3);
+            Rect2 hp = main.Vitals.GetGlobalRect();
+            ctx.Check("layout: the status icon stands in the bars' row, before the HP bar",
+                icon.GetGlobalRect().End.X < hp.Position.X && icon.GetGlobalRect().Position.Y >= hp.Position.Y
+                    && main.Vitals.ShownRect().Encloses(icon.GetGlobalRect()),
+                $"icon {icon.GetGlobalRect()} vitals {hp} shown {main.Vitals.ShownRect()}");
             ctx.Check("layout: a hovered status icon shows its tip", main.HoverTip.Shown().Contains("Hungry"),
                 $"'{main.HoverTip.Shown()}' hovered {main.GetViewport().GuiGetHoveredControl()?.GetPath()} icon {icon.GetGlobalRect()}");
             ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
@@ -154,12 +159,12 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 bar = main.Hotbar.GetGlobalRect();
         Rect2 here = main.Here.GetGlobalRect();
-        float iconsTop = ctx.Root.Size.Y - Vitals.TOP;
+        float vitalsTop = ctx.Root.Size.Y - Vitals.TOP;
         ctx.Check("layout: at 1024 the Here panel is a strip over the Hotbar's columns",
             main.Here.IsStrip() && Mathf.Abs(here.Position.X - bar.Position.X) < 1 && Mathf.Abs(here.Size.X - bar.Size.X) < 1,
             $"here {here} hotbar {bar}");
-        ctx.Check("layout: the strip ends PanelGap above the status icons",
-            Mathf.Abs(iconsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} icons top {iconsTop}");
+        ctx.Check("layout: the strip ends PanelGap above the vitals",
+            Mathf.Abs(vitalsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} icons top {vitalsTop}");
         float oneLine = here.Size.Y;
         ctx.Check("layout: with one thing the strip is one line, lower than the Hotbar", oneLine < Hotbar.HEIGHT,
             $"height {oneLine}");
@@ -171,7 +176,7 @@ public static class HudLayoutTest
         await Settle(ctx);
         here = main.Here.GetGlobalRect();
         ctx.Check("layout: several things grow the strip upward, its bottom staying put",
-            here.Size.Y > oneLine && Mathf.Abs(iconsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here}");
+            here.Size.Y > oneLine && Mathf.Abs(vitalsTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here}");
         await Shot(ctx, "here_strip_three");
 
         // The Hero's own Tile has up to 7 commands: in columns, the strip stays below the screen's middle (the Hero).

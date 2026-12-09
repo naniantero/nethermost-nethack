@@ -7,18 +7,20 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Hero's vitals at the bottom centre, above the hotbar: HP bar on the left, Pw bar on the
-/// right, Lvl in a diamond with a thin XP bar under it, and a row of condition icons above, each
-/// with a tooltip. The numbers come from the Core's status fields ("HP:9", "(16)"); this only
+/// right, their inner ends tucked under the Lvl diamond with a thin XP bar under it, and the
+/// condition icons in the bars' row, before the HP bar, each with a tooltip. The numbers come from the Core's status fields ("HP:9", "(16)"); this only
 /// draws them. The look: bronze frames, gradient fills, a serif face.
 /// </summary>
 [GlobalClass]
 public partial class Vitals : Control
 {
-    public const float WIDTH = 640.0f;
     public static readonly Vector2 BAR = new(250, 20);
+    private const float Tuck = 14.0f; // a bar's frame ends this far from the diamond's centre: under the diamond
+    public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars' frames, meeting under the diamond
     public const float ICON = 34.0f;
     public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
-    public const float TOP = ABOVE_BOTTOM + ICON + 16.0f; // pixels from the screen's bottom to the top of the icons row
+    private const float BarsY = 16.0f; // the bars' top in the control: room for the diamond's tip and the icons above
+    public const float TOP = ABOVE_BOTTOM + BarsY; // pixels from the screen's bottom to the top of the vitals (the diamond's tip)
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
@@ -162,17 +164,25 @@ public partial class Vitals : Control
         OffsetRight = WIDTH / 2.0f + dx;
     }
 
-    /// <summary>What shows on screen: the bars and level diamond, and the status icons row when it has
-    /// icons. A tip or popover over the Hotbar clears this, not the empty icons row's room.</summary>
-    private const float BarsY = ICON + 16.0f; // the bars' top, under the icons row
-    private const float DiamondRise = 15.0f; // the level diamond's tip over the bars' top (a 32 px square at 45°, 8 px up)
-
+    /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar.
+    /// A tip or popover over the Hotbar clears this.</summary>
     public Rect2 ShownRect()
     {
         var r = GetGlobalRect();
-        float top = _iconRow.GetChildCount() > 0 ? r.Position.Y : r.Position.Y + BarsY - DiamondRise;
-        return new Rect2(r.Position.X, top, r.Size.X, r.End.Y - top);
+        int n = 0;
+        foreach (Node c in _iconRow.GetChildren())
+            if (!c.IsQueuedForDeletion())
+                n++;
+        if (n == 0)
+            return r;
+        float w = n * ICON + (n - 1) * HudTheme.TileGap;
+        var icons = new Rect2(r.Position.X + IconRowRight - w, r.Position.Y + IconY, w, ICON);
+        return r.Merge(icons);
     }
+
+    private const float IconRowWidth = 6 * ICON + 5 * HudTheme.TileGap; // room for six icons, right-aligned
+    private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap before the HP bar's frame
+    private const float IconY = BarsY + 10.0f - ICON / 2.0f; // centred on the bars
 
     public Vitals()
     {
@@ -180,10 +190,16 @@ public partial class Vitals : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         OffsetLeft = -WIDTH / 2.0f;
         OffsetRight = WIDTH / 2.0f;
-        OffsetTop = -TOP; // icons row, then the bars ABOVE_BOTTOM from the bottom
+        OffsetTop = -TOP; // the diamond's tip, then the bars ABOVE_BOTTOM from the bottom
         OffsetBottom = -ABOVE_BOTTOM + BAR.Y + 20.0f;
 
-        _iconRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _iconRow = new HBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            Alignment = BoxContainer.AlignmentMode.End,
+            Position = new Vector2(IconRowRight - IconRowWidth, IconY),
+            Size = new Vector2(IconRowWidth, ICON),
+        };
         _iconRow.AddThemeConstantOverride("separation", HudTheme.TileGap);
         AddChild(_iconRow);
 
@@ -211,7 +227,7 @@ public partial class Vitals : Control
         _levelLabel.Size = new Vector2(32, 28);
         AddChild(_levelLabel);
 
-        float xw = WIDTH - 2.0f * BAR.X - 30.0f;
+        const float xw = 110.0f; // under the bars' inner ends
         var xpFrame = new Panel
         {
             Position = new Vector2((WIDTH - xw) / 2.0f - 2.0f, y + 29.0f),
