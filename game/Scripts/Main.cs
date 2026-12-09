@@ -457,9 +457,9 @@ public partial class Main : Node3D
                 TextPadButton(tjb.ButtonIndex);
             else if (e is InputEventJoypadMotion tjm)
             {
+                TextInput.PadAxis(tjm.Axis, tjm.AxisValue); // acts only once the keyboard shows
                 if (Math.Abs(tjm.AxisValue) >= 0.5f)
                     TextInput.ShowKeyboard();
-                TextInput.PadAxis(tjm.Axis, tjm.AxisValue);
             }
             GetViewport().SetInputAsHandled(); // the field has the keys
         }

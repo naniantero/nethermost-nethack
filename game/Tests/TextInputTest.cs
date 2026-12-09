@@ -163,6 +163,32 @@ public static class TextInputTest
         ctx.Root.PushInput(Key(0, Godot.Key.Escape));
         await NextSnap();
 
+        // The first stick or trigger move only shows the keyboard, like the first button.
+        async Task Axis(JoyAxis axis, float value)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+            await ctx.WaitFrame();
+        }
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        await Axis(JoyAxis.LeftX, 1f);
+        ctx.Check("text: a stick move shows the keyboard", main.TextInput.KeyboardShown());
+        ctx.Check("text: that first stick move only shows it", main.TextInput.HotKey() == "q", main.TextInput.HotKey());
+        await Axis(JoyAxis.LeftX, 0f);
+        await Axis(JoyAxis.LeftX, 1f);
+        await Axis(JoyAxis.LeftX, 0f);
+        ctx.Check("text: the next stick move steps the keyboard", main.TextInput.HotKey() == "w", main.TextInput.HotKey());
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        await Axis(JoyAxis.TriggerLeft, 1f);
+        await Axis(JoyAxis.TriggerLeft, 0f);
+        await Pad(JoyButton.A);
+        ctx.Check("text: the first LT only shows the keyboard (no shift)", main.TextInput.FieldText() == "q", main.TextInput.FieldText());
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+
         ctx.Root.PushInput(Key('#'));
         await NextSnap();
         await Type("annotate");

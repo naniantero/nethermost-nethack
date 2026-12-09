@@ -217,19 +217,21 @@ public partial class TextPrompt : CanvasLayer
         Refilter();
     }
 
-    /// <summary>Triggers and the left stick: LT shifts, RT completes, the stick steps the keyboard.</summary>
+    /// <summary>Triggers and the left stick: LT shifts, RT completes, the stick steps the keyboard.
+    /// Before the keyboard shows they only track what is held, so the first move just shows it.</summary>
     public void PadAxis(JoyAxis axis, float value)
     {
         const float at = 0.5f;
+        bool act = KeyboardShown();
         switch (axis)
         {
             case JoyAxis.TriggerLeft:
-                if (value >= at && !_ltHeld)
+                if (act && value >= at && !_ltHeld)
                     Pad(PadAction.Shift);
                 _ltHeld = value >= at;
                 break;
             case JoyAxis.TriggerRight:
-                if (value >= at && !_rtHeld)
+                if (act && value >= at && !_rtHeld)
                     Complete();
                 _rtHeld = value >= at;
                 break;
@@ -240,7 +242,7 @@ public partial class TextPrompt : CanvasLayer
                     _stick.X = dir;
                 else
                     _stick.Y = dir;
-                if (dir != 0 && _stick != was)
+                if (act && dir != 0 && _stick != was)
                     PadMove(axis == JoyAxis.LeftX ? dir : 0, axis == JoyAxis.LeftY ? dir : 0);
                 break;
         }

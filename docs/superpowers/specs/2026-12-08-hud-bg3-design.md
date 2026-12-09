@@ -171,7 +171,7 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - The Bridge publishes `text_input` (kind, prompt, and for `#` the Core's command list) and waits
   for `send_text` or ESC. No fork change: `extcmds_match()` turns the name into the Core's index.
 - Pad keyboard (decided 2026-12-09): an on-screen keyboard in the same box, between the field and
-  the `#` list, shown at the first pad input in the prompt (that press only shows it; B and Start
+  the `#` list, shown at the first pad input in the prompt (that input, a button, stick or trigger, only shows it; B and Start
   act too). QWERTY with a digit row, a `#+=` sign page, and wide bottom keys ⇧ Aa / #+= / space /
   ⌫ / OK (Run for `#`), each over two columns. D-pad or left stick move the gold-glow key (wrapping),
   A types, X deletes, Y spaces, LT shifts the next letter, Start answers, B cancels. For `#`, LB/RB
