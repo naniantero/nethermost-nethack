@@ -38,8 +38,8 @@ public partial class ContextList : PanelContainer
 
     public bool IsOpen() => Visible;
 
-    /// <summary>Opens the item's verbs beside `at` (a global rect): on its left, or its right when `right`.</summary>
-    public void Open(InventoryItem item, Rect2 at, bool right = false)
+    /// <summary>Opens the item's verbs beside `at` (a global rect): on its left, or its right when `right`; it ends above `bottom`.</summary>
+    public void Open(InventoryItem item, Rect2 at, bool right = false, float bottom = float.PositiveInfinity)
     {
         _verbs.Clear();
         foreach (var entry in ItemVerbs.ForItem(item))
@@ -73,7 +73,7 @@ public partial class ContextList : PanelContainer
         float x = right ? at.End.X + 8.0f : at.Position.X - sz.X - 8.0f;
         GlobalPosition = new Vector2(
             Mathf.Clamp(x, 8.0f, Mathf.Max(8.0f, view.X - sz.X - 8.0f)),
-            Mathf.Clamp(at.Position.Y, 8.0f, Mathf.Max(8.0f, view.Y - sz.Y - 8.0f)));
+            Mathf.Clamp(at.Position.Y, 8.0f, Mathf.Max(8.0f, Mathf.Min(view.Y - 8.0f, bottom) - sz.Y)));
         Show();
     }
 

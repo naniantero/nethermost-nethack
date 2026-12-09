@@ -1,0 +1,98 @@
+using System.Threading.Tasks;
+using Godot;
+using Godot.Collections;
+using Array = Godot.Collections.Array;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// The HUD on a Steam Deck-sized screen (1280×800) with a long pack: the inventory column and its
+/// context list stop above the hotbar instead of running under it. A wide screen, where the two
+/// don't share any columns, still lets the column reach the screen's bottom.
+/// </summary>
+public static class HudLayoutTest
+{
+    private const string Rt = "user://test_runtime_layout";
+    private const string Letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJ";
+
+    public static async Task Run(TestContext ctx)
+    {
+        TestContext.WipeDir(Rt);
+        ctx.Root.Size = new Vector2I(1280, 800);
+        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+        main.RuntimeDir = Rt;
+        ctx.Root.AddChild(main);
+
+        Dictionary? raw = null;
+        main.Bridge.SnapshotReceived += (s, d) => { if (s.Invent.Count > 0) raw = d; };
+        ulong end = Time.GetTicksMsec() + 8000;
+        while (raw == null && Time.GetTicksMsec() < end)
+            await ctx.WaitFrame();
+        ctx.Check("layout: game starts with a pack", raw != null);
+        if (raw == null)
+        {
+            main.QueueFree();
+            return;
+        }
+
+        var inv = main.Inventory;
+        if (inv.IsCollapsed())
+            inv.Toggle();
+        inv.Apply(new Dictionary { ["invent"] = LongPack(raw["invent"].AsGodotArray()) });
+        await Settle(ctx);
+
+        float barTop = main.Hotbar.GetGlobalRect().Position.Y;
+        Rect2 col = inv.ShownRect();
+        ctx.Check("layout: on a Deck the column stops above the hotbar",
+            col.End.Y <= barTop - 8 + 0.5f, $"column {col} hotbar top {barTop}");
+
+        ctx.Root.Size = new Vector2I(1600, 900);
+        await Settle(ctx);
+        Rect2 wide = inv.ShownRect();
+        Rect2 bar = main.Hotbar.GetGlobalRect();
+        ctx.Check("layout: on a wide screen the hotbar and column share no columns", bar.End.X < wide.Position.X,
+            $"column {wide} hotbar {bar}");
+        ctx.Check("layout: on a wide screen the column reaches the screen's bottom", wide.End.Y >= 900 - 40,
+            $"column {wide}");
+
+        ctx.Root.Size = new Vector2I(1280, 800);
+        await Settle(ctx);
+        col = inv.ShownRect();
+        ctx.Check("layout: back on a Deck the column stops above the hotbar again",
+            col.End.Y <= barTop - 8 + 0.5f, $"column {col} hotbar top {barTop}");
+
+        string last = Letters[^1].ToString();
+        inv.OpenVerbs(last);
+        await Settle(ctx);
+        Rect2 tile = inv.Tile(last)!.GetGlobalRect();
+        ctx.Check("layout: opening the last tile's verbs scrolls it into view",
+            col.Encloses(tile), $"tile {tile} column {col}");
+        Rect2 list = inv.VerbsRect();
+        ctx.Check("layout: its context list ends above the hotbar", inv.VerbsOpen() && list.End.Y <= barTop - 8 + 0.5f,
+            $"list {list} hotbar top {barTop}");
+
+        main.QueueFree();
+        await ctx.WaitFrame();
+    }
+
+    /// <summary>36 copies of the start pack's items under distinct letters: more than a Deck's height of tiles.</summary>
+    private static Array LongPack(Array src)
+    {
+        var big = new Array();
+        for (int i = 0; i < Letters.Length; i++)
+        {
+            var e = src[i % src.Count].AsGodotDictionary().Duplicate();
+            e["letter"] = Letters[i].ToString();
+            if (i >= src.Count)
+                e.Remove("worn");
+            big.Add(e);
+        }
+        return big;
+    }
+
+    private static async Task Settle(TestContext ctx)
+    {
+        for (int i = 0; i < 4; i++)
+            await ctx.WaitFrame();
+    }
+}

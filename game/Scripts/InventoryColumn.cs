@@ -103,6 +103,7 @@ public partial class InventoryColumn : Control
     private bool _collapsed;
     private bool _narrow;
     private float _top = TOP;
+    private Rect2 _below; // a HUD piece the column stops above when they share columns (the Hotbar), or empty
     private string _verbsFor = ""; // the letter whose context list is open, or ""
     private string _pressLetter = "";
     private string _clickLetter = ""; // the tile a left button went down on; it opens on release
@@ -292,6 +293,22 @@ public partial class InventoryColumn : Control
         FitHeight();
     }
 
+    /// <summary>A HUD piece at the bottom (the Hotbar): where it shares columns with the pack, the pack stops above it.</summary>
+    public void SetBelow(Rect2 r)
+    {
+        _below = r;
+        FitHeight();
+    }
+
+    /// <summary>Where the column may reach down to: above the SetBelow piece if they share columns, else the screen's bottom.</summary>
+    private float Bottom()
+    {
+        float screen = GetViewportRect().Size.Y - 16.0f;
+        float left = GetViewportRect().Size.X - WIDTH - 12.0f;
+        bool shares = _below.HasArea() && _below.End.X > left && _below.Position.X < left + WIDTH;
+        return shares ? Mathf.Min(screen, _below.Position.Y - 8.0f) : screen;
+    }
+
     /// <summary>The column's rect on screen, or the tab's while collapsed.</summary>
     public Rect2 ShownRect() => _collapsed ? _tab.GetGlobalRect() : _panel.GetGlobalRect();
     public bool is_collapsed() => IsCollapsed();
@@ -307,12 +324,20 @@ public partial class InventoryColumn : Control
             return;
         HideTip();
         _verbsFor = letter;
-        _menu.Open(coreItem, _tiles[letter].GetGlobalRect());
+        Control tile = _tiles[letter];
+        int before = _scroll.ScrollVertical;
+        _scroll.EnsureControlVisible(tile);
+        Rect2 at = tile.GetGlobalRect(); // laid out next frame: move it by the scroll now
+        at.Position -= new Vector2(0, _scroll.ScrollVertical - before);
+        _menu.Open(coreItem, at, bottom: Bottom());
     }
 
     public void open_verbs(string letter) => OpenVerbs(letter);
 
     public bool VerbsOpen() => _menu.IsOpen();
+
+    /// <summary>The open context list's rect on screen.</summary>
+    public Rect2 VerbsRect() => _menu.GetGlobalRect();
     public bool verbs_open() => VerbsOpen();
 
     /// <summary>The open context list's verbs, in order.</summary>
@@ -368,7 +393,7 @@ public partial class InventoryColumn : Control
     private void FitHeight()
     {
         float burdenExtra = _burdenLabel.Visible ? _burdenLabel.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
-        float room = GetViewportRect().Size.Y - _top - 16.0f - 16.0f - burdenExtra;
+        float room = Bottom() - _top - 16.0f - burdenExtra;
         float y = Mathf.Clamp(_list.GetCombinedMinimumSize().Y, 0.0f, Mathf.Max(room, TILE.Y));
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, y);
         _panel.ResetSize();

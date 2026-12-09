@@ -166,6 +166,8 @@ public partial class Main : Node3D
         Ring.chosen += OnRingChosen;
         Ring.cancelled += OnRingCancelled;
         Inventory.chosen += OnItemVerb;
+        Hotbar.ItemRectChanged += () => Inventory.SetBelow(Hotbar.GetGlobalRect());
+        Callable.From(() => Inventory.SetBelow(Hotbar.GetGlobalRect())).CallDeferred(); // laid out before this hook
         Hotbar.chosen += OnItemVerb;
         Sheet.chosen += OnItemVerb;
         History.Toggled += open => Messages.Visible = !open;
