@@ -82,6 +82,7 @@ public partial class LevelView : Node3D
     private static readonly Dictionary<string, Vector2> FlatFinish = new()
     {
         ["tree"] = new Vector2(0.92f, 0.2f),
+        ["throne"] = new Vector2(0.38f, 0.6f),
     };
 
     private const string BlockShaderCode = """
@@ -101,6 +102,18 @@ uniform float rock_blur = 0.7; // rock: Gaussian blur of open ground, in Tiles; 
 uniform float rock_level = 0.4; // rock: its face sits where the blurred ground falls to this
 uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
 uniform float flat_specular = 0.35;
+uniform float flat_metal = 0.0;
+// SURF_FLAT features: vertex COLOR.r 0 marks accent material, 0.25 the second accent (EnvMesh).
+uniform vec3 accent : source_color = vec3(1.0);
+uniform float accent_metal = 0.0;
+uniform float accent_rough = 0.8;
+uniform vec3 accent2 : source_color = vec3(1.0);
+uniform float accent2_metal = 0.0;
+uniform float accent2_rough = 0.8;
+// SURF_WATER: rings spreading from where falling water lands (strength 0: none).
+uniform float ring_strength = 0.0;
+uniform vec2 ring_origin = vec2(0.0); // from the Tile centre
+uniform float ring_radius = 0.0; // a ring of impact (the fountain's falling sheet), 0 a point
 uniform bool is_front_door = false;
 global uniform sampler2D fog_now; // FogMask: r in view, g seen and lit
 global uniform sampler2D fog_was; // the previous Snapshot's mask
@@ -264,6 +277,13 @@ vec3 surf_water(vec3 wp, out float fine) {
 	float c2 = 1.0 - abs(n2 * 2.0 - 1.0);
 	float caustic = pow(clamp(c1 * c2, 0.0, 1.0), 2.1);
 	float h = 0.015 * ripple + 0.005 * fine;
+	if (ring_strength > 0.0) {
+		float d = abs(length(wp.xz - tile_c - ring_origin) - ring_radius);
+		float w = sin(d * 85.0 - TIME * 6.0) * exp(-d * 11.0) * ring_strength;
+		h += 0.006 * w;
+		ripple = clamp(ripple + 0.22 * w, 0.0, 1.0);
+		caustic += 0.35 * max(w, 0.0) * exp(-d * 6.0);
+	}
 	return vec3(ripple, h, caustic);
 }
 
@@ -661,6 +681,9 @@ void fragment() {
 			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
 			vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+			int role = surface == 0 ? (COLOR.r < 0.12 ? 1 : (COLOR.r < 0.5 ? 2 : 0)) : 0;
+			if (role == 1) tint = accent;
+			else if (role == 2) tint = accent2;
 			tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
 			vec3 c = tint * fhg.x;
 			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
@@ -676,7 +699,16 @@ void fragment() {
 				METALLIC = 0.65 * iron;
 				ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
 				SPECULAR = mix(0.35, 0.55, iron);
+			} else if (role == 1) {
+				METALLIC = accent_metal;
+				ROUGHNESS = accent_rough;
+				SPECULAR = mix(flat_specular, 0.7, accent_metal);
+			} else if (role == 2) {
+				METALLIC = accent2_metal;
+				ROUGHNESS = accent2_rough;
+				SPECULAR = mix(flat_specular, 0.7, accent2_metal);
 			} else {
+				METALLIC = flat_metal;
 				ROUGHNESS = flat_roughness;
 				SPECULAR = flat_specular;
 			}
@@ -811,6 +843,88 @@ void fragment() {
 }
 """;
 
+    // Shared by the falling-water and flame materials: value noise and the fog visibility.
+    private const string FxCommonCode = """
+global uniform sampler2D fog_now;
+global uniform sampler2D fog_was;
+global uniform float fog_blend;
+varying float vis;
+varying vec3 lp;
+float fx_hash(vec2 c) {
+	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+float fx_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(fx_hash(i), fx_hash(i + vec2(1.0, 0.0)), f.x),
+		mix(fx_hash(i + vec2(0.0, 1.0)), fx_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fx_vis(vec3 o) {
+	vec2 fuv = clamp((o.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+	vec2 fog = mix(textureLod(fog_was, fuv, 0.0).rg, textureLod(fog_now, fuv, 0.0).rg, fog_blend);
+	return smoothstep(0.15, 0.85, fog.r);
+}
+""";
+
+    /// <summary>
+    /// Falling water (EnvMesh.FountainStream/SinkStream): additive strands that run down the
+    /// sheet. COLOR.g is 0 where the water leaves and 1 where it lands; COLOR.r tells sheets apart.
+    /// </summary>
+    private const string StreamShaderCode = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+""" + FxCommonCode + """
+void vertex() {
+	lp = VERTEX;
+	vis = fx_vis((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+}
+void fragment() {
+	float t = COLOR.g;
+	float ang = atan(lp.z, lp.x) / 6.2831853 + 0.5;
+	float flow = t * 4.0 - TIME * 1.9;
+	float strands = fx_noise(vec2(ang * 38.0 + COLOR.r * 17.0, flow));
+	float fine = fx_noise(vec2(ang * 95.0, flow * 2.6 + 3.0));
+	float a = 0.03 + 0.6 * smoothstep(0.55, 0.9, strands) + 0.3 * smoothstep(0.72, 0.97, fine) * strands;
+	if (COLOR.r > 0.2) a = 0.45 + 0.5 * fx_noise(vec2(COLOR.r * 40.0, flow * 1.6)); // thin jets and trickles: solid, pulsing
+	a *= smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.82, 1.0, t) * 0.6);
+	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	a *= 0.55 + 0.45 * (1.0 - ndv); // thicker-looking at the sheet's edges
+	vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.75, 0.90, 1.0), smoothstep(0.55, 0.95, strands * 0.6 + fine * 0.5));
+	ALBEDO = c * mix(0.25, 1.0, vis);
+	ALPHA = clamp(a, 0.0, 1.0) * 0.6;
+}
+""";
+
+    /// <summary>Candle flames (EnvMesh.AltarFlames): additive, flickering teardrops.</summary>
+    private const string FlameShaderCode = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+""" + FxCommonCode + """
+varying float flick;
+void vertex() {
+	lp = VERTEX;
+	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vis = fx_vis(o);
+	float ph = COLOR.r * 6.2831853 + o.x * 1.7 + o.z * 2.3;
+	float t = COLOR.g;
+	flick = 0.82 + 0.18 * sin(TIME * 13.0 + ph) * sin(TIME * 7.3 + ph * 1.7);
+	VERTEX.x += t * t * 0.012 * sin(TIME * 5.1 + ph);
+	VERTEX.z += t * t * 0.008 * sin(TIME * 6.7 + ph * 1.3);
+	VERTEX.y += t * 0.012 * (flick - 0.9);
+}
+void fragment() {
+	float t = COLOR.g;
+	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float core = pow(ndv, 1.5) * (1.0 - t * 0.7);
+	vec3 c = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.85, 0.45), core);
+	c = mix(c, vec3(0.25, 0.35, 1.0), (1.0 - smoothstep(0.0, 0.18, t)) * 0.5); // blue at the wick
+	ALBEDO = c * 2.2 * flick * mix(0.2, 1.0, vis);
+	ALPHA = clamp(ndv * 1.4, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, t) * 0.5);
+}
+""";
+
     private struct LightState
     {
         public Color BaseColor;
@@ -932,11 +1046,21 @@ void fragment() {
         AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), 0.21f);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
         AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), 0.27f); // altar, and any unknown feature
+        SetAccent("feature", new Color(0.42f, 0.05f, 0.07f), 0.0f, 0.9f, new Color(0.86f, 0.80f, 0.64f), 0.0f, 0.55f); // cloth, wax
         AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), 0.27f);
-        AddBlock("fountain_water", EnvMesh.FountainWater(), new Color(0.1f, 0.25f, 0.6f), 0.27f, SurfWater);
+        AddBlock("fountain_water", EnvMesh.FountainWater(), new Color(0.1f, 0.25f, 0.6f), 0.0f, SurfWater);
+        SetWaterRings("fountain_water", 1.0f, Vector2.Zero, 0.335f); // where the spouts land
         AddBlock("throne", EnvMesh.Throne(), new Color(0.78f, 0.58f, 0.22f), 0.27f);
+        SetAccent("throne", new Color(0.45f, 0.04f, 0.06f), 0.0f, 0.85f, new Color(0.42f, 0.41f, 0.40f), 0.0f, 0.9f); // velvet, dais
         AddBlock("sink", EnvMesh.Sink(), new Color(0.62f, 0.64f, 0.66f), 0.27f);
+        SetAccent("sink", new Color(0.72f, 0.55f, 0.30f), 0.85f, 0.32f, new Color(0.1f, 0.1f, 0.1f), 0.0f, 0.9f); // brass tap
+        AddBlock("sink_water", EnvMesh.SinkWater(), new Color(0.12f, 0.27f, 0.55f), 0.0f, SurfWater);
+        SetWaterRings("sink_water", 1.0f, new Vector2(0.0f, -0.19f), 0.0f);
         AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), 0.27f);
+        SetAccent("grave", new Color(0.40f, 0.31f, 0.22f), 0.0f, 0.95f, new Color(0.30f, 0.44f, 0.16f), 0.0f, 0.85f); // earth, grass
+        AddFxBlock("fx_fountain_stream", EnvMesh.FountainStream(), StreamShaderCode, 0.0f);
+        AddFxBlock("fx_sink_stream", EnvMesh.SinkStream(), StreamShaderCode, 0.0f);
+        AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), FlameShaderCode, 0.27f);
         AddBlock("arrow_up", EnvMesh.Arrow(), new Color(1, 1, 1), 1.08f);
         AddBlock("arrow_down", EnvMesh.Arrow(), new Color(1, 1, 1), 0.42f);
         var arrowMat = new ShaderMaterial { Shader = new Shader { Code = ArrowShaderCode } };
@@ -956,6 +1080,7 @@ void fragment() {
             mat.SetShaderParameter("flat_roughness", kv.Value.X);
             mat.SetShaderParameter("flat_specular", kv.Value.Y);
         }
+        ((ShaderMaterial)Blocks["throne"].MaterialOverride).SetShaderParameter("flat_metal", 0.75f); // gilt
         InitItems();
 
         _hero = new Node3D { Visible = false };
@@ -1316,7 +1441,17 @@ void fragment() {
                         string fk = FeatureBlock(_featureChars.GetValueOrDefault(y * Cols + x, '_'));
                         _blockTransforms[fk].Add(at);
                         if (fk == "fountain")
+                        {
                             _blockTransforms["fountain_water"].Add(at);
+                            _blockTransforms["fx_fountain_stream"].Add(at);
+                        }
+                        else if (fk == "sink")
+                        {
+                            _blockTransforms["sink_water"].Add(at);
+                            _blockTransforms["fx_sink_stream"].Add(at);
+                        }
+                        else if (_featureChars.GetValueOrDefault(y * Cols + x, '_') == '_')
+                            _blockTransforms["fx_altar_flame"].Add(at);
                         break;
                     case TerrainKind.Tree:
                         _blockTransforms["floor"].Add(rotated);
@@ -2178,6 +2313,33 @@ void fragment() {
         AddChild(inst);
         Blocks[blockName] = inst;
         _blockTransforms[blockName] = new List<Transform3D>();
+    }
+
+    private void SetAccent(string blockName, Color accent, float metal, float rough, Color accent2, float metal2, float rough2)
+    {
+        var m = (ShaderMaterial)Blocks[blockName].MaterialOverride;
+        m.SetShaderParameter("accent", accent);
+        m.SetShaderParameter("accent_metal", metal);
+        m.SetShaderParameter("accent_rough", rough);
+        m.SetShaderParameter("accent2", accent2);
+        m.SetShaderParameter("accent2_metal", metal2);
+        m.SetShaderParameter("accent2_rough", rough2);
+    }
+
+    private void SetWaterRings(string blockName, float strength, Vector2 origin, float radius)
+    {
+        var m = (ShaderMaterial)Blocks[blockName].MaterialOverride;
+        m.SetShaderParameter("ring_strength", strength);
+        m.SetShaderParameter("ring_origin", origin);
+        m.SetShaderParameter("ring_radius", radius);
+    }
+
+    /// <summary>A block drawn with its own effect shader (falling water, flames): no shadows.</summary>
+    private void AddFxBlock(string blockName, Mesh mesh, string shaderCode, float y)
+    {
+        AddBlock(blockName, mesh, new Color(1, 1, 1), y);
+        Blocks[blockName].MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = shaderCode } };
+        Blocks[blockName].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     private static BoxMesh MakeBox(Vector3 size, Vector3I subdiv = default) => new()

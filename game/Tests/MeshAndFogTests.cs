@@ -160,7 +160,7 @@ public static class MeshAndFogTests
             var aabb = mesh.GetAabb();
             ctx.Check($"{kind} grounded on y=0", Mathf.Abs(aabb.Position.Y) < 0.01f, $"min_y={aabb.Position.Y:F3}");
             ctx.Check($"{kind} fits readable tile scale",
-                aabb.Size.X <= 0.65f && aabb.Size.Z <= 0.65f && aabb.Size.Y >= 0.12f && aabb.Size.Y <= 0.60f, aabb.Size.ToString());
+                aabb.Size.X <= 0.65f && aabb.Size.Z <= 0.65f && aabb.Size.Y >= (kind == "weapon" ? 0.06f : 0.12f) && aabb.Size.Y <= 0.60f, aabb.Size.ToString()); // a sword lies flat
         }
 
         var v = new LevelView();

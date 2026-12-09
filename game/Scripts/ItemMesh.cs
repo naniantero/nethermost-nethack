@@ -270,105 +270,129 @@ public partial class ItemMesh : RefCounted
 
     public static ArrayMesh gem() => Gem();
 
+    /// <summary>A sword lying on the floor: ball pommel, wrapped grip, curved crossguard, and a
+    /// blade with bevelled edges and a fuller, tapering to its point.</summary>
     public static ArrayMesh Weapon()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(-0.55f, 0.45f, -0.52f)), Vector3.Zero);
-        var cBlade = new Color(0.85f, 1.0f, 1.0f, 0.92f);
-        var cBladeEdge = new Color(0.85f, 0.85f, 1.0f, 0.92f);
-        var cGuard = new Color(0.45f, 0.90f, 0.0f, 0.78f);
-        var cGrip = new Color(0.0f, 0.75f, 0.0f, 0.10f);
+        // built along +x (the point), centre line at y 0; laid diagonally across the Tile
+        var xf = new Transform3D(new Basis(Vector3.Up, 0.65f) * new Basis(Vector3.Back, -0.06f), Vector3.Zero);
+        var alongX = xf * new Transform3D(new Basis(Vector3.Back, -Mathf.Pi * 0.5f), Vector3.Zero); // lathe +y -> +x
+        var cSteel = new Color(0.35f, 1.0f, 1.0f, 0.95f);
+        var cSteelDark = new Color(0.35f, 0.72f, 1.0f, 0.9f);
+        var cEdge = new Color(0.15f, 1.0f, 1.0f, 0.98f);
+        var cFuller = new Color(0.45f, 0.62f, 1.0f, 0.9f);
+        var cGrip = new Color(0.0f, 0.62f, 0.0f, 0.08f);
+        var cGuard = new Color(0.55f, 0.95f, 1.0f, 0.9f);
 
-        AddLatheXf(st, new LathePoint[]
+        // pommel and grip (a leather wrap: alternating ridges)
+        var hilt = new List<LathePoint>
         {
-            new(-0.22f, 0.032f, cGuard),
-            new(-0.19f, 0.036f, cGuard),
-            new(-0.18f, 0.022f, cGrip),
-            new(-0.07f, 0.024f, cGrip),
-        }, 10, true, true, xf);
-
-        AddBoxXf(st, -0.12f, 0.12f, -0.07f, -0.035f, -0.028f, 0.028f, cGuard, xf);
-
-        Vector3[] b0 =
-        {
-            new(-0.044f, -0.035f, 0.0f),
-            new(0.0f, -0.035f, 0.020f),
-            new(0.044f, -0.035f, 0.0f),
-            new(0.0f, -0.035f, -0.020f),
+            new(-0.335f, 0.0f, cGuard), new(-0.33f, 0.016f, cGuard), new(-0.315f, 0.028f, cGuard),
+            new(-0.295f, 0.026f, cGuard), new(-0.282f, 0.014f, cGuard),
         };
-        Vector3[] b1 =
+        for (int k = 0; k <= 6; k++)
         {
-            new(-0.036f, 0.24f, 0.0f),
-            new(0.0f, 0.24f, 0.016f),
-            new(0.036f, 0.24f, 0.0f),
-            new(0.0f, 0.24f, -0.016f),
-        };
-        var tip = xf * new Vector3(0.0f, 0.35f, 0.0f);
-        for (int k = 0; k < 4; k++)
+            float x = -0.275f + k * 0.017f;
+            hilt.Add(new LathePoint(x, k % 2 == 0 ? 0.017f : 0.0195f, new Color(0.0f, k % 2 == 0 ? 0.55f : 0.7f, 0.0f, 0.08f)));
+        }
+        hilt.Add(new LathePoint(-0.168f, 0.017f, cGrip));
+        AddLatheXf(st, hilt.ToArray(), 10, false, false, alongX);
+        // crossguard: along z, thick in the middle, curling slightly toward the blade at the ends
+        var guard = new List<LathePoint>();
+        float[] gz = { -0.12f, -0.115f, -0.10f, -0.06f, -0.02f, 0.0f, 0.02f, 0.06f, 0.10f, 0.115f, 0.12f };
+        float[] gr = { 0.0f, 0.016f, 0.018f, 0.012f, 0.015f, 0.022f, 0.015f, 0.012f, 0.018f, 0.016f, 0.0f };
+        for (int k = 0; k < gz.Length; k++)
+            guard.Add(new LathePoint(gz[k], gr[k], k == 5 ? cGuard : cSteelDark));
+        var alongZ = xf * new Transform3D(new Basis(Vector3.Right, Mathf.Pi * 0.5f), new Vector3(-0.158f, 0.0f, 0.0f));
+        AddLatheXf(st, guard.ToArray(), 10, false, false, alongZ);
+        AddBoxXf(st, -0.17f, -0.145f, -0.012f, 0.012f, -0.03f, 0.03f, cGuard, xf); // the guard's block round the tang
+
+        // blade: stations along x; each a 6-point section (edge, bevel, fuller rim) mirrored top and bottom
+        float[] sx = { -0.145f, -0.06f, 0.05f, 0.16f, 0.24f, 0.30f, 0.345f };
+        float[] sw = { 0.030f, 0.029f, 0.027f, 0.024f, 0.019f, 0.010f, 0.0f };
+        float[] sf = { 1.0f, 1.0f, 1.0f, 0.85f, 0.4f, 0.0f, 0.0f }; // fuller depth, gone toward the point
+        const float thick = 0.007f;
+        Vector3[] Section(int i, float side)
         {
-            int kn = (k + 1) % 4;
-            var p0 = xf * b0[k];
-            var p1 = xf * b0[kn];
-            var q0 = xf * b1[k];
-            var q1 = xf * b1[kn];
-            var outHint = xf.Basis * (b0[k] + b0[kn]).Normalized();
-            var col = k % 2 == 0 ? cBlade : cBladeEdge;
-            AddQuad(st, p0, p1, q1, q0, outHint, col);
-            AddTri(st, q0, q1, tip, outHint + xf.Basis * Vector3.Up * 0.4f, col);
+            float w = sw[i], x = sx[i], f = sf[i];
+            return new[]
+            {
+                xf * new Vector3(x, 0.0f, w),
+                xf * new Vector3(x, side * thick * 0.75f, w * 0.55f),
+                xf * new Vector3(x, side * thick * (1.0f - 0.45f * f), w * 0.18f),
+                xf * new Vector3(x, side * thick * (1.0f - 0.45f * f), -w * 0.18f),
+                xf * new Vector3(x, side * thick * 0.75f, -w * 0.55f),
+                xf * new Vector3(x, 0.0f, -w),
+            };
+        }
+        Color[] bands = { cEdge, cSteel, cFuller, cSteel, cEdge };
+        foreach (float side in new[] { 1.0f, -1.0f })
+        {
+            var up = xf.Basis * new Vector3(0, side, 0);
+            for (int i = 0; i < sx.Length - 1; i++)
+            {
+                var a = Section(i, side);
+                var b = Section(i + 1, side);
+                for (int k = 0; k < 5; k++)
+                {
+                    var mid = (a[k] + a[k + 1]) * 0.5f;
+                    var outH = up + (mid - xf * new Vector3(sx[i], 0, 0)) * 4.0f;
+                    AddQuad(st, a[k], a[k + 1], b[k + 1], b[k], outH, bands[k]);
+                }
+            }
         }
         return GroundMesh(st.Commit());
     }
 
     public static ArrayMesh weapon() => Weapon();
 
+    /// <summary>A nasal helm sitting on the floor: a smooth dome over a riveted brow band, a
+    /// nose guard and a knob on top.</summary>
     public static ArrayMesh Armor()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(-0.34f, 0.28f, 0.0f)), Vector3.Zero);
-        var cBody = new Color(1.0f, 0.95f, 1.0f, 0.72f);
-        var cSide = new Color(1.0f, 0.75f, 1.0f, 0.72f);
-        var cBoss = new Color(0.45f, 1.0f, 1.0f, 0.92f);
-
-        Vector2[] outline =
-        {
-            new(0.0f, -0.19f),
-            new(0.11f, -0.10f),
-            new(0.15f, 0.04f),
-            new(0.14f, 0.17f),
-            new(-0.14f, 0.17f),
-            new(-0.15f, 0.04f),
-            new(-0.11f, -0.10f),
-        };
-        const float zf = 0.042f;
-        const float zb = -0.038f;
-        var fc = xf * new Vector3(0.0f, 0.02f, zf + 0.028f);
-        var bc = xf * new Vector3(0.0f, 0.02f, zb);
-        var nFront = xf.Basis * new Vector3(0, 0, 1);
-        var nBack = xf.Basis * new Vector3(0, 0, -1);
-        int nPts = outline.Length;
-        for (int k = 0; k < nPts; k++)
-        {
-            int kn = (k + 1) % nPts;
-            var a = outline[k];
-            var b = outline[kn];
-            var af = xf * new Vector3(a.X, a.Y, zf);
-            var bf = xf * new Vector3(b.X, b.Y, zf);
-            var ab = xf * new Vector3(a.X, a.Y, zb);
-            var bb = xf * new Vector3(b.X, b.Y, zb);
-            AddTri(st, af, bf, fc, nFront, cBody);
-            AddTri(st, bb, ab, bc, nBack, cSide);
-            var edgeOut = xf.Basis * new Vector3((a.X + b.X) * 0.5f, (a.Y + b.Y) * 0.5f, 0.0f).Normalized();
-            AddQuad(st, ab, bb, bf, af, edgeOut, cSide);
-        }
-
-        var bossXf = xf * new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi * 0.5f, 0.0f, 0.0f)), new Vector3(0.0f, 0.02f, zf + 0.02f));
+        // tipped back on its crown, the open face and nose guard toward the camera
+        var xf = new Transform3D(new Basis(Vector3.Up, 0.35f) * new Basis(Vector3.Right, -0.75f), Vector3.Zero);
+        var cDome = new Color(1.0f, 1.0f, 1.0f, 0.88f);
+        var cBand = new Color(0.55f, 0.85f, 1.0f, 0.92f);
+        var cRivet = new Color(0.3f, 1.0f, 1.0f, 0.95f);
+        var cInside = new Color(0.0f, 0.35f, 0.0f, 0.1f);
         AddLatheXf(st, new LathePoint[]
         {
-            new(0.00f, 0.055f, cBoss),
-            new(0.032f, 0.022f, cBoss),
-        }, 12, false, true, bossXf);
+            new(0.000f, 0.150f, cBand), new(0.008f, 0.158f, cBand), new(0.040f, 0.158f, cBand), new(0.048f, 0.150f, cBand),
+            new(0.060f, 0.147f, cDome), new(0.105f, 0.140f, cDome), new(0.150f, 0.118f, cDome), new(0.188f, 0.084f, cDome),
+            new(0.212f, 0.046f, cDome), new(0.222f, 0.016f, cDome), new(0.236f, 0.016f, cBand), new(0.246f, 0.0f, cBand),
+        }, 22, false, false, xf);
+        // a raised ridge over the crown, front to back
+        for (int k = 0; k < 9; k++)
+        {
+            float a0 = Mathf.Pi * k / 9, a1 = Mathf.Pi * (k + 1) / 9;
+            Vector3 R(float a, float w, float lift) => xf * new Vector3(w, 0.05f + Mathf.Sin(a) * (0.172f + lift), Mathf.Cos(a) * (0.150f + lift));
+            AddQuad(st, R(a0, -0.012f, 0.004f), R(a0, 0.012f, 0.004f), R(a1, 0.012f, 0.004f), R(a1, -0.012f, 0.004f),
+                xf.Basis * new Vector3(0, Mathf.Sin((a0 + a1) * 0.5f), Mathf.Cos((a0 + a1) * 0.5f)), cBand);
+        }
+        // the inside, seen past the rim: a dark lining a little in from the band
+        AddLatheXf(st, new LathePoint[]
+        {
+            new(0.002f, 0.145f, cInside), new(0.10f, 0.135f, cInside), new(0.17f, 0.09f, cInside), new(0.20f, 0.0f, cInside),
+        }, 16, false, false, xf);
+        // nose guard down the front (+z), flaring at its foot
+        AddBoxXf(st, -0.017f, 0.017f, -0.07f, 0.06f, 0.150f, 0.166f, cBand, xf);
+        AddBoxXf(st, -0.024f, 0.024f, -0.085f, -0.065f, 0.148f, 0.168f, cBand, xf);
+        // rivets round the brow band
+        for (int k = 0; k < 8; k++)
+        {
+            float a = Mathf.Tau * (k + 0.5f) / 8;
+            var at = new Vector3(Mathf.Cos(a) * 0.158f, 0.024f, Mathf.Sin(a) * 0.158f);
+            var rx = xf * new Transform3D(new Basis(Vector3.Up.Cross(new Vector3(at.X, 0, at.Z).Normalized()).Normalized(), Mathf.Pi * 0.5f), at);
+            AddLatheXf(st, new LathePoint[]
+            {
+                new(0.0f, 0.009f, cRivet), new(0.004f, 0.008f, cRivet), new(0.007f, 0.0f, cRivet),
+            }, 5, false, false, rx, smooth: false);
+        }
         return GroundMesh(st.Commit());
     }
 
@@ -452,138 +476,217 @@ public partial class ItemMesh : RefCounted
 
     public static ArrayMesh amulet() => Amulet();
 
+    /// <summary>A roast drumstick: a smooth, browned haunch of meat on a bone with a knuckle end.</summary>
     public static ArrayMesh Food()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(0.0f, 0.30f, 0.0f)), Vector3.Zero);
-        var cBoard = new Color(0.0f, 0.78f, 0.0f, 0.10f);
-        var cLoaf = new Color(1.0f, 0.90f, 0.0f, 0.18f);
-        var cCrust = new Color(0.85f, 1.00f, 0.0f, 0.22f);
-        var cFruit = new Color(1.0f, 0.96f, 0.0f, 0.35f);
+        // built along +x; lying on its side, diagonal across the Tile
+        var xf = new Transform3D(new Basis(Vector3.Up, -0.5f), Vector3.Zero);
+        var alongX = xf * new Transform3D(new Basis(Vector3.Back, -Mathf.Pi * 0.5f), new Vector3(-0.17f, 0.0f, 0.0f));
+        Color Meat(float shade) => new(1.0f, shade, 0.0f, 0.3f);
+        var cBone = new Color(0.0f, 1.0f, 0.5f, 0.15f);
         AddLatheXf(st, new LathePoint[]
         {
-            new(0.00f, 0.165f, cBoard),
-            new(0.030f, 0.185f, cBoard),
-        }, 14, true, true, xf);
-        var loafXf = xf * new Transform3D(Basis.Identity.Scaled(new Vector3(1.25f, 1.0f, 0.85f)), new Vector3(-0.02f, 0.028f, -0.01f));
+            new(0.000f, 0.000f, Meat(0.6f)), new(0.012f, 0.052f, Meat(0.75f)), new(0.040f, 0.088f, Meat(0.9f)),
+            new(0.085f, 0.104f, Meat(1.0f)), new(0.135f, 0.100f, Meat(1.0f)), new(0.180f, 0.082f, Meat(0.95f)),
+            new(0.215f, 0.058f, Meat(0.9f)), new(0.240f, 0.038f, Meat(0.8f)), new(0.255f, 0.030f, Meat(0.65f)),
+            new(0.262f, 0.018f, Meat(0.55f)),
+        }, 18, false, false, alongX);
         AddLatheXf(st, new LathePoint[]
         {
-            new(0.00f, 0.105f, cLoaf),
-            new(0.045f, 0.125f, cLoaf),
-            new(0.095f, 0.105f, cCrust),
-            new(0.130f, 0.058f, cCrust),
-        }, 14, false, true, loafXf);
-        var fruitXf = xf * new Transform3D(Basis.Identity, new Vector3(0.095f, 0.028f, 0.075f));
-        AddLatheXf(st, new LathePoint[]
+            new(0.250f, 0.017f, cBone), new(0.330f, 0.014f, cBone), new(0.345f, 0.017f, cBone),
+        }, 10, false, false, alongX);
+        // the knuckle: two knobs side by side at the bone's end
+        foreach (float kz in new[] { -0.015f, 0.015f })
         {
-            new(0.00f, 0.036f, cFruit),
-            new(0.035f, 0.058f, cFruit),
-            new(0.075f, 0.052f, cFruit),
-            new(0.100f, 0.022f, cFruit),
-        }, 12, false, true, fruitXf);
+            var kx = alongX * new Transform3D(Basis.Identity, new Vector3(0.0f, 0.352f, kz));
+            AddLatheXf(st, new LathePoint[]
+            {
+                new(-0.022f, 0.0f, cBone), new(-0.016f, 0.016f, cBone), new(0.0f, 0.022f, cBone),
+                new(0.016f, 0.016f, cBone), new(0.022f, 0.0f, cBone),
+            }, 10, false, false, kx);
+        }
         return GroundMesh(st.Commit());
     }
 
     public static ArrayMesh food() => Food();
 
+    /// <summary>A wooden chest: planked body, a barrel lid, iron bands over both, corner brackets
+    /// and a lock plate with a keyhole.</summary>
     public static ArrayMesh Tool()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(0.0f, 0.28f, 0.0f)), Vector3.Zero);
-        var cBody = new Color(0.90f, 0.88f, 0.0f, 0.25f);
-        var cBand = new Color(0.25f, 0.92f, 1.0f, 0.85f);
-        var cLock = new Color(0.45f, 1.00f, 1.0f, 0.92f);
-        AddBoxXf(st, -0.17f, 0.17f, 0.00f, 0.15f, -0.12f, 0.12f, cBody, xf);
-        AddBoxXf(st, -0.175f, 0.175f, 0.15f, 0.205f, -0.125f, 0.125f, cBody, xf);
-        AddBoxXf(st, -0.17f, 0.17f, 0.205f, 0.250f, -0.090f, 0.090f, cBody, xf);
-        float[] bandXs = { -0.11f, 0.11f };
-        foreach (float bx in bandXs)
-            AddBoxXf(st, bx - 0.022f, bx + 0.022f, 0.00f, 0.256f, -0.132f, 0.132f, cBand, xf);
-        AddBoxXf(st, -0.035f, 0.035f, 0.10f, 0.18f, 0.120f, 0.145f, cLock, xf);
+        var xf = new Transform3D(new Basis(Vector3.Up, 0.28f), Vector3.Zero);
+        var cWood = new Color(0.9f, 0.9f, 0.0f, 0.18f);
+        var cGroove = new Color(0.9f, 0.5f, 0.0f, 0.1f);
+        var cIron = new Color(0.12f, 0.72f, 1.0f, 0.8f);
+        var cHole = new Color(0.0f, 0.15f, 0.0f, 0.0f);
+        const float hx = 0.17f, hz = 0.12f, bodyH = 0.15f, lidH = 0.075f;
+        AddBoxXf(st, -hx, hx, 0.0f, bodyH, -hz, hz, cWood, xf);
+        foreach (float gy in new[] { 0.05f, 0.10f }) // plank seams on the front and back
+        {
+            AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, hz, hz + 0.003f, cGroove, xf);
+            AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, -hz - 0.003f, -hz, cGroove, xf);
+        }
+        AddBarrel(st, xf, -hx - 0.005f, hx + 0.005f, bodyH, hz + 0.005f, lidH, 10, cWood, false);
+        foreach (float bx in new[] { -0.105f, 0.105f })
+        {
+            AddBarrel(st, xf, bx - 0.02f, bx + 0.02f, bodyH, hz + 0.012f, lidH + 0.007f, 10, cIron, true);
+            AddBoxXf(st, bx - 0.02f, bx + 0.02f, 0.0f, bodyH, -hz - 0.007f, hz + 0.007f, cIron, xf);
+        }
+        foreach (float cx in new[] { -1.0f, 1.0f }) // corner brackets
+            foreach (float cz in new[] { -1.0f, 1.0f })
+                AddBoxXf(st, cx * hx - 0.018f, cx * hx + 0.018f, 0.0f, 0.05f, cz * hz - 0.018f, cz * hz + 0.018f, cIron, xf);
+        AddBoxXf(st, -0.035f, 0.035f, 0.085f, 0.175f, hz, hz + 0.014f, cIron, xf);
+        AddBoxXf(st, -0.007f, 0.007f, 0.11f, 0.14f, hz + 0.014f, hz + 0.017f, cHole, xf);
         return GroundMesh(st.Commit());
     }
 
     public static ArrayMesh tool() => Tool();
 
+    /// <summary>A half-round lid along x from x0 to x1, sitting on y0: depth ±hz, height h. Banded ones skip their ends.</summary>
+    private static void AddBarrel(SurfaceTool st, Transform3D xf, float x0, float x1, float y0, float hz, float h,
+        int segs, Color col, bool band)
+    {
+        Vector3 P(float x, int k)
+        {
+            float a = Mathf.Pi * k / segs;
+            return xf * new Vector3(x, y0 + Mathf.Sin(a) * h, Mathf.Cos(a) * hz);
+        }
+        Vector3 N(int k)
+        {
+            float a = Mathf.Pi * k / segs;
+            return (xf.Basis * new Vector3(0, Mathf.Sin(a) / h, Mathf.Cos(a) / hz)).Normalized();
+        }
+        for (int k = 0; k < segs; k++)
+            AddSmoothQuad(st, P(x0, k), P(x1, k), P(x1, k + 1), P(x0, k + 1), N(k), N(k), N(k + 1), N(k + 1), col);
+        var cL = xf * new Vector3(x0, y0, 0);
+        var cR = xf * new Vector3(x1, y0, 0);
+        for (int k = 0; k < segs; k++)
+        {
+            AddTri(st, P(x0, k), P(x0, k + 1), cL, xf.Basis * Vector3.Left, col);
+            AddTri(st, P(x1, k), P(x1, k + 1), cR, xf.Basis * Vector3.Right, col);
+        }
+        _ = band;
+    }
+
+    /// <summary>A spellbook lying flat: bevelled covers, a rounded ribbed spine, parchment pages,
+    /// metal corners, an embossed star on the cover and a strap with a clasp.</summary>
     public static ArrayMesh Spellbook()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(-0.22f, 0.35f, 0.06f)), Vector3.Zero);
-        var cCover = new Color(1.0f, 0.92f, 0.0f, 0.32f);
-        var cSpine = new Color(1.0f, 0.78f, 0.0f, 0.32f);
-        var cPages = new Color(0.10f, 0.96f, 0.5f, 0.08f);
-        var cClasp = new Color(0.40f, 1.00f, 1.0f, 0.88f);
-        AddBoxXf(st, -0.14f, 0.14f, 0.00f, 0.024f, -0.18f, 0.18f, cCover, xf);
-        AddBoxXf(st, -0.12f, 0.125f, 0.024f, 0.098f, -0.162f, 0.162f, cPages, xf);
-        AddBoxXf(st, -0.14f, 0.14f, 0.098f, 0.122f, -0.18f, 0.18f, cCover, xf);
-        AddBoxXf(st, -0.158f, -0.12f, 0.00f, 0.122f, -0.182f, 0.182f, cSpine, xf);
-        AddBoxXf(st, -0.045f, 0.055f, 0.122f, 0.138f, -0.055f, 0.055f, cClasp, xf);
-        AddBoxXf(st, 0.125f, 0.152f, 0.028f, 0.096f, -0.10f, -0.055f, cClasp, xf);
-        AddBoxXf(st, 0.125f, 0.152f, 0.028f, 0.096f, 0.055f, 0.10f, cClasp, xf);
+        var xf = new Transform3D(new Basis(Vector3.Up, 0.35f), Vector3.Zero);
+        var cCover = new Color(1.0f, 0.92f, 0.0f, 0.3f);
+        var cCoverSide = new Color(1.0f, 0.7f, 0.0f, 0.3f);
+        var cPages = new Color(0.0f, 0.95f, 0.5f, 0.05f);
+        var cPageLine = new Color(0.0f, 0.7f, 0.5f, 0.05f);
+        var cMetal = new Color(0.25f, 1.0f, 1.0f, 0.9f);
+        var cStrap = new Color(0.0f, 0.5f, 0.0f, 0.1f);
+        const float hx = 0.14f, hz = 0.18f, t = 0.022f, top = 0.12f;
+        AddBoxXf(st, -hx, hx, 0.0f, t, -hz, hz, cCoverSide, xf);
+        AddBoxXf(st, -hx + 0.004f, hx - 0.004f, t, t + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, xf);
+        AddBoxXf(st, -hx + 0.012f, hx - 0.01f, t, top - t, -hz + 0.012f, hz - 0.012f, cPages, xf);
+        foreach (float py in new[] { 0.045f, 0.065f, 0.085f }) // page edges on the fore-edge and ends
+        {
+            AddBoxXf(st, hx - 0.012f, hx - 0.009f, py, py + 0.003f, -hz + 0.02f, hz - 0.02f, cPageLine, xf);
+            AddBoxXf(st, -hx + 0.03f, hx - 0.02f, py, py + 0.003f, hz - 0.012f, hz - 0.009f, cPageLine, xf);
+        }
+        AddBoxXf(st, -hx, hx, top - t, top, -hz, hz, cCoverSide, xf);
+        AddBoxXf(st, -hx + 0.004f, hx - 0.004f, top, top + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, xf);
+        // spine: a half-round along z on the -x side, with raised ribs
+        // barrel axis x -> z, its rise y -> -x
+        var spineXf = xf * new Transform3D(new Basis(new Vector3(0, 0, 1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)),
+            new Vector3(-hx + 0.01f, top * 0.5f, 0.0f));
+        AddBarrel(st, spineXf, -hz, hz, 0.0f, top * 0.5f, 0.03f, 8, cCoverSide, false);
+        foreach (float rz in new[] { -0.09f, 0.0f, 0.09f })
+            AddBoxXf(st, -hx - 0.03f, -hx + 0.004f, 0.015f, top - 0.015f, rz - 0.01f, rz + 0.01f, cCover, xf);
+        // corners
+        foreach (float cz in new[] { -1.0f, 1.0f })
+        {
+            float z0 = cz > 0 ? hz - 0.035f : -hz - 0.003f, z1 = cz > 0 ? hz + 0.003f : -hz + 0.035f;
+            AddBoxXf(st, hx - 0.035f, hx + 0.003f, top - 0.004f, top + 0.006f, z0, z1, cMetal, xf);
+        }
+        // embossed four-point star
+        var c = xf * new Vector3(0.01f, top + 0.002f, 0.0f);
+        var up = xf.Basis * Vector3.Up;
+        Vector3 S(float x, float z) => xf * new Vector3(0.01f + x, top + 0.002f, z);
+        var apex = c + up * 0.014f;
+        var pts = new[] { S(0.0f, 0.085f), S(0.018f, 0.018f), S(0.07f, 0.0f), S(0.018f, -0.018f), S(0.0f, -0.085f), S(-0.018f, -0.018f), S(-0.07f, 0.0f), S(-0.018f, 0.018f) };
+        for (int k = 0; k < pts.Length; k++)
+        {
+            var a = pts[k];
+            var b = pts[(k + 1) % pts.Length];
+            AddTri(st, a, b, apex, up + ((a + b) * 0.5f - c) * 8.0f, k % 2 == 0 ? cMetal : new Color(0.25f, 0.75f, 1.0f, 0.9f));
+        }
+        // strap over the fore-edge and its clasp
+        AddBoxXf(st, hx - 0.05f, hx + 0.008f, top, top + 0.005f, -0.022f, 0.022f, cStrap, xf);
+        AddBoxXf(st, hx + 0.003f, hx + 0.01f, 0.01f, top + 0.005f, -0.022f, 0.022f, cStrap, xf);
+        AddBoxXf(st, hx + 0.006f, hx + 0.016f, 0.045f, 0.08f, -0.028f, 0.028f, cMetal, xf);
         return GroundMesh(st.Commit());
     }
 
     public static ArrayMesh spellbook() => Spellbook();
 
+    /// <summary>A boulder: a lumpy, faceted stone with a flattened base, and two pebbles beside it.</summary>
     public static ArrayMesh Rock()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const int sides = 8;
-        LathePoint[] ringDefs =
-        {
-            new(0.00f, 0.21f, new Color(0.85f, 0.68f, 1.0f, 0.12f)),
-            new(0.12f, 0.28f, new Color(0.85f, 0.82f, 1.0f, 0.12f)),
-            new(0.27f, 0.27f, new Color(0.85f, 0.94f, 1.0f, 0.12f)),
-            new(0.39f, 0.18f, new Color(0.85f, 1.00f, 1.0f, 0.12f)),
-            new(0.45f, 0.08f, new Color(0.85f, 0.96f, 1.0f, 0.12f)),
-        };
-        var rings = new Vector3[ringDefs.Length][];
-        for (int ri = 0; ri < ringDefs.Length; ri++)
-        {
-            float y = ringDefs[ri].Y;
-            float r = ringDefs[ri].Radius;
-            var ring = new Vector3[sides];
-            for (int s = 0; s < sides; s++)
-            {
-                float ang = Mathf.Tau * s / sides + ri * 0.28f;
-                float wob = 1.0f + 0.12f * Mathf.Sin(ang * 3.0f + ri * 1.7f) + 0.06f * Mathf.Cos(ang * 2.0f - ri * 2.3f);
-                float dy = ri == 0 ? 0.0f : 0.018f * Mathf.Sin(ang * 2.0f + ri * 2.1f);
-                ring[s] = new Vector3(Mathf.Cos(ang) * r * wob, y + dy, Mathf.Sin(ang) * r * wob * 0.92f);
-            }
-            rings[ri] = ring;
-        }
-        for (int ri = 0; ri < rings.Length - 1; ri++)
-        {
-            var col = ringDefs[ri + 1].Color;
-            float midY = (ringDefs[ri].Y + ringDefs[ri + 1].Y) * 0.5f;
-            for (int s = 0; s < sides; s++)
-            {
-                int sn = (s + 1) % sides;
-                var p0 = rings[ri][s];
-                var p1 = rings[ri][sn];
-                var q0 = rings[ri + 1][s];
-                var q1 = rings[ri + 1][sn];
-                var mid = (p0 + p1 + q0 + q1) * 0.25f;
-                AddQuad(st, p0, p1, q1, q0, mid - new Vector3(0.0f, midY, 0.0f), col);
-            }
-        }
-        var botC = Vector3.Zero;
-        var topC = new Vector3(0.0f, 0.47f, 0.0f);
-        int last = rings.Length - 1;
-        for (int s = 0; s < sides; s++)
-        {
-            int sn = (s + 1) % sides;
-            AddTri(st, rings[0][sn], rings[0][s], botC, Vector3.Down, ringDefs[0].Color);
-            AddTri(st, rings[last][s], rings[last][sn], topC, Vector3.Up, ringDefs[last].Color);
-        }
+        st.SetSmoothGroup(uint.MaxValue); // flat facets: a hewn, chipped look
+        int baseIdx = 0;
+        AddLump(st, ref baseIdx, new Vector3(0.0f, 0.2f, 0.0f), new Vector3(0.27f, 0.20f, 0.24f), 10, 16, 3, 0.26f);
+        AddLump(st, ref baseIdx, new Vector3(0.25f, 0.03f, 0.17f), new Vector3(0.05f, 0.035f, 0.045f), 4, 7, 11, 0.2f);
+        AddLump(st, ref baseIdx, new Vector3(-0.22f, 0.025f, 0.22f), new Vector3(0.04f, 0.028f, 0.035f), 4, 6, 17, 0.2f);
+        st.GenerateNormals();
         return GroundMesh(st.Commit());
     }
 
     public static ArrayMesh rock() => Rock();
+
+    /// <summary>
+    /// An indexed, noise-displaced ellipsoid (normals come from SurfaceTool.GenerateNormals);
+    /// its underside is squashed flat at the centre's height minus radii.Y * 0.8.
+    /// </summary>
+    private static void AddLump(SurfaceTool st, ref int baseIdx, Vector3 c, Vector3 radii, int rings, int sides, int seed, float bump)
+    {
+        float floorY = c.Y - radii.Y * 0.8f;
+        int count = 0;
+        for (int i = 0; i <= rings; i++)
+        {
+            float v = Mathf.Pi * i / rings;
+            for (int s = 0; s < sides; s++)
+            {
+                float u = Mathf.Tau * s / sides;
+                var d = new Vector3(Mathf.Sin(v) * Mathf.Cos(u), Mathf.Cos(v), Mathf.Sin(v) * Mathf.Sin(u));
+                float n = 0.0f;
+                n += Mathf.Sin(d.X * 3.1f + seed) * Mathf.Cos(d.Z * 2.7f - seed * 0.7f) * 0.6f;
+                n += Mathf.Sin(d.Y * 4.3f + d.X * 2.2f + seed * 1.3f) * 0.4f;
+                n += Mathf.Sin(d.Z * 7.9f + d.Y * 6.1f + seed * 2.1f) * 0.2f;
+                n += Mathf.Abs(Mathf.Sin(d.X * 11.0f - d.Z * 9.0f + seed)) * 0.18f - 0.1f; // ridges
+                var p = c + d * radii * (1.0f + bump * n);
+                if (p.Y < floorY) p.Y = floorY;
+                float shade = Mathf.Clamp(0.6f + 0.35f * n + 0.1f * d.Y, 0.35f, 0.95f);
+                // lichen: a few greener, matte patches on the upper side
+                float lichen = Mathf.Sin(d.X * 9.0f + seed) * Mathf.Sin(d.Z * 8.0f - seed) > 0.55f && d.Y > 0.1f ? 1.0f : 0.0f;
+                st.SetColor(new Color(0.85f - 0.4f * lichen, shade, 1.0f, 0.12f - 0.1f * lichen));
+                st.AddVertex(p);
+                count++;
+            }
+        }
+        for (int i = 0; i < rings; i++)
+            for (int s = 0; s < sides; s++)
+            {
+                int sn = (s + 1) % sides;
+                int a = baseIdx + i * sides + s, b = baseIdx + i * sides + sn;
+                int cc = baseIdx + (i + 1) * sides + sn, dd = baseIdx + (i + 1) * sides + s;
+                if (i > 0) { st.AddIndex(a); st.AddIndex(cc); st.AddIndex(b); } // clockwise from outside
+                if (i < rings - 1) { st.AddIndex(a); st.AddIndex(dd); st.AddIndex(cc); }
+            }
+        baseIdx += count;
+    }
 
     public static ArrayMesh Ball()
     {

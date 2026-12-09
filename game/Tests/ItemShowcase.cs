@@ -100,6 +100,15 @@ public partial class ItemShowcase : SceneTree
                 await Frame();
             Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");
         }
+        main.Cam.Zoom = 0.2f;
+        foreach (var (name, x, y) in new[] { ("i_weapon", 40, 7), ("i_armor", 41, 7), ("i_food", 35, 9),
+            ("i_tool", 36, 9), ("i_spellbook", 38, 9), ("i_rock", 39, 9) })
+        {
+            main.Cam.Follow(new Vector3(x, 0, y));
+            for (int i = 0; i < 40; i++)
+                await Frame();
+            Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");
+        }
         Quit(0);
     }
 
