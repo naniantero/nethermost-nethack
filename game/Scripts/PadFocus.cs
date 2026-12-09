@@ -207,7 +207,7 @@ public partial class PadFocus : CanvasLayer
                 FocusFirstButton(_main.Inventory);
                 break;
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
-                _main.Minimap.MapButton.EmitSignal(BaseButton.SignalName.Pressed);
+                _main.OpenMapFromPad();
                 break;
             case HudArea.Minimap:
                 _main.Minimap.View.Click(_focus.Cursor);

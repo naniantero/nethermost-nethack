@@ -95,6 +95,27 @@ public static class GetposTest
         main.Minimap.SetHoverForTest(next);
         await ctx.WaitFrame();
         ctx.Check("getpos: pointing at the minimap moves the cursor", main.Getpos.Cursor?.At == next, $"{main.Getpos.Cursor?.At}");
+
+        // On the full map in getpos the pad moves getpos's cursor, not a map cursor of its own.
+        async Task Pad(JoyButton b)
+        {
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+        }
+        await Pad(JoyButton.Back);
+        ctx.Check("getpos: Back opens the full map with no pad cursor of its own",
+            main.MapScreen.IsOpen() && main.MapScreen.PadCursor == null, $"{main.MapScreen.PadCursor}");
+        await Pad(JoyButton.DpadDown);
+        var below = new TilePos(next.X, next.Y + 1);
+        ctx.Check("getpos: the D-pad on the full map moves getpos's cursor",
+            main.Getpos.Cursor?.At == below && main.MapScreen.PadCursor == null && main.MapScreen.View.Cursor == below,
+            $"{main.Getpos.Cursor?.At} {main.MapScreen.PadCursor} {main.MapScreen.View.Cursor}");
+        await Pad(JoyButton.Back);
+        ctx.Check("getpos: Back closes the full map, getpos goes on", !main.MapScreen.IsOpen() && main.Getpos.IsOpen());
         ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.Escape });
         await NextSnap();
         ctx.Check("getpos: Esc closes the cursor", !main.Getpos.IsOpen() && snap?.Getpos == null);

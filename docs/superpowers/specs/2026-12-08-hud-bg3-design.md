@@ -127,8 +127,13 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
   in getpos it picks the spot. Pointing at a map tile in getpos moves the cursor.
 - Narrow screens (under `InventoryColumn.NARROW`, as for the column): the map hides and a 40×40
   map button sits left of the LevelInfo row; the frame shrinks and the inventory column moves up
-  under it. Click, tap or the pad's A on the button opens the full map (it has no pad cursor, so
-  a pad can look but not travel there). The width alone decides; no manual toggle.
+  under it. Click, tap or the pad's A on the button opens the full map. The width alone decides;
+  no manual toggle.
+- The full map on the pad: opened by the pad (Back, or A on the map button) it has a gold-glow
+  cursor (`PadFocus.DrawGlow`) on the minimap's focus cursor, else on the Hero; opened by mouse or
+  key, the first D-pad or stick press puts it on the Hero. D-pad or stick move it, A travels there
+  (closing the map), B or Back closes; LB/RB do nothing while it is open. In getpos the pad moves
+  getpos's own cursor on the map instead.
 - Open: the Steam Deck (1280 wide) is above the 1100 limit, so it shows the full layout.
 
 ### Character sheet

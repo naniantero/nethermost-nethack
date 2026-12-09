@@ -26,6 +26,8 @@ public partial class MinimapView : Control
 
     public MinimapModel? Model { get; private set; }
     public TilePos? Cursor { get; set; }
+    /// <summary>Draw the cursor as the pad's gold glow (the full map's pad cursor), not a thin frame.</summary>
+    public bool CursorGlow { get; set; }
 
     public event Action<TilePos>? TileClicked;
     public event Action<TilePos>? TileHovered;
@@ -130,7 +132,9 @@ public partial class MinimapView : Control
                     break;
             }
         }
-        if (Cursor is TilePos cur)
+        if (Cursor is TilePos cg && CursorGlow)
+            PadFocus.DrawGlow(this, new Rect2(cg.X * px, cg.Y * py, px, py));
+        else if (Cursor is TilePos cur)
             DrawRect(new Rect2(cur.X * px - 2, cur.Y * py - 2, px + 4, py + 4), CursorColor, false, 2);
     }
 }

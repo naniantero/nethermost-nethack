@@ -135,7 +135,7 @@ public partial class Main : Node3D
         Minimap = new Minimap { Name = "Minimap" };
         LevelInfo.GetParent().RemoveChild(LevelInfo);
         Minimap.AddInfo(LevelInfo);
-        Minimap.MapButton.Pressed += ToggleMap;
+        Minimap.MapButton.Pressed += () => ToggleMap();
         Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
         MapScreen = new MapScreen { Name = "MapScreen" };
@@ -658,7 +658,7 @@ public partial class Main : Node3D
         }
         if (b == JoyButton.Back)
         {
-            ToggleMap();
+            OpenMapFromPad();
             return;
         }
         if (Getpos.IsOpen())
@@ -667,6 +667,15 @@ public partial class Main : Node3D
                 Getpos.Confirm();
             else if (b == JoyButton.B)
                 SendKey(27);
+            return;
+        }
+        if (MapScreen.IsOpen())
+        {
+            // The full map has the pad: A travels to its cursor, B closes; nothing else acts behind it.
+            if (b == JoyButton.A)
+                MapScreen.Travel();
+            else if (b == JoyButton.B)
+                CloseMap();
             return;
         }
         if (Focus.Chord(b))
@@ -706,7 +715,7 @@ public partial class Main : Node3D
     private void PadStep()
     {
         // In a focused HUD area the D-pad moves there; the left stick still walks.
-        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && Focus.Poll();
+        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && Focus.Poll();
         // A held trigger keeps the D-pad for Hotbar Chords (page turns).
         var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
@@ -734,6 +743,11 @@ public partial class Main : Node3D
         else if (Getpos.IsOpen())
         {
             Getpos.Step(Mathf.Abs(v.X) > 0.38f ? Mathf.Sign(v.X) : 0, Mathf.Abs(v.Y) > 0.38f ? Mathf.Sign(v.Y) : 0);
+        }
+        else if (MapScreen.IsOpen())
+        {
+            if (_snap != null)
+                MapScreen.Step(Mathf.Abs(v.X) > 0.38f ? Mathf.Sign(v.X) : 0, Mathf.Abs(v.Y) > 0.38f ? Mathf.Sign(v.Y) : 0, _snap.Hero);
         }
         else if (_awaiting)
         {
@@ -798,7 +812,20 @@ public partial class Main : Node3D
             Getpos.Point(t);
     }
 
-    private void ToggleMap()
+    /// <summary>Where the full map's pad cursor starts: the minimap's focus cursor, else the Hero.</summary>
+    private TilePos? PadMapStart()
+    {
+        if (Getpos.IsOpen())
+            return null; // getpos has its own cursor on the map
+        if (Focus.Area == HudArea.Minimap && !Minimap.IsCollapsed())
+            return Focus.Model.Cursor;
+        return _snap?.Hero;
+    }
+
+    /// <summary>The pad opens the full map (or closes it), its cursor where PadMapStart says.</summary>
+    public void OpenMapFromPad() => ToggleMap(PadMapStart());
+
+    private void ToggleMap(TilePos? padAt = null)
     {
         if (MapScreen.IsOpen())
         {
@@ -806,7 +833,7 @@ public partial class Main : Node3D
         }
         else if (_snap != null)
         {
-            MapScreen.Open(_snap);
+            MapScreen.Open(_snap, padAt);
             Getpos.FrameShown = false;
         }
     }

@@ -15,6 +15,9 @@ public partial class MapScreen : CanvasLayer
 
     public MinimapView View { get; }
 
+    /// <summary>The pad's cursor on the map, or null until the pad points.</summary>
+    public TilePos? PadCursor { get; private set; }
+
     public MapScreen()
     {
         Layer = 6;
@@ -44,20 +47,60 @@ public partial class MapScreen : CanvasLayer
         });
         var legend = Vitals.TextLabel(14, HudTheme.ParchmentText);
         legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"
-            + "          Click a spot to travel there  ·  Ctrl-M / Esc closes";
+            + "          Click or A: travel there  ·  Ctrl-M / Esc / B closes";
         col.AddChild(legend);
     }
 
     public bool IsOpen() => Visible;
 
-    public void Open(Snapshot s)
+    /// <summary>Opens the map; the pad opens it with its cursor at `padAt`.</summary>
+    public void Open(Snapshot s, TilePos? padAt = null)
     {
         Apply(s);
         Visible = true;
+        if (padAt is TilePos t)
+            Point(t);
         Layout();
     }
 
-    public void Close() => Visible = false;
+    public void Close()
+    {
+        Visible = false;
+        if (PadCursor == null)
+            return;
+        PadCursor = null;
+        View.Cursor = null;
+        View.CursorGlow = false;
+        View.QueueRedraw();
+    }
+
+    /// <summary>The D-pad or stick: the first press puts the cursor on `start`, later ones move it.</summary>
+    public void Step(int dx, int dy, TilePos start)
+    {
+        var at = PadCursor ?? start;
+        if (PadCursor != null)
+            at = new TilePos(
+                Mathf.Clamp(at.X + dx, 0, MapConstants.Cols - 1),
+                Mathf.Clamp(at.Y + dy, 0, MapConstants.Rows - 1));
+        Point(at);
+    }
+
+    /// <summary>The pad's A: a click on the cursor's tile (Main closes the map and travels).</summary>
+    public bool Travel()
+    {
+        if (PadCursor is not TilePos t)
+            return false;
+        View.Click(t);
+        return true;
+    }
+
+    private void Point(TilePos t)
+    {
+        PadCursor = t;
+        View.Cursor = t;
+        View.CursorGlow = true;
+        View.QueueRedraw();
+    }
 
     public void Apply(Snapshot s)
     {

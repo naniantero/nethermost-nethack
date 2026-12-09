@@ -216,7 +216,47 @@ public static class GamepadFocusTest
         ctx.Check("focus: no minimap cursor while collapsed", main.Minimap.View.Cursor == null);
         await Pad(JoyButton.A);
         ctx.Check("focus: A on the map button opens the full map", main.MapScreen.IsOpen());
+        var at = snap!.Hero;
+        ctx.Check("full map: the pad cursor starts on the Hero", main.MapScreen.PadCursor == at, $"{main.MapScreen.PadCursor} vs {at}");
+        await Pad(JoyButton.DpadLeft);
+        ctx.Check("full map: the D-pad moves the cursor",
+            main.MapScreen.PadCursor == new TilePos(at.X - 1, at.Y), $"{main.MapScreen.PadCursor}");
+        await NextSnap(0.5);
+        ctx.Check("full map: the D-pad does not walk", snap!.Hero == at, snap.Hero.ToString());
+        await Pad(JoyButton.RightShoulder);
+        ctx.Check("full map: RB does nothing while it is open", main.MapScreen.IsOpen() && main.Focus.Area == HudArea.Minimap,
+            main.Focus.Area.ToString());
+        await Pad(JoyButton.B);
+        ctx.Check("full map: B closes it", !main.MapScreen.IsOpen());
         await Pad(JoyButton.Back);
+        ctx.Check("focus: Back opens the full map", main.MapScreen.IsOpen() && main.MapScreen.PadCursor == at,
+            $"{main.MapScreen.PadCursor}");
+        // A travels to a free neighbouring floor tile.
+        TilePos? step = null;
+        foreach (var (dx, dy, b) in new[] { (-1, 0, JoyButton.DpadLeft), (1, 0, JoyButton.DpadRight), (0, -1, JoyButton.DpadUp), (0, 1, JoyButton.DpadDown) })
+        {
+            int i = (at.Y + dy) * MapConstants.Cols + at.X + dx;
+            if (snap.Terrain[i] == (byte)TerrainKind.Floor && snap.GClass[i] == (byte)GlyphClass.Terrain)
+            {
+                await Pad(b);
+                step = new TilePos(at.X + dx, at.Y + dy);
+                break;
+            }
+        }
+        if (step is TilePos target)
+        {
+            await Pad(JoyButton.A);
+            ctx.Check("full map: A closes it", !main.MapScreen.IsOpen());
+            for (int i = 0; i < 10 && snap!.Hero != target; i++)
+                if (!await NextSnap(1.0))
+                    break;
+            ctx.Check("full map: A travels to the cursor", snap!.Hero == target, $"{snap.Hero} vs {target}");
+        }
+        else
+        {
+            GD.Print("skipped full map: A travels (no free floor beside the Hero)");
+            await Pad(JoyButton.Back);
+        }
         ctx.Check("focus: Back closes the full map", !main.MapScreen.IsOpen());
         ctx.Root.Size = new Vector2I(1600, 900);
 
