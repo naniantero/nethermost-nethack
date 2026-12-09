@@ -18,6 +18,7 @@ public partial class Vitals : Control
     public static readonly Vector2 BAR = new(250, 20);
     public const float ICON = 34.0f;
     public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
+    public const float TOP = ABOVE_BOTTOM + ICON + 16.0f; // pixels from the screen's bottom to the top of the icons row
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
@@ -167,7 +168,7 @@ public partial class Vitals : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         OffsetLeft = -WIDTH / 2.0f;
         OffsetRight = WIDTH / 2.0f;
-        OffsetTop = -ABOVE_BOTTOM - ICON - 16.0f; // icons row, then the bars ABOVE_BOTTOM from the bottom
+        OffsetTop = -TOP; // icons row, then the bars ABOVE_BOTTOM from the bottom
         OffsetBottom = -ABOVE_BOTTOM + BAR.Y + 20.0f;
 
         _iconRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };

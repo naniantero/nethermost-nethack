@@ -33,13 +33,17 @@ public partial class HerePanel : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         HudTheme.ApplyDockedFrame(this);
-        CustomMinimumSize = new Vector2(MinWidth, 0);
+        CustomMinimumSize = new Vector2(MinWidth, Hotbar.HEIGHT); // at least as tall as the Hotbar beside it: the tops line up
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
         _rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        v.AddChild(_title);
-        v.AddChild(_rows);
-        v.AddChild(_more);
+        Clip(_title);
+        var what = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; // grows, so the buttons keep to the bottom
+        what.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+        what.AddChild(_title);
+        what.AddChild(_rows);
+        what.AddChild(_more);
+        v.AddChild(what);
         v.AddChild(HudTheme.Divider());
         _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
@@ -84,6 +88,7 @@ public partial class HerePanel : PanelContainer
             _rows.AddChild(Row(s.Here[i]));
         _more.Text = total > shown ? $"   +{total - shown} more" : "";
         _more.Visible = total > shown;
+        _rows.Visible = shown > 0; // an empty list would still take its gap
         Buttons();
         Show();
         Callable.From(Place).CallDeferred();
@@ -98,9 +103,18 @@ public partial class HerePanel : PanelContainer
         g.HorizontalAlignment = HorizontalAlignment.Center;
         var name = HudText.Make(TextRole.ItemName);
         name.Text = it.Name;
+        Clip(name);
         h.AddChild(g);
         h.AddChild(name);
         return h;
+    }
+
+    /// <summary>A long name ends in "…" instead of widening the panel over the Hotbar.</summary>
+    private static void Clip(Label l)
+    {
+        l.ClipText = true;
+        l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     }
 
     private void Buttons()
@@ -139,7 +153,10 @@ public partial class HerePanel : PanelContainer
             Place();
     }
 
-    /// <summary>Bottom-left on the hotbar's bottom line, reaching to SetRight's edge or sized to its words.</summary>
+    /// <summary>
+    /// Bottom-left on the hotbar's bottom line, reaching to SetRight's edge; without room beside the Hotbar
+    /// (SetRight below 0), sized to its words and PanelGap above the HP/Pw bars.
+    /// </summary>
     private void Place()
     {
         Vector2 size = GetCombinedMinimumSize();
@@ -147,6 +164,7 @@ public partial class HerePanel : PanelContainer
             size.X = Mathf.Max(size.X, _right - HudTheme.Edge);
         Size = size;
         var view = GetViewportRect().Size;
-        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - Hotbar.BELOW);
+        float below = _right > 0 ? Hotbar.BELOW : Vitals.TOP + HudTheme.PanelGap;
+        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - below);
     }
 }
