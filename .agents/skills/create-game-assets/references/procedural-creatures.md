@@ -153,3 +153,14 @@ Aim for a floor footprint under about 2 tiles; the measure script's x/y extents 
 - Blender sculpting skill (patch-gg): never enter Sculpt Mode in background mode. The
   headless alternatives are voxel remesh, smooth and inflate.
   https://www.skills.sh/patch-gg/cloud-blender-skills/blender-sculpting
+
+## Eyes on the box plans
+
+Every plan uses `eye_part()`. The box plans call `face_eye(bone, at, w, h, look)`: a lens 0.6 w
+in radius, sunk a quarter of its radius into a flat face. Without `eye_style` in the JSON,
+`box_eye_style()` picks one: a dark eye colour (mean < 0.1) is a bead (iris 2.0), a bright one
+iris 1.0 with a pupil (`slit` for quadrupeds and serpents, `none` for bugs, else round); the eye
+gets roughness 0.2 unless its colour has a 4th value. Side-facing eyes (snakes) pass `look`;
+the lens turns to it.
+- `bpy.ops.object.join()` keeps only the active part's UV layers: when any part has UVs, every
+  part gets a `UVMap` first, or the painted eye texture maps to (0, 0) and shows grey.

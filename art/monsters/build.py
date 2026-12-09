@@ -1275,15 +1275,17 @@ def human(d):
     sk.ball(Q(0, -0.415, 0.31), 0.045 * hd, "skin", "head")
     sk.ball(Q(0, -0.36, 0.2), 1.0, "lip", "head", scale=(0.09 * hd, 0.025 * hd, 0.022 * hd), paint=8.0)        # mouth, painted
     sk.ball(Q(0, 0.2, 0.5), 1.0, "hair", "head", scale=(0.4 * hd, 0.34 * hd, 0.42 * hd), paint=3.0)            # hair mass
+    if "helmet" not in MATS:  # no helm to hide the crown: hair over it down to the hairline
+        sk.ball(Q(0, 0.16, 0.72), 1.0, "hair", "head", scale=(0.38 * hd, 0.42 * hd, 0.32 * hd), paint=3.0)
     if d.get("hair_long"):   # loose hair down the back of the neck to this height (b units)
         sk.chain([Q(0, 0.24, 0.45), Q(0, 0.3, 0.05), P(0, 0.42, d["hair_long"])], [0.32 * hd, 0.27 * hd, 0.2 * hd],
                  "hair", "head", bones_end="chest", scale=(1, 0.55, 1), paint=3.0)
     if d.get("ears"):        # elf ears: [length in hd, degrees swept back]
         el, eb_ = d["ears"]
         for s in (1, -1):
-            root = Q(s * 0.33, 0.1, 0.45)
-            a = math.radians(eb_)
-            tip = root + Vector((s * math.cos(a) * 0.45, math.sin(a), 0.75)).normalized() * el * hd
+            root = Q(s * 0.35, 0.04, 0.47)
+            a = math.radians(eb_)    # swept back from straight out-and-up
+            tip = root + Vector((s * 0.75, math.sin(a), 0.65)).normalized() * el * hd
             sk.chain([root, root.lerp(tip, 0.5), tip], [0.07 * hd, 0.05 * hd, 0.012 * hd], "skin", "head",
                      scale=(0.45, 1, 1))
     # eyes: the cat's method, an eyeball behind the skin so the lids cut its outline
@@ -1617,7 +1619,7 @@ def _oneshots(body, head, arms=(), extra_attack=(), extra_die=()):
         "attack": {"frames": 12, "step": 1, "channels": [
             {"bone": body, "loc": ["y", 0.08], "rate": 0.5},
             {"bone": head, "rot": ["x", -15], "rate": 0.5},
-            *[{"bone": a, "rot": ["x", 50], "rate": 0.5} for a in arms],
+            *[{"bone": a, "rot": ["x", -50], "rate": 0.5} for a in arms],   # arms and chest: -x swings forward
             *extra_attack]},
         "hurt": {"frames": 10, "step": 1, "channels": [
             {"bone": body, "loc": ["y", -0.05], "rate": 0.5},
@@ -1632,7 +1634,7 @@ def _oneshots(body, head, arms=(), extra_attack=(), extra_die=()):
 ONESHOT_ANIMS = {
     "quadruped": _oneshots("body", "head", ("arm_l", "arm_r")),
     "humanoid": _oneshots("body", "head", ("arm_l", "arm_r"), extra_attack=[
-        {"bone": "chest", "rot": ["x", -10], "rate": 0.5}]),
+        {"bone": "chest", "rot": ["x", 10], "rate": 0.5}]),
     "blob": {
         "attack": {"frames": 12, "step": 1, "channels": [
             {"bone": "body", "scale": ["y", 0.25], "rate": 0.5},
@@ -1660,29 +1662,30 @@ ONESHOT_ANIMS = {
 }
 ONESHOT_ANIMS["beast"] = ONESHOT_ANIMS["quadruped"]
 ONESHOT_ANIMS["human"] = _oneshots("body", "head", ("arm_l", "arm_r"), extra_attack=[
-    {"bone": "chest", "rot": ["x", -10], "rate": 0.5},
-    {"bone": "forearm_l", "rot": ["x", 40], "rate": 0.5},
-    {"bone": "forearm_r", "rot": ["x", 40], "rate": 0.5}])
+    {"bone": "chest", "rot": ["x", 10], "rate": 0.5},
+    {"bone": "forearm_l", "rot": ["x", -40], "rate": 0.5},
+    {"bone": "forearm_r", "rot": ["x", -40], "rate": 0.5}])
 
 # Named loops a JSON can pick with "anims": "<name>" instead of spelling them
 # out. "off" holds a pose: the channel swings round it.
 ANIM_PRESETS = {
     "shamble": {   # zombies and mummies: arms out in front, a stoop, a dragging gait
+        # (on these rigs +x tips the chest forward and swings a hanging arm back)
         "idle": {"frames": 90, "channels": [
-            {"bone": "chest", "rot": ["x", 3], "off": -14},
+            {"bone": "chest", "rot": ["x", 3], "off": 14},
             {"bone": "chest", "rot": ["y", 4], "phase": 0.25},
             {"bone": "head", "rot": ["z", 10], "off": 0},
             {"bone": "head", "rot": ["y", 6], "off": 10, "phase": 0.5},
-            {"bone": "arm_l", "rot": ["x", 4], "off": 75, "rate": 2},
-            {"bone": "arm_r", "rot": ["x", 4], "off": 70, "rate": 2, "phase": 0.5}]},
+            {"bone": "arm_l", "rot": ["x", 4], "off": -75, "rate": 2},
+            {"bone": "arm_r", "rot": ["x", 4], "off": -70, "rate": 2, "phase": 0.5}]},
         "walk": {"frames": 32, "channels": [
             {"bone": "leg_l", "rot": ["x", 18]},
             {"bone": "leg_r", "rot": ["x", 12], "phase": 0.5},
-            {"bone": "chest", "rot": ["x", 4], "off": -16, "rate": 2},
+            {"bone": "chest", "rot": ["x", 4], "off": 16, "rate": 2},
             {"bone": "chest", "rot": ["y", 7]},
             {"bone": "head", "rot": ["y", 8], "off": 10},
-            {"bone": "arm_l", "rot": ["x", 8], "off": 75, "phase": 0.5},
-            {"bone": "arm_r", "rot": ["x", 8], "off": 70},
+            {"bone": "arm_l", "rot": ["x", 8], "off": -75, "phase": 0.5},
+            {"bone": "arm_r", "rot": ["x", 8], "off": -70},
             {"bone": "body", "loc": ["z", 0.01], "rate": 2, "abs": True}]},
     },
     "stomp": {     # golems: stiff, heavy steps, little arm swing

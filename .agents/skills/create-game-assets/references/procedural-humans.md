@@ -305,3 +305,17 @@ Render with `blender -b -P .../build.py -- valkyrie sheet --tag <round>`, then:
   `shin_*` take a 22° offset ± 22°, at a quarter phase from the leg swing.
 - `_skin` caps weights to the strongest 4 and renormalises; the exporter would drop the rest.
 - **Godot import:** textured GLBs need `gltf/embedded_image_handling=3` (see creatures doc).
+
+## More humans on the plan (elves, watch, shopkeeper, zombies; 2026-12-09)
+
+- Optional parts follow the colours: no `helmet` colour = no helm (a hair cap covers the crown,
+  `Q(0, 0.16, 0.72)`; lower and it eats the forehead), no `belt` = no belt, no `buckle`, no
+  `bracer`. No `skirt` key = no skirt; `cloak` absent = no cloak.
+- New keys: `ears` [length hd, degrees swept back] (elf ears; 0.5 hd shows at the play camera),
+  `hair_long` (b height the hair at the back reaches), `long_sleeves`, `bust` (0 for men).
+- `skirt` 3.55 is a tunic; 1.6 with a `robe` colour is an apron-robe (shopkeeper).
+- The body is still the female figure: men read soft in the hips. A `build: male` option
+  (shoulders, waist, hips) is open.
+- **Rotation signs on both humanoid rigs:** +x swings a hanging arm *back* and tips the chest
+  *forward*; −x reaches forward. The attack clips and the shamble preset had it backwards
+  (arms reached behind) until 2026-12-09. Render `--action attack --frame 6 --yaw 90` to check.

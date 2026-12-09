@@ -1,27 +1,102 @@
 {
-  "plan": "humanoid",
+  "plan": "human",
   "real": 1.75,
-  "note": "NetHack: Grey-elf, gray @. Slim, pointed ears, cloak.",
-  "leg": 0.38,
-  "leg_width": 0.08,
-  "torso": [0.23, 0.13, 0.31],
-  "head": 0.19,
-  "arm": 0.32,
-  "arm_width": 0.062,
-  "ear": 0.12,
-  "ear_tilt": 40,
-  "nose": 0.14,
-  "hair": 0.22,
-  "cloak": 0.3,
+  "note": "NetHack: Grey-elf, gray @. Slim, pointed ears, long silver hair, grey tunic and cloak.",
+  "height": 0.9,
+  "heads": 7.5,
+  "head_scale": 1.08,
+  "arm_angle": 12,
+  "eye": 1.5,
+  "bust": 0.55,
+  "ears": [
+    0.5,
+    40
+  ],
+  "hair_long": 6.2,
+  "long_sleeves": true,
+  "skirt": 3.55,
+  "skirt_gap": 0.035,
+  "skirt_flare": 0.01,
+  "cloak": 1.7,
+  "res": 0.003,
+  "tris": 16500,
   "colors": {
-    "skin": [0.92, 0.8, 0.68],
-    "shirt": [0.6, 0.6, 0.62],
-    "pants": [0.35, 0.3, 0.22],
-    "boots": [0.3, 0.22, 0.12],
-    "belt": [0.4, 0.3, 0.15],
-    "cloak": [0.42, 0.43, 0.48],
-    "eye": [0.2, 0.45, 0.3],
-    "hair": [0.9, 0.9, 0.88],
-    "ear": [0.92, 0.8, 0.68]
+    "skin": [
+      0.88,
+      0.74,
+      0.64
+    ],
+    "shirt": [
+      0.58,
+      0.58,
+      0.6
+    ],
+    "robe": [
+      0.52,
+      0.52,
+      0.55
+    ],
+    "pants": [
+      0.35,
+      0.33,
+      0.3
+    ],
+    "boots": [
+      0.28,
+      0.24,
+      0.2
+    ],
+    "belt": [
+      0.3,
+      0.28,
+      0.3
+    ],
+    "cloak": [
+      0.4,
+      0.41,
+      0.46
+    ],
+    "eye": [
+      0.35,
+      0.45,
+      0.55,
+      0.15
+    ],
+    "pupil": [
+      0.02,
+      0.02,
+      0.02,
+      0.1
+    ],
+    "lip": [
+      0.76,
+      0.52,
+      0.48
+    ],
+    "hair": [
+      0.88,
+      0.88,
+      0.86
+    ]
+  },
+  "eye_style": {
+    "iris": 0.6,
+    "pupil": "round",
+    "pupil_size": 0.42,
+    "white": [
+      0.9,
+      0.88,
+      0.84
+    ]
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.05,
+    "mottle": 0.05,
+    "ao": 0.6,
+    "keep": [
+      "eye",
+      "pupil"
+    ]
   }
 }
