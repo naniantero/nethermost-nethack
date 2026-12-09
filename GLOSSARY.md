@@ -124,7 +124,7 @@ The bottom-left panel naming what lies on the Hero's own Tile (its feature and o
 _Avoid_: tile info, floor panel
 
 **Settings menu**:
-The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Start or the ⚙ by the minimap; first holds the Newcomer hints switch and "Show seen hints again".
+The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Start or the Menu button over the minimap; first holds the Newcomer hints switch and "Show seen hints again".
 _Avoid_: options, pause menu
 
 **Background save**:

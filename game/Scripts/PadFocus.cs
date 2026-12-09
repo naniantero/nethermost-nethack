@@ -119,7 +119,7 @@ public partial class PadFocus : CanvasLayer
     {
         HudArea.Hotbar => _main.Hotbar.GetGlobalRect(),
         HudArea.Inventory => _main.Inventory.GetGlobalRect(),
-        HudArea.Minimap => _main.Minimap.GetGlobalRect(),
+        HudArea.Minimap => _main.Minimap.FocusRect(),
         _ => new Rect2(),
     };
 

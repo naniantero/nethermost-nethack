@@ -140,12 +140,12 @@ public partial class MinimapView : Control
 }
 
 /// <summary>
-/// The minimap in the HUD's top-right corner: the whole level at the inventory column's width,
-/// with Dlvl, turn, gold and AC (LevelInfo) in a row under it. On a narrow screen the map
-/// shrinks to a map button at the row's left; the button opens the full map. The inventory
-/// column starts GAP_BELOW under the frame.
+/// The HUD's top-right stack, at the inventory column's width: the Menu button, the whole level
+/// in its own frame (MapPanel), and LevelInfo's Depth/Turn/Gold/Armor tiles in a panel under it.
+/// On a narrow screen the map frame hides and a map button beside Menu opens the full map.
+/// The inventory column starts GAP_BELOW under the stack.
 /// </summary>
-public partial class Minimap : PanelContainer
+public partial class Minimap : VBoxContainer
 {
     public const float MAP_W = InventoryColumn.WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
@@ -153,13 +153,14 @@ public partial class Minimap : PanelContainer
     public static readonly Vector2 BUTTON = new(40, 40);
 
     public MinimapView View { get; }
-    public VBoxContainer Column { get; }
-    /// <summary>The row under the map: the map button (narrow screens), LevelInfo and ⚙.</summary>
-    public HBoxContainer InfoRow { get; }
+    /// <summary>The map's frame; hidden on a narrow screen.</summary>
+    public PanelContainer MapPanel { get; }
+    /// <summary>The row over the map: the map button (narrow screens) and Menu, at the right.</summary>
+    public HBoxContainer TopRow { get; }
     /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
     public Button MapButton { get; }
-    /// <summary>⚙ at the row's right end: opens Settings.</summary>
-    public Button SettingsButton { get; }
+    /// <summary>"≡ Menu (Esc)" at the top right: opens the game menu (Settings).</summary>
+    public Button MenuButton { get; }
     public MinimapModel? Model => View.Model;
 
     private bool _collapsed;
@@ -167,22 +168,32 @@ public partial class Minimap : PanelContainer
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
         CustomMinimumSize = new Vector2(InventoryColumn.WIDTH, 0);
-        Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Column.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        AddChild(Column);
-        View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
-        Column.AddChild(View);
-        InfoRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        InfoRow.AddThemeConstantOverride("separation", HudTheme.SpaceL);
-        Column.AddChild(InfoRow);
+        AddThemeConstantOverride("separation", HudTheme.SpaceM);
+
+        TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        TopRow.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        AddChild(TopRow);
         MapButton = HudButton.Icon("cmd_overview", "Map (Ctrl-M)", BUTTON);
         MapButton.Visible = false;
-        InfoRow.AddChild(MapButton);
-        SettingsButton = HudButton.Icon("cmd_settings", "Settings (Esc)", BUTTON);
-        InfoRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        InfoRow.AddChild(SettingsButton);
+        TopRow.AddChild(MapButton);
+        MenuButton = HudButton.Make(ButtonKind.Secondary, "Menu  (Esc)", HudTheme.TextBody);
+        MenuButton.Icon = HudTheme.LoadIcon("cmd_menu");
+        MenuButton.AddThemeConstantOverride("icon_max_width", 16);
+        MenuButton.AddThemeConstantOverride("h_separation", HudTheme.SpaceM);
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+            MenuButton.AddThemeColorOverride(state, HudTheme.GoldAccent);
+        MenuButton.FocusMode = FocusModeEnum.None;
+        MenuButton.TooltipText = "Game menu: settings, hints";
+        MenuButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        TopRow.AddChild(MenuButton);
+
+        MapPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        HudTheme.ApplyPanelShader(MapPanel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
+        AddChild(MapPanel);
+        View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
+        MapPanel.AddChild(View);
+
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
         OffsetRight = -HudTheme.Edge;
@@ -195,21 +206,19 @@ public partial class Minimap : PanelContainer
         Fit();
     }
 
-    /// <summary>Puts LevelInfo in the row beside the map button.</summary>
-    public void AddInfo(Control info)
-    {
-        info.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        InfoRow.AddChild(info);
-        InfoRow.MoveChild(info, MapButton.GetIndex() + 1);
-    }
+    /// <summary>Puts LevelInfo's tile panel under the map.</summary>
+    public void AddInfo(Control info) => AddChild(info);
 
     public bool IsCollapsed() => _collapsed;
+
+    /// <summary>Where the pad's Minimap area is: the map frame, or the map button when collapsed.</summary>
+    public Rect2 FocusRect() => _collapsed ? MapButton.GetGlobalRect() : MapPanel.GetGlobalRect();
 
     /// <summary>A screen narrower than InventoryColumn.NARROW shows the map button instead of the map.</summary>
     private void Fit()
     {
         _collapsed = GetViewportRect().Size.X < InventoryColumn.NARROW;
-        View.Visible = !_collapsed;
+        MapPanel.Visible = !_collapsed;
         MapButton.Visible = _collapsed;
         ResetSize();
         OffsetLeft = -InventoryColumn.WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one

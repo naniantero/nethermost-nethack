@@ -25,7 +25,7 @@ public partial class InventoryColumn : Control
     public const float WIDTH = 2 * 156.0f + GAP + 2 * HudTheme.PanelPad;
     public static readonly Vector2 TILE = new(156, 36);
     public const int GAP = HudTheme.TileGap;
-    public const float TOP = HudTheme.Edge + Minimap.MAP_H + 72; // under the Minimap (map, LevelInfo row, frame) until SetTop
+    public const float TOP = HudTheme.Edge + Minimap.MAP_H + 150; // under the Minimap (Menu, map frame, LevelInfo tiles) until SetTop
     public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) starts collapsed
     public const float LONG_PRESS = 0.45f; // seconds a finger rests on a tile before its tip shows
     public const string ORDER = MapConstants.InventoryOrder;

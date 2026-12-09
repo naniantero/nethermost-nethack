@@ -138,7 +138,7 @@ public partial class Main : Node3D
         LevelInfo.GetParent().RemoveChild(LevelInfo);
         Minimap.AddInfo(LevelInfo);
         Minimap.MapButton.Pressed += () => ToggleMap();
-        Minimap.SettingsButton.Pressed += () => OpenSettings();
+        Minimap.MenuButton.Pressed += () => OpenSettings();
         Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
         Here = new HerePanel { Name = "Here" };
