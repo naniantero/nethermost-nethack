@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.65,
+  "real": 6.0,
+  "real_note": "guess: D&D ~21 ft",
   "note": "NetHack: frost giant, white H.",
   "leg": 0.36,
   "leg_width": 0.095,

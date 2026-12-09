@@ -1,6 +1,6 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 1.8,
   "note": "NetHack: pony, brown u.",
   "body": [
     0.496,

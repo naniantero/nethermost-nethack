@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.5,
+  "real": 5.0,
+  "real_note": "guess: D&D ~18 ft",
   "note": "NetHack: stone giant, gray H.",
   "leg": 0.36,
   "leg_width": 0.095,

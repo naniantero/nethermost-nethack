@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.6,
+  "real": 5.5,
+  "real_note": "guess: MZ_HUGE, D&D ~18 ft",
   "note": "NetHack: Demogorgon, magenta &. Two baboon heads.",
   "leg": 0.36,
   "leg_width": 0.095,

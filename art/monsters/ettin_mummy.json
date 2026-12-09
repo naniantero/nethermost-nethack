@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.5,
+  "real": 4.0,
+  "real_note": "guess",
   "note": "NetHack: ettin mummy, blue M.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -1,6 +1,7 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 1.3,
+  "real_note": "guess: MZ_LARGE",
   "note": "NetHack: winter wolf, cyan d. A big frost wolf: icy white with blue-grey shading, ice-blue eyes.",
   "kind": "dog",
   "body": [

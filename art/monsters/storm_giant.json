@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.75,
+  "real": 7.0,
+  "real_note": "guess: D&D ~26 ft",
   "note": "NetHack: storm giant, blue H.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -1,6 +1,6 @@
 {
   "plan": "beast",
-  "scale": 2.2,
+  "real": 0.25,
   "note": "NetHack: kitten, white f, a starting pet.",
   "body": [
     0.22,

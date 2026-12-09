@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.7,
   "note": "NetHack: orc mummy, gray M.",
   "leg": 0.2571,
   "leg_width": 0.0964,

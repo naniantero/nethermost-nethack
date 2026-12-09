@@ -1,6 +1,7 @@
 {
   "plan": "blob",
-  "scale": 1.0,
+  "real": 0.12,
+  "real_note": "guess: a low mat",
   "note": "NetHack: green mold, green F. Acidic.",
   "dome": [0.26, 0.14],
   "lumps": 5,

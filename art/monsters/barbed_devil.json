@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.1,
+  "real": 2.1,
+  "real_note": "guess: MZ_HUMAN",
   "note": "NetHack: barbed devil, red &.",
   "leg": 0.36,
   "leg_width": 0.095,

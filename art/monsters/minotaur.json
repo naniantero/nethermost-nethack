@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.45,
+  "real": 2.6,
+  "real_note": "guess: MZ_LARGE, horns included",
   "note": "NetHack: minotaur, brown H. Bull's head.",
   "leg": 0.36,
   "leg_width": 0.095,

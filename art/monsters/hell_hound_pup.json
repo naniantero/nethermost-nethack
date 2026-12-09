@@ -1,6 +1,7 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 0.6,
+  "real_note": "guess: MZ_SMALL",
   "note": "NetHack: hell hound pup, red d. A red-brown pup with a sooty muzzle and fiery eyes.",
   "kind": "dog",
   "body": [

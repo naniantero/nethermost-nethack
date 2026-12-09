@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.75,
   "note": "NetHack: elf zombie, green Z.",
   "leg": 0.38,
   "leg_width": 0.08,

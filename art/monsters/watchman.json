@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.8,
   "note": "NetHack: watchman, green @. Helmet, cloak.",
   "leg": 0.36,
   "leg_width": 0.095,

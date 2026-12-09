@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 0.5,
+  "real_note": "guess: MZ_TINY",
   "note": "NetHack: homunculus, green i. Small winged.",
   "leg": 0.16,
   "leg_width": 0.06,

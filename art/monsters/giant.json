@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.5,
+  "real": 4.5,
+  "real_note": "guess: D&D ~15 ft",
   "note": "NetHack: giant, red H.",
   "leg": 0.36,
   "leg_width": 0.095,

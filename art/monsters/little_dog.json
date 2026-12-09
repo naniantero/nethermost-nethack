@@ -1,6 +1,6 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 0.4,
   "note": "NetHack: little dog, white d, the starting pet. Sizes in metres, one Tile = 1.",
   "body": [
     0.32,

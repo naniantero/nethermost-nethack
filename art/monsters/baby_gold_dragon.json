@@ -1,6 +1,7 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 0.9,
+  "real_note": "guess: NetHack MZ_HUGE, kept small for the tile",
   "note": "NetHack: baby gold dragon, gold D.",
   "body": [
     0.25,

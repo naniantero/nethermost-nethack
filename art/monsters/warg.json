@@ -1,6 +1,7 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 1.4,
+  "real_note": "guess: a pony-sized wolf",
   "note": "NetHack: warg, brown d. A huge dark wolf with glaring yellow eyes.",
   "kind": "dog",
   "body": [

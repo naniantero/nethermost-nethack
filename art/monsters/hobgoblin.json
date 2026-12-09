@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.6,
   "note": "NetHack: hobgoblin, brown o.",
   "leg": 0.2343,
   "leg_width": 0.0879,

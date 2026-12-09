@@ -1,6 +1,8 @@
 {
   "plan": "serpent",
-  "scale": 1.0,
+  "real": 0.8,
+  "real_axis": "height",
+  "real_note": "guess: head raised, MZ_LARGE",
   "note": "NetHack: golden naga hatchling, N. Snake body, human face.",
   "length": 0.85,
   "width": 0.13,

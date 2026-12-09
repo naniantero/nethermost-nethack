@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.8,
+  "real_note": "guess: MZ_HUMAN",
   "note": "NetHack: erinys, red &. A fury.",
   "leg": 0.36,
   "leg_width": 0.095,

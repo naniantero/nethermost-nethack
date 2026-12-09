@@ -1,6 +1,7 @@
 {
   "plan": "blob",
-  "scale": 1.0,
+  "real": 0.6,
+  "real_note": "guess: a slumped blob, MZ_MEDIUM",
   "note": "NetHack: lemure, brown i. A shapeless mass of flesh.",
   "dome": [
     0.3,

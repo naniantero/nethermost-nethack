@@ -1,6 +1,7 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 3.0,
+  "real_note": "guess: MZ_GIGANTIC, kept small for the tile",
   "note": "NetHack: yellow dragon, yellow D.",
   "body": [
     0.5,

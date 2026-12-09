@@ -1,6 +1,6 @@
 {
   "plan": "serpent",
-  "scale": 1.0,
+  "real": 1.5,
   "note": "NetHack: snake, brown S.",
   "length": 0.95,
   "width": 0.085,

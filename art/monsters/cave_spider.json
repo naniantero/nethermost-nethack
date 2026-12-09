@@ -1,6 +1,7 @@
 {
   "plan": "bug",
-  "scale": 1.6,
+  "real": 0.2,
+  "real_note": "guess: legspan, MZ_TINY",
   "note": "NetHack: cave spider, gray s.",
   "segments": [[0.05, 0.06, 0.04], [0.07, 0.08, 0.06], [0.13, 0.12, 0.1]],
   "legs": 4,

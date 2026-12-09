@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.15,
+  "real": 2.7,
+  "real_note": "guess: MZ_LARGE",
   "note": "NetHack: bone devil, gray &. Skeletal.",
   "leg": 0.36,
   "leg_width": 0.06,

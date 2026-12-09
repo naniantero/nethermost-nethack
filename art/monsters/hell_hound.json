@@ -1,6 +1,7 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 1.1,
+  "real_note": "guess: MZ_MEDIUM",
   "note": "NetHack: hell hound, red d. A big, deep-chested red-brown hound with a sooty muzzle and fiery eyes.",
   "kind": "dog",
   "body": [

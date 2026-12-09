@@ -1,6 +1,7 @@
 {
   "plan": "blob",
-  "scale": 1.0,
+  "real": 0.25,
+  "real_note": "guess: MZ_TINY",
   "note": "NetHack: acid blob, green b. Shiny, with eyes.",
   "dome": [0.2, 0.2],
   "smooth": 2,

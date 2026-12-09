@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.1,
   "note": "NetHack: large kobold, red k.",
   "leg": 0.2057,
   "leg_width": 0.0771,

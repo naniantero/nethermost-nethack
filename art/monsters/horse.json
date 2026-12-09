@@ -1,6 +1,6 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 2.2,
   "note": "NetHack: horse, brown u.",
   "body": [
     0.62,

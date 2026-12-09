@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 0.9,
   "note": "NetHack: kobold mummy, red M.",
   "leg": 0.1714,
   "leg_width": 0.0643,

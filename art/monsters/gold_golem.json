@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 2.4,
+  "real_note": "guess: MZ_LARGE",
   "note": "NetHack: gold golem, yellow '.",
   "leg": 0.36,
   "leg_width": 0.13,

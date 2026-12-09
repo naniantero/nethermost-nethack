@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.0,
   "note": "NetHack: hobbit, green h. Curly hair, bare feet.",
   "leg": 0.1771,
   "leg_width": 0.0664,

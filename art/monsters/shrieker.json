@@ -1,6 +1,7 @@
 {
   "plan": "blob",
-  "scale": 1.0,
+  "real": 0.5,
+  "real_note": "guess: a big mushroom",
   "note": "NetHack: shrieker, magenta F. A mushroom that screams.",
   "dome": [0.2, 0.3],
   "stalk": [0.06, 0.24, 0.2, 0.12],

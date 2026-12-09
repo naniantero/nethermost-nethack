@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.85,
+  "real": 7.5,
+  "real_note": "guess",
   "note": "NetHack: titan, magenta H.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.2,
+  "real": 2.4,
+  "real_note": "guess: MZ_LARGE",
   "note": "NetHack: hezrou, red &. Toad demon.",
   "leg": 0.36,
   "leg_width": 0.095,

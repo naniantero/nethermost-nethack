@@ -1,6 +1,6 @@
 {
   "plan": "quadruped",
-  "scale": 3.2,
+  "real": 0.04,
   "note": "NetHack: newt, yellow :. Far past game scale: a real newt is a speck.",
   "body": [0.08, 0.03, 0.022],
   "leg": 0.0099,

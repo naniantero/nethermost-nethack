@@ -1,6 +1,7 @@
 {
   "plan": "eye",
-  "scale": 1.0,
+  "real": 0.45,
+  "real_note": "guess: diameter, MZ_SMALL",
   "note": "NetHack: gas spore, gray e. Explodes.",
   "radius": 0.18,
   "float": 0.3,

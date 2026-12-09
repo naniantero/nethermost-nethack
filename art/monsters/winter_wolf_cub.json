@@ -1,6 +1,7 @@
 {
   "plan": "beast",
-  "scale": 1.8,
+  "real": 0.6,
+  "real_note": "guess: MZ_SMALL",
   "note": "NetHack: winter wolf cub, cyan d. A pale, icy-white cub: big head, short muzzle, ice-blue eyes.",
   "kind": "dog",
   "body": [

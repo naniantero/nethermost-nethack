@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.85,
   "note": "NetHack: watch captain, green @.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -111,6 +111,17 @@ and their shapes) that derive the many low-level positions in code, over hand-pl
 Bound each one so that a value cannot break the anatomy (e.g. a tail thinner than the torso).
 This idea comes from runevision's procedural creatures work.
 
+## Game size: `real`, not `scale`
+
+Model the body in any units; the JSON's `"real"` (metres, adult) sets the game size. `build.py`
+measures the joined mesh and scales the rig so that size = `0.96 * (real / 1.75) ** SIZE_EXP`
+(the hero, 1.75 m, is 0.96 units; `SIZE_EXP` 0.6 compresses newt-to-titan; floor 0.12 units).
+The axis measured is height (top of head, ears, horns or wings to feet) for most plans, body
+length for `serpent` and `bug`, wingspan for `flyer`; `"real_axis"` overrides it (the nagas
+use height). Fantasy sizes are guesses from NetHack's MZ_ class and D&D, marked in
+`"real_note"`. A JSON without `real` falls back to `"scale"`. Retune all sizes with the one
+exponent; never hand-tune a single model's scale.
+
 ## Pipeline gotchas
 
 - Parts are joined before `bake_texture`. The unwrap selects only the non-"keep" faces, so

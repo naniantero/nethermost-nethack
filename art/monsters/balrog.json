@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.6,
+  "real": 3.6,
+  "real_note": "guess: MZ_LARGE, D&D ~12 ft",
   "note": "NetHack: balrog, red &.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.1,
+  "real": 2.4,
+  "real_note": "guess: MZ_HUMAN, D&D ~10 ft",
   "note": "NetHack: djinni, yellow &. A genie.",
   "leg": 0.36,
   "leg_width": 0.095,

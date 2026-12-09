@@ -1,6 +1,7 @@
 {
   "plan": "quadruped",
-  "scale": 2.0,
+  "real": 0.2,
+  "real_note": "guess: a big rat, NetHack MZ_TINY",
   "note": "NetHack: giant rat, brown r.",
   "body": [0.3, 0.12, 0.1],
   "leg": 0.06,

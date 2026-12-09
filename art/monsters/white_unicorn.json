@@ -1,6 +1,7 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 2.3,
+  "real_note": "horse + horn",
   "note": "NetHack: white unicorn, white u.",
   "body": [
     0.62,

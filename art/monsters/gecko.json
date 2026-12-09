@@ -1,6 +1,6 @@
 {
   "plan": "quadruped",
-  "scale": 3.0,
+  "real": 0.04,
   "note": "NetHack: gecko, green :. Far past game scale.",
   "body": [0.1, 0.04, 0.026],
   "leg": 0.0117,

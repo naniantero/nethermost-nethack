@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 0.8,
+  "real_note": "guess: MZ_SMALL",
   "note": "NetHack: manes, red i. Small clawed demon.",
   "leg": 0.16,
   "leg_width": 0.06,

@@ -1,6 +1,7 @@
 {
   "plan": "quadruped",
-  "scale": 1.0,
+  "real": 2.3,
+  "real_note": "guess: horse body, human torso",
   "note": "NetHack: forest centaur, green C. Horse body, human torso.",
   "body": [
     0.58,

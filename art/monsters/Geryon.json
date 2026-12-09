@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.5,
+  "real": 4.5,
+  "real_note": "guess: MZ_HUGE",
   "note": "NetHack: Geryon, magenta &. Snake below the waist.",
   "leg": 0.36,
   "leg_width": 0.095,

@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.4,
+  "real": 4.0,
+  "real_note": "guess: MZ_LARGE, D&D ~14 ft",
   "note": "NetHack: Yeenoghu, magenta &. Gnoll lord.",
   "leg": 0.36,
   "leg_width": 0.095,

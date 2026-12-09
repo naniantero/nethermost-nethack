@@ -1,6 +1,7 @@
 {
   "plan": "flyer",
-  "scale": 1.0,
+  "real": 1.2,
+  "real_note": "guess: MZ_SMALL",
   "note": "NetHack: giant bat, red B.",
   "body": [0.15, 0.11, 0.09],
   "float": 0.55,

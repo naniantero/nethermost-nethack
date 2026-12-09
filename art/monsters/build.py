@@ -1826,8 +1826,33 @@ for name, (_, _, parent) in bones.items():
 bpy.ops.object.mode_set(mode="OBJECT")
 mesh.parent = rig
 mesh.modifiers.new("rig", "ARMATURE").object = rig
-# Game size: real proportions, scaled up so the model reads from the play camera.
-rig.scale = (D.get("scale", 1.0),) * 3
+# Game size from one rule: D["real"] is the creature's real size in metres, and its
+# in-game size is HERO_H * (real / HERO_REAL) ** SIZE_EXP, so a creature twice the
+# hero's height is 2 ** 0.6 = 1.5 times as tall. The exponent squeezes the range
+# (newt to titan) so small things still read and giants still fit by a tile.
+# "real" is measured along REAL_AXIS: height (crown, ear tip or horn to feet) for
+# most plans, body length for snakes and bugs, wingspan for flyers; a JSON can
+# override it with "real_axis". Without "real", D["scale"] is used as-is.
+HERO_H, HERO_REAL, SIZE_EXP = 0.96, 1.75, 0.6
+MIN_SIZE = 0.12   # game units: a newt still shows
+REAL_AXIS = {"serpent": "length", "bug": "length", "flyer": "span"}
+
+
+def model_size(axis):
+    import numpy as np
+    co = np.array([v.co[:] for v in mesh.data.vertices]) @ np.array(mesh.matrix_world)[:3, :3].T
+    ext = co.max(0) - co.min(0)
+    return {"span": ext[0], "length": ext[1], "height": ext[2]}[axis]
+
+
+if "real" in D:
+    axis = D.get("real_axis", REAL_AXIS.get(D["plan"], "height"))
+    want = max(HERO_H * (D["real"] / HERO_REAL) ** SIZE_EXP, MIN_SIZE)
+    game_scale = want / model_size(axis)
+else:
+    game_scale = D.get("scale", 1.0)
+print("size", MON_ID, "scale %.3f" % game_scale)
+rig.scale = (game_scale,) * 3
 
 # ---------- animations ----------
 # Each entry in D["anims"]: length in frames and per-bone channels

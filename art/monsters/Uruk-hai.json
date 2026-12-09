@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.9,
   "note": "NetHack: Uruk-hai, black o. Big.",
   "leg": 0.3,
   "leg_width": 0.11,

@@ -1,6 +1,8 @@
 {
   "plan": "serpent",
-  "scale": 1.0,
+  "real": 2.5,
+  "real_axis": "height",
+  "real_note": "guess: head raised, MZ_HUGE",
   "note": "NetHack: black naga, black N. Snake body, human face.",
   "length": 1.7,
   "width": 0.24,

@@ -1,6 +1,6 @@
 {
   "plan": "humanoid",
-  "scale": 1.0,
+  "real": 1.1,
   "note": "NetHack: gnome leader (lord/lady), blue G.",
   "leg": 0.1886,
   "leg_width": 0.0707,

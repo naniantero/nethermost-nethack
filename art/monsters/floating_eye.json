@@ -1,6 +1,7 @@
 {
   "plan": "eye",
-  "scale": 1.0,
+  "real": 0.4,
+  "real_note": "guess: diameter, MZ_SMALL",
   "note": "NetHack: floating eye, blue e. Never melee it.",
   "radius": 0.16,
   "float": 0.35,

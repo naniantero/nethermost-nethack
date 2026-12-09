@@ -1,6 +1,7 @@
 {
   "plan": "bug",
-  "scale": 1.6,
+  "real": 0.45,
+  "real_note": "guess: MZ_TINY",
   "note": "NetHack: queen bee, magenta a. Long abdomen.",
   "segments": [[0.05, 0.06, 0.055], [0.08, 0.08, 0.075], [0.2, 0.1, 0.09]],
   "legs": 3,

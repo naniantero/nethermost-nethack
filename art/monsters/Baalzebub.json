@@ -1,6 +1,7 @@
 {
   "plan": "humanoid",
-  "scale": 1.35,
+  "real": 3.5,
+  "real_note": "guess: MZ_LARGE",
   "note": "NetHack: Baalzebub, magenta &. Lord of the flies.",
   "leg": 0.36,
   "leg_width": 0.095,

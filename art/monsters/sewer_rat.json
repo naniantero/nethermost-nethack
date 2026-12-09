@@ -1,6 +1,6 @@
 {
   "plan": "quadruped",
-  "scale": 2.2,
+  "real": 0.12,
   "note": "NetHack: sewer rat, brown r. Scaled up past game scale so it reads.",
   "body": [0.2, 0.08, 0.07],
   "leg": 0.042,
