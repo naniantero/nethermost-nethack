@@ -16,7 +16,7 @@ public partial class SettingsView : CanvasLayer
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 34) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 34) };
-    private readonly Button _resume = new() { Text = "Resume  (Esc · Ⓑ)" };
+    private readonly Button _resume = new() { Text = "Resume" };
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly Button[] _rows;
     private int _row;
@@ -56,6 +56,16 @@ public partial class SettingsView : CanvasLayer
     }
 
     public bool IsOpen() => Visible;
+
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += Keys;
+        Keys();
+    }
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= Keys;
+
+    private void Keys() => HudButton.SetKey(_resume, HudButton.PadKeys() ? "Ⓑ" : "Esc");
 
     public void Open()
     {

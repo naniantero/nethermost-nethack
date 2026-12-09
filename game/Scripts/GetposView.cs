@@ -45,7 +45,7 @@ public partial class GetposView : CanvasLayer
         row.AddChild(_info);
         ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
         HudButton.Style(ConfirmButton, ButtonKind.Primary, HudTheme.TextBody);
-        CancelButton = new Button { Text = "✖ Cancel  [Esc]", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
+        CancelButton = new Button { Text = "✖ Cancel", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
         HudButton.Style(CancelButton, ButtonKind.Secondary, HudTheme.TextBody);
         row.AddChild(CancelButton); // Secondary first, the Primary at the end
         row.AddChild(ConfirmButton);
@@ -54,6 +54,20 @@ public partial class GetposView : CanvasLayer
     }
 
     public bool IsOpen() => Visible;
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += Keys;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= Keys;
+
+    /// <summary>Confirm is . (Ⓐ on a pad), Cancel Esc (Ⓑ).</summary>
+    private void Keys()
+    {
+        if (ConfirmButton == null || CancelButton == null)
+            return;
+        bool pad = HudButton.PadKeys();
+        HudButton.SetKey(ConfirmButton, pad ? "Ⓐ" : ".");
+        HudButton.SetKey(CancelButton, pad ? "Ⓑ" : "Esc");
+    }
 
     /// <summary>The frame on the 3D tile; hidden while the full-screen map shows the cursor.</summary>
     public bool FrameShown
@@ -69,7 +83,8 @@ public partial class GetposView : CanvasLayer
     {
         Cursor = new GetposCursor(at);
         _frame.Cam = cam;
-        ConfirmButton.Text = "✔ " + confirmLabel + "  [.]";
+        ConfirmButton.Text = "✔ " + confirmLabel;
+        Keys();
         Visible = true;
         Changed();
     }

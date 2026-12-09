@@ -59,6 +59,20 @@ public partial class MenuOverlay : CanvasLayer
     /// <summary>The keys'/pad's line: the shared cursor frame (HudButton.CursorFrame).</summary>
     private static StyleBoxFlat MakeListHighlight() => HudButton.CursorFrame(HudTheme.TilePad, HudTheme.SpaceXs);
 
+    public override void _EnterTree() => HudButton.PadKeysChanged += Keys;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= Keys;
+
+    /// <summary>The footer buttons' keycaps, for the device in use.</summary>
+    private void Keys()
+    {
+        if (_okButton == null || _cancelButton == null)
+            return;
+        bool pad = HudButton.PadKeys();
+        HudButton.SetKey(_okButton, _how == PICK_NONE ? (pad ? "Ⓑ" : "Esc") : (pad ? "Start" : "Enter"));
+        HudButton.SetKey(_cancelButton, pad ? "Ⓑ" : "Esc");
+    }
+
     public override void _Ready()
     {
         Layer = 2; // over the MessageLog
@@ -107,8 +121,8 @@ public partial class MenuOverlay : CanvasLayer
         _hint = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
         HudText.Apply(_hint, TextRole.Hint);
         footer.AddChild(_hint);
-        _cancelButton = HudButton.Make(ButtonKind.Secondary, "Cancel  (Esc · Ⓑ)");
-        _okButton = HudButton.Make(ButtonKind.Primary, "OK  (Enter · Start)");
+        _cancelButton = HudButton.Make(ButtonKind.Secondary, "Cancel");
+        _okButton = HudButton.Make(ButtonKind.Primary, "OK");
         foreach (var b in new[] { _cancelButton, _okButton }) // Secondary first, the Primary at the end
         {
             b.FocusMode = Control.FocusModeEnum.None;
@@ -150,7 +164,8 @@ public partial class MenuOverlay : CanvasLayer
             PICK_ANY => "Letter, click or Ⓐ: mark   . all   - none",
             _ => "",
         };
-        _okButton.Text = _how == PICK_NONE ? "Close  (Esc · Ⓑ)" : "OK  (Enter · Start)";
+        _okButton.Text = _how == PICK_NONE ? "Close" : "OK";
+        Keys();
         _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
         _cancelButton.Visible = _how != PICK_NONE;
 

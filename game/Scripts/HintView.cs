@@ -27,7 +27,7 @@ public partial class HintView : CanvasLayer
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };
     private NewcomerHint? _card;
     private bool _note; // the Off note is up
-    private bool _pad;
+    private static bool Pad => HudButton.PadKeys();
 
     /// <summary>The screen point of a Tile, or null when it is off screen.</summary>
     public Func<TilePos, Vector2?> ScreenOf { get; set; } = _ => null;
@@ -124,19 +124,26 @@ public partial class HintView : CanvasLayer
         _noMore.Show();
     }
 
+    public override void _EnterTree() => HudButton.PadKeysChanged += Words;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= Words;
+
     private void Words()
     {
         if (_note)
         {
-            _body.Text = _pad ? "Turn them back on in Settings (Start)." : "Turn them back on in Settings (Esc).";
-            _gotIt.Text = _pad ? "Ⓐ OK" : "OK";
+            _body.Text = Pad ? "Turn them back on in Settings (Start)." : "Turn them back on in Settings (Esc).";
+            _gotIt.Text = "OK";
+            HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "Enter");
             return;
         }
         if (_card == null)
             return;
-        _body.Text = _pad ? _card.PadText : _card.KeysText;
-        _gotIt.Text = _pad ? "Ⓐ Got it" : "Got it";
-        _noMore.Text = _pad ? "Ⓧ No more hints" : "No more hints";
+        _body.Text = Pad ? _card.PadText : _card.KeysText;
+        _gotIt.Text = "Got it";
+        _noMore.Text = "No more hints";
+        HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "");
+        HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
     }
 
     /// <summary>Notes the device last used; the card's words follow it. Never takes the event.</summary>
@@ -149,13 +156,6 @@ public partial class HintView : CanvasLayer
             Close();
             GetViewport().SetInputAsHandled();
             return;
-        }
-        bool pad = e is InputEventJoypadButton || (e is InputEventJoypadMotion m && Mathf.Abs(m.AxisValue) > 0.5f);
-        bool other = e is InputEventKey || e is InputEventMouseButton;
-        if ((pad || other) && pad != _pad)
-        {
-            _pad = pad;
-            Words();
         }
     }
 

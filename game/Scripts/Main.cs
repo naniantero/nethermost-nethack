@@ -477,6 +477,9 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>Every input says which device the player is on; keycaps and hints follow it.</summary>
+    public override void _Input(InputEvent e) => HudButton.NoteDevice(e);
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventJoypadMotion jm)

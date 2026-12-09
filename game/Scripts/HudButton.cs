@@ -75,6 +75,7 @@ public static class HudButton
                 SetToggle(b, b.ButtonPressed, b.Text);
                 break;
         }
+        KeyRoom(b);
     }
 
     /// <summary>A Toggle's state: filled with gold text when on, an outline with muted text when off.</summary>
@@ -97,6 +98,7 @@ public static class HudButton
                 Box(ButtonKind.Toggle, PrimaryFillPressed, HudTheme.BronzeMid));
             Fonts(b, HudTheme.MutedSepia, HudTheme.HoverGold);
         }
+        KeyRoom(b);
     }
 
     /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text.</summary>
@@ -117,6 +119,7 @@ public static class HudButton
         }
         if (keep != null)
             CopyMargins(b, keep);
+        KeyRoom(b);
     }
 
     private static void CopyMargins(Button b, StyleBoxFlat from)
@@ -145,6 +148,7 @@ public static class HudButton
         {
             b.AddThemeStyleboxOverride("normal", CursorFrame(KindOf(b)));
             b.AddThemeColorOverride("font_color", HudTheme.CursorGold);
+            KeyRoom(b, cursor: true);
         }
         else
         {
@@ -233,15 +237,106 @@ public static class HudButton
         return cap;
     }
 
+    private const string KeyMeta = "hud_key";
+    private const string KeyRoomMeta = "hud_key_room";
+
+    private static bool _padKeys;
+
+    /// <summary>Whether keycaps and hints name pad buttons (Ⓐ Ⓑ Ⓧ, Start) rather than keys: the pad was used last.</summary>
+    public static bool PadKeys() => _padKeys;
+
+    /// <summary>The device the player last used changed: surfaces set their keys again.</summary>
+    public static event System.Action? PadKeysChanged;
+
+    /// <summary>Notes the device behind an input (Main._Input sees them all); never takes the event.</summary>
+    public static void NoteDevice(InputEvent e)
+    {
+        bool pad = e is InputEventJoypadButton || (e is InputEventJoypadMotion m && Mathf.Abs(m.AxisValue) > 0.5f);
+        bool other = e is InputEventKey || e is InputEventMouseButton;
+        if ((pad || other) && pad != _padKeys)
+        {
+            _padKeys = pad;
+            PadKeysChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// A text button's own key, in a keycap in its top-right corner (the label keeps only its words);
+    /// "" takes it away. The button's right padding grows so its words never run under the cap.
+    /// </summary>
+    public static void SetKey(Button b, string key)
+    {
+        if (KeyOf(b) == key)
+            return;
+        if (b.GetNodeOrNull<PanelContainer>("Keycap") is PanelContainer old)
+        {
+            b.RemoveChild(old);
+            old.QueueFree();
+        }
+        if (key == "")
+        {
+            b.RemoveMeta(KeyMeta);
+            b.RemoveMeta(KeyRoomMeta);
+            Style(b, KindOf(b), b.GetThemeFontSize("font_size")); // the kind's own padding back
+            return;
+        }
+        b.SetMeta(KeyMeta, key);
+        var cap = Keycap(key, HudTheme.BronzeMid, 1);
+        cap.Name = "Keycap";
+        PlaceKeycap(b, cap);
+        // the cap's width (3 + 3 padding, its 1 px line) and SpaceS of air before the words
+        b.SetMeta(KeyRoomMeta, Mathf.Max(KeycapHeight, SerifFont.GetStringSize(key, HorizontalAlignment.Left, -1, HudTheme.TextKey).X + 7)
+            + HudTheme.SpaceS);
+        KeyRoom(b);
+    }
+
+    /// <summary>The keycap's line: the button's frame colour and width for its kind, or the cursor's gold.</summary>
+    private static void TintCap(Button b, bool cursor)
+    {
+        if (b.GetNodeOrNull<PanelContainer>("Keycap") is not PanelContainer cap
+            || cap.GetThemeStylebox("panel") is not StyleBoxFlat box)
+            return;
+        int w = cursor ? 2 : 1;
+        box.BorderColor = cursor ? HudTheme.CursorGold : KindOf(b) == ButtonKind.Primary ? HudTheme.BronzeBright : HudTheme.BronzeMid;
+        box.BorderWidthLeft = box.BorderWidthBottom = w;
+        cap.OffsetLeft = cap.OffsetRight = -w;
+        cap.OffsetTop = cap.OffsetBottom = w;
+    }
+
+    /// <summary>The key a button shows in its keycap, or "".</summary>
+    public static string KeyOf(Button b) => b.HasMeta(KeyMeta) ? b.GetMeta(KeyMeta).AsString() : "";
+
+    /// <summary>Right padding that clears the keycap, after any restyle (restyles rebuild the boxes).</summary>
+    private static void KeyRoom(Button b, bool cursor = false)
+    {
+        if (!b.HasMeta(KeyRoomMeta))
+            return;
+        TintCap(b, cursor);
+        float right = Mathf.Max(HudTheme.SpaceL, b.GetMeta(KeyRoomMeta).AsSingle());
+        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        {
+            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
+            {
+                var sb = (StyleBoxFlat)src.Duplicate();
+                sb.ContentMarginRight = right;
+                b.AddThemeStyleboxOverride(k, sb);
+            }
+        }
+    }
+
     /// <summary>Puts a keycap made by <see cref="Keycap"/> into `parent`'s top-right corner, just inside its frame line.</summary>
     public static void PlaceKeycap(Control parent, PanelContainer cap)
     {
         int inset = cap.GetMeta("keycap_inset").AsInt32();
         parent.AddChild(cap);
-        cap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        // Anchored to the top-right point and grown left and down to its own size: right whether or
+        // not the parent has been laid out yet.
+        cap.AnchorLeft = cap.AnchorRight = 1;
+        cap.AnchorTop = cap.AnchorBottom = 0;
         cap.GrowHorizontal = Control.GrowDirection.Begin;
-        cap.OffsetRight = -inset;
-        cap.OffsetTop = inset;
+        cap.GrowVertical = Control.GrowDirection.End;
+        cap.OffsetLeft = cap.OffsetRight = -inset;
+        cap.OffsetTop = cap.OffsetBottom = inset;
     }
 
     /// <summary>Sets the content margins of the button's boxes (a tight Row such as the Hotbar's page arrows or tabs); `x` defaults to `px`.</summary>

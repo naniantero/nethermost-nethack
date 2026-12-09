@@ -102,6 +102,7 @@ public partial class InventoryColumn : Control
     private readonly VBoxContainer _askBox; // the item question's title and extra answers, over the tiles
     private readonly Label _askTitle;
     private readonly HFlowContainer _askButtons;
+    private Button? _askCancel; // the question's Cancel, whose keycap follows the device
     private ItemQuestion? _ask; // the Core's open item question, answered here, or null
     private bool _openedForAsk; // the column was collapsed when the question came: collapse again after
     private Control? _tip; // the long-press tip, or null
@@ -175,6 +176,16 @@ public partial class InventoryColumn : Control
         _menu = new ContextList();
         _menu.chosen += e => EmitSignal(SignalName.chosen, e);
         AddChild(_menu);
+    }
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += AskKeys;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= AskKeys;
+
+    private void AskKeys()
+    {
+        if (_askCancel != null && IsInstanceValid(_askCancel))
+            HudButton.SetKey(_askCancel, HudButton.PadKeys() ? "Ⓑ" : "Esc");
     }
 
     public override void _Ready()
@@ -297,9 +308,10 @@ public partial class InventoryColumn : Control
         foreach (var extra in q.Extras)
         {
             int index = extra.Index;
-            _askButtons.AddChild(AskButton($"{ExtraLabel(extra.Text)} ({extra.Letter})", () => Answered?.Invoke(index)));
+            _askButtons.AddChild(AskButton(ExtraLabel(extra.Text), extra.Letter, () => Answered?.Invoke(index)));
         }
-        _askButtons.AddChild(AskButton("Cancel (Esc)", () => AskCancelled?.Invoke()));
+        _askCancel = AskButton("Cancel", HudButton.PadKeys() ? "Ⓑ" : "Esc", () => AskCancelled?.Invoke());
+        _askButtons.AddChild(_askCancel);
         _askBox.Visible = true;
         ShowAsk();
         CallDeferred(MethodName.FitHeight);
@@ -336,7 +348,7 @@ public partial class InventoryColumn : Control
 
     /// <summary>The extra answers' and Cancel's labels, in order (for tests).</summary>
     public string[] AskButtonTexts() =>
-        _askButtons.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion()).Select(b => b.Text).ToArray();
+        _askButtons.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion()).Select(b => $"{b.Text} [{HudButton.KeyOf(b)}]").ToArray();
 
     /// <summary>A tile picked: answers the question when one is open, else opens the item's verbs.</summary>
     public void Activate(string letter)
@@ -356,9 +368,10 @@ public partial class InventoryColumn : Control
         return Capitalise(t);
     }
 
-    private static Button AskButton(string text, System.Action pressed)
+    private static Button AskButton(string text, string key, System.Action pressed)
     {
         var b = HudButton.Make(ButtonKind.Secondary, text, HudTheme.TextSmall);
+        HudButton.SetKey(b, key);
         b.FocusMode = FocusModeEnum.None; // the pad answers on the tiles
         b.Pressed += pressed;
         return b;

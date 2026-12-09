@@ -22,7 +22,6 @@ public partial class HerePanel : PanelContainer
     private readonly Label _more = HudText.Make(TextRole.Hint);
     private readonly HBoxContainer _buttons = new();
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
-    private bool _pad;
 
     /// <summary>An action button: its entry's keys go to the Core.</summary>
     public event Action<CommandEntry>? Chosen;
@@ -50,25 +49,19 @@ public partial class HerePanel : PanelContainer
         Hide();
     }
 
-    public override void _Ready()
-    {
-        _pad = Input.GetConnectedJoypads().Count > 0;
-        Input.Singleton.JoyConnectionChanged += (_, _) =>
-        {
-            _pad = Input.GetConnectedJoypads().Count > 0;
-            Buttons();
-        };
-    }
+    public override void _EnterTree() => HudButton.PadKeysChanged += Buttons;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= Buttons;
 
     /// <summary>The quick actions on show, the first being Ⓧ's.</summary>
     public IReadOnlyList<CommandEntry> Actions => Visible ? _actions : Array.Empty<CommandEntry>();
 
-    /// <summary>The buttons' words, for tests: "Pick up ,", "Ⓐ Other…".</summary>
+    /// <summary>The buttons' words and keycaps, for tests: "Pick up [,]", "Other… [Ⓐ]".</summary>
     public List<string> ButtonTexts()
     {
         var list = new List<string>();
         foreach (var c in _buttons.GetChildren())
-            list.Add(((Button)c).Text);
+            list.Add(HudButton.KeyOf((Button)c) is var k && k != "" ? $"{((Button)c).Text} [{k}]" : ((Button)c).Text);
         return list;
     }
 
@@ -120,22 +113,21 @@ public partial class HerePanel : PanelContainer
             c.QueueFree();
         }
         // Secondary first, the Primary (the default action) at the end of the row.
-        AddButton(_pad ? "Ⓐ Other…" : "Other…", ButtonKind.Secondary, () => Other?.Invoke());
+        AddButton("Other…", HudButton.PadKeys() ? "Ⓐ" : "", ButtonKind.Secondary, () => Other?.Invoke());
         for (int n = 1; n <= _actions.Count; n++)
         {
             int i = n % _actions.Count; // 1, 2, … then 0
             var e = _actions[i];
-            string text = _pad
-                ? (i == 0 ? "Ⓧ " + e.Label : e.Label)
-                : e.Label + "   " + HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
-            AddButton(text, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
+            string key = HudButton.PadKeys() ? (i == 0 ? "Ⓧ" : "") : HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
+            AddButton(e.Label, key, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
         }
     }
 
     /// <summary>An action button; the default action (Ⓧ on a pad) is the Primary.</summary>
-    private void AddButton(string text, ButtonKind kind, Action pressed)
+    private void AddButton(string text, string key, ButtonKind kind, Action pressed)
     {
         var b = HudButton.Make(kind, text, HudTheme.TextBody);
+        HudButton.SetKey(b, key);
         b.FocusMode = FocusModeEnum.None;
         b.Pressed += pressed;
         _buttons.AddChild(b);

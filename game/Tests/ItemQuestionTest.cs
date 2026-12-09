@@ -41,9 +41,14 @@ public static class ItemQuestionTest
         ctx.Check("itemq: the wield Menu is an ItemQuestion",
             snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } q && q.Letters.Any());
         ctx.Check("itemq: w asks in the pack column, no dialog", main.Inventory.Asking() && !main.Menu.IsOpen());
+        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift }); // keyboard keycaps, whatever ran before
         ctx.Check("itemq: the extras and Cancel are buttons",
-            string.Join("|", main.Inventory.AskButtonTexts()) == "Bare hands (-)|List everything (*)|Cancel (Esc)",
+            string.Join("|", main.Inventory.AskButtonTexts()) == "Bare hands [-]|List everything [*]|Cancel [Esc]",
             string.Join("|", main.Inventory.AskButtonTexts()));
+        HudButton.NoteDevice(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
+        ctx.Check("itemq: on the pad, Cancel's keycap turns to Ⓑ",
+            main.Inventory.AskButtonTexts()[^1] == "Cancel [Ⓑ]", string.Join("|", main.Inventory.AskButtonTexts()));
+        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
         ctx.Check("itemq: the shield is dimmed, the dagger lit",
             main.Inventory.Tile("c")!.Modulate.A < 0.5f && main.Inventory.Tile("b")!.Modulate.A > 0.9f);
         await Shot(ctx, "itemq_ask");
