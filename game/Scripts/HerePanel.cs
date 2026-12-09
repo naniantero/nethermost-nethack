@@ -14,8 +14,8 @@ namespace NetHack3D;
 public partial class HerePanel : PanelContainer
 {
     public const int Rows = 4;
-    private const float Margin = 16;
-    private const float MinWidth = 320;
+    public const float MinWidth = 320;
+    private float _right = -1;
 
     private readonly Label _title = Vitals.TextLabel(16, HudTheme.GoldAccent);
     private readonly VBoxContainer _rows = new();
@@ -149,11 +149,22 @@ public partial class HerePanel : PanelContainer
         ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 3,
     };
 
-    /// <summary>Bottom-left, sized to its words.</summary>
+    /// <summary>Where the panel's right edge goes (Main.LayoutBottom), or below 0 to size it to its words.</summary>
+    public void SetRight(float x)
+    {
+        _right = x;
+        if (Visible)
+            Place();
+    }
+
+    /// <summary>Bottom-left on the hotbar's bottom line, reaching to SetRight's edge or sized to its words.</summary>
     private void Place()
     {
-        Size = GetCombinedMinimumSize();
+        Vector2 size = GetCombinedMinimumSize();
+        if (_right > 0)
+            size.X = Mathf.Max(size.X, _right - HudTheme.Edge);
+        Size = size;
         var view = GetViewportRect().Size;
-        Position = new Vector2(Margin, view.Y - Size.Y - Margin);
+        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - Hotbar.BELOW);
     }
 }

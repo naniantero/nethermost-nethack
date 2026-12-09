@@ -300,7 +300,11 @@ public partial class InventoryColumn : Control
         if (_collapsed)
             CloseVerbs();
         _openedForAsk = false; // the player chose: leave it as they set it
+        Toggled?.Invoke();
     }
+
+    /// <summary>The column was shown or hidden.</summary>
+    public event System.Action? Toggled;
 
     public void toggle() => Toggle();
 
@@ -426,10 +430,10 @@ public partial class InventoryColumn : Control
     /// <summary>Where the column may reach down to: above the SetBelow piece if they share columns, else the screen's bottom.</summary>
     private float Bottom()
     {
-        float screen = GetViewportRect().Size.Y - 16.0f;
+        float screen = GetViewportRect().Size.Y - Hotbar.BELOW; // the hotbar's bottom line
         float left = GetViewportRect().Size.X - WIDTH - HudTheme.Edge;
         bool shares = _below.HasArea() && _below.End.X > left && _below.Position.X < left + WIDTH;
-        return shares ? Mathf.Min(screen, _below.Position.Y - 8.0f) : screen;
+        return shares ? Mathf.Min(screen, _below.Position.Y - HudTheme.PanelGap) : screen;
     }
 
     /// <summary>The column's rect on screen, or the tab's while collapsed.</summary>
@@ -516,13 +520,13 @@ public partial class InventoryColumn : Control
         CallDeferred(MethodName.FitHeight); // the new tiles' sizes settle first
     }
 
-    /// <summary>As tall as the pack, at most down to the screen's bottom; longer packs scroll.</summary>
+    /// <summary>Down to Bottom() whatever the pack's size; longer packs scroll.</summary>
     private void FitHeight()
     {
         float burdenExtra = _burdenLabel.Visible ? _burdenLabel.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
         float askExtra = _askBox.Visible ? _askBox.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
         float room = Bottom() - _top - 2 * HudTheme.PanelPad - burdenExtra - askExtra;
-        float y = Mathf.Clamp(_list.GetCombinedMinimumSize().Y, 0.0f, Mathf.Max(room, TILE.Y));
+        float y = Mathf.Max(room, TILE.Y);
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, y);
         _panel.ResetSize();
         _panel.OffsetLeft = -WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one

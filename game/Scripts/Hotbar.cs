@@ -27,7 +27,7 @@ public partial class Hotbar : Control
     private const float LABEL_Y = SLOT - HudTheme.TilePad - 14; // a slot's name, TilePad above its bottom
     private const float ICON = 22;
     private const float ICON_Y = (LABEL_Y - ICON) * 0.5f + 3; // the icon centred in the room above the name
-    public const float BELOW = 10.0f; // pixels from the screen's bottom
+    public const float BELOW = HudTheme.Edge; // pixels from the screen's bottom: the line the Here panel and pack end on too
     public const float WIDTH = TABS_W + 8.0f + HotbarSlots.Slots * (SLOT + GAP) + 26.0f; // the page arrows at the end
     public static readonly string[] TABS = { "common", "items", "spells" };
     public static readonly System.Collections.Generic.Dictionary<string, string> TabNames = new()
@@ -120,6 +120,13 @@ public partial class Hotbar : Control
     private readonly Button _next;
     private readonly Label _pageLabel;
     private readonly GridContainer _menuBox;
+
+    /// <summary>Moves the bar sideways from the screen's centre by dx pixels.</summary>
+    public void ShiftX(float dx)
+    {
+        OffsetLeft = -WIDTH / 2.0f + dx;
+        OffsetRight = WIDTH / 2.0f + dx;
+    }
 
     public Hotbar()
     {

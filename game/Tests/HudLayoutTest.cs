@@ -7,8 +7,8 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The HUD on a Steam Deck-sized screen (1280×800) with a long pack: the inventory column and its
-/// context list stop above the hotbar instead of running under it. A wide screen, where the two
-/// don't share any columns, still lets the column reach the screen's bottom.
+/// context list stop above the hotbar instead of running under it. On a wide screen the Here panel,
+/// hotbar and column share one bottom line with PanelGap between them.
 /// </summary>
 public static class HudLayoutTest
 {
@@ -52,8 +52,18 @@ public static class HudLayoutTest
         Rect2 bar = main.Hotbar.GetGlobalRect();
         ctx.Check("layout: on a wide screen the hotbar and column share no columns", bar.End.X < wide.Position.X,
             $"column {wide} hotbar {bar}");
-        ctx.Check("layout: on a wide screen the column reaches the screen's bottom", wide.End.Y >= 900 - 40,
-            $"column {wide}");
+        ctx.Check("layout: on a wide screen the column ends on the hotbar's bottom line", Mathf.Abs(wide.End.Y - bar.End.Y) < 1,
+            $"column {wide} hotbar {bar}");
+        ctx.Check("layout: on a wide screen the hotbar sits PanelGap from the column",
+            Mathf.Abs(wide.Position.X - bar.End.X - HudTheme.PanelGap) < 1, $"column {wide} hotbar {bar}");
+        main.Here.Show();
+        main.Here.SetRight(bar.Position.X - HudTheme.PanelGap);
+        await Settle(ctx);
+        Rect2 here = main.Here.GetGlobalRect();
+        ctx.Check("layout: the Here panel ends PanelGap from the hotbar, on its bottom line",
+            Mathf.Abs(bar.Position.X - here.End.X - HudTheme.PanelGap) < 1 && Mathf.Abs(here.End.Y - bar.End.Y) < 1,
+            $"here {here} hotbar {bar}");
+        main.Here.Hide();
 
         ctx.Root.Size = new Vector2I(1280, 800);
         await Settle(ctx);

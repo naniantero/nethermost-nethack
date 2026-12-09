@@ -156,6 +156,13 @@ public partial class Vitals : Control
         ["Parlyz"] = "cond_sleep",
     };
 
+    /// <summary>Keeps the bars centred over the hotbar when it moves sideways (Hotbar.ShiftX).</summary>
+    public void ShiftX(float dx)
+    {
+        OffsetLeft = -WIDTH / 2.0f + dx;
+        OffsetRight = WIDTH / 2.0f + dx;
+    }
+
     public Vitals()
     {
         MouseFilter = MouseFilterEnum.Ignore;

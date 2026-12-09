@@ -48,4 +48,5 @@ Section headings use title case ("Comestibles").
 - Text in a tile or slot is vertically centred in its own space. A slot name sits `TilePad` above the bottom.
 - Corner marks (letter, count) are `TilePad - 1` in from the frame. Badges stay inside the tile.
 - Icons are 24×24 white SVGs (1.85 stroke, 14% fill), tinted with Modulate, drawn at 14 px (badges) or 22 px (commands).
+- The bottom row, Here panel | Hotbar | pack, ends on one line `Edge` above the screen's bottom with `PanelGap` between the panels (`Main.LayoutBottom`). While the pack is shown and the screen has room, the Hotbar moves right to sit `PanelGap` from it, and the Here panel stretches to `PanelGap` from the Hotbar. Without room (Deck) the Hotbar stays centred and the pack stops `PanelGap` above it.
 - Set `ClipText` before `Size` on a Label. Otherwise the label grows to fit its text and moves off centre.

@@ -198,6 +198,9 @@ public partial class Main : Node3D
         Inventory.chosen += OnItemVerb;
         Hotbar.ItemRectChanged += () => Inventory.SetBelow(Hotbar.GetGlobalRect());
         Callable.From(() => Inventory.SetBelow(Hotbar.GetGlobalRect())).CallDeferred(); // laid out before this hook
+        Inventory.Toggled += LayoutBottom;
+        GetViewport().SizeChanged += LayoutBottom;
+        LayoutBottom();
         Hotbar.chosen += OnItemVerb;
         Sheet.chosen += OnItemVerb;
         History.Toggled += open => Messages.Visible = !open;
@@ -1065,6 +1068,29 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>Ctrl-M: the full-screen map. Not Cmd-M (macOS minimises), not M (a NetHack command).</summary>
+    /// <summary>
+    /// The bottom row: Here panel | hotbar | pack column, all ending on the hotbar's bottom line with
+    /// PanelGap between them. While the column shows and there is room, the hotbar moves right to
+    /// PanelGap from it and the Here panel reaches to PanelGap from the hotbar; without room the
+    /// hotbar stays centred and the column stops above it.
+    /// </summary>
+    private void LayoutBottom()
+    {
+        float view = GetViewport().GetVisibleRect().Size.X;
+        float gap = HudTheme.PanelGap;
+        float left = (view - Hotbar.WIDTH) / 2.0f;
+        if (!Inventory.IsCollapsed())
+        {
+            float hugging = view - HudTheme.Edge - InventoryColumn.WIDTH - gap - Hotbar.WIDTH;
+            if (hugging >= HudTheme.Edge + HerePanel.MinWidth + gap)
+                left = hugging;
+        }
+        float dx = left - (view - Hotbar.WIDTH) / 2.0f;
+        Hotbar.ShiftX(dx);
+        Vitals.ShiftX(dx);
+        Here.SetRight(left - gap >= HudTheme.Edge + HerePanel.MinWidth ? left - gap : -1);
+    }
+
     public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
 
     private void TextPadButton(JoyButton b)
