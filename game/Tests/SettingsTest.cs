@@ -40,7 +40,7 @@ public static class SettingsTest
         await Pad(ctx, JoyButton.B);
         ctx.Check("settings: B closes it", !main.Settings.IsOpen());
 
-        main.Minimap.MenuButton.EmitSignal(BaseButton.SignalName.Pressed);
+        main.MenuButton.EmitSignal(BaseButton.SignalName.Pressed);
         await ctx.WaitFrame();
         ctx.Check("settings: the ⚙ button opens it", main.Settings.IsOpen());
         ctx.Check("settings: hints show Off (turned off before)", main.Settings.HintsText() == "Off", main.Settings.HintsText());

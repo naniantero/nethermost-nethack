@@ -61,6 +61,8 @@ public partial class Main : Node3D
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
     public Minimap Minimap { get; private set; } = null!;
+    /// <summary>≡ at the top left: opens the game menu (Settings). Its key, Esc / Start, isn't shown.</summary>
+    public Button MenuButton { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
@@ -138,7 +140,11 @@ public partial class Main : Node3D
         LevelInfo.GetParent().RemoveChild(LevelInfo);
         Minimap.AddInfo(LevelInfo);
         Minimap.MapButton.Pressed += () => ToggleMap();
-        Minimap.MenuButton.Pressed += () => OpenSettings();
+        MenuButton = HudButton.Icon("cmd_menu", "Game menu (Esc · Start)", Minimap.BUTTON);
+        MenuButton.Name = "MenuButton";
+        MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
+        MenuButton.Pressed += () => OpenSettings();
+        GetNode("Hud").AddChild(MenuButton);
         Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
         Here = new HerePanel { Name = "Here" };

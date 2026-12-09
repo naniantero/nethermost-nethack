@@ -140,9 +140,9 @@ public partial class MinimapView : Control
 }
 
 /// <summary>
-/// The HUD's top-right stack, at the inventory column's width: the Menu button, the whole level
-/// in its own frame (MapPanel), and LevelInfo's Depth/Turn/Gold/Armor tiles in a panel under it.
-/// On a narrow screen the map frame hides and a map button beside Menu opens the full map.
+/// The HUD's top-right stack, at the inventory column's width: the whole level in its own frame
+/// (MapPanel), and LevelInfo's Depth/Turn/Gold/Armor tiles in a panel under it.
+/// On a narrow screen the map frame hides and a map button above the tiles opens the full map.
 /// The inventory column starts GAP_BELOW under the stack.
 /// </summary>
 public partial class Minimap : VBoxContainer
@@ -150,17 +150,15 @@ public partial class Minimap : VBoxContainer
     public const float MAP_W = InventoryColumn.WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
     public const float GAP_BELOW = HudTheme.PanelGap;
-    public static readonly Vector2 BUTTON = new(40, 40);
+    public static readonly Vector2 BUTTON = new(HudTheme.IconButton, HudTheme.IconButton);
 
     public MinimapView View { get; }
     /// <summary>The map's frame; hidden on a narrow screen.</summary>
     public PanelContainer MapPanel { get; }
-    /// <summary>The row over the map: the map button (narrow screens) and Menu, at the right.</summary>
+    /// <summary>The row over the map: the map button, shown only on a narrow screen.</summary>
     public HBoxContainer TopRow { get; }
     /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
     public Button MapButton { get; }
-    /// <summary>"≡ Menu (Esc)" at the top right: opens the game menu (Settings).</summary>
-    public Button MenuButton { get; }
     public MinimapModel? Model => View.Model;
 
     private bool _collapsed;
@@ -177,8 +175,6 @@ public partial class Minimap : VBoxContainer
         MapButton = HudButton.Icon("cmd_overview", "Map (Ctrl-M)", BUTTON);
         MapButton.Visible = false;
         TopRow.AddChild(MapButton);
-        MenuButton = MakeMenuButton();
-        TopRow.AddChild(MenuButton);
 
         MapPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         HudTheme.ApplyDockedFrame(MapPanel);
@@ -212,71 +208,13 @@ public partial class Minimap : VBoxContainer
         _collapsed = GetViewportRect().Size.X < InventoryColumn.NARROW;
         MapPanel.Visible = !_collapsed;
         MapButton.Visible = _collapsed;
+        TopRow.Visible = _collapsed; // empty otherwise: the map starts at the top edge
         ResetSize();
         OffsetLeft = -InventoryColumn.WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
         OffsetRight = -HudTheme.Edge;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
-
-    /// <summary>
-    /// "≡ Menu [Esc]": a raised button (filled, bright bronze frame, drop shadow) with the key in
-    /// its own keycap, so the game menu reads as a button at a glance.
-    /// </summary>
-    private static Button MakeMenuButton()
-    {
-        const int keyW = 30;
-        var b = new Button
-        {
-            Text = "Menu",
-            Icon = HudTheme.LoadIcon("cmd_menu"),
-            TooltipText = "Game menu: settings, hints",
-            FocusMode = FocusModeEnum.None,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            CustomMinimumSize = new Vector2(0, 34),
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        b.AddThemeFontOverride("font", HudButton.SerifFont);
-        b.AddThemeFontSizeOverride("font_size", HudTheme.TextBody);
-        b.AddThemeConstantOverride("icon_max_width", 15);
-        b.AddThemeConstantOverride("h_separation", HudTheme.SpaceM);
-        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
-            b.AddThemeColorOverride(state, HudTheme.GoldAccent);
-        b.AddThemeColorOverride("font_color", HudTheme.ParchmentText);
-        b.AddThemeColorOverride("font_hover_color", HudTheme.HoverGold);
-        b.AddThemeColorOverride("font_pressed_color", HudTheme.HoverGold);
-        b.AddThemeColorOverride("font_hover_pressed_color", HudTheme.HoverGold);
-
-        StyleBoxFlat Raised(Color fill, Color border, int shadowY)
-        {
-            var sb = new StyleBoxFlat { BgColor = fill, BorderColor = border, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = new Vector2(0, shadowY) };
-            sb.SetBorderWidthAll(1);
-            sb.BorderWidthBottom = 2;
-            sb.SetCornerRadiusAll(3);
-            sb.ContentMarginLeft = 10;
-            sb.ContentMarginRight = keyW;
-            sb.ContentMarginTop = sb.ContentMarginBottom = HudTheme.SpaceS;
-            return sb;
-        }
-        var normal = Raised(new Color(0.19f, 0.145f, 0.085f, 0.97f), new Color(HudTheme.BronzeBright, 0.85f), 2);
-        var hover = Raised(new Color(0.27f, 0.205f, 0.11f, 0.98f), HudTheme.BronzeBright, 2);
-        var pressed = Raised(new Color(0.13f, 0.10f, 0.06f, 0.98f), HudTheme.BronzeBright, 0);
-        b.AddThemeStyleboxOverride("normal", normal);
-        b.AddThemeStyleboxOverride("hover", hover);
-        b.AddThemeStyleboxOverride("pressed", pressed);
-        b.AddThemeStyleboxOverride("hover_pressed", pressed);
-        b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-
-        // The top-edge highlight that makes it look raised.
-        var shine = new ColorRect { Color = new Color(HudTheme.BronzeBright, 0.35f), MouseFilter = MouseFilterEnum.Ignore };
-        shine.SetAnchorsPreset(LayoutPreset.TopWide);
-        shine.OffsetLeft = 3; shine.OffsetRight = -3; shine.OffsetTop = 1; shine.OffsetBottom = 2;
-        b.AddChild(shine);
-
-        HudButton.PlaceKeycap(b, HudButton.Keycap("Esc", new Color(HudTheme.BronzeBright, 0.85f), 1));
-        return b;
-    }
-
 
     public void SetHoverForTest(TilePos t) => View.Hover(t);
     public void ClickForTest(TilePos t) => View.Click(t);

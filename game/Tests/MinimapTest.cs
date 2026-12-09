@@ -4,7 +4,7 @@ using Godot;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The minimap on a narrow screen: the map frame hides and a map button shows beside Menu, the
+/// The minimap on a narrow screen: the map frame hides and a map button shows instead, the
 /// button opens the full map, and a wide screen brings the map back. The Inventory column
 /// starts under the frame either way.
 /// </summary>

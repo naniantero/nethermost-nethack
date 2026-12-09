@@ -47,6 +47,7 @@ public static class HudTheme
     public const int PanelGap = SpaceXl;   // between two docked panels
     public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
+    public const int IconButton = 40;      // an Icon button's side: game menu, map, collapsed pack
 
     // Type scale (serif). Use it through HudText roles; Vitals.TextLabel only for text over the 3D view
     public const int TextSmall = 12;    // letters, counts, F-keys, slot names, Hotbar tabs, pack answers

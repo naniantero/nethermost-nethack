@@ -42,6 +42,7 @@ public static class SmokeTest
     public static async Task Run(TestContext ctx)
     {
         TestContext.WipeDir(Rt);
+        ctx.Root.Size = new Vector2I(1280, 800); // a real screen: in the headless 64×64 window the hero sits under the corner buttons
         var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
         main.RuntimeDir = Rt;
         ctx.Root.AddChild(main);

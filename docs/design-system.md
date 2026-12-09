@@ -16,6 +16,7 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | `TileGap` | 6 | between tiles and slots, in both directions |
 | `SpaceL` / `Edge` / `PanelPad` / `SectionGap` | 12 | screen edge to a docked panel; a docked panel's frame to its content; between groups in a panel |
 | `PopoverPad` | 8 | inside lists, tips, menus |
+| `IconButton` | 40 | an `Icon` button's side |
 | `SpaceXl` / `PanelGap` / `DialogPad` | 16 | between two docked panels (Minimap and pack); between cells of an info row; a modal dialog's frame to its content; between buttons in a button row |
 | `SpaceXxl` | 24 | major breaks, dialogs |
 
@@ -81,8 +82,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 | `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
 | `Row` | flat, no frame, square corners; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
-| HUD menu (`Minimap.MakeMenuButton`) | raised: filled, bright bronze frame with a heavier bottom edge, top shine, drop shadow; ≡ icon, parchment text, `Esc` keycap top-right | the one docked entry to the game menu, top right over the minimap; **only this button** | ≡ Menu [Esc] |
-| `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | map, collapsed pack |
+| `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD; the game menu shows no key (Esc · Start in its tooltip) | game menu ≡ (top left, `Main.MenuButton`), map, collapsed pack |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
 States, the same on every kind:
@@ -95,7 +95,7 @@ States, the same on every kind:
 Rules:
 - Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
 - Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
-- A button's own key (item letter, Hotbar F-key, the Menu button's Esc) is a **keycap** (`HudButton.Keycap` + `PlaceKeycap`), always in the button's top-right corner: a dark cap that shares the button's top and right edges and draws only its left and bottom sides, in the button's own frame colour and width (gold, 2 px, under the cursor); the key at `TextKey` 10. In a Hotbar item slot the item letter moves top-left (after the pin). Text buttons too (Cancel, OK, Resume, getpos ✔/✖, the Here panel's actions, the pack's question answers, hint buttons): `HudButton.SetKey(button, key)`, never the key in the label; it shows the keyboard key, or the pad button (Ⓐ Ⓑ Ⓧ, Start) when the pad was the device used last (`HudButton.PadKeys`, one source for keycaps and hint words; a surface sets its keys again on `PadKeysChanged`), and widens the right padding so the words clear the cap. Hints and prompts that explain several keys in prose stay text.
+- A button's own key (item letter, Hotbar F-key) is a **keycap** (`HudButton.Keycap` + `PlaceKeycap`), always in the button's top-right corner: a dark cap that shares the button's top and right edges and draws only its left and bottom sides, in the button's own frame colour and width (gold, 2 px, under the cursor); the key at `TextKey` 10. In a Hotbar item slot the item letter moves top-left (after the pin). Text buttons too (Cancel, OK, Resume, getpos ✔/✖, the Here panel's actions, the pack's question answers, hint buttons): `HudButton.SetKey(button, key)`, never the key in the label; it shows the keyboard key, or the pad button (Ⓐ Ⓑ Ⓧ, Start) when the pad was the device used last (`HudButton.PadKeys`, one source for keycaps and hint words; a surface sets its keys again on `PadKeysChanged`), and widens the right padding so the words clear the cap. Hints and prompts that explain several keys in prose stay text.
 - Tabs are `Row`s, the open one `SetSelected`: the gold bar on its left in a column (Hotbar) and in a row (message history) alike (developer's choice, 2026-12-09). A row of tabs keeps `SpaceS` between them; a column of tabs fills the height beside its content. Their text size follows the surface (below).
 - Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers (Here panel, hints, getpos, context lists, Hotbar edit menu), `TextSmall` in the pack and Hotbar tabs/arrows.
 - `FocusMode.None` on buttons the pad reaches another way (Hotbar tabs and page arrows: D-pad; pack answers: the tiles). Lists the pad walks with GUI focus (context lists, the Hotbar edit menu) keep focus.
@@ -105,5 +105,6 @@ Rules:
 - Text in a tile or slot is vertically centred in its own space. A slot name sits `TilePad` above the bottom.
 - Corner marks (letter, count) are `TilePad - 1` in from the frame. Badges stay inside the tile.
 - Icons are 24×24 white SVGs (1.85 stroke, 14% fill), tinted with Modulate, drawn at 14 px (badges) or 22 px (commands).
+- The top-left corner holds the game menu ≡ (an `Icon`, `Edge` in); the message log starts `SpaceL` right of it (`MessageLog.LEFT`). Top right, the Minimap starts at `Edge`; its row of buttons above the map shows only on a narrow screen, with the Map icon.
 - The bottom row, Here panel | Hotbar | pack, ends on one line `Edge` above the screen's bottom with `PanelGap` between the panels (`Main.LayoutBottom`). While the pack is shown and the screen has room, the Hotbar moves right to sit `PanelGap` from it, and the Here panel stretches to `PanelGap` from the Hotbar. Without room (Deck) the Hotbar stays centred and the pack stops `PanelGap` above it.
 - Set `ClipText` before `Size` on a Label. Otherwise the label grows to fit its text and moves off centre.
