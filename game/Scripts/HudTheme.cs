@@ -25,6 +25,30 @@ public static class HudTheme
     public static readonly Color BucCursed = new(0.92f, 0.28f, 0.22f, 1.0f);
     public static readonly Color BucUnknown = new(0.26f, 0.22f, 0.17f, 1.0f);
 
+    // Spacing: a 4-px grid. See docs/design-system.md for which goes where.
+    public const int SpaceXs = 2;
+    public const int SpaceS = 4;
+    public const int SpaceM = 8;
+    public const int SpaceL = 12;
+    public const int SpaceXl = 16;
+    public const int SpaceXxl = 24;
+
+    public const int Edge = SpaceL;        // screen edge to a docked panel
+    public const int PanelPad = SpaceL;    // docked panel's frame to its content (Minimap, pack)
+    public const int PopoverPad = SpaceM;  // lists, tips, menus
+    public const int TilePad = 6;          // slot/tile frame to its content (the frame itself is ~2 px)
+    public const int TileGap = 6;          // between tiles and slots
+    public const int SectionGap = SpaceL;  // between groups in a panel
+    public const int HeadingGap = SpaceS;  // section heading to its content
+    public const int PanelGap = SpaceXl;   // between two docked panels
+
+    // Type scale (serif, Vitals.TextLabel)
+    public const int TextCaption = 11;  // keys, letters, counts, slot names
+    public const int TextSmall = 12;    // item names on tiles
+    public const int TextBody = 14;     // info rows, list rows, section headings
+    public const int TextTitle = 16;    // tip and list headers
+    public const int TextDisplay = 20;  // single big numbers
+
     private static Shader? _panelShader;
     private static Shader? _barShader;
     private static Shader? _slotShader;

@@ -27,15 +27,15 @@ public partial class LevelInfo : PanelContainer
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 14);
+        row.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         AddChild(row);
 
         _labels["dlvl"] = AddCell(row, null, HudTheme.ParchmentText);
-        var goldIcon = HudTheme.MakeIconRect("stat_gold", new Vector2(13, 13), HudTheme.GoldAccent);
+        var goldIcon = HudTheme.MakeIconRect("stat_gold", new Vector2(14, 14), HudTheme.GoldAccent);
         _hasGoldIcon = goldIcon != null;
         _labels["gold"] = AddCell(row, goldIcon, HudTheme.GoldAccent);
         _labels["turn"] = AddCell(row, null, HudTheme.MutedSepia);
-        var acIcon = HudTheme.MakeIconRect("stat_ac", new Vector2(13, 13), new Color(0.78f, 0.84f, 0.92f));
+        var acIcon = HudTheme.MakeIconRect("stat_ac", new Vector2(14, 14), new Color(0.78f, 0.84f, 0.92f));
         _hasAcIcon = acIcon != null;
         _labels["ac"] = AddCell(row, acIcon, new Color(0.86f, 0.88f, 0.92f));
     }
@@ -43,13 +43,13 @@ public partial class LevelInfo : PanelContainer
     private static Label AddCell(HBoxContainer row, TextureRect? icon, Color color)
     {
         var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        box.AddThemeConstantOverride("separation", 4);
+        box.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         if (icon != null)
         {
             icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             box.AddChild(icon);
         }
-        var l = Vitals.TextLabel(13, color);
+        var l = Vitals.TextLabel(HudTheme.TextBody, color);
         l.AddThemeConstantOverride("outline_size", 3);
         box.AddChild(l);
         row.AddChild(box);

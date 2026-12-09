@@ -21,10 +21,10 @@ public partial class InventoryColumn : Control
     [Signal]
     public delegate void chosenEventHandler(Dictionary entry);
 
-    public const float WIDTH = 2 * 140.0f + 6 + 16;
-    public static readonly Vector2 TILE = new(140, 34);
-    public const int GAP = 6;
-    public const float TOP = 12 + Minimap.MAP_H + 56; // under the Minimap (map, LevelInfo row, frame) until SetTop
+    public const float WIDTH = 2 * 156.0f + GAP + 2 * HudTheme.PanelPad;
+    public static readonly Vector2 TILE = new(156, 36);
+    public const int GAP = HudTheme.TileGap;
+    public const float TOP = HudTheme.Edge + Minimap.MAP_H + 72; // under the Minimap (map, LevelInfo row, frame) until SetTop
     public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) starts collapsed
     public const float LONG_PRESS = 0.45f; // seconds a finger rests on a tile before its tip shows
     public const string ORDER = MapConstants.InventoryOrder;
@@ -144,10 +144,10 @@ public partial class InventoryColumn : Control
             GrowHorizontal = GrowDirection.Begin,
             MouseFilter = MouseFilterEnum.Stop, // no clicks through to the Level
         };
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 8);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
         _panel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        _panel.OffsetLeft = -WIDTH - 12;
-        _panel.OffsetRight = -12;
+        _panel.OffsetLeft = -WIDTH - HudTheme.Edge;
+        _panel.OffsetRight = -HudTheme.Edge;
         _panel.OffsetTop = TOP;
         AddChild(_panel);
 
@@ -162,7 +162,7 @@ public partial class InventoryColumn : Control
         col.AddChild(_scroll);
 
         _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 3);
+        _list.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _scroll.AddChild(_list);
 
         _burdenLabel = Vitals.TextLabel(15, Vitals.KindColors["info"]);
@@ -179,7 +179,7 @@ public partial class InventoryColumn : Control
         StyleButton(_tab, 14);
         _tab.AddThemeStyleboxOverride("normal", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.82f), 1));
         _tab.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        _tab.OffsetRight = -12;
+        _tab.OffsetRight = -HudTheme.Edge;
         _tab.OffsetTop = TOP;
         _tab.Pressed += Toggle;
         _tab.Hide();
@@ -304,7 +304,7 @@ public partial class InventoryColumn : Control
     private float Bottom()
     {
         float screen = GetViewportRect().Size.Y - 16.0f;
-        float left = GetViewportRect().Size.X - WIDTH - 12.0f;
+        float left = GetViewportRect().Size.X - WIDTH - HudTheme.Edge;
         bool shares = _below.HasArea() && _below.End.X > left && _below.Position.X < left + WIDTH;
         return shares ? Mathf.Min(screen, _below.Position.Y - 8.0f) : screen;
     }
@@ -371,11 +371,14 @@ public partial class InventoryColumn : Control
         for (int gIdx = 0; gIdx < _groups.Count; gIdx++)
         {
             var g = _groups[gIdx].AsGodotArray();
-            _list.AddChild(MakeHeading(g[0].AsString()));
+            var section = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            section.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+            _list.AddChild(section);
+            section.AddChild(MakeHeading(g[0].AsString()));
             var grid = new GridContainer { Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", GAP);
-            grid.AddThemeConstantOverride("v_separation", 4);
-            _list.AddChild(grid);
+            grid.AddThemeConstantOverride("v_separation", GAP);
+            section.AddChild(grid);
 
             var letters = g[1].AsGodotArray();
             for (int lIdx = 0; lIdx < letters.Count; lIdx++)
@@ -393,19 +396,19 @@ public partial class InventoryColumn : Control
     private void FitHeight()
     {
         float burdenExtra = _burdenLabel.Visible ? _burdenLabel.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
-        float room = Bottom() - _top - 16.0f - burdenExtra;
+        float room = Bottom() - _top - 2 * HudTheme.PanelPad - burdenExtra;
         float y = Mathf.Clamp(_list.GetCombinedMinimumSize().Y, 0.0f, Mathf.Max(room, TILE.Y));
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, y);
         _panel.ResetSize();
-        _panel.OffsetLeft = -WIDTH - 12; // reset_size keeps the left edge; keep the right one
-        _panel.OffsetRight = -12;
+        _panel.OffsetLeft = -WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
+        _panel.OffsetRight = -HudTheme.Edge;
     }
 
     private static Control MakeHeading(string text)
     {
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", 6);
-        var l = Vitals.TextLabel(13, new Color(0.85f, 0.72f, 0.45f));
+        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        var l = Vitals.TextLabel(HudTheme.TextBody, new Color(0.85f, 0.72f, 0.45f));
         l.Text = text;
         h.AddChild(l);
 
@@ -446,11 +449,14 @@ public partial class InventoryColumn : Control
         t.GuiInput += (e) => OnTileInput(e, letter);
         t.DragFrom = _ => DragFromTile(t, coreItem);
 
+        const float pad = HudTheme.TilePad - 2; // the glyph well sits just inside the ~2 px frame
+        const float well = 24;
+        const float cornerCol = 10; // the letter and count column at the right
         var glyphWell = new ColorRect
         {
             Color = new Color(0.03f, 0.024f, 0.018f, 0.72f),
-            Position = new Vector2(3, 3),
-            Size = new Vector2(22, TILE.Y - 6),
+            Position = new Vector2(pad, pad),
+            Size = new Vector2(well, TILE.Y - 2 * pad),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         t.AddChild(glyphWell);
@@ -459,18 +465,22 @@ public partial class InventoryColumn : Control
         g.Text = coreItem.GlyphCh;
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
-        g.Position = new Vector2(3, 2);
-        g.Size = new Vector2(22, TILE.Y - 4);
+        g.Position = glyphWell.Position;
+        g.Size = glyphWell.Size;
         t.AddChild(g);
 
         bool equipped = coreItem.Slot != "";
-        var nm = Vitals.TextLabel(12, HudTheme.ParchmentText);
+        const float badge = 14;
+        float nameX = pad + well + HudTheme.TilePad;
+        float nameRight = TILE.X - HudTheme.TilePad - cornerCol - (equipped ? badge + HudTheme.SpaceS : 0);
+        var nm = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.ParchmentText);
         nm.AddThemeConstantOverride("outline_size", 3);
         nm.Text = ShortName(coreItem.Name);
         nm.ClipText = true;
         nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        nm.Position = new Vector2(28, 7);
-        nm.Size = new Vector2(TILE.X - 28 - (equipped ? 32 : 18), 20); // clear of the letter and badge
+        nm.VerticalAlignment = VerticalAlignment.Center;
+        nm.Position = new Vector2(nameX, 0);
+        nm.Size = new Vector2(nameRight - nameX - HudTheme.SpaceS, TILE.Y);
         t.AddChild(nm);
 
         AddCorner(t, letter, HudTheme.MutedSepia, LayoutPreset.TopRight);
@@ -479,16 +489,16 @@ public partial class InventoryColumn : Control
         if (equipped)
         {
             string iconKey = BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield";
-            var badgeSvg = HudTheme.MakeIconRect(iconKey, new Vector2(14, 14), HudTheme.GoldAccent);
+            var badgeSvg = HudTheme.MakeIconRect(iconKey, new Vector2(badge, badge), HudTheme.GoldAccent);
             if (badgeSvg != null)
             {
-                badgeSvg.Position = new Vector2(TILE.X - 28, (TILE.Y - 14) * 0.5f);
+                badgeSvg.Position = new Vector2(nameRight, (TILE.Y - badge) * 0.5f); // beside the letter column
                 t.AddChild(badgeSvg);
             }
             else
             {
-                string badge = Badges.TryGetValue(coreItem.Slot, out var b) ? b : "⛨";
-                AddCorner(t, badge, HudTheme.GoldAccent, LayoutPreset.TopRight, 14);
+                string b = Badges.TryGetValue(coreItem.Slot, out var bb) ? bb : "⛨";
+                AddCorner(t, b, HudTheme.GoldAccent, LayoutPreset.TopRight, (int)cornerCol + 2);
             }
         }
         return t;
@@ -496,14 +506,14 @@ public partial class InventoryColumn : Control
 
     private static void AddCorner(Control t, string text, Color color, LayoutPreset preset, int inset = 0)
     {
-        var l = Vitals.TextLabel(11, color);
+        var l = Vitals.TextLabel(HudTheme.TextCaption, color);
         l.Text = text;
         t.AddChild(l);
         l.SetAnchorsAndOffsetsPreset(preset);
         if (preset is LayoutPreset.TopRight or LayoutPreset.BottomRight)
         {
             l.GrowHorizontal = GrowDirection.Begin;
-            l.OffsetRight = -3 - inset;
+            l.OffsetRight = -(HudTheme.TilePad - 1) - inset;
         }
         else
         {
@@ -512,11 +522,11 @@ public partial class InventoryColumn : Control
         if (preset is LayoutPreset.BottomLeft or LayoutPreset.BottomRight)
         {
             l.GrowVertical = GrowDirection.Begin;
-            l.OffsetBottom = 1;
+            l.OffsetBottom = -1;
         }
         else
         {
-            l.OffsetTop = -1;
+            l.OffsetTop = 1;
         }
     }
 
@@ -643,7 +653,7 @@ public partial class InventoryColumn : Control
     public static Control tip_panel(Dictionary it) => TipPanel(it);
 
     /// <summary>
-    /// "a blessed +1 long sword (weapon in hand)" -> "+1 long sword": the name without article,
+    /// "a blessed +1 long sword (weapon in hand)" -> "+1 Long sword": the name without article,
     /// count, BUC or the worn note, for the tile.
     /// </summary>
     internal static string ShortName(string name)
@@ -659,6 +669,17 @@ public partial class InventoryColumn : Control
         {
             if (n.StartsWith(w, System.StringComparison.Ordinal))
                 n = n[w.Length..];
+        }
+        return Capitalise(n);
+    }
+
+    /// <summary>"gold pieces" -> "Gold pieces", "+1 spear" -> "+1 Spear": the first letter up.</summary>
+    internal static string Capitalise(string n)
+    {
+        for (int i = 0; i < n.Length; i++)
+        {
+            if (char.IsLetter(n[i]))
+                return n[..i] + char.ToUpperInvariant(n[i]) + n[(i + 1)..];
         }
         return n;
     }

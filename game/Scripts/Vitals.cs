@@ -17,7 +17,7 @@ public partial class Vitals : Control
     public const float WIDTH = 640.0f;
     public static readonly Vector2 BAR = new(250, 20);
     public const float ICON = 34.0f;
-    public const float ABOVE_BOTTOM = 110.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
+    public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
     public static readonly Color FRAME = new(0.62f, 0.5f, 0.3f);
     public static readonly Color TEXT = new(0.92f, 0.85f, 0.7f);
 

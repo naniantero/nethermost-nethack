@@ -147,9 +147,9 @@ public partial class MinimapView : Control
 /// </summary>
 public partial class Minimap : PanelContainer
 {
-    public const float MAP_W = InventoryColumn.WIDTH - 16;
+    public const float MAP_W = InventoryColumn.WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
-    public const float GAP_BELOW = 20;
+    public const float GAP_BELOW = HudTheme.PanelGap;
     public static readonly Vector2 BUTTON = new(40, 40);
 
     public MinimapView View { get; }
@@ -167,51 +167,26 @@ public partial class Minimap : PanelContainer
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: 8);
+        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: HudTheme.PanelPad);
         CustomMinimumSize = new Vector2(InventoryColumn.WIDTH, 0);
         Column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Column.AddThemeConstantOverride("separation", 4);
+        Column.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         AddChild(Column);
         View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Click to travel · Ctrl-M: full map" };
         Column.AddChild(View);
         InfoRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        InfoRow.AddThemeConstantOverride("separation", 10);
+        InfoRow.AddThemeConstantOverride("separation", HudTheme.SpaceL);
         Column.AddChild(InfoRow);
-        MapButton = new Button
-        {
-            CustomMinimumSize = BUTTON,
-            TooltipText = "Map (Ctrl-M)",
-            Icon = HudTheme.LoadIcon("cmd_overview"),
-            ExpandIcon = true,
-            IconAlignment = HorizontalAlignment.Center,
-            FocusMode = FocusModeEnum.None,
-            Visible = false,
-        };
-        MapButton.AddThemeConstantOverride("icon_max_width", 24);
-        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
-            MapButton.AddThemeColorOverride(state, HudTheme.GoldAccent);
-        MapButton.AddThemeStyleboxOverride("normal", Vitals.FrameBox(new Color(0.10f, 0.08f, 0.06f, 0.9f), 1));
-        MapButton.AddThemeStyleboxOverride("hover", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
-        MapButton.AddThemeStyleboxOverride("pressed", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
+        MapButton = MakeIconButton("cmd_overview", "Map (Ctrl-M)");
+        MapButton.Visible = false;
         InfoRow.AddChild(MapButton);
-        SettingsButton = new Button
-        {
-            Text = "⚙",
-            CustomMinimumSize = BUTTON,
-            TooltipText = "Settings (Esc)",
-            FocusMode = FocusModeEnum.None,
-        };
-        SettingsButton.AddThemeFontSizeOverride("font_size", 22);
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
-            SettingsButton.AddThemeColorOverride(state, HudTheme.GoldAccent);
-        foreach (var state in new[] { "normal", "hover", "pressed" })
-            SettingsButton.AddThemeStyleboxOverride(state, MapButton.GetThemeStylebox(state));
+        SettingsButton = MakeIconButton("cmd_settings", "Settings (Esc)");
         InfoRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         InfoRow.AddChild(SettingsButton);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
-        OffsetRight = -12;
-        OffsetTop = 12;
+        OffsetRight = -HudTheme.Edge;
+        OffsetTop = HudTheme.Edge;
     }
 
     public override void _Ready()
@@ -237,11 +212,41 @@ public partial class Minimap : PanelContainer
         View.Visible = !_collapsed;
         MapButton.Visible = _collapsed;
         ResetSize();
-        OffsetLeft = -InventoryColumn.WIDTH - 12; // reset_size keeps the left edge; keep the right one
-        OffsetRight = -12;
+        OffsetLeft = -InventoryColumn.WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
+        OffsetRight = -HudTheme.Edge;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
+
+    /// <summary>A HUD icon button: the slot frame (as on the Hotbar) under a gold icon, with its hover sheen.</summary>
+    private static Button MakeIconButton(string icon, string tip)
+    {
+        var b = new Button
+        {
+            CustomMinimumSize = BUTTON,
+            TooltipText = tip,
+            Icon = HudTheme.LoadIcon(icon),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
+            VerticalIconAlignment = VerticalAlignment.Center,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        b.AddThemeConstantOverride("icon_max_width", 22);
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+            b.AddThemeColorOverride(state, HudTheme.GoldAccent);
+        var empty = new StyleBoxEmpty();
+        foreach (var state in new[] { "normal", "hover", "pressed", "focus" })
+            b.AddThemeStyleboxOverride(state, empty);
+        var frame = new Panel { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore };
+        frame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        b.AddChild(frame);
+        var mat = HudTheme.ApplySlotShader(frame, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
+        HudTheme.AttachSlotJuice(b, mat);
+        b.Pressed += () => HudTheme.PunchSlot(b, mat);
+        return b;
+    }
 
     public void SetHoverForTest(TilePos t) => View.Hover(t);
     public void ClickForTest(TilePos t) => View.Click(t);
