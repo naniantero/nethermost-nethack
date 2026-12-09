@@ -4,7 +4,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The one item tile: a well on the left (the glyph, or the gold slot icon of a worn item), the name
-/// on up to two lines, the item letter in a keycap top-right and the count bottom-right. The pack and
+/// on up to two lines (a stack's count leading it), the item letter in a keycap top-right. The pack and
 /// the pick-up menu both draw items with it; only their width differs. The caller makes the frame
 /// (HudTheme.ApplySlotShader) and handles input.
 /// </summary>
@@ -21,7 +21,7 @@ public static class ItemTile
     /// `frame`/`frameWidth` are the tile frame's line, which the letter's keycap shares.
     /// `wellIcon` (an icon name) replaces the glyph in the well: a worn item shows where it is worn.
     /// </summary>
-    public static Label Fill(Control t, Vector2 size, string glyphCh, Color glyphColor, string name, string letter, int quantity,
+    public static Label Fill(Control t, Vector2 size, string glyphCh, Color glyphColor, string name, string letter,
         Color frame, float frameWidth, string? wellIcon = null)
     {
         var well = new ColorRect
@@ -67,8 +67,6 @@ public static class ItemTile
         t.AddChild(nm);
 
         HudButton.PlaceKeycap(t, HudButton.Keycap(letter, frame, frameWidth));
-        if (quantity > 1)
-            Corner(t, $"×{quantity}", TextRole.Count, Control.LayoutPreset.BottomRight);
         return nm;
     }
 
@@ -78,23 +76,4 @@ public static class ItemTile
     /// </summary>
     private static bool FitsOneLine(string name, float width) =>
         HudButton.SerifFont.GetStringSize(name, HorizontalAlignment.Left, -1, HudTheme.TextBody).X <= width;
-
-    /// <summary>A Caption in a tile corner, TilePad - 1 in from the frame; `inset` moves it further in.</summary>
-    public static void Corner(Control t, string text, TextRole role, Control.LayoutPreset preset, int inset = 0, Color? color = null)
-    {
-        var l = HudText.Make(role, text, color);
-        t.AddChild(l);
-        l.SetAnchorsAndOffsetsPreset(preset);
-        l.GrowHorizontal = Control.GrowDirection.Begin;
-        l.OffsetRight = -(HudTheme.TilePad - 1) - inset;
-        if (preset == Control.LayoutPreset.BottomRight)
-        {
-            l.GrowVertical = Control.GrowDirection.Begin;
-            l.OffsetBottom = -1;
-        }
-        else
-        {
-            l.OffsetTop = 1;
-        }
-    }
 }

@@ -566,8 +566,10 @@ public partial class InventoryColumn : Control
         t.DragFrom = _ => DragFromTile(t, coreItem);
 
         string? wellIcon = coreItem.Slot != "" ? (BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield") : null;
-        ItemTile.Fill(t, TILE, coreItem.GlyphCh, NetHackPalette.At(coreItem.GlyphColor), ShortName(coreItem.Name),
-            letter, (int)coreItem.Quantity, border, borderPx, wellIcon);
+        // A stack's count leads its name ("3 Gold pieces"), as in the pick-up menu and the Here panel; no ×3 corner.
+        string name = coreItem.Quantity > 1 ? $"{coreItem.Quantity} {ShortName(coreItem.Name)}" : ShortName(coreItem.Name);
+        ItemTile.Fill(t, TILE, coreItem.GlyphCh, NetHackPalette.At(coreItem.GlyphColor), name,
+            letter, border, borderPx, wellIcon);
         return t;
     }
 
