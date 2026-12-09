@@ -351,7 +351,7 @@ public partial class PadFocus : CanvasLayer
         string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName);
         var hint = TileCommands.Hint(s, tp);
         if (hint.Count > 0)
-            text += "\nA: " + string.Join(" · ", hint);
+            text += "\n" + string.Join(" · ", hint);
         return text;
     }
 

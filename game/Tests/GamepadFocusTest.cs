@@ -223,6 +223,7 @@ public static class GamepadFocusTest
         string atName = TileCommands.Describe(snap!, at, NetHack3D.Bridge.NetHackBridgeClient.GlyphName);
         ctx.Check("full map: a resting cursor shows the tile's tip",
             atName != "" && main.MapScreen.ShownTip().StartsWith(atName), $"'{main.MapScreen.ShownTip()}' vs '{atName}'");
+        ctx.Check("full map: the tip's hint line has no A: (A travels)", !main.MapScreen.ShownTip().Contains("A:"), main.MapScreen.ShownTip());
         await Pad(JoyButton.DpadLeft);
         ctx.Check("full map: moving the cursor hides the tip", main.MapScreen.ShownTip() == "", main.MapScreen.ShownTip());
         ctx.Check("full map: the D-pad moves the cursor",
