@@ -899,13 +899,18 @@ def beast(d):
             f = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))
             c = Vector((0, hy, hz))
             surf = c + n_ * sk.reach(c, n_, hs)
-            e = surf - f * er * 0.48
+            e = surf - f * er * 0.3  # a flat lens: only a thin cap shows
             sk.ball(surf + Vector((s * er * 0.1, er * 0.25, er * 0.85)), er * 0.45, "fur", "head")  # brow
-            _sphere("eye", "head", (er * 1.15, er * 0.8, er * 0.85), e, "eye", rot=rot)
-            _sphere("pupil", "head", (er * 0.16, er * 0.08, er * 0.7), e + f * er * 0.74, "pupil", segs=10,
+            _sphere("eye", "head", (er * 1.15, er * 0.42, er * 0.85), e, "eye", rot=rot)
+            # the skin hides more of the lens on the outer side: aim the pupil straight ahead,
+            # a little inward, and put it on the lens surface along that ray
+            g = Vector((-s * 0.12, -1, 0)).normalized()
+            lens = Vector((er * 1.15, er * 0.42, er * 0.85))
+            dl = Euler([math.radians(a) for a in rot]).to_matrix().transposed() @ g
+            t = 1 / math.sqrt(sum((dl[k] / lens[k]) ** 2 for k in range(3)))
+            _sphere("pupil", "head", (er * 0.16, er * 0.05, er * 0.7), e + g * (t - er * 0.02), "pupil", segs=10,
                     rings=6, rot=rot)
-            _sphere("glint", "head", (er * 0.12,) * 3, e + f * er * 0.74 + Vector((s * er * 0.3, 0, er * 0.3)),
-                    "glint", segs=6, rings=4)
+            # no glint mesh: the glossy eye material catches the light itself
             continue
         sk.ball(e + Vector((0, -er * 0.3, 0)), er * 1.05, "fur", "head", neg=True)
         sk.ball(e + Vector((s * er * 0.1, er * 0.5, er * 0.9)), er * 0.75, "fur", "head")  # brow

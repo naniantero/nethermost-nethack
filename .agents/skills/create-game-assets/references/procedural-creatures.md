@@ -48,8 +48,14 @@ view hides.
 - **Almond eyes (cat):** don't shape the outline with a negative socket ball (it leaves a dark
   AO crater). Find the skin with `Skin.reach` along the eye direction and set an eyeball
   (wider than tall, outer corner tilted up, yawed to face along the direction) behind it, so
-  only its front cap pokes through and the skin cuts the almond outline. Sink 0.48 er: 0.62
-  buries it, 0.25 bulges. A small brow ball above forms the upper lid.
+  only its front cap pokes through and the skin cuts the almond outline. Make it a flat lens
+  (depth 0.42 er) sunk 0.3 er, so it barely rises above the skin. A small brow ball above
+  forms the upper lid.
+- **Pupils:** the skin hides more of the lens on the outer side, so a pupil placed along the
+  eye's own direction looks wall-eyed from the front. Aim it straight ahead (slightly inward),
+  ray-cast that onto the lens ellipsoid and set it just under the surface, or it gets buried.
+- **No glint meshes:** a white ball for the highlight reads as a polygon stuck on the eye. A
+  glossy eye material (roughness 0.15) catches a real highlight.
 - **Close-ups:** `still --zoom 4 --head --yaw 20 --pitch 10` aims at the head bone. The face
   problems (eyes, patches, puffy muzzle) don't show in the sheet's 256px cells.
 - **Accessories (collars, tags):** fit them with `Skin.reach(at, dir)`, which samples the
