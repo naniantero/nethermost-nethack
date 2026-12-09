@@ -35,7 +35,7 @@ public partial class MapScreen : CanvasLayer
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _panel.AddChild(col);
-        _title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _title = HudText.Make(TextRole.Title);
         col.AddChild(_title);
         View = new MinimapView();
         col.AddChild(View);
@@ -45,7 +45,7 @@ public partial class MapScreen : CanvasLayer
             CustomMinimumSize = new Vector2(0, 1),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
-        var legend = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
+        var legend = HudText.Make(TextRole.Body);
         legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"
             + "          Click or A: travel there  ·  Ctrl-M / Esc / B closes";
         col.AddChild(legend);

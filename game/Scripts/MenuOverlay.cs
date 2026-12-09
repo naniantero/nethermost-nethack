@@ -31,18 +31,9 @@ public partial class MenuOverlay : CanvasLayer
     public static int pick_one() => PICK_ONE;
     public static int pick_any() => PICK_ANY;
 
-    public static readonly Color TEXT = new(0.92f, 0.92f, 0.88f);
     public static readonly Color PICKED = HudTheme.HoverGold;
-    public static readonly Color HEADING = new(0.6f, 0.75f, 1.0f);
-    public static readonly Color FILL = new(0.04f, 0.04f, 0.06f, 0.82f);
-    public static readonly Color HOVER = new(0.35f, 0.28f, 0.1f, 0.92f);
-    public static readonly Vector2 TILE = new(232, 66); // content: two 15 px lines + 8 px margins
-    public const int TILE_GAP = 6;
-
-    private static readonly SystemFont SerifFont = new()
-    {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
-    };
+    public static readonly Vector2 TILE = new(232, ItemTile.Height); // the pack's ItemTile, wider
+    public const int TILE_GAP = HudTheme.TileGap;
 
     private static readonly StyleBoxFlat ListHighlight = MakeListHighlight();
 
@@ -61,10 +52,12 @@ public partial class MenuOverlay : CanvasLayer
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
     private Label _hint = null!;
+    private Button _okButton = null!;     // a pick-any menu's answer; Close on a menu that only shows
+    private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
 
     /// <summary>The keys'/pad's line: the shared cursor frame (HudButton.CursorFrame).</summary>
-    private static StyleBoxFlat MakeListHighlight() => HudButton.CursorFrame(HudTheme.SpaceS + HudTheme.SpaceXs, HudTheme.SpaceXs);
+    private static StyleBoxFlat MakeListHighlight() => HudButton.CursorFrame(HudTheme.TilePad, HudTheme.SpaceXs);
 
     public override void _Ready()
     {
@@ -95,7 +88,7 @@ public partial class MenuOverlay : CanvasLayer
         panel.AddChild(col);
 
         _title = new Label();
-        Style(_title, HudTheme.TextTitle, HudTheme.GoldAccent);
+        HudText.Apply(_title, TextRole.Title);
         col.AddChild(_title);
 
         _scroll = new ScrollContainer
@@ -108,9 +101,21 @@ public partial class MenuOverlay : CanvasLayer
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _scroll.AddChild(_list);
 
-        _hint = new Label();
-        Style(_hint, HudTheme.TextBody, HudTheme.MutedSepia);
-        col.AddChild(_hint);
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        col.AddChild(footer);
+        _hint = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
+        HudText.Apply(_hint, TextRole.Hint);
+        footer.AddChild(_hint);
+        _cancelButton = HudButton.Make(ButtonKind.Secondary, "Cancel  (Esc · Ⓑ)");
+        _okButton = HudButton.Make(ButtonKind.Primary, "OK  (Enter · Start)");
+        foreach (var b in new[] { _cancelButton, _okButton }) // Secondary first, the Primary at the end
+        {
+            b.FocusMode = Control.FocusModeEnum.None;
+            footer.AddChild(b);
+        }
+        _cancelButton.Pressed += AnswerCancel;
+        _okButton.Pressed += ConfirmInternal;
 
         _root.Hide();
     }
@@ -141,11 +146,13 @@ public partial class MenuOverlay : CanvasLayer
         _title.Visible = prompt != "";
         _hint.Text = _how switch
         {
-            PICK_NONE => "Esc or Enter: close",
-            PICK_ONE => "letter or click: pick   Esc: cancel",
-            PICK_ANY => "letter or click: mark   . all   - none   Enter: OK   Esc: cancel",
+            PICK_ONE => "Letter, click or Ⓐ: pick",
+            PICK_ANY => "Letter, click or Ⓐ: mark   . all   - none",
             _ => "",
         };
+        _okButton.Text = _how == PICK_NONE ? "Close  (Esc · Ⓑ)" : "OK  (Enter · Start)";
+        _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
+        _cancelButton.Visible = _how != PICK_NONE;
 
         foreach (Node c in _list.GetChildren())
             c.QueueFree();
@@ -277,69 +284,28 @@ public partial class MenuOverlay : CanvasLayer
         int glyphColor = it.TryGetValue("glyph_color", out var gcVar) ? gcVar.AsInt32() : 7;
 
         int idx = i;
-        var t = new PanelContainer
+        var t = new Panel
         {
             CustomMinimumSize = TILE,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             TooltipText = text,
         };
-        var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 3.0f);
-        t.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8));
+        var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
-
-        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        t.AddChild(row);
-
-        var side = new VBoxContainer // the Glyph over the item letter
-        {
-            Alignment = BoxContainer.AlignmentMode.Center,
-            CustomMinimumSize = new Vector2(26, 0),
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        side.AddThemeConstantOverride("separation", -4);
-        row.AddChild(side);
-
-        var g = new Label
-        {
-            Text = glyphCh,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        Style(g, 26, NetHackPalette.At(glyphColor));
-        side.AddChild(g);
-
-        var letter = new Label
-        {
-            Text = letterText,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        Style(letter, HudTheme.TextCaption, HEADING);
-        side.AddChild(letter);
-
-        var nm = new Label
-        {
-            Text = text,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            MaxLinesVisible = 2,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center,
-            CustomMinimumSize = new Vector2(TILE.X - 60, TILE.Y - 18),
-            ClipText = true,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        row.AddChild(nm);
+        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), InventoryColumn.Capitalise(NoArticle(text)), letterText, 1);
 
         _rows.Add(t);
         _names.Add(nm);
         ShowRow(i);
         return t;
     }
+
+    /// <summary>"a sky blue potion" -> "sky blue potion", as on the pack's tiles; counts and BUC stay.</summary>
+    private static string NoArticle(string name) =>
+        System.Text.RegularExpressions.Regex.Replace(name, "^(an? |the )", "");
 
     public bool IsOpen() => _how >= 0;
     public bool is_open() => IsOpen();
@@ -634,7 +600,7 @@ public partial class MenuOverlay : CanvasLayer
                 mat.SetShaderParameter("border_color", sel ? HudTheme.GoldAccent : HudTheme.BronzeMid);
             }
             if (_names[i] is { } nm)
-                Style(nm, HudTheme.TextBody, sel ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+                HudText.Apply(nm, TextRole.ItemName, sel ? HudTheme.GoldAccent : null);
             return;
         }
 
@@ -642,14 +608,14 @@ public partial class MenuOverlay : CanvasLayer
         if (_grid)
         {
             l.Text = it["text"].AsString();
-            Style(l, HudTheme.TextBody, HudTheme.BronzeBright);
+            HudText.Apply(l, TextRole.Heading);
             return;
         }
 
         if (selectable)
         {
             l.Text = LineText(i);
-            Style(l, HudTheme.TextLarge, _selected[i] ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+            HudText.Apply(l, TextRole.Row, _selected[i] ? HudTheme.GoldAccent : null);
             l.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             if (i == _cursor)
                 l.AddThemeStyleboxOverride("normal", ListHighlight);
@@ -660,20 +626,7 @@ public partial class MenuOverlay : CanvasLayer
         {
             string text = it["text"].AsString();
             l.Text = text;
-            Style(l, HudTheme.TextLarge, text != "" && _how != PICK_NONE ? HudTheme.BronzeBright : HudTheme.ParchmentText);
+            HudText.Apply(l, text != "" && _how != PICK_NONE ? TextRole.Heading : TextRole.Row);
         }
-    }
-
-    /// <summary>Same look as the MessageLog: serif outlined labels.</summary>
-    private static void Style(Label l, int size, Color color)
-    {
-        l.AddThemeFontOverride("font", SerifFont);
-        l.AddThemeFontSizeOverride("font_size", size);
-        l.AddThemeColorOverride("font_color", color);
-        l.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.015f, 0.01f, 0.94f));
-        l.AddThemeConstantOverride("outline_size", 4);
-        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
-        l.AddThemeConstantOverride("shadow_offset_x", 1);
-        l.AddThemeConstantOverride("shadow_offset_y", 2);
     }
 }

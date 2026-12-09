@@ -19,8 +19,8 @@ public partial class HintView : CanvasLayer
     private const float Gap = 60;
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
-    private readonly Label _title = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
-    private readonly Label _body = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
+    private readonly Label _title = HudText.Make(TextRole.Subtitle);
+    private readonly Label _body = HudText.Make(TextRole.Body);
     private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _gotIt = new();
     private readonly Button _noMore = new();

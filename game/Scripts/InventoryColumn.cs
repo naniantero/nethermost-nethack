@@ -23,7 +23,7 @@ public partial class InventoryColumn : Control
     public delegate void chosenEventHandler(Dictionary entry);
 
     public const float WIDTH = 2 * 156.0f + GAP + 2 * HudTheme.PanelPad;
-    public static readonly Vector2 TILE = new(156, 36);
+    public static readonly Vector2 TILE = new(156, ItemTile.Height);
     public const int GAP = HudTheme.TileGap;
     public const float TOP = HudTheme.Edge + Minimap.MAP_H + 150; // under the Minimap (Menu, map frame, LevelInfo tiles) until SetTop
     public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) starts collapsed
@@ -159,7 +159,7 @@ public partial class InventoryColumn : Control
         _list.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _scroll.AddChild(_list);
 
-        _burdenLabel = Vitals.TextLabel(HudTheme.TextBody, Vitals.KindColors["info"]);
+        _burdenLabel = HudText.Make(TextRole.Body, color: Vitals.KindColors["info"]);
         _burdenLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _burdenLabel.Hide();
         col.AddChild(_burdenLabel);
@@ -168,7 +168,7 @@ public partial class InventoryColumn : Control
         _askBox.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         col.AddChild(_askBox);
         col.MoveChild(_askBox, 0);
-        _askTitle = Vitals.TextLabel(HudTheme.TextBody, HudTheme.GoldAccent);
+        _askTitle = HudText.Make(TextRole.Heading, color: HudTheme.GoldAccent);
         _askTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _askTitle.CustomMinimumSize = new Vector2(WIDTH - 2 * HudTheme.PanelPad, 0);
         _askBox.AddChild(_askTitle);
@@ -178,7 +178,7 @@ public partial class InventoryColumn : Control
 
         _tab = HudButton.Icon("cmd_inventory", "Inventory (i)", Minimap.BUTTON);
         _tab.GrowHorizontal = GrowDirection.Begin;
-        var key = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
+        var key = HudText.Make(TextRole.Caption);
         key.Text = "i";
         key.MouseFilter = MouseFilterEnum.Ignore;
         _tab.AddChild(key);
@@ -524,7 +524,7 @@ public partial class InventoryColumn : Control
     {
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        var l = Vitals.TextLabel(HudTheme.TextBody, new Color(0.85f, 0.72f, 0.45f));
+        var l = HudText.Make(TextRole.Heading);
         l.Text = text;
         h.AddChild(l);
 
@@ -565,85 +565,27 @@ public partial class InventoryColumn : Control
         t.GuiInput += (e) => OnTileInput(e, letter);
         t.DragFrom = _ => DragFromTile(t, coreItem);
 
-        const float pad = HudTheme.TilePad - 2; // the glyph well sits just inside the ~2 px frame
-        const float well = 24;
-        const float cornerCol = 10; // the letter and count column at the right
-        var glyphWell = new ColorRect
-        {
-            Color = new Color(0.03f, 0.024f, 0.018f, 0.72f),
-            Position = new Vector2(pad, pad),
-            Size = new Vector2(well, TILE.Y - 2 * pad),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        t.AddChild(glyphWell);
-
-        var g = Vitals.TextLabel(HudTheme.GlyphTile, NetHackPalette.At(coreItem.GlyphColor));
-        g.Text = coreItem.GlyphCh;
-        g.HorizontalAlignment = HorizontalAlignment.Center;
-        g.VerticalAlignment = VerticalAlignment.Center;
-        g.Position = glyphWell.Position;
-        g.Size = glyphWell.Size;
-        t.AddChild(g);
-
         bool equipped = coreItem.Slot != "";
         const float badge = 14;
-        float nameX = pad + well + HudTheme.TilePad;
-        float nameRight = TILE.X - HudTheme.TilePad - cornerCol - (equipped ? badge + HudTheme.SpaceS : 0);
-        var nm = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.ParchmentText);
-        nm.AddThemeConstantOverride("outline_size", 3);
-        nm.Text = ShortName(coreItem.Name);
-        nm.ClipText = true;
-        nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        nm.VerticalAlignment = VerticalAlignment.Center;
-        nm.Position = new Vector2(nameX, 0);
-        nm.Size = new Vector2(nameRight - nameX - HudTheme.SpaceS, TILE.Y);
-        t.AddChild(nm);
-
-        AddCorner(t, letter, HudTheme.MutedSepia, LayoutPreset.TopRight);
-        if (coreItem.Quantity > 1)
-            AddCorner(t, coreItem.Quantity.ToString(), Colors.White, LayoutPreset.BottomRight);
+        float reserve = equipped ? badge + HudTheme.SpaceS : 0;
+        ItemTile.Fill(t, TILE, coreItem.GlyphCh, NetHackPalette.At(coreItem.GlyphColor), ShortName(coreItem.Name),
+            letter, (int)coreItem.Quantity, reserve);
         if (equipped)
         {
             string iconKey = BadgeIcons.TryGetValue(coreItem.Slot, out var ik) ? ik : "badge_shield";
             var badgeSvg = HudTheme.MakeIconRect(iconKey, new Vector2(badge, badge), HudTheme.GoldAccent);
             if (badgeSvg != null)
             {
-                badgeSvg.Position = new Vector2(nameRight, (TILE.Y - badge) * 0.5f); // beside the letter column
+                badgeSvg.Position = new Vector2(TILE.X - HudTheme.TilePad - ItemTile.CornerCol - badge, (TILE.Y - badge) * 0.5f); // beside the letter column
                 t.AddChild(badgeSvg);
             }
             else
             {
                 string b = Badges.TryGetValue(coreItem.Slot, out var bb) ? bb : "⛨";
-                AddCorner(t, b, HudTheme.GoldAccent, LayoutPreset.TopRight, (int)cornerCol + 2);
+                ItemTile.Corner(t, b, TextRole.Caption, LayoutPreset.TopRight, (int)ItemTile.CornerCol + 2, HudTheme.GoldAccent);
             }
         }
         return t;
-    }
-
-    private static void AddCorner(Control t, string text, Color color, LayoutPreset preset, int inset = 0)
-    {
-        var l = Vitals.TextLabel(HudTheme.TextCaption, color);
-        l.Text = text;
-        t.AddChild(l);
-        l.SetAnchorsAndOffsetsPreset(preset);
-        if (preset is LayoutPreset.TopRight or LayoutPreset.BottomRight)
-        {
-            l.GrowHorizontal = GrowDirection.Begin;
-            l.OffsetRight = -(HudTheme.TilePad - 1) - inset;
-        }
-        else
-        {
-            l.OffsetLeft = 3;
-        }
-        if (preset is LayoutPreset.BottomLeft or LayoutPreset.BottomRight)
-        {
-            l.GrowVertical = GrowDirection.Begin;
-            l.OffsetBottom = -1;
-        }
-        else
-        {
-            l.OffsetTop = 1;
-        }
     }
 
     private void OnTileInput(InputEvent e, string letter)
@@ -759,7 +701,7 @@ public partial class InventoryColumn : Control
         Color[] colors = { HudTheme.GoldAccent, bucColor, HudTheme.ParchmentText };
         for (int i = 0; i < lines.Length; i++)
         {
-            var l = Vitals.TextLabel(i == 0 ? HudTheme.TextLarge : HudTheme.TextBody, colors[Mathf.Min(i, 2)]);
+            var l = HudText.Make(i == 0 ? TextRole.Subtitle : TextRole.Body, color: colors[Mathf.Min(i, 2)]);
             l.Text = lines[i];
             v.AddChild(l);
         }

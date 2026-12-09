@@ -17,7 +17,7 @@ public partial class SettingsView : CanvasLayer
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 34) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 34) };
     private readonly Button _resume = new() { Text = "Resume  (Esc · Ⓑ)" };
-    private readonly Label _seen = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
+    private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly Button[] _rows;
     private int _row;
 
@@ -36,7 +36,7 @@ public partial class SettingsView : CanvasLayer
         _panel.CustomMinimumSize = new Vector2(Width, 0);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
-        var title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        var title = HudText.Make(TextRole.Title);
         title.Text = "Settings";
         v.AddChild(title);
         v.AddChild(Row("Newcomer hints", _hints, ButtonKind.Toggle));
@@ -139,7 +139,7 @@ public partial class SettingsView : CanvasLayer
     {
         var h = new HBoxContainer();
         h.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
-        var l = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.ParchmentText);
+        var l = HudText.Make(TextRole.Row);
         l.Text = label;
         l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         h.AddChild(l);

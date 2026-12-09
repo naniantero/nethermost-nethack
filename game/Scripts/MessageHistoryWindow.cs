@@ -155,11 +155,11 @@ public partial class MessageHistoryWindow : CanvasLayer
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
             var c = KindColor(line.Kind);
-            var dot = Vitals.TextLabel(HudTheme.TextCaption, c);
+            var dot = HudText.Make(TextRole.Caption, color: c);
             dot.Text = "◆";
             dot.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             row.AddChild(dot);
-            var l = Vitals.TextLabel(HudTheme.TextLarge, c);
+            var l = HudText.Make(TextRole.Row, color: c);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

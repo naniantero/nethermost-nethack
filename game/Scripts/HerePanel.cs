@@ -17,9 +17,9 @@ public partial class HerePanel : PanelContainer
     public const float MinWidth = 320;
     private float _right = -1;
 
-    private readonly Label _title = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
+    private readonly Label _title = HudText.Make(TextRole.Subtitle);
     private readonly VBoxContainer _rows = new();
-    private readonly Label _more = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
+    private readonly Label _more = HudText.Make(TextRole.Hint);
     private readonly HBoxContainer _buttons = new();
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
     private bool _pad;
@@ -101,12 +101,13 @@ public partial class HerePanel : PanelContainer
     private static HBoxContainer Row(InventoryItem it)
     {
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", 8);
-        var g = Vitals.TextLabel(HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor));
+        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        var g = HudText.Make(TextRole.ItemName, color: NetHackPalette.At(it.GlyphColor));
+        g.AddThemeFontSizeOverride("font_size", HudTheme.GlyphRow);
         g.Text = it.GlyphCh != "" ? it.GlyphCh : it.ItemClass;
         g.CustomMinimumSize = new Vector2(14, 0);
         g.HorizontalAlignment = HorizontalAlignment.Center;
-        var name = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
+        var name = HudText.Make(TextRole.ItemName);
         name.Text = it.Name;
         h.AddChild(g);
         h.AddChild(name);
@@ -120,18 +121,20 @@ public partial class HerePanel : PanelContainer
             _buttons.RemoveChild(c);
             c.QueueFree();
         }
-        for (int i = 0; i < _actions.Count; i++)
+        // Secondary first, the Primary (the default action) at the end of the row.
+        AddButton(_pad ? "Ⓐ Other…" : "Other…", ButtonKind.Secondary, () => Other?.Invoke());
+        for (int n = 1; n <= _actions.Count; n++)
         {
+            int i = n % _actions.Count; // 1, 2, … then 0
             var e = _actions[i];
             string text = _pad
                 ? (i == 0 ? "Ⓧ " + e.Label : e.Label)
                 : e.Label + "   " + HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
             AddButton(text, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
         }
-        AddButton(_pad ? "Ⓐ Other…" : "Other…", ButtonKind.Secondary, () => Other?.Invoke());
     }
 
-    /// <summary>An action button; the first (the default, Ⓧ on a pad) is the Primary.</summary>
+    /// <summary>An action button; the default action (Ⓧ on a pad) is the Primary.</summary>
     private void AddButton(string text, ButtonKind kind, Action pressed)
     {
         var b = HudButton.Make(kind, text, HudTheme.TextBody);

@@ -17,12 +17,12 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | `SpaceXl` / `PanelGap` / `DialogPad` | 16 | between two docked panels (Minimap and pack); between cells of an info row; a modal dialog's frame to its content; between buttons in a button row |
 | `SpaceXxl` | 24 | major breaks, dialogs |
 
-## Type scale (serif, `Vitals.TextLabel`)
+## Type scale (serif; use it through the text roles below)
 
 | Token | px | Where |
 |---|---|---|
 | `TextCaption` | 11 | F-keys, item letters, counts, slot names (shrinks to 9 at most, to fit a slot) |
-| `TextSmall` | 12 | item names on pack tiles |
+| `TextSmall` | 12 | pack answer buttons, Hotbar tabs (they are 18 px tall) |
 | `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips |
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
 | `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
@@ -30,6 +30,29 @@ not a raw number. If no token fits, add one here and in HudTheme.
 Only these five sizes. No 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
 
 Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on pack tiles, `GlyphSlot` 24 in slots, 26 in menus, 45 % of a doll slot.
+
+## Text roles
+
+Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and serif face. Pass a colour only for state (picked, BUC, school of magic, faded).
+
+| Role | Size | Colour | Where |
+|---|---|---|---|
+| `Title` | `TextTitle` | gold | dialog titles, single big numbers |
+| `Subtitle` | `TextLarge` | gold | popover and docked-panel titles: tips, Here panel, hints |
+| `Heading` | `TextBody` | bronze bright | section headings: Weapons, Coins, menu groups |
+| `Row` | `TextLarge` | parchment | dialog list lines, setting names, Character sheet values, message history |
+| `Body` | `TextBody` | parchment | running text, tip lines, info rows |
+| `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |
+| `Hint` | `TextBody` | muted sepia | footer key hints, "3 more…", "0 of 8 hints seen" |
+| `SlotLabel` | `TextCaption` | parchment | a command's name under its Hotbar icon (shrinks to fit) |
+| `Caption` | `TextCaption` | muted sepia | item letters, F-keys, page numbers |
+| `Count` | `TextCaption` | parchment | ×3 on a tile |
+
+**Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, tile tips) is outlined: that's `Vitals.TextLabel`.
+
+## Item tile
+
+One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a glyph well on the left (`GlyphTile`), the `ItemName` on up to two lines, the letter top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the glyph well is 24 wide, the corner column 10. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are square and have their own layout, with the same roles.
 
 Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`InventoryColumn.Capitalise`).
 Section headings use title case ("Comestibles").
@@ -41,7 +64,7 @@ Section headings use title case ("Comestibles").
 | Docked panel | `ApplyPanelShader`, `ObsidianBg`, 2 px bronze frame, `PanelPad` | Minimap, pack, Hotbar |
 | Popover | `ApplyPanelShader`, `ObsidianDeep`, `PopoverPad` (`PanelPad` if it has buttons) | tips, context lists, hotbar menu, hints |
 | Dialog | `ApplyPanelShader`, `ObsidianDeep`, `DialogPad`, a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Character sheet, settings, text prompt, map, message history |
-| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled) | pack tiles, hotbar slots |
+| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled) | item tiles, Hotbar slots |
 
 Colours are the `HudTheme` palette: obsidian (`ObsidianBg`, `ObsidianDeep`), bronze (`BronzeDark`, `BronzeMid`, `BronzeBright`), gold (`GoldAccent`; `HoverGold` under the pointer; `CursorGold` for the cursor), text (`ParchmentText`, `MutedSepia`), BUC (`Buc*`). No new `new Color(...)` in HUD code without a token.
 
@@ -51,12 +74,12 @@ Everything the player can click or press is one of these, and looks like it **wi
 
 | Kind | Look | When | Examples |
 |---|---|---|---|
-| `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, the Here panel's default action |
+| `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, OK in a pick-any menu, the Here panel's default action |
 | `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers, ≡ Menu (Esc) |
-| `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, message history tabs, page arrows |
+| `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
 | `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | map, collapsed pack |
-| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | pack tiles, Hotbar slots and tabs, doll slots |
+| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
 States, the same on every kind:
 - **Hover**: text turns `HoverGold`, the fill lightens.

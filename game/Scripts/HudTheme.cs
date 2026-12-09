@@ -19,6 +19,7 @@ public static class HudTheme
     public static readonly Color ParchmentText = new(0.90f, 0.84f, 0.72f, 1.0f);
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
     public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer; a picked line
+    public static readonly Color ManaBlue = new(0.6f, 0.78f, 1.0f, 1.0f);    // Pw: a spell's cost
     public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame
 
     // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
@@ -46,7 +47,7 @@ public static class HudTheme
     public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
 
-    // Type scale (serif, Vitals.TextLabel)
+    // Type scale (serif). Use it through HudText roles; Vitals.TextLabel only for text over the 3D view
     public const int TextCaption = 11;  // keys, letters, counts, slot names
     public const int TextSmall = 12;    // item names on tiles
     public const int TextBody = 14;     // info rows, list rows, section headings

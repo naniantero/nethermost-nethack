@@ -185,8 +185,8 @@ public static class HudButton
         return b;
     }
 
-    /// <summary>Sets every content margin of the button's boxes (a tight Row such as the Hotbar's page arrows).</summary>
-    public static void SetPadding(Button b, int px)
+    /// <summary>Sets the content margins of the button's boxes (a tight Row such as the Hotbar's page arrows or tabs); `x` defaults to `px`.</summary>
+    public static void SetPadding(Button b, int px, int? x = null)
     {
         foreach (string k in new[] { "normal", "hover", "pressed", "disabled", "focus" })
         {
@@ -194,6 +194,7 @@ public static class HudButton
             {
                 var sb = (StyleBoxFlat)src.Duplicate();
                 sb.SetContentMarginAll(px);
+                sb.ContentMarginLeft = sb.ContentMarginRight = x ?? px;
                 b.AddThemeStyleboxOverride(k, sb);
             }
         }

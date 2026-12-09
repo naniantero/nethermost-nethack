@@ -40,7 +40,7 @@ public partial class GetposView : CanvasLayer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         _box.AddChild(row);
-        _info = Vitals.TextLabel(HudTheme.TextLarge, Vitals.TEXT);
+        _info = HudText.Make(TextRole.Row);
         _info.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_info);
         ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };

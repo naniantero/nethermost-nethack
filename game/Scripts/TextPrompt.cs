@@ -55,13 +55,13 @@ public partial class TextPrompt : CanvasLayer
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         panel.AddChild(v);
-        _title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _title = HudText.Make(TextRole.Title);
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(_title);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        _hash = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _hash = HudText.Make(TextRole.Title);
         _hash.Text = "#";
         row.AddChild(_hash);
         _field = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MaxLength = 255 };
@@ -93,9 +93,9 @@ public partial class TextPrompt : CanvasLayer
         _list = new VBoxContainer();
         _list.AddThemeConstantOverride("separation", 0);
         v.AddChild(_list);
-        _more = Vitals.TextLabel(HudTheme.TextBody, HudTheme.MutedSepia);
+        _more = HudText.Make(TextRole.Hint);
         v.AddChild(_more);
-        _hint = Vitals.TextLabel(HudTheme.TextBody, HudTheme.MutedSepia);
+        _hint = HudText.Make(TextRole.Hint);
         v.AddChild(_hint);
         Visible = false;
     }

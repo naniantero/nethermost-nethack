@@ -77,7 +77,7 @@ public partial class CharacterSheetView : CanvasLayer
         var doll = new VBoxContainer();
         doll.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         row.AddChild(doll);
-        _title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _title = HudText.Make(TextRole.Title);
         doll.AddChild(_title);
         _body = new GridContainer { Columns = 3 };
         _body.AddThemeConstantOverride("h_separation", HudTheme.SpaceL);
@@ -107,7 +107,7 @@ public partial class CharacterSheetView : CanvasLayer
         _text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _text.AddThemeConstantOverride("separation", 1);
         _scroll.AddChild(_text);
-        var hint = Vitals.TextLabel(HudTheme.TextBody, Faded);
+        var hint = HudText.Make(TextRole.Hint);
         hint.Text = "Ctrl-X / Esc closes";
         right.AddChild(hint);
 
@@ -273,7 +273,7 @@ public partial class CharacterSheetView : CanvasLayer
         {
             if (line.IsHeading && _text.GetChildCount() > 0)
                 _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
-            var l = Vitals.TextLabel(HudTheme.TextBody, line.IsHeading ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+            var l = HudText.Make(line.IsHeading ? TextRole.Heading : TextRole.Body);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -328,8 +328,8 @@ public partial class CharacterSheetView : CanvasLayer
                 tile.AcceptEvent();
             }
         };
-        var g = Vitals.TextLabel((int)(size * 0.45f),
-            it == null ? new Color(0.6f, 0.55f, 0.45f, 0.28f) : NetHackPalette.At(it.GlyphColor));
+        var g = HudText.Make(TextRole.ItemName, color: it == null ? new Color(HudTheme.MutedSepia, 0.28f) : NetHackPalette.At(it.GlyphColor));
+        g.AddThemeFontSizeOverride("font_size", (int)(size * 0.45f)); // a glyph scales with its slot
         g.Text = it?.GlyphCh ?? EmptyGlyph[slot.Id];
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
@@ -337,7 +337,7 @@ public partial class CharacterSheetView : CanvasLayer
         col.AddChild(tile);
         _slots[slot.Id] = tile;
 
-        var caption = Vitals.TextLabel(HudTheme.TextSmall, it != null ? HudTheme.ParchmentText : Faded);
+        var caption = HudText.Make(TextRole.SlotLabel, color: it != null ? HudTheme.ParchmentText : Faded);
         caption.Text = it != null ? InventoryColumn.ShortName(it.Name) : slot.Name;
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.CustomMinimumSize = new Vector2(size + 24, 0);
@@ -354,10 +354,10 @@ public partial class CharacterSheetView : CanvasLayer
         p.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8, 5, 8, 6));
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", -2);
-        var a = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.BronzeBright);
+        var a = HudText.Make(TextRole.Caption, color: HudTheme.BronzeBright);
         a.Text = label;
         a.HorizontalAlignment = HorizontalAlignment.Center;
-        var b = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.ParchmentText);
+        var b = HudText.Make(TextRole.Title, color: HudTheme.ParchmentText);
         b.Text = value;
         b.HorizontalAlignment = HorizontalAlignment.Center;
         v.AddChild(a);
@@ -383,7 +383,7 @@ public partial class CharacterSheetView : CanvasLayer
             icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             box.AddChild(icon);
         }
-        var l = Vitals.TextLabel(HudTheme.TextLarge, c);
+        var l = HudText.Make(TextRole.Row, color: c);
         l.Text = icon != null ? text : "⛨ " + text;
         box.AddChild(l);
         _info.AddChild(box);
@@ -393,7 +393,7 @@ public partial class CharacterSheetView : CanvasLayer
     {
         if (text == "")
             return;
-        var l = Vitals.TextLabel(HudTheme.TextLarge, c);
+        var l = HudText.Make(TextRole.Row, color: c);
         l.Text = text;
         _info.AddChild(l);
     }

@@ -1,0 +1,78 @@
+using Godot;
+
+namespace NetHack3D;
+
+/// <summary>What a piece of HUD text is. Each role has one size and colour; see docs/design-system.md, "Text roles".</summary>
+public enum TextRole
+{
+    /// <summary>A dialog or popover title.</summary>
+    Title,
+    /// <summary>A popover's or docked panel's title (tips, the Here panel).</summary>
+    Subtitle,
+    /// <summary>A section heading in a panel or dialog ("Weapons", "Coins").</summary>
+    Heading,
+    /// <summary>Running text and info rows.</summary>
+    Body,
+    /// <summary>A line of a dialog list or a setting's name (MenuOverlay text menus, Settings, Character sheet values).</summary>
+    Row,
+    /// <summary>A footer hint: which keys do what.</summary>
+    Hint,
+    /// <summary>An item's name on an item tile (pack, pick-up menu).</summary>
+    ItemName,
+    /// <summary>A command's or item's name under its icon in a Hotbar slot.</summary>
+    SlotLabel,
+    /// <summary>A key, an item letter, an F-key: small and quiet.</summary>
+    Caption,
+    /// <summary>A count on a tile (×3).</summary>
+    Count,
+}
+
+/// <summary>
+/// The HUD's text. Inside a panel text has no outline: the panel is its background.
+/// Only text drawn straight over the 3D view (message log, bars) is outlined; that is <see cref="Vitals.TextLabel"/>.
+/// </summary>
+public static class HudText
+{
+    public static int Size(TextRole role) => role switch
+    {
+        TextRole.Title => HudTheme.TextTitle,
+        TextRole.Subtitle => HudTheme.TextLarge,
+        TextRole.Heading => HudTheme.TextBody,
+        TextRole.Body => HudTheme.TextBody,
+        TextRole.Row => HudTheme.TextLarge,
+        TextRole.Hint => HudTheme.TextBody,
+        TextRole.ItemName => HudTheme.TextBody,
+        TextRole.SlotLabel => HudTheme.TextCaption,
+        TextRole.Caption => HudTheme.TextCaption,
+        TextRole.Count => HudTheme.TextCaption,
+        _ => HudTheme.TextBody,
+    };
+
+    public static Color Color(TextRole role) => role switch
+    {
+        TextRole.Title or TextRole.Subtitle => HudTheme.GoldAccent,
+        TextRole.Heading => HudTheme.BronzeBright,
+        TextRole.Hint => HudTheme.MutedSepia,
+        TextRole.Caption => HudTheme.MutedSepia,
+        _ => HudTheme.ParchmentText,
+    };
+
+    /// <summary>A new label in `role`'s look; `color` overrides the role's colour (state: picked, BUC, school).</summary>
+    public static Label Make(TextRole role, string text = "", Color? color = null)
+    {
+        var l = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
+        Apply(l, role, color);
+        return l;
+    }
+
+    /// <summary>Gives an existing label `role`'s look.</summary>
+    public static void Apply(Label l, TextRole role, Color? color = null)
+    {
+        l.AddThemeFontOverride("font", HudButton.SerifFont);
+        l.AddThemeFontSizeOverride("font_size", Size(role));
+        l.AddThemeColorOverride("font_color", color ?? Color(role));
+        l.AddThemeConstantOverride("outline_size", 0);
+        l.AddThemeConstantOverride("shadow_outline_size", 0);
+        l.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
+    }
+}

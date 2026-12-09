@@ -39,7 +39,7 @@ public partial class ContextList : PanelContainer
         foreach (Node c in _box.GetChildren())
             c.QueueFree();
 
-        var head = Vitals.TextLabel(HudTheme.TextBody, new Color(0.85f, 0.72f, 0.45f));
+        var head = HudText.Make(TextRole.Heading);
         head.Text = InventoryColumn.ShortName(item.Name);
         _box.AddChild(head);
 

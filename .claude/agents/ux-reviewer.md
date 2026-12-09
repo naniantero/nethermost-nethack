@@ -17,7 +17,7 @@ review `git diff HEAD` plus untracked files under `game/Scripts` and `game/Shade
 
 1. `docs/design-system.md`: the rules. They are the reference; when the code and this file
    disagree, the code is wrong unless the diff deliberately changes the doc too.
-2. `game/Scripts/HudTheme.cs` (tokens) and `game/Scripts/HudButton.cs` (button kinds).
+2. `game/Scripts/HudTheme.cs` (tokens), `HudButton.cs` (button kinds), `HudText.cs` (text roles), `ItemTile.cs` (the item tile).
 3. The changed files, whole, not just the hunks: a hunk hides the surface it lives on.
 
 ## Checks
@@ -37,9 +37,18 @@ Go through each; skip the ones that don't apply.
 - The same action looks the same on every screen (Cancel is always Secondary, etc.).
 - The key hint is in the label (`(Esc · Ⓑ)`, `[.]`), and the pad glyph matches the button that acts.
 
+**Text and tiles**
+- Text in a panel is `HudText.Make/Apply(TextRole.X)`. Flag `Vitals.TextLabel` inside a panel (it
+  outlines: only for text straight over the 3D view), a local `Style(label, size, colour)` helper, and a
+  colour passed to a role that isn't a state (picked, BUC, school, faded).
+- The same thing looks the same everywhere: an item is drawn with `ItemTile.Fill`, never a second
+  hand-built tile; a heading is `Heading` in every panel. Compare the new text against an existing
+  screen that shows the same kind of thing.
+
 **Tokens**
-- Font sizes: only `HudTheme.Text*` (11/12/14/16/20) or `Glyph*`. Flag raw numbers in `TextLabel(`,
-  `font_size`, `HudButton.Style(..., px)`.
+- Font sizes: only `HudTheme.Text*` (11/12/14/16/20) or `Glyph*`, best through a role. Grep the
+  changed files for every call that takes a size: `TextLabel(`, `MakeLabel(`, `Style(`, `font_size`,
+  `HudButton.Style(..., px)`, `FontSize =`. Any bare number there is a finding.
 - Spacing: `HudTheme.Space*` / named gaps. Flag raw margins/separations, and off-grid sums like `SpaceM + 2`.
 - Colours: palette tokens. Flag a new `new Color(` in HUD code unless it's a one-off alpha of a token
   (`new Color(HudTheme.X, a)`).
@@ -51,6 +60,13 @@ Go through each; skip the ones that don't apply.
 - Things on the bottom row/top-right follow the Layout rules in the doc.
 
 **Look (when a screenshot helps)**
+Compare across screens, not just within one: when a change touches a tile, a tab or a text, put its
+screenshot next to another screen that shows the same kind of thing (pack vs pick-up menu, Hotbar tabs
+vs message history tabs) and flag differences in size, colour, outline or frame.
+A menu can be shown without a game state: `main.Menu.Apply({"menu": {"how": 2, "prompt": "Pick up what?",
+"items": [{"text": "Potions", "selectable": false, "selected": false}, {"text": "a sky blue potion",
+"selectable": true, "is_object": true, "glyph_ch": "!", "glyph_color": 14, "letter": "b", "selected": false}]}})`.
+
 Code tells you the structure; a screenshot tells you whether it reads. Take one when the change is visual
 and the caller didn't attach one:
 - Write a throwaway GDScript in your scratchpad (never in the repo) that instantiates

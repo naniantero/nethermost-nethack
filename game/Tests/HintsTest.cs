@@ -48,8 +48,9 @@ public static class HintsTest
         // The Hero starts on the up staircase: the Here panel names it, bottom-left.
         var here = main.Here;
         ctx.Check("here: the panel shows on the start staircase", here.Visible, string.Join("|", here.ButtonTexts()));
-        ctx.Check("here: it offers Go up and Other…",
-            here.Actions.Count > 0 && here.Actions[0].Label == "Go up" && here.ButtonTexts()[^1].EndsWith("Other…"),
+        ctx.Check("here: it offers Other… first and Go up, the default, last",
+            here.Actions.Count > 0 && here.Actions[0].Label == "Go up"
+            && here.ButtonTexts()[0].EndsWith("Other…") && here.ButtonTexts()[^1].StartsWith("Go up"),
             string.Join("|", here.ButtonTexts()));
         ctx.Check("here: it sits bottom-left",
             here.GetGlobalRect().Position.X < 40 && here.GetGlobalRect().End.Y > 900 - 40,
