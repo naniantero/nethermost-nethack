@@ -19,8 +19,8 @@ public partial class HintView : CanvasLayer
     private const float Gap = 60;
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
-    private readonly Label _title = Vitals.TextLabel(17, HudTheme.GoldAccent);
-    private readonly Label _body = Vitals.TextLabel(14, HudTheme.ParchmentText);
+    private readonly Label _title = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
+    private readonly Label _body = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
     private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _gotIt = new();
     private readonly Button _noMore = new();
@@ -38,17 +38,17 @@ public partial class HintView : CanvasLayer
     public HintView()
     {
         Layer = 1; // over the HUD, under the MenuOverlay
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 14);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PanelPad);
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 6);
+        v.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         _body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(_title);
         v.AddChild(_body);
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("separation", 18);
+        buttons.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         foreach (var b in new[] { _gotIt, _noMore })
         {
-            InventoryColumn.StyleButton(b, 14);
+            InventoryColumn.StyleButton(b, HudTheme.TextBody);
             b.FocusMode = Control.FocusModeEnum.None;
             buttons.AddChild(b);
         }

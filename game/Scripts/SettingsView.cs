@@ -17,7 +17,7 @@ public partial class SettingsView : CanvasLayer
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 34) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 34) };
     private readonly Button _resume = new() { Text = "Resume  (Esc · Ⓑ)" };
-    private readonly Label _seen = Vitals.TextLabel(12, HudTheme.MutedSepia);
+    private readonly Label _seen = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
     private readonly Button[] _rows;
     private int _row;
 
@@ -32,18 +32,18 @@ public partial class SettingsView : CanvasLayer
         Layer = 2; // over the hints and the HUD
         _dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_dim);
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 18);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.DialogPad);
         _panel.CustomMinimumSize = new Vector2(Width, 0);
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 10);
-        var title = Vitals.TextLabel(20, HudTheme.GoldAccent);
+        v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
+        var title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         title.Text = "Settings";
         v.AddChild(title);
         v.AddChild(Row("Newcomer hints", _hints));
         v.AddChild(Row("Show seen hints again", _forget));
         v.AddChild(_seen);
         v.AddChild(new HSeparator());
-        InventoryColumn.StyleButton(_resume, 15);
+        InventoryColumn.StyleButton(_resume, HudTheme.TextLarge);
         _resume.FocusMode = Control.FocusModeEnum.None;
         v.AddChild(_resume);
         _panel.AddChild(v);
@@ -145,12 +145,12 @@ public partial class SettingsView : CanvasLayer
     private static Control Row(string label, Button b)
     {
         var h = new HBoxContainer();
-        h.AddThemeConstantOverride("separation", 16);
-        var l = Vitals.TextLabel(16, HudTheme.ParchmentText);
+        h.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        var l = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.ParchmentText);
         l.Text = label;
         l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         h.AddChild(l);
-        InventoryColumn.StyleButton(b, 15);
+        InventoryColumn.StyleButton(b, HudTheme.TextLarge);
         b.FocusMode = Control.FocusModeEnum.None;
         h.AddChild(b);
         return h;

@@ -36,7 +36,7 @@ public partial class MessageLog : CanvasLayer
     public override void _Ready()
     {
         _lines = new VBoxContainer { Position = new Vector2(16, 12) };
-        _lines.AddThemeConstantOverride("separation", 2);
+        _lines.AddThemeConstantOverride("separation", HudTheme.RowGap);
         AddChild(_lines);
 
         _prompt = new Label();
@@ -45,7 +45,7 @@ public partial class MessageLog : CanvasLayer
         _prompt.GrowVertical = Control.GrowDirection.Begin;
         _prompt.OffsetBottom = -152;
         _prompt.HorizontalAlignment = HorizontalAlignment.Center;
-        Style(_prompt, 20, HudTheme.GoldAccent);
+        Style(_prompt, HudTheme.TextTitle, HudTheme.GoldAccent);
         _prompt.Hide();
         AddChild(_prompt);
         SetProcess(false);
@@ -96,7 +96,7 @@ public partial class MessageLog : CanvasLayer
             : (text.StartsWith("You see here") || (text.Length > 4 && text[1] == ' ' && text[2] == '-')
                 ? new Color(0.96f, 0.88f, 0.64f)
                 : HudTheme.ParchmentText);
-        Style(l, 17, tint);
+        Style(l, HudTheme.TextLarge, tint);
         _lines.AddChild(l);
         _entries.Add((l, 0.0f));
         while (_lines.GetChildCount() > MAX_LINES)

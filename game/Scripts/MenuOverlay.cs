@@ -98,16 +98,16 @@ public partial class MenuOverlay : CanvasLayer
             GrowHorizontal = Control.GrowDirection.Both,
             GrowVertical = Control.GrowDirection.Both,
         };
-        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: 18);
+        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
         _root.AddChild(panel);
 
         var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 10);
+        col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         panel.AddChild(col);
 
         _title = new Label();
-        Style(_title, 21, HudTheme.GoldAccent);
+        Style(_title, HudTheme.TextTitle, HudTheme.GoldAccent);
         col.AddChild(_title);
 
         _scroll = new ScrollContainer
@@ -117,11 +117,11 @@ public partial class MenuOverlay : CanvasLayer
         col.AddChild(_scroll);
 
         _list = new VBoxContainer();
-        _list.AddThemeConstantOverride("separation", 3);
+        _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _scroll.AddChild(_list);
 
         _hint = new Label();
-        Style(_hint, 13, HudTheme.MutedSepia);
+        Style(_hint, HudTheme.TextBody, HudTheme.MutedSepia);
         col.AddChild(_hint);
 
         _root.Hide();
@@ -303,7 +303,7 @@ public partial class MenuOverlay : CanvasLayer
         t.GuiInput += (e) => OnRowInput(e, idx);
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 8);
+        row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         t.AddChild(row);
 
         var side = new VBoxContainer // the Glyph over the item letter
@@ -330,7 +330,7 @@ public partial class MenuOverlay : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        Style(letter, 13, HEADING);
+        Style(letter, HudTheme.TextCaption, HEADING);
         side.AddChild(letter);
 
         var nm = new Label
@@ -646,7 +646,7 @@ public partial class MenuOverlay : CanvasLayer
                 mat.SetShaderParameter("border_color", sel ? HudTheme.GoldAccent : HudTheme.BronzeMid);
             }
             if (_names[i] is { } nm)
-                Style(nm, 15, sel ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+                Style(nm, HudTheme.TextBody, sel ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             return;
         }
 
@@ -654,14 +654,14 @@ public partial class MenuOverlay : CanvasLayer
         if (_grid)
         {
             l.Text = it["text"].AsString();
-            Style(l, 15, HudTheme.BronzeBright);
+            Style(l, HudTheme.TextBody, HudTheme.BronzeBright);
             return;
         }
 
         if (selectable)
         {
             l.Text = LineText(i);
-            Style(l, 17, _selected[i] ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+            Style(l, HudTheme.TextLarge, _selected[i] ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             if (i == _cursor)
                 l.AddThemeStyleboxOverride("normal", ListHighlight);
@@ -672,7 +672,7 @@ public partial class MenuOverlay : CanvasLayer
         {
             string text = it["text"].AsString();
             l.Text = text;
-            Style(l, 17, text != "" && _how != PICK_NONE ? HudTheme.BronzeBright : HudTheme.ParchmentText);
+            Style(l, HudTheme.TextLarge, text != "" && _how != PICK_NONE ? HudTheme.BronzeBright : HudTheme.ParchmentText);
         }
     }
 

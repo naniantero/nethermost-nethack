@@ -49,25 +49,25 @@ public partial class TextPrompt : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(600, 0) };
-        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: 16);
+        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: HudTheme.DialogPad);
         center.AddChild(panel);
 
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 10);
+        v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         panel.AddChild(v);
-        _title = Vitals.TextLabel(19, HudTheme.GoldAccent);
+        _title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(_title);
 
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
-        _hash = Vitals.TextLabel(20, HudTheme.GoldAccent);
+        row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        _hash = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _hash.Text = "#";
         row.AddChild(_hash);
         _field = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MaxLength = 255 };
         var font = _title.GetThemeFont("font");
         _field.AddThemeFontOverride("font", font);
-        _field.AddThemeFontSizeOverride("font_size", 19);
+        _field.AddThemeFontSizeOverride("font_size", HudTheme.TextLarge);
         _field.AddThemeColorOverride("font_color", HudTheme.ParchmentText);
         _field.AddThemeColorOverride("caret_color", HudTheme.GoldAccent);
         var boxNormal = Vitals.FrameBox(new Color(0.03f, 0.024f, 0.018f, 0.96f), 1);
@@ -87,15 +87,15 @@ public partial class TextPrompt : CanvasLayer
 
         _font = font;
         _keys = new VBoxContainer { Visible = false };
-        _keys.AddThemeConstantOverride("separation", 5);
+        _keys.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         v.AddChild(_keys);
 
         _list = new VBoxContainer();
         _list.AddThemeConstantOverride("separation", 0);
         v.AddChild(_list);
-        _more = Vitals.TextLabel(13, HudTheme.MutedSepia);
+        _more = Vitals.TextLabel(HudTheme.TextBody, HudTheme.MutedSepia);
         v.AddChild(_more);
-        _hint = Vitals.TextLabel(13, HudTheme.MutedSepia);
+        _hint = Vitals.TextLabel(HudTheme.TextBody, HudTheme.MutedSepia);
         v.AddChild(_hint);
         Visible = false;
     }
@@ -262,7 +262,7 @@ public partial class TextPrompt : CanvasLayer
         {
             bool bottom = r == rows.Count - 1;
             var h = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            h.AddThemeConstantOverride("separation", 5);
+            h.AddThemeConstantOverride("separation", HudTheme.SpaceS);
             for (int i = 0; i < rows[r].Count; i++)
                 h.AddChild(KeyCap(rows[r][i], bottom ? 105 : 50, bottom, _kb.Hot == (r, i)));
             _keys.AddChild(h);
@@ -358,7 +358,7 @@ public partial class TextPrompt : CanvasLayer
                 FocusMode = Control.FocusModeEnum.None,
                 ClipText = true,
             };
-            InventoryColumn.StyleButton(b, 16);
+            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
             if (i == _hot)
             {
                 b.AddThemeStyleboxOverride("normal", b.GetThemeStylebox("hover"));

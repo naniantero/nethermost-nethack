@@ -166,7 +166,7 @@ public partial class Vitals : Control
         OffsetBottom = -ABOVE_BOTTOM + BAR.Y + 20.0f;
 
         _iconRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _iconRow.AddThemeConstantOverride("separation", 6);
+        _iconRow.AddThemeConstantOverride("separation", HudTheme.TileGap);
         AddChild(_iconRow);
 
         float y = ICON + 16.0f;
@@ -338,7 +338,7 @@ public partial class Vitals : Control
         };
         AddChild(fill);
 
-        var l = TextLabel(15, new Color(1.0f, 0.95f, 0.88f));
+        var l = TextLabel(HudTheme.TextBody, new Color(1.0f, 0.95f, 0.88f));
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;
         l.Position = pos + new Vector2(0, -1);
@@ -490,7 +490,7 @@ public partial class Vitals : Control
         }
         else
         {
-            var l = TextLabel(16, c);
+            var l = TextLabel(HudTheme.TextLarge, c);
             l.Text = Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name);
             l.HorizontalAlignment = HorizontalAlignment.Center;
             l.VerticalAlignment = VerticalAlignment.Center;

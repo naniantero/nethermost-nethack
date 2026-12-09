@@ -29,7 +29,7 @@ public partial class ContextList : PanelContainer
     public ContextList()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 6);
+        HudTheme.ApplyPanelShader(this, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PopoverPad);
         Hide();
         _box = new VBoxContainer();
         _box.AddThemeConstantOverride("separation", 0);
@@ -48,7 +48,7 @@ public partial class ContextList : PanelContainer
         foreach (Node c in _box.GetChildren())
             c.QueueFree();
 
-        var head = Vitals.TextLabel(14, new Color(0.85f, 0.72f, 0.45f));
+        var head = Vitals.TextLabel(HudTheme.TextBody, new Color(0.85f, 0.72f, 0.45f));
         head.Text = InventoryColumn.ShortName(item.Name);
         _box.AddChild(head);
 
@@ -60,7 +60,7 @@ public partial class ContextList : PanelContainer
                 Text = _verbs[i]["label"].AsString(),
                 Alignment = HorizontalAlignment.Left,
             };
-            InventoryColumn.StyleButton(b, 16);
+            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
             b.AddThemeStyleboxOverride("focus", FocusFrame);
             b.AddThemeColorOverride("font_focus_color", MinimapView.CursorColor);
             b.Pressed += () => Pick(idx);

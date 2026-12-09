@@ -27,8 +27,8 @@ public partial class TileTip : CanvasLayer
     {
         Layer = 1; // over the MessageLog (added before it), under the MenuOverlay
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 8);
-        _label = Vitals.TextLabel(14, HudTheme.ParchmentText);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: HudTheme.PopoverPad);
+        _label = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
         _label.AddThemeConstantOverride("outline_size", 3);
         _panel.AddChild(_label);
         AddChild(_panel);

@@ -41,13 +41,15 @@ public static class HudTheme
     public const int SectionGap = SpaceL;  // between groups in a panel
     public const int HeadingGap = SpaceS;  // section heading to its content
     public const int PanelGap = SpaceXl;   // between two docked panels
+    public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
+    public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
 
     // Type scale (serif, Vitals.TextLabel)
     public const int TextCaption = 11;  // keys, letters, counts, slot names
     public const int TextSmall = 12;    // item names on tiles
     public const int TextBody = 14;     // info rows, list rows, section headings
-    public const int TextTitle = 16;    // tip and list headers
-    public const int TextDisplay = 20;  // single big numbers
+    public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
+    public const int TextTitle = 20;    // dialog titles, single big numbers
 
     private static Shader? _panelShader;
     private static Shader? _barShader;

@@ -42,17 +42,17 @@ public partial class MessageHistoryWindow : CanvasLayer
         _panel = new PanelContainer { Position = Vector2.Zero };
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
-        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 0.0f, cornerAccent: 0.45f, margin: 16);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 0.0f, cornerAccent: 0.45f, margin: HudTheme.DialogPad);
         AddChild(_panel);
 
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 8);
+        v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _panel.AddChild(v);
         var tabs = new HBoxContainer();
         for (int i = 0; i < Tabs.Length; i++)
         {
             var b = new Button { Text = Tabs[i].Label, FocusMode = Control.FocusModeEnum.None };
-            InventoryColumn.StyleButton(b, 16);
+            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
             int n = i;
             b.Pressed += () => SetTab(n);
             tabs.AddChild(b);
@@ -68,7 +68,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         };
         v.AddChild(_scroll);
         _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 6);
+        _list.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         _scroll.AddChild(_list);
         Visible = false;
     }
@@ -154,20 +154,20 @@ public partial class MessageHistoryWindow : CanvasLayer
             }
             else
             {
-                InventoryColumn.StyleButton(b, 16);
+                InventoryColumn.StyleButton(b, HudTheme.TextLarge);
             }
         }
         _list.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         foreach (var line in _history.Lines(Tabs[_tab].Kind))
         {
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 8);
+            row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
             var c = KindColor(line.Kind);
-            var dot = Vitals.TextLabel(10, c);
+            var dot = Vitals.TextLabel(HudTheme.TextCaption, c);
             dot.Text = "◆";
             dot.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             row.AddChild(dot);
-            var l = Vitals.TextLabel(15, c);
+            var l = Vitals.TextLabel(HudTheme.TextLarge, c);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
