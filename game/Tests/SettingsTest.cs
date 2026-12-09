@@ -26,9 +26,9 @@ public static class SettingsTest
         ctx.Check("settings: Esc closes it", !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.A);
-        ctx.Check("settings: (A opens the Other… list)", main.Here.OtherOpen());
+        ctx.Check("settings: (A opens the Other… commands)", main.Here.OtherOpen());
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc with the Other… list open closes the list, not Settings",
+        ctx.Check("settings: Esc with the Other… commands open closes the list, not Settings",
             !main.Here.OtherOpen() && !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.Start);

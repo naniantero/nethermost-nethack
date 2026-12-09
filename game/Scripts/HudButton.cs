@@ -452,6 +452,9 @@ public static class HudButton
     }
 
     /// <summary>A box padded for `kind`; framed (1 px, rounded) when `border` is given.</summary>
+    /// <summary>A Row's frame to its words: a list's heading lines up with them by it.</summary>
+    public const int RowInset = HudTheme.SpaceM;
+
     private static StyleBoxFlat Box(ButtonKind kind, Color fill, Color? border)
     {
         var sb = new StyleBoxFlat { BgColor = fill };
@@ -463,7 +466,7 @@ public static class HudButton
         sb.SetCornerRadiusAll(kind switch { ButtonKind.Toggle => 10, ButtonKind.Row => 0, _ => 2 }); // Rows square: the selected one's gold bar runs edge to edge
         if (kind == ButtonKind.Row)
         {
-            sb.ContentMarginLeft = HudTheme.SpaceM;
+            sb.ContentMarginLeft = RowInset;
             sb.ContentMarginRight = HudTheme.SpaceL;
         }
         else

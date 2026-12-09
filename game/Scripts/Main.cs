@@ -840,8 +840,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The Hero's own Tile's commands (pad Ⓐ, the Here panel's Other…): a list just above the Here
-    /// panel; the Command ring on the Hero while the panel is hidden.
+    /// The Hero's own Tile's commands (pad Ⓐ, the Here panel's Other…): in the Here panel, under its
+    /// title; the Command ring on the Hero while the panel is hidden.
     /// </summary>
     private void OpenHereOther(bool pad)
     {
@@ -857,7 +857,7 @@ public partial class Main : Node3D
         var entries = new List<Dictionary>();
         foreach (var entry in TileCommands.ForTile(_snap, t))
             entries.Add(ToEntryDict(entry));
-        Here.OpenOther(TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName), entries, pad);
+        Here.OpenOther(entries, pad);
     }
 
     /// <summary>The Command ring on the Hero's own Tile.</summary>
