@@ -26,6 +26,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -136,6 +137,11 @@ bool game_running = false;
 bool game_ended = false;
 int game_status = 0;
 std::thread core_thread;
+// nhmain sets umask(0117) for the whole process. Godot then makes folders
+// without the x bit (a later game can't open its save/), so the Core thread
+// puts the host's umask back on its first callback, after nhmain's call.
+mode_t host_umask = 022;
+bool umask_restored = true;
 
 // --- Core thread only ---
 Snapshot work;
@@ -415,6 +421,10 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     int ni = 0, np = 0;
     char rt = fmt[0];
 
+    if (!umask_restored) {
+        umask(host_umask);
+        umask_restored = true;
+    }
     va_start(ap, fmt);
     if (!std::strcmp(name, "shim_add_menu")) {
         // Its format "vipi00iisi" calls the identifier an int; it is a pointer.
@@ -649,6 +659,9 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
     // Options and bindings come from the config file the game copies in.
     setenv("NETHACKOPTIONS", (dir + "/nethackrc").c_str(), 1);
     shim_graphics_set_callback(core_cb);
+    host_umask = umask(022);
+    umask(host_umask);
+    umask_restored = false;
     {
         std::lock_guard<std::mutex> lk(mtx);
         commands.clear();

@@ -6,7 +6,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// Headless C# test runner for Godot scene/rendering/integration tests.
-/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|focus|hints|dnd|minimap]
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|focus|hints|dnd|minimap|restart]
 /// </summary>
 public partial class TestRunner : SceneTree
 {
@@ -51,6 +51,8 @@ public partial class TestRunner : SceneTree
                 await DragDropTest.Run(ctx);
             if (suite is "all" or "minimap")
                 await MinimapTest.Run(ctx);
+            if (suite is "all" or "restart")
+                await RestartTest.Run(ctx);
         }
         catch (Exception ex)
         {
