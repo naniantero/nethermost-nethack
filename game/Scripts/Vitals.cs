@@ -15,11 +15,12 @@ namespace NetHack3D;
 public partial class Vitals : Control
 {
     public static readonly Vector2 BAR = new(250, 20);
-    private const float Tuck = 14.0f; // a bar's frame ends this far from the diamond's centre: under the diamond
+    private const float Tuck = 8.0f; // a bar's frame ends this far from the diamond's centre: wholly under the diamond
+    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' ends to their frames' edges
     public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars' frames, meeting under the diamond
     public const float ICON = 34.0f;
     public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
-    private const float BarsY = 16.0f; // the bars' top in the control: room for the diamond's tip and the icons above
+    private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
     public const float TOP = ABOVE_BOTTOM + BarsY; // pixels from the screen's bottom to the top of the vitals (the diamond's tip)
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
@@ -211,11 +212,12 @@ public partial class Vitals : Control
 
         var diamond = new Panel
         {
-            Size = new Vector2(32, 32),
-            PivotOffset = new Vector2(16, 16),
+            Size = new Vector2(Diamond, Diamond),
+            PivotOffset = new Vector2(Diamond / 2.0f, Diamond / 2.0f),
             Rotation = Mathf.Pi / 4.0f,
-            Position = new Vector2(WIDTH / 2.0f - 16.0f, y - 8.0f),
+            Position = new Vector2((WIDTH - Diamond) / 2.0f, y + 8.0f - Diamond / 2.0f),
             MouseFilter = MouseFilterEnum.Ignore,
+            ZIndex = 1, // its bottom tip sits on the Hotbar's top frame
         };
         HudTheme.ApplyPanelShader(diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
         AddChild(diamond);
@@ -223,8 +225,9 @@ public partial class Vitals : Control
         _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
-        _levelLabel.Position = new Vector2(WIDTH / 2.0f - 16.0f, y - 6.0f);
-        _levelLabel.Size = new Vector2(32, 28);
+        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y - 8.0f);
+        _levelLabel.Size = new Vector2(Diamond, 32);
+        _levelLabel.ZIndex = 1;
         AddChild(_levelLabel);
 
         const float xw = 110.0f; // under the bars' inner ends
