@@ -1,0 +1,112 @@
+using System.Text.RegularExpressions;
+
+namespace NetHack3D.Core;
+
+/// <summary>A class tab down the Items view's left side: All, then the classes carried, in this order.</summary>
+public enum ItemClassTab
+{
+    All,
+    Weapons,
+    Armour,
+    Rings,
+    Amulets,
+    Tools,
+    Food,
+    Potions,
+    Scrolls,
+    Spellbooks,
+    Wands,
+    Gems,
+    Other,
+}
+
+/// <summary>A row of the Items view: the item, and whether it is lit (dimmed: the Core didn't offer it).</summary>
+public sealed record ItemRow(InventoryItem Item, bool Lit);
+
+/// <summary>
+/// The Items view's lists (Hub ←): the class tabs the pack fills and the rows of one tab. In prompt mode
+/// (the Core asks for one item, an ItemQuestion) the offered items are lit and come first; the rest
+/// follow dimmed, still pickable, as NetHack's `*` allows.
+/// </summary>
+public static class ItemsList
+{
+    private static readonly Regex Article = new(@"^(an? |the )", RegexOptions.Compiled);
+
+    public static ItemClassTab ClassOf(string itemClass) => itemClass switch
+    {
+        ")" => ItemClassTab.Weapons,
+        "[" => ItemClassTab.Armour,
+        "=" => ItemClassTab.Rings,
+        "\"" => ItemClassTab.Amulets,
+        "(" => ItemClassTab.Tools,
+        "%" => ItemClassTab.Food,
+        "!" => ItemClassTab.Potions,
+        "?" => ItemClassTab.Scrolls,
+        "+" => ItemClassTab.Spellbooks,
+        "/" => ItemClassTab.Wands,
+        "*" => ItemClassTab.Gems,
+        _ => ItemClassTab.Other,
+    };
+
+    /// <summary>All, then each class the pack holds, in tab order.</summary>
+    public static IReadOnlyList<ItemClassTab> Classes(IReadOnlyList<InventoryItem> pack)
+    {
+        var carried = pack.Select(p => ClassOf(p.ItemClass)).ToHashSet();
+        return Enum.GetValues<ItemClassTab>().Where(t => t == ItemClassTab.All || carried.Contains(t)).ToList();
+    }
+
+    /// <summary>The tab's rows in NetHack's pack order; with a question, the offered ones first.</summary>
+    public static IReadOnlyList<ItemRow> Rows(IReadOnlyList<InventoryItem> pack, ItemClassTab tab, ItemQuestion? ask = null)
+    {
+        var rows = pack
+            .Where(p => tab == ItemClassTab.All || ClassOf(p.ItemClass) == tab)
+            .Select((p, i) => (Item: p, Order: PackOrder(p.ItemClass), At: i))
+            .OrderBy(x => x.Order).ThenBy(x => x.At)
+            .Select(x => new ItemRow(x.Item, ask == null || ask.IndexOf(x.Item.Letter) != null))
+            .ToList();
+        return ask == null ? rows : rows.Where(r => r.Lit).Concat(rows.Where(r => !r.Lit)).ToList();
+    }
+
+    /// <summary>The row of a letter, or null.</summary>
+    public static int? RowOf(IReadOnlyList<ItemRow> rows, string letter)
+    {
+        for (int i = 0; i < rows.Count; i++)
+            if (rows[i].Item.Letter == letter)
+                return i;
+        return null;
+    }
+
+    /// <summary>"3 uncursed daggers" → "3 Uncursed daggers": as in the pick-up menu, without the worn note.</summary>
+    public static string RowName(InventoryItem it)
+    {
+        string n = it.Name;
+        int p = n.IndexOf(" (", StringComparison.Ordinal);
+        if (p > 0)
+            n = n[..p];
+        return Capitalise(Article.Replace(n, ""));
+    }
+
+    /// <summary>"(weapon in hand)" → "Weapon in hand"; "" for an item not worn or wielded.</summary>
+    public static string WornAs(InventoryItem it)
+    {
+        int p = it.Name.IndexOf(" (", StringComparison.Ordinal);
+        if (p < 0 || !it.Name.EndsWith(')'))
+            return "";
+        return Capitalise(it.Name[(p + 2)..^1]);
+    }
+
+    /// <summary>"gold pieces" → "Gold pieces", "+1 spear" → "+1 Spear": the first letter up.</summary>
+    public static string Capitalise(string n)
+    {
+        for (int i = 0; i < n.Length; i++)
+            if (char.IsLetter(n[i]))
+                return n[..i] + char.ToUpperInvariant(n[i]) + n[(i + 1)..];
+        return n;
+    }
+
+    private static int PackOrder(string itemClass)
+    {
+        int i = itemClass.Length == 1 ? MapConstants.InventoryOrder.IndexOf(itemClass[0]) : -1;
+        return i < 0 ? MapConstants.InventoryOrder.Length : i;
+    }
+}

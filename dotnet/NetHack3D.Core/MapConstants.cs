@@ -57,7 +57,7 @@ public static class MapConstants
     public const int Rows = 21;
     public const int TileCount = Cols * Rows;
 
-    /// <summary>Inventory class display order (matches InventoryColumn.ORDER).</summary>
+    /// <summary>Inventory class display order (NetHack's pack order; the Items view's All tab).</summary>
     public const string InventoryOrder = "$\")[%?+!=/(*`0_";
 
     public static TerrainKind TerrainAt(ReadOnlySpan<byte> terrain, int x, int y)

@@ -142,14 +142,15 @@ public partial class MinimapView : Control
 }
 
 /// <summary>
-/// The HUD's top-right stack, at the inventory column's width: the whole level in its own frame
-/// (MapPanel).
+/// The HUD's top-right stack: the whole level in its own frame (MapPanel).
 /// On a narrow screen the map frame hides and a map button in its place opens the full map.
-/// The inventory column starts GAP_BELOW under the stack.
+/// The Hub button sits GAP_BELOW under the stack.
 /// </summary>
 public partial class Minimap : VBoxContainer
 {
-    public const float MAP_W = InventoryColumn.WIDTH - 2 * HudTheme.PanelPad;
+    public const float WIDTH = 342.0f; // the old pack column's width (two 156 tiles, TileGap, PanelPad each side)
+    public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) shows the map button instead
+    public const float MAP_W = WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
     public const float GAP_BELOW = HudTheme.PanelGap;
     public static readonly Vector2 BUTTON = new(HudTheme.IconButton, HudTheme.IconButton);
@@ -168,7 +169,7 @@ public partial class Minimap : VBoxContainer
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(InventoryColumn.WIDTH, 0);
+        CustomMinimumSize = new Vector2(WIDTH, 0);
         AddThemeConstantOverride("separation", HudTheme.SpaceM);
 
         TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
@@ -201,15 +202,15 @@ public partial class Minimap : VBoxContainer
     /// <summary>Where the pad's Minimap area is: the map frame, or the map button when collapsed.</summary>
     public Rect2 FocusRect() => _collapsed ? MapButton.GetGlobalRect() : MapPanel.GetGlobalRect();
 
-    /// <summary>A screen narrower than InventoryColumn.NARROW shows the map button instead of the map.</summary>
+    /// <summary>A screen narrower than NARROW shows the map button instead of the map.</summary>
     private void Fit()
     {
-        _collapsed = GetViewportRect().Size.X < InventoryColumn.NARROW;
+        _collapsed = GetViewportRect().Size.X < NARROW;
         MapPanel.Visible = !_collapsed;
         MapButton.Visible = _collapsed;
         TopRow.Visible = _collapsed; // empty otherwise: the map starts at the top edge
         ResetSize();
-        OffsetLeft = -InventoryColumn.WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
+        OffsetLeft = -WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
         OffsetRight = -HudTheme.Edge;
     }
 

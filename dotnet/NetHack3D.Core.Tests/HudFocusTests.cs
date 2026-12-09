@@ -5,26 +5,20 @@ namespace NetHack3D.Core.Tests;
 
 public class HudFocusTests
 {
-    private static HudLayout Layout(int hotbar = 12, int[]? groups = null, bool inventoryShown = true) =>
-        new(hotbar, 3, groups ?? new[] { 3, 2 }, inventoryShown, new TilePos(40, 10));
+    private static HudLayout Layout(int hotbar = 12) => new(hotbar, 3, new TilePos(40, 10));
 
     [Fact]
     public void The_focus_ring_offers_the_areas_clockwise_from_the_map()
     {
         Assert.Equal(
-            new[] { HudArea.Map, HudArea.Hotbar, HudArea.Inventory, HudArea.Minimap },
+            new[] { HudArea.Map, HudArea.Hotbar, HudArea.Minimap },
             HudFocus.Choices(Layout()));
     }
 
     [Fact]
-    public void A_collapsed_or_empty_inventory_and_an_empty_hotbar_are_left_out()
+    public void An_empty_hotbar_is_left_out()
     {
-        Assert.Equal(new[] { HudArea.Map, HudArea.Hotbar, HudArea.Minimap },
-            HudFocus.Choices(Layout(inventoryShown: false)));
-        Assert.Equal(new[] { HudArea.Map, HudArea.Hotbar, HudArea.Minimap },
-            HudFocus.Choices(Layout(groups: new int[0])));
-        Assert.Equal(new[] { HudArea.Map, HudArea.Inventory, HudArea.Minimap },
-            HudFocus.Choices(Layout(hotbar: 0)));
+        Assert.Equal(new[] { HudArea.Map, HudArea.Minimap }, HudFocus.Choices(Layout(hotbar: 0)));
     }
 
     [Fact]
@@ -80,23 +74,6 @@ public class HudFocusTests
     }
 
     [Fact]
-    public void In_the_inventory_the_dpad_walks_the_grid_where_each_class_group_starts_a_new_row()
-    {
-        // groups of 3 and 2 in 2 columns:  0 1 / 2 _ / 3 4
-        var layout = Layout(groups: new[] { 3, 2 });
-        var f = new HudFocus();
-        f.Focus(HudArea.Inventory, layout);
-        Assert.Equal(0, f.Tile);
-        var seen = new List<int>();
-        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (1, 0), (0, 1), (0, 1), (1, 0), (0, 1), (0, -1), (0, -1), (0, -1) })
-        {
-            f.Move(dx, dy, layout);
-            seen.Add(f.Tile);
-        }
-        Assert.Equal(new[] { 0, 1, 1, 2, 3, 4, 4, 2, 0, 0 }, seen);
-    }
-
-    [Fact]
     public void On_the_minimap_a_cursor_starts_on_the_Hero_and_stops_at_the_map_edge()
     {
         var layout = Layout() with { Hero = new TilePos(1, 19) };
@@ -109,9 +86,9 @@ public class HudFocusTests
     }
 
     [Fact]
-    public void RB_steps_to_the_next_area_and_LB_back_wrapping_round_and_skipping_what_is_not_shown()
+    public void RB_steps_to_the_next_area_and_LB_back_wrapping_round()
     {
-        var layout = Layout(inventoryShown: false);
+        var layout = Layout();
         var f = new HudFocus();
         var seen = new List<HudArea>();
         foreach (int step in new[] { 1, 1, 1, -1, -1 })
@@ -128,21 +105,6 @@ public class HudFocusTests
         var f = new HudFocus();
         f.Focus(HudArea.Hotbar, Layout() with { HotbarTab = 2 });
         Assert.Equal(2, f.Tab);
-    }
-
-    [Fact]
-    public void When_the_last_item_goes_the_focus_steps_back_and_when_the_column_goes_it_returns_to_the_map()
-    {
-        var f = new HudFocus();
-        f.Focus(HudArea.Inventory, Layout(groups: new[] { 3 }));
-        f.Move(0, 1, Layout(groups: new[] { 3 }));
-        Assert.Equal(2, f.Tile);
-
-        f.Fit(Layout(groups: new[] { 2 }));
-        Assert.Equal((HudArea.Inventory, 1), (f.Area, f.Tile));
-
-        f.Fit(Layout(groups: new[] { 2 }, inventoryShown: false));
-        Assert.Equal(HudArea.Map, f.Area);
     }
 
     [Fact]

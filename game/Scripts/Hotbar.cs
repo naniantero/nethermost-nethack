@@ -609,6 +609,9 @@ public partial class Hotbar : Control
         return data;
     }
 
+    /// <summary>Pins a pack item on slot i, as a dropped item would (the pack column that dragged them is gone; tests).</summary>
+    public void PinItem(int i, string letter) => DropOnSlot(i, new Dictionary { ["kind"] = "item", ["letter"] = letter });
+
     /// <summary>A drop on slot i: an item pins in Items, a slot moves (a pin there swaps back).</summary>
     private void DropOnSlot(int i, Dictionary d)
     {
@@ -779,7 +782,7 @@ public partial class Hotbar : Control
             }
             else
             {
-                var d = InventoryColumn.ToEntryDict(entry);
+                var d = ItemText.ToEntryDict(entry);
                 if (entry.Item is not null && _inventByLetter.TryGetValue(entry.Item.Letter, out var itemDict))
                     d["item"] = itemDict;
                 if (entry.Spell is not null && _spellsByLetter.TryGetValue(entry.Spell.Letter, out var spellDict))
@@ -827,7 +830,7 @@ public partial class Hotbar : Control
             string label = e["label"].AsString();
 
             node.AddChild(MakeGlyph(glyphCh, NetHackPalette.At(glyphColor), new Rect2(0, 2, SLOT, LABEL_Y - 2)));
-            node.AddChild(FitLabel(MakeLabel(InventoryColumn.Capitalise(label), TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, LABEL_H))));
+            node.AddChild(FitLabel(MakeLabel(ItemText.Capitalise(label), TextRole.SlotLabel, null, new Rect2(1, LABEL_Y, SLOT - 2, LABEL_H))));
             node.AddChild(MakeLabel(letter, TextRole.Caption, null, new Rect2(letterX, 2, 12, 12), HorizontalAlignment.Left));
             if (qty > 1)
                 node.AddChild(MakeLabel($"×{qty}", TextRole.Count, null, new Rect2(0, 16, SLOT - 4, 12), HorizontalAlignment.Right));
@@ -903,7 +906,7 @@ public partial class Hotbar : Control
         if (e.Count == 0)
             return "";
         if (e.TryGetValue("item", out var itemVar))
-            return ItemVerbs.Tip(InventoryColumn.ToInventoryItem(itemVar.AsGodotDictionary()));
+            return ItemVerbs.Tip(ItemText.ToInventoryItem(itemVar.AsGodotDictionary()));
         string key = $"F{i + 1}";
         if (e.TryGetValue("spell", out var spellVar))
         {
@@ -958,7 +961,7 @@ public partial class HotbarSlotTile : DragTile
     public override GodotObject _MakeCustomTooltip(string forText)
     {
         if (Entry.TryGetValue("item", out var itemVar))
-            return InventoryColumn.TipPanel(itemVar.AsGodotDictionary());
+            return ItemText.TipPanel(itemVar.AsGodotDictionary());
         return HudTip.Panel(forText);
     }
 }

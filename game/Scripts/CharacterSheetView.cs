@@ -6,7 +6,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The Character sheet (Ctrl-X): a centred bronze box over a dimmed view. On the left the paper
+/// The Character sheet (Ctrl-X, or the Hub's ↑ view): full screen over the dimmed world, under the views' tabs. On the left the paper
 /// doll, slots laid out like a body with the weapons in a row below, empty slots faded; on the
 /// right Str..Cha, AC, level, XP, alignment, hunger and conditions over the Core's attributes text.
 /// </summary>
@@ -54,6 +54,15 @@ public partial class CharacterSheetView : CanvasLayer
     private bool _padUsed; // the frame shows once the pad moved or acted in this opening
     private IReadOnlyList<string> _lines = System.Array.Empty<string>();
     private CharacterSheet? _sheet;
+    private readonly Label _hint;
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += ShowHint;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
+
+    private void ShowHint() => _hint.Text = HudButton.PadKeys()
+        ? "D-pad: slot  ·  Ⓐ its verbs  ·  LB/RB: view  ·  Ⓑ back to the game"
+        : "Click a slot for its verbs  ·  Tab: next view  ·  Ctrl-X / Esc: back to the game";
 
     public CharacterSheetView()
     {
@@ -105,9 +114,9 @@ public partial class CharacterSheetView : CanvasLayer
         _text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _text.AddThemeConstantOverride("separation", 1);
         _scroll.AddChild(_text);
-        var hint = HudText.Make(TextRole.Hint);
-        hint.Text = "Ctrl-X / Esc closes";
-        right.AddChild(hint);
+        _hint = HudText.Make(TextRole.Hint);
+        right.AddChild(_hint);
+        ShowHint();
 
         _root.GuiInput += e =>
         {
@@ -336,7 +345,7 @@ public partial class CharacterSheetView : CanvasLayer
         _slots[slot.Id] = tile;
 
         var caption = HudText.Make(TextRole.SlotLabel, color: it != null ? HudTheme.ParchmentText : Faded);
-        caption.Text = it != null ? InventoryColumn.ShortName(it.Name) : slot.Name;
+        caption.Text = it != null ? ItemText.ShortName(it.Name) : slot.Name;
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.CustomMinimumSize = new Vector2(size + 24, 0);
         caption.ClipText = true;
@@ -400,14 +409,12 @@ public partial class CharacterSheetView : CanvasLayer
         }
     }
 
+    /// <summary>A Hub view: the whole screen under the views' title bar.</summary>
     private void Layout()
     {
-        var vp = _root.GetViewportRect().Size;
-        // The hotbar stays readable under a sheet that fits; a small screen gets all of it.
-        var size = new Vector2(Mathf.Min(vp.X - 40, 1180), Mathf.Min(vp.Y - 200, 700));
-        _panel.CustomMinimumSize = new Vector2(Mathf.Max(size.X, 0), Mathf.Max(size.Y, 0));
-        _panel.ResetSize();
-        var at = ((vp - _panel.Size) / 2).Floor() - new Vector2(0, 30);
-        _panel.Position = new Vector2(Mathf.Max(at.X, 0), Mathf.Max(at.Y, 0));
+        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size);
+        _panel.Position = r.Position;
+        _panel.CustomMinimumSize = r.Size;
+        _panel.Size = r.Size;
     }
 }

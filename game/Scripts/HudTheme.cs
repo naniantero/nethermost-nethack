@@ -80,7 +80,8 @@ public static class HudTheme
     // The dark wash over the 3D view behind a modal surface (developer's choice, 2026-12-09).
     public const float DimPopover = 0.45f; // hints
     public const float DimDialog = 0.55f;  // menus, settings, text prompt
-    public const float DimFull = 0.72f;    // full-screen views: map, Character sheet
+    public const float DimFull = 0.72f;    // full-screen views: the Hub and its views
+    public const float FadedAlpha = 0.4f;  // a row that can't be the answer now (Items view prompt mode)
 
     /// <summary>A modal surface's dim: a full-rect wash of `alpha` that takes the clicks (`stop`) or lets them through.</summary>
     public static ColorRect Dim(float alpha, bool stop = true)

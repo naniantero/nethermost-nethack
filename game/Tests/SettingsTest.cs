@@ -31,8 +31,8 @@ public static class SettingsTest
         ctx.Check("settings: Esc with the Other… commands open closes the list, not Settings",
             !main.Here.OtherOpen() && !main.Settings.IsOpen());
 
-        await Pad(ctx, JoyButton.Start);
-        ctx.Check("settings: Start on the map opens Settings", main.Settings.IsOpen());
+        await Pad(ctx, JoyButton.Back);
+        ctx.Check("settings: Back on the map opens Settings", main.Settings.IsOpen());
         var at = main.CurrentSnapshot!.Hero;
         await Pad(ctx, JoyButton.DpadRight);
         await ctx.WaitSeconds(0.4);

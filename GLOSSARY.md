@@ -84,16 +84,16 @@ _Avoid_: tab, screen, panel
 The short list of starred items and spells that opens with one input from the map; every learned spell is starred on its own, items by hand.
 _Avoid_: quick slots, hotbar, pins
 
-**Inventory column**:
-The Hero's items down the right edge of the screen, always on, as tiles grouped by class; Tab or a narrow screen collapses it.
-_Avoid_: inventory panel, bag, backpack screen
+**Items view**:
+The Hub view of the Hero's pack: class tabs on the left, the items as rows (letter, glyph, name, BUC, worn mark) in the middle, the selected item's info and Context list on the right; `i` opens it too. When the Core asks for one pack item it opens in prompt mode, the question as its title and the offered items lit.
+_Avoid_: inventory panel, bag, backpack screen, pack column
 
 **Gamepad focus**:
-The HUD area the gamepad works in (map, Hotbar, Inventory column or minimap), stepped through with LB/RB; the D-pad moves inside it and A acts on what is focused.
+The HUD area the gamepad works in (map, Hotbar or minimap), stepped through with LB/RB; the D-pad moves inside it and A acts on what is focused.
 _Avoid_: selection, cursor (that is getpos)
 
 **Context list**:
-The verbs that fit one inventory item (wear, quaff, drop…), opened from its tile or its filled Paper doll slot; a pick sends the Core's key and picks the item in the Menu it opens.
+The verbs that fit one inventory item (wear, quaff, drop…), beside its row in the Items view or opened from its filled Paper doll slot; a pick sends the Core's key and picks the item in the Menu it opens.
 _Avoid_: action menu, item menu (that is the Core's Menu)
 
 **Hotbar**:
@@ -136,7 +136,7 @@ The bottom-left panel naming what lies on the Hero's own Tile (its feature and o
 _Avoid_: tile info, floor panel
 
 **Settings menu**:
-The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Start or the game menu button ≡ at the top left; first holds the Newcomer hints switch and "Show seen hints again".
+The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Back or the game menu button ≡ at the top left; first holds the Newcomer hints switch and "Show seen hints again".
 _Avoid_: options, pause menu
 
 **Background save**:

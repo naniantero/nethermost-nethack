@@ -54,7 +54,14 @@ public partial class Main : Node3D
     public HeroHpBar HudHp { get; private set; } = null!;
     public Vitals Vitals { get; private set; } = null!;
     public LevelInfo LevelInfo { get; private set; } = null!;
-    public InventoryColumn Inventory { get; private set; } = null!;
+    /// <summary>The Hub's ← view: the pack as rows, and the Core's one-item questions (prompt mode).</summary>
+    public ItemsView Items { get; private set; } = null!;
+    /// <summary>The Hub: a compass of the four views (pad Start, Tab, the Hub button).</summary>
+    public HubView Hub { get; private set; } = null!;
+    /// <summary>The views' title bar of tabs.</summary>
+    public ViewTabs Tabs { get; private set; } = null!;
+    /// <summary>Top right, under the minimap: opens the Hub.</summary>
+    public Button HubButton { get; private set; } = null!;
     public Hotbar Hotbar { get; private set; } = null!;
     public ColorRect Fade { get; private set; } = null!;
     public DeathStage Death { get; private set; } = null!;
@@ -129,7 +136,6 @@ public partial class Main : Node3D
         HudHp = GetNode<HeroHpBar>("Hud/HpBar");
         Vitals = GetNode<Vitals>("Hud/Vitals");
         LevelInfo = GetNode<LevelInfo>("Hud/LevelInfo");
-        Inventory = GetNode<InventoryColumn>("Hud/Inventory");
         Hotbar = GetNode<Hotbar>("Hud/Hotbar");
         Fade = GetNode<ColorRect>("Fade/Black");
         Death = GetNode<DeathStage>("Death");
@@ -142,19 +148,23 @@ public partial class Main : Node3D
         LevelInfo.Resized += PlaceTopLeft;
         Callable.From(PlaceTopLeft).CallDeferred(); // the first size comes before the signal is joined
         Minimap.MapButton.Pressed += () => ToggleMap();
-        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Start", Minimap.BUTTON);
+        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Back", Minimap.BUTTON);
         MenuButton.Name = "MenuButton";
         MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
         MenuButton.Pressed += () => OpenSettings();
         GetNode("Hud").AddChild(MenuButton);
-        Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
+        HubButton = HudButton.Icon("cmd_inventory", "Hub: items, character, map\nTab · Start", Minimap.BUTTON);
+        HubButton.Name = "HubButton";
+        HubButton.Pressed += () => ToggleHub();
+        GetNode("Hud").AddChild(HubButton);
+        Minimap.Resized += PlaceHubButton;
+        GetViewport().SizeChanged += PlaceHubButton;
+        Callable.From(PlaceHubButton).CallDeferred();
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
         GetNode("Hud").MoveChild(Here, Hotbar.GetIndex()); // under the Hotbar: its Change to… grid opens over the strip
-        Inventory.Answered += AnswerAsk;
-        Inventory.AskCancelled += CancelAsk;
-        Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
+        Here.Chosen += e => OnRingChosen(ItemText.ToEntryDict(e));
         Here.Other += () => OpenHereOther(false);
         Here.OtherChosen += OnRingChosen;
         Here.VisibilityChanged += ShowVitals;
@@ -164,6 +174,22 @@ public partial class Main : Node3D
         AddChild(Getpos);
         Sheet = new CharacterSheetView { Name = "Sheet" };
         AddChild(Sheet);
+        Items = new ItemsView { Name = "Items" };
+        AddChild(Items);
+        Items.Answered += AnswerAsk;
+        Items.AskCancelled += CancelAsk;
+        Items.VerbChosen += e =>
+        {
+            CloseViews(); // the player sees what the verb does
+            OnItemVerb(e);
+        };
+        Hub = new HubView { Name = "Hub", Available = ViewAvailable };
+        AddChild(Hub);
+        Hub.Picked += t => OpenView(t);
+        Tabs = new ViewTabs { Name = "Tabs", Available = ViewAvailable, Current = () => Getpos.IsOpen() ? null : OpenViewTab() }; // getpos's map is no Hub view
+        AddChild(Tabs);
+        Tabs.Picked += t => OpenView(t);
+        Tabs.Closed += CloseViews;
         Focus = new PadFocus { Name = "PadFocus" };
         AddChild(Focus);
         Focus.Attach(this);
@@ -171,9 +197,9 @@ public partial class Main : Node3D
         HoverTip = new HoverTip
         {
             Name = "HoverTip",
-            // Beside the pack column; over the Hotbar a tip also clears the HP/Pw bars.
-            Blocked = () => Inventory.VerbsOpen() || Hotbar.EditOpen() || Here.OtherOpen(),
-            Rule = c => (Inventory.IsAncestorOf(c), Hotbar.IsAncestorOf(c) ? AboveHotbar() : new Rect2()),
+            // Over the Hotbar a tip also clears the HP/Pw bars.
+            Blocked = () => Hotbar.EditOpen() || Here.OtherOpen(),
+            Rule = c => (false, Hotbar.IsAncestorOf(c) ? AboveHotbar() : new Rect2()),
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -215,10 +241,6 @@ public partial class Main : Node3D
         Menu.cancelled += OnMenuCancelled;
         Ring.chosen += OnRingChosen;
         Ring.cancelled += OnRingCancelled;
-        Inventory.chosen += OnItemVerb;
-        Hotbar.ItemRectChanged += () => Inventory.SetBelow(Hotbar.GetGlobalRect());
-        Callable.From(() => Inventory.SetBelow(Hotbar.GetGlobalRect())).CallDeferred(); // laid out before this hook
-        Inventory.Toggled += LayoutBottom;
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
         Hotbar.chosen += OnItemVerb;
@@ -348,7 +370,8 @@ public partial class Main : Node3D
             MapScreen.Apply(snap);
         if (Sheet.IsOpen())
             Sheet.Apply(snap);
-        Inventory.Apply(raw);
+        if (raw.ContainsKey("invent"))
+            Items.Apply(snap.Invent);
         Hotbar.Apply(raw);
         Here.Apply(snap);
         Focus.Refit();
@@ -411,17 +434,19 @@ public partial class Main : Node3D
         }
         if (PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
         {
-            Inventory.EndAsk();
+            Items.EndAsk();
             return;
         }
         if (snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } ask)
         {
-            // One item of the pack: asked in the pack column, not a dialog.
+            // One item of the pack: asked in the Items view's prompt mode, not a dialog.
             Menu.Apply(new Dictionary()); // no "menu": closes a dialog left open
-            Inventory.Ask(ask);
+            if (!Items.Asking())
+                CloseViews();
+            Items.Ask(ask, snap.Invent);
             return;
         }
-        Inventory.EndAsk();
+        Items.EndAsk();
         Menu.Apply(raw);
         var answers = PromptAnswers.ForPrompt(snap);
         if (_pointer && answers != null)
@@ -503,7 +528,12 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventJoypadMotion jm)
-            Focus.Trigger(jm);
+        {
+            if (Items.IsOpen())
+                ItemsTrigger(jm);
+            else
+                Focus.Trigger(jm);
+        }
         if (e is InputEventMouseMotion mm)
         {
             if (mm.Device != InputEvent.DeviceIdEmulation)
@@ -534,6 +564,35 @@ public partial class Main : Node3D
                 Settings.HandleKey(sk);
             else if (e is InputEventJoypadButton sb && sb.Pressed)
                 Settings.PadButton(sb.ButtonIndex);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (Hub.IsOpen() && e is InputEventKey hk)
+        {
+            // The Hub has the keys.
+            if (hk.Pressed && !hk.Echo)
+                Hub.Key(hk);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (Items.IsOpen() && e is InputEventKey ik)
+        {
+            // The Items view has the keys; Tab changes views, except while the Core asks.
+            if (ik.Pressed && ik.Keycode == Key.Tab && !ik.Echo)
+            {
+                if (!Items.Asking())
+                    CycleView(ik.ShiftPressed ? -1 : 1);
+            }
+            else if (ik.Pressed && IsMapKey(ik) && !Items.Asking())
+                OpenView(HubTab.Map);
+            else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == 24 && !Items.Asking())
+                OpenView(HubTab.Character); // Ctrl-X still opens the Character sheet
+            else if (ik.Pressed)
+                Items.Key(ik);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventKey keyView && keyView.Pressed && !keyView.Echo && keyView.Keycode == Key.Tab
+                 && OpenViewTab() != null)
+        {
+            CycleView(keyView.ShiftPressed ? -1 : 1);
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyMap && keyMap.Pressed && !keyMap.Echo
@@ -568,21 +627,6 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keyAsk && keyAsk.Pressed && Inventory.Asking())
-        {
-            if (!keyAsk.Echo)
-            {
-                int k = KeyToCommand(keyAsk);
-                if (keyAsk.Keycode == Key.Escape)
-                    CancelAsk();
-                else if (k > 0 && Inventory.AskAnswer(((char)k).ToString()) is { } pick)
-                {
-                    Inventory.Punch(((char)k).ToString());
-                    AnswerAsk(((char)k).ToString(), pick);
-                }
-            }
-            GetViewport().SetInputAsHandled();
-        }
         else if (e is InputEventKey keyMenu && keyMenu.Pressed && Menu.IsOpen())
         {
             if (!keyMenu.Echo)
@@ -605,7 +649,7 @@ public partial class Main : Node3D
         }
         else if (e is InputEventKey keyTab && keyTab.Pressed && keyTab.Keycode == Key.Tab && !keyTab.Echo)
         {
-            Inventory.Toggle();
+            ToggleHub();
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyHbEdit && keyHbEdit.Pressed && Hotbar.EditOpen())
@@ -621,9 +665,8 @@ public partial class Main : Node3D
             _pointer = false;
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keyInv && keyInv.Pressed && (Inventory.VerbsOpen() || Here.OtherOpen()))
+        else if (e is InputEventKey keyInv && keyInv.Pressed && Here.OtherOpen())
         {
-            Inventory.CloseVerbs();
             Here.CloseOther();
             if (keyInv.Keycode == Key.Escape)
                 GetViewport().SetInputAsHandled();
@@ -643,7 +686,7 @@ public partial class Main : Node3D
             int k = KeyToCommand(key);
             if (k == 'i' && key.Echo)
             {
-                GetViewport().SetInputAsHandled(); // a held i would flicker the pack column
+                GetViewport().SetInputAsHandled(); // a held i would open the Items view again and again
             }
             else if (k > 0)
             {
@@ -667,15 +710,10 @@ public partial class Main : Node3D
             Tip.HideTip();
             if (mb.Pressed)
             {
-                Inventory.CloseVerbs();
                 Here.CloseOther();
                 Hotbar.CloseEdit();
             }
-            if (mb.Pressed && Inventory.Asking())
-            {
-                // The Core waits on the item question: the map takes no clicks till it is answered.
-            }
-            else if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
             {
                 if (Click(mb.Position))
                     GetViewport().SetInputAsHandled();
@@ -752,7 +790,8 @@ public partial class Main : Node3D
             else if (now != shown)
                 Hints.Show(now);
         }
-        if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen())
+        if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
+            || Hub.IsOpen() || Items.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
             Hints.Show(card);
@@ -760,9 +799,26 @@ public partial class Main : Node3D
 
     private void PadButton(JoyButton b)
     {
-        if (Inventory.Asking() && b == JoyButton.B)
+        if (Items.IsOpen())
         {
-            CancelAsk();
+            // LB/RB change views (not while the Core asks); Start goes to the Hub; the rest is the view's.
+            if (b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
+            {
+                if (!Items.Asking())
+                    CycleView(b == JoyButton.RightShoulder ? 1 : -1);
+            }
+            else if (b == JoyButton.Start)
+            {
+                if (!Items.Asking())
+                    OpenHub();
+            }
+            else
+                Items.PadButton(b);
+            return;
+        }
+        if (Hub.IsOpen())
+        {
+            Hub.PadButton(b);
             return;
         }
         if (Menu.IsOpen())
@@ -776,6 +832,11 @@ public partial class Main : Node3D
             }
             return;
         }
+        if ((Sheet.IsOpen() || MapScreen.IsOpen()) && b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
+        {
+            CycleView(b == JoyButton.RightShoulder ? 1 : -1);
+            return;
+        }
         if (Sheet.IsOpen())
         {
             if (Sheet.PadButton(b))
@@ -784,7 +845,13 @@ public partial class Main : Node3D
         }
         if (b == JoyButton.Back)
         {
-            OpenMapFromPad();
+            if (Getpos.IsOpen())
+            {
+                OpenMapFromPad(); // getpos has no Settings: Back shows (or hides) the full map, its cursor getpos's
+                return;
+            }
+            CloseViews();
+            OpenSettings();
             return;
         }
         if (Getpos.IsOpen())
@@ -802,6 +869,8 @@ public partial class Main : Node3D
                 MapScreen.Travel();
             else if (b == JoyButton.B)
                 CloseMap();
+            else if (b == JoyButton.Start)
+                OpenHub();
             return;
         }
         if (Focus.Chord(b))
@@ -833,12 +902,12 @@ public partial class Main : Node3D
             case JoyButton.X:
                 // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
                 if (Here.Actions.Count > 0)
-                    OnRingChosen(InventoryColumn.ToEntryDict(Here.Actions[0]));
+                    OnRingChosen(ItemText.ToEntryDict(Here.Actions[0]));
                 else
                     SendKey(',');
                 break;
             case JoyButton.Y: SendKey('s'); break;
-            case JoyButton.Start: OpenSettings(); break;
+            case JoyButton.Start: ToggleHub(); break;
         }
     }
 
@@ -884,13 +953,22 @@ public partial class Main : Node3D
             _padNext = 0;
             return;
         }
+        if (Hub.IsOpen())
+        {
+            // The stick or D-pad only moves the Hub's highlight; A opens.
+            var hv = PadInput.Move();
+            if (hv != Vector2.Zero)
+                Hub.Point(hv.X, hv.Y);
+            _padNext = 0;
+            return;
+        }
         // In a focused HUD area the D-pad moves there; the left stick still walks.
         if (Here.OtherOpen())
         {
             _padNext = 0;
             return; // the Other… list's buttons have the D-pad
         }
-        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && Focus.Poll();
+        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && !Items.IsOpen() && Focus.Poll();
         // A held trigger keeps the D-pad for Hotbar Chords (page turns).
         var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
@@ -901,7 +979,14 @@ public partial class Main : Node3D
         ulong now = Time.GetTicksMsec();
         if (_padNext != 0 && now < _padNext)
             return;
-        if (Menu.IsOpen())
+        if (Items.IsOpen())
+        {
+            if (Mathf.Abs(v.X) > Mathf.Abs(v.Y))
+                Items.Move(Mathf.Sign(v.X), 0);
+            else
+                Items.Move(0, Mathf.Sign(v.Y));
+        }
+        else if (Menu.IsOpen())
         {
             var dir = Mathf.Abs(v.X) > Mathf.Abs(v.Y)
                 ? new Vector2I(Mathf.Sign(v.X), 0)
@@ -1082,7 +1167,6 @@ public partial class Main : Node3D
 
     private void OnMenuCancelled() => SendKey(27);
 
-    /// <summary>The pack column's item question answered with a Menu line, or cancelled (null).</summary>
     private void PlaceTopLeft()
     {
         float h = LevelInfo.Size.Y;
@@ -1092,10 +1176,10 @@ public partial class Main : Node3D
         Messages.SetTopLeft(new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceL));
     }
 
-    /// <summary>Answers the pack column's question; an item left out goes through "list everything" first.</summary>
+    /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>
     private void AnswerAsk(string letter, ItemMenuPick pick)
     {
-        if (!Inventory.Asking() || _awaiting)
+        if (!Items.Asking() || _awaiting)
             return; // the next Snapshot ends the question
         if (pick.Again)
             _pick = letter; // PickItem answers the full list that comes next
@@ -1104,7 +1188,7 @@ public partial class Main : Node3D
 
     private void CancelAsk()
     {
-        if (!Inventory.Asking() || _awaiting)
+        if (!Items.Asking() || _awaiting)
             return;
         SendKey(27);
     }
@@ -1128,8 +1212,8 @@ public partial class Main : Node3D
         }
         if (k == 'i' && _snap is { Menu: null } && _snap.Prompt.Length == 0)
         {
-            // The pack column is the inventory: i (key, ring or hotbar) shows and hides it, the Core's i menu never opens.
-            Inventory.Toggle();
+            // The Items view is the inventory: i (key, ring or hotbar) opens it, the Core's i menu never opens.
+            OpenView(HubTab.Items);
             return;
         }
         if (IsStepping())
@@ -1146,33 +1230,21 @@ public partial class Main : Node3D
     public static bool IsHistoryKey(InputEventKey e) =>
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
-    /// <summary>Ctrl-M: the full-screen map. Not Cmd-M (macOS minimises), not M (a NetHack command).</summary>
     /// <summary>
-    /// The bottom row: Here panel | hotbar | pack column, all ending on the hotbar's bottom line with
-    /// PanelGap between them. While the column shows and there is room, the hotbar moves right to
-    /// PanelGap from it and the Here panel reaches to PanelGap from the hotbar; without room the
-    /// hotbar stays centred and the column stops above it.
+    /// The bottom row: Here panel | Hotbar, the Hotbar centred, both ending on its bottom line with
+    /// PanelGap between them. Without room beside the Hotbar (Deck) the Here panel is a strip over it.
     /// </summary>
     private void LayoutBottom()
     {
         float view = GetViewport().GetVisibleRect().Size.X;
         float gap = HudTheme.PanelGap;
         float left = (view - Hotbar.WIDTH) / 2.0f;
-        if (!Inventory.IsCollapsed())
-        {
-            float hugging = view - HudTheme.Edge - InventoryColumn.WIDTH - gap - Hotbar.WIDTH;
-            if (hugging >= HudTheme.Edge + HerePanel.MinWidth + gap)
-                left = hugging;
-        }
-        float dx = left - (view - Hotbar.WIDTH) / 2.0f;
-        Hotbar.ShiftX(dx);
-        Vitals.ShiftX(dx);
+        Hotbar.ShiftX(0);
+        Vitals.ShiftX(0);
         if (left - gap >= HudTheme.Edge + HerePanel.MinWidth)
             Here.SetRight(left - gap);
         else
-            Here.SetStrip(left, Inventory.IsCollapsed()
-                ? left + Hotbar.WIDTH
-                : Mathf.Min(left + Hotbar.WIDTH, view - HudTheme.Edge - InventoryColumn.WIDTH - gap));
+            Here.SetStrip(left, left + Hotbar.WIDTH);
         ShowVitals();
     }
 
@@ -1182,7 +1254,111 @@ public partial class Main : Node3D
     /// <summary>What shows right above the Hotbar, for its tips to keep clear of: the vitals, or the Here strip over them.</summary>
     private Rect2 AboveHotbar() => Vitals.Visible ? Vitals.ShownRect() : Here.GetGlobalRect();
 
+    /// <summary>Ctrl-M: the full-screen map. Not Cmd-M (macOS minimises), not M (a NetHack command).</summary>
     public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
+
+    // ── the Hub and its views ────────────────────────────────────────────────
+
+    /// <summary>Spells is issue 02's: until then the compass shows it, greyed.</summary>
+    public static bool ViewAvailable(HubTab t) => t != HubTab.Spells;
+
+    /// <summary>The Hub view open now (not the Items view while the Core asks), or null.</summary>
+    public HubTab? OpenViewTab() =>
+        Items.IsOpen() && !Items.Asking() ? HubTab.Items
+        : Sheet.IsOpen() ? HubTab.Character
+        : MapScreen.IsOpen() ? HubTab.Map
+        : null;
+
+    /// <summary>Not while the Core waits on a Menu, getpos, text or an item, nor with the Settings menu open.</summary>
+    public bool CanOpenHub() =>
+        !Menu.IsOpen() && !Getpos.IsOpen() && !TextInput.IsOpen() && !Settings.IsOpen() && !Items.Asking() && !Staging();
+
+    public void ToggleHub()
+    {
+        if (Hub.IsOpen())
+            Hub.Close();
+        else
+            OpenHub();
+    }
+
+    /// <summary>The Hub, over the dimmed world: costs no turn, sends nothing to the Core.</summary>
+    public void OpenHub()
+    {
+        if (!CanOpenHub())
+            return;
+        CloseViews();
+        Here.CloseOther();
+        Hotbar.CloseEdit();
+        if (_promptRing || Ring.IsOpen())
+            Ring.Close();
+        Tip.HideTip();
+        Hub.Open();
+    }
+
+    /// <summary>Opens a Hub view in place of whatever view or Hub is open. Character asks the Core for its Ctrl-X text.</summary>
+    public void OpenView(HubTab t)
+    {
+        if (!CanOpenHub() || !ViewAvailable(t))
+            return;
+        Hub.Close();
+        if (OpenViewTab() == t)
+            return;
+        CloseViews();
+        Tip.HideTip();
+        switch (t)
+        {
+            case HubTab.Items:
+                Items.Open();
+                break;
+            case HubTab.Character:
+                SendKey(24); // Ctrl-X: the sheet opens with the Core's answer, no turn taken
+                break;
+            case HubTab.Map:
+                ToggleMap(HudButton.PadKeys() ? _snap?.Hero : null);
+                break;
+        }
+    }
+
+    /// <summary>Closes the Hub and any open view (not the Items view while the Core asks).</summary>
+    public void CloseViews()
+    {
+        Hub.Close();
+        if (Items.IsOpen() && !Items.Asking())
+            Items.Close();
+        if (Sheet.IsOpen())
+            Sheet.Close();
+        if (MapScreen.IsOpen())
+            CloseMap();
+    }
+
+    /// <summary>LB/RB, Tab/Shift-Tab in a view: the next or previous view, in compass order.</summary>
+    public void CycleView(int step)
+    {
+        if (OpenViewTab() is HubTab now)
+            OpenView(HubNav.Step(now, step, ViewAvailable));
+    }
+
+    private bool _lt;
+    private bool _rt;
+
+    /// <summary>LT/RT in the Items view step its class, once per pull.</summary>
+    private void ItemsTrigger(InputEventJoypadMotion m)
+    {
+        if (m.Axis is not (JoyAxis.TriggerLeft or JoyAxis.TriggerRight))
+            return;
+        bool held = m.AxisValue >= PadFocus.TriggerHeldAt;
+        ref bool was = ref (m.Axis == JoyAxis.TriggerLeft ? ref _lt : ref _rt);
+        if (held && !was)
+            Items.StepClass(m.Axis == JoyAxis.TriggerLeft ? -1 : 1);
+        was = held;
+    }
+
+    /// <summary>The Hub button: under the minimap at the right edge, where the pack's button was.</summary>
+    private void PlaceHubButton()
+    {
+        float x = GetViewport().GetVisibleRect().Size.X - HudTheme.Edge - Minimap.BUTTON.X;
+        HubButton.Position = new Vector2(x, Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
+    }
 
     private void TextPadButton(JoyButton b)
     {

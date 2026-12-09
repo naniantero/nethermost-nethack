@@ -7,9 +7,9 @@ using Array = Godot.Collections.Array;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The HUD on a Steam Deck-sized screen (1280×800) with a long pack: the inventory column and its
-/// context list stop above the hotbar instead of running under it. On a wide screen the Here panel,
-/// hotbar and column share one bottom line with PanelGap between them.
+/// The HUD on a Steam Deck-sized screen (1280×800) and a wide one: the Hotbar centred, the Here panel
+/// PanelGap beside it on its bottom line, the Hub button under the minimap; a long pack scrolls in the
+/// Items view.
 /// </summary>
 public static class HudLayoutTest
 {
@@ -36,33 +36,19 @@ public static class HudLayoutTest
             return;
         }
 
-        var inv = main.Inventory;
-        if (inv.IsCollapsed())
-            inv.Toggle();
-        inv.Apply(new Dictionary { ["invent"] = LongPack(raw["invent"].AsGodotArray()) });
         await Settle(ctx);
-
-        float barTop = main.Hotbar.GetGlobalRect().Position.Y;
         foreach (string t in Hotbar.TABS)
         {
             Rect2 tab = main.Hotbar.TabNode(t).GetGlobalRect();
             ctx.Check($"layout: the {t} tab is TAB_H tall, not grown past its neighbour", Mathf.Abs(tab.Size.Y - Hotbar.TAB_H) < 0.5f,
                 $"tab {tab}");
         }
-        Rect2 col = inv.ShownRect();
-        ctx.Check("layout: on a Deck the column stops above the hotbar",
-            col.End.Y <= barTop - 8 + 0.5f, $"column {col} hotbar top {barTop}");
 
         ctx.Root.Size = new Vector2I(1600, 900);
         await Settle(ctx);
-        Rect2 wide = inv.ShownRect();
         Rect2 bar = main.Hotbar.GetGlobalRect();
-        ctx.Check("layout: on a wide screen the hotbar and column share no columns", bar.End.X < wide.Position.X,
-            $"column {wide} hotbar {bar}");
-        ctx.Check("layout: on a wide screen the column ends on the hotbar's bottom line", Mathf.Abs(wide.End.Y - bar.End.Y) < 1,
-            $"column {wide} hotbar {bar}");
-        ctx.Check("layout: on a wide screen the hotbar sits PanelGap from the column",
-            Mathf.Abs(wide.Position.X - bar.End.X - HudTheme.PanelGap) < 1, $"column {wide} hotbar {bar}");
+        ctx.Check("layout: on a wide screen the Hotbar is centred",
+            Mathf.Abs(bar.GetCenter().X - ctx.Root.Size.X / 2.0f) < 1, $"hotbar {bar}");
         main.Here.Show();
         main.Here.SetRight(bar.Position.X - HudTheme.PanelGap);
         await Settle(ctx);
@@ -73,23 +59,31 @@ public static class HudLayoutTest
         ctx.Check("layout: docked beside the Hotbar, the Here panel leaves the vitals showing",
             main.Here.Visible && main.Vitals.Visible);
         main.Here.Hide();
+        Rect2 hubB = main.HubButton.GetGlobalRect();
+        Rect2 mini = main.Minimap.GetGlobalRect();
+        ctx.Check("layout: the Hub button sits under the minimap at the right edge",
+            Mathf.Abs(hubB.End.X - (ctx.Root.Size.X - HudTheme.Edge)) < 1 && Mathf.Abs(hubB.Position.Y - mini.End.Y - Minimap.GAP_BELOW) < 1,
+            $"hub {hubB} minimap {mini}");
 
+        // A long pack in the Items view: the last row scrolls into view, the view fits the Deck's screen.
         ctx.Root.Size = new Vector2I(1280, 800);
         await Settle(ctx);
-        col = inv.ShownRect();
-        ctx.Check("layout: back on a Deck the column stops above the hotbar again",
-            col.End.Y <= barTop - 8 + 0.5f, $"column {col} hotbar top {barTop}");
-
-        string last = Letters[^1].ToString();
-        inv.OpenVerbs(last);
+        var pack = new List<NetHack3D.Core.InventoryItem>();
+        var invent = LongPack(raw["invent"].AsGodotArray());
+        foreach (var v in invent)
+            pack.Add(ItemText.ToInventoryItem(v.AsGodotDictionary()));
+        main.Items.Apply(pack);
+        main.OpenView(NetHack3D.Core.HubTab.Items);
         await Settle(ctx);
-        Rect2 tile = inv.Tile(last)!.GetGlobalRect();
-        ctx.Check("layout: opening the last tile's verbs scrolls it into view",
-            col.Encloses(tile), $"tile {tile} column {col}");
-        Rect2 list = inv.VerbsRect();
-        ctx.Check("layout: its context list ends above the hotbar", inv.VerbsOpen() && list.End.Y <= barTop - 8 + 0.5f,
-            $"list {list} hotbar top {barTop}");
-        inv.CloseVerbs();
+        string last = Letters[^1].ToString();
+        main.Items.SelectLetter(last);
+        await Settle(ctx);
+        Rect2 row = main.Items.Row(last)!.GetGlobalRect();
+        ctx.Check("layout: selecting the last row scrolls it into view, above the screen's bottom",
+            row.End.Y <= ctx.Root.Size.Y - HudTheme.Edge && row.Position.Y >= ViewTabs.ViewRect(ctx.Root.Size).Position.Y,
+            $"row {row}");
+        main.CloseViews();
+        await Settle(ctx);
 
         // The mouse's hover tip sits beside what it describes, never on it, and over the Hotbar clears the bars.
         var slot = main.Hotbar.SlotNode(1);
@@ -152,8 +146,6 @@ public static class HudLayoutTest
     /// </summary>
     private static async Task NarrowHere(TestContext ctx, Main main)
     {
-        if (!main.Inventory.IsCollapsed())
-            main.Inventory.Toggle();
         ctx.Root.Size = new Vector2I(1024, 768);
         await Settle(ctx);
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
@@ -196,15 +188,6 @@ public static class HudLayoutTest
             here.Position.Y > ctx.Root.Size.Y / 2.0f, $"here {here}");
         await Shot(ctx, "here_strip_other");
 
-        main.Inventory.Toggle();
-        await Settle(ctx);
-        here = main.Here.GetGlobalRect();
-        Rect2 col = main.Inventory.ShownRect();
-        ctx.Check("layout: with the pack open the strip ends PanelGap short of it",
-            !main.Inventory.IsCollapsed() && Mathf.Abs(col.Position.X - here.End.X - HudTheme.PanelGap) < 1.5f,
-            $"here {here} column {col}");
-        await Shot(ctx, "here_strip_pack");
-        main.Inventory.Toggle();
         main.Here.CloseOther();
         main.Here.Hide();
         ctx.Check("layout: without the strip the vitals show again", main.Vitals.Visible);

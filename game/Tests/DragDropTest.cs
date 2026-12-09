@@ -8,8 +8,8 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// Drag and drop on the HUD, by real mouse events: an inventory tile onto a hotbar slot pins it,
-/// a slot onto another slot moves (or swaps) it, a slot dropped off the bar unpins it, the bar's
+/// Drag and drop on the Hotbar, by real mouse events (items are pinned first, as the pack column's
+/// drag did): a slot onto another slot moves (or swaps) it, a slot dropped off the bar unpins it, the bar's
 /// frame cancels. A drag never sends the Core keys; a click still uses the slot, on release.
 /// Then by finger: touch events through Input, which emulates the mouse as on a device.
 /// </summary>
@@ -44,10 +44,8 @@ public static class DragDropTest
         await ctx.WaitSeconds(0.3);
 
         var hb = main.Hotbar;
-        var inv = main.Inventory;
         int chosen = 0;
         hb.chosen += _ => chosen++;
-        inv.chosen += _ => chosen++;
 
         string Pin(int i)
         {
@@ -71,16 +69,17 @@ public static class DragDropTest
         // A weapon (never auto-filled) dragged from the inventory onto slot 4, while Common shows.
         string weapon = snap.Invent.First(it => it.ItemClass == ")").Letter;
         hb.SetTab("common");
-        await Drag(ctx, Mid(inv.Tile(weapon)!), Mid(hb.SlotNode(3)));
-        ctx.Check("dnd: inventory tile onto a slot switches to Items", hb.Tab() == "items", hb.Tab());
-        ctx.Check("dnd: inventory tile onto a slot pins it there", Pin(3) == weapon, Pin(3));
-        ctx.Check("dnd: dragging opened no context list", !inv.VerbsOpen());
+        hb.PinItem(3, weapon);
+        await ctx.WaitFrame();
+        ctx.Check("dnd: pinning an item switches to Items", hb.Tab() == "items", hb.Tab());
+        ctx.Check("dnd: the item is pinned there", Pin(3) == weapon, Pin(3));
 
         await Drag(ctx, Mid(hb.SlotNode(3)), Mid(hb.SlotNode(6)));
         ctx.Check("dnd: slot onto a free slot moves the pin", Pin(6) == weapon && Pin(3) == "", $"3={Pin(3)} 6={Pin(6)}");
 
         string other = snap.Invent.First(it => it.Letter != weapon).Letter;
-        await Drag(ctx, Mid(inv.Tile(other)!), Mid(hb.SlotNode(1)));
+        hb.PinItem(1, other);
+        await ctx.WaitFrame();
         await Drag(ctx, Mid(hb.SlotNode(6)), Mid(hb.SlotNode(1)));
         ctx.Check("dnd: slot onto a pinned slot swaps them", Pin(1) == weapon && Pin(6) == other, $"1={Pin(1)} 6={Pin(6)}");
 
@@ -112,9 +111,8 @@ public static class DragDropTest
         // The same by finger: real touch events through Input, which makes the mouse events from them.
         await ctx.WaitSeconds(0.5); // the click's turn rebuilds the pack: no tile is freed under the finger
         chosen = 0;
-        await TouchDrag(ctx, Mid(inv.Tile(weapon)!), Mid(hb.SlotNode(4)));
-        ctx.Check("dnd touch: inventory tile onto a slot pins it", hb.Tab() == "items" && Pin(4) == weapon, $"{hb.Tab()} 4={Pin(4)}");
-        ctx.Check("dnd touch: dragging opened no context list", !inv.VerbsOpen());
+        hb.PinItem(4, weapon);
+        await ctx.WaitFrame();
         await TouchDrag(ctx, Mid(hb.SlotNode(4)), Mid(hb.SlotNode(7)));
         ctx.Check("dnd touch: slot onto a free slot moves the pin", Pin(7) == weapon && Pin(4) == "", $"4={Pin(4)} 7={Pin(7)}");
         await TouchDrag(ctx, Mid(hb.SlotNode(7)), offBar);
@@ -123,7 +121,8 @@ public static class DragDropTest
         ctx.Check("dnd touch: no edit list opened", !hb.EditOpen());
 
         // A finger that rests first: the long press opens the edit list, the drag then closes it.
-        await TouchDrag(ctx, Mid(inv.Tile(weapon)!), Mid(hb.SlotNode(4)));
+        hb.PinItem(4, weapon);
+        await ctx.WaitFrame();
         await TouchDrag(ctx, Mid(hb.SlotNode(4)), Mid(hb.SlotNode(5)), hold: Hotbar.LONG_PRESS + 0.2);
         ctx.Check("dnd touch: held, then dragged, still moves the pin", Pin(5) == weapon && Pin(4) == "", $"4={Pin(4)} 5={Pin(5)}");
         ctx.Check("dnd touch: the drag closed the long press's list", !hb.EditOpen());

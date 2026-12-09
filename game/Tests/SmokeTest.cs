@@ -141,10 +141,9 @@ public static class SmokeTest
         var shown = main.Messages.Lines();
         ctx.Check("smoke: messages show in log", said.Count > 0 && shown.Count == Math.Min(said.Count, MessageLog.MAX_LINES));
 
-        bool collapsed = main.Inventory.IsCollapsed();
         main.SendKey('i');
-        ctx.Check("smoke: i toggles the pack column, no menu", main.Inventory.IsCollapsed() != collapsed && !main.Menu.IsOpen());
-        main.SendKey('i');
+        ctx.Check("smoke: i opens the Items view, no menu", main.Items.IsOpen() && !main.Menu.IsOpen());
+        main.CloseViews();
 
         for (int f = 0; f < 40; f++) await ctx.WaitFrame();
         var me = main.Cam.UnprojectPosition(new Vector3(snap.Hero.X, 0, snap.Hero.Y));
@@ -156,36 +155,39 @@ public static class SmokeTest
         ctx.Root.PushInput(MakeMotion(at));
         ctx.Root.PushInput(MakeMouse(at, MouseButton.Right, false));
         await ctx.WaitFrame();
-        ctx.Check("smoke: drag & release on Inventory toggles the pack column",
-            !main.Ring.IsOpen() && !main.Menu.IsOpen() && main.Inventory.IsCollapsed() != collapsed);
-        main.SendKey('i');
+        ctx.Check("smoke: drag & release on Inventory opens the Items view",
+            !main.Ring.IsOpen() && !main.Menu.IsOpen() && main.Items.IsOpen());
+        main.CloseViews();
 
-        var col = main.Inventory;
+        var col = main.Items;
+        void Verb(string letter, string verb)
+        {
+            main.OpenView(HubTab.Items);
+            col.SelectLetter(letter);
+            col.PickVerb(System.Array.IndexOf(col.VerbLabels(), verb));
+        }
         var loose = snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");
         if (loose != null)
         {
             string dropLetter = loose.Letter;
-            col.OpenVerbs(dropLetter);
-            int dropIdx = col.VerbLabels().IndexOf("Drop");
-            col.PickVerb(dropIdx);
+            Verb(dropLetter, "Drop");
+            ctx.Check("smoke: a verb closes the Items view", !col.IsOpen());
             await Until(() => !snap.Invent.Any(it => it.Letter == dropLetter));
             ctx.Check("smoke: inventory Drop works", !snap.Invent.Any(it => it.Letter == dropLetter));
         }
 
-        col.OpenVerbs("a");
-        col.PickVerb(col.VerbLabels().IndexOf("Unwield"));
+        Verb("a", "Unwield");
         await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
         ctx.Check("smoke: inventory Unwield works", snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
 
-        col.OpenVerbs("a");
-        col.PickVerb(col.VerbLabels().IndexOf("Wield"));
+        Verb("a", "Wield");
         await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
         ctx.Check("smoke: inventory Wield works", snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
 
-        bool wasCollapsed = col.IsCollapsed();
         main._UnhandledInput(MakeKey(9, Key.Tab));
-        ctx.Check("smoke: Tab toggles inventory column", col.IsCollapsed() != wasCollapsed);
+        ctx.Check("smoke: Tab opens the Hub", main.Hub.IsOpen());
         main._UnhandledInput(MakeKey(9, Key.Tab));
+        ctx.Check("smoke: Tab again closes it", !main.Hub.IsOpen());
 
         var hb = main.Hotbar;
         hb.SetTab("common");

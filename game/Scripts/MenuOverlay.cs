@@ -349,7 +349,7 @@ public partial class MenuOverlay : CanvasLayer
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
-        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), InventoryColumn.Capitalise(NoArticle(text)), letterText,
+        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemText.Capitalise(NoArticle(text)), letterText,
             HudTheme.BronzeMid, 1.5f);
 
         _rows.Add(t);

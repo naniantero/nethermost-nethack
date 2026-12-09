@@ -7,7 +7,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The gamepad's focus on the HUD (HudFocus) and its look: a gold glow frame on the focused
-/// slot, item or minimap tile, and the whole focused area faintly lit. LB/RB step through the
+/// slot or minimap tile, and the whole focused area faintly lit. LB/RB step through the
 /// areas, the D-pad moves inside one, A acts on what is focused, Y edits a hotbar slot, B goes
 /// back (closing an open list first). On the map nothing is drawn and the pad works as before.
 /// Hotbar Chords work from any area: a held trigger badges its slots, a face button uses one and
@@ -100,8 +100,6 @@ public partial class PadFocus : CanvasLayer
         {
             case HudArea.Hotbar:
                 return _main.Hotbar.SlotNode(_focus.Slot).GetGlobalRect();
-            case HudArea.Inventory:
-                return _main.Inventory.Tile(Letter()) is Control t ? t.GetGlobalRect() : new Rect2();
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
                 return _main.Minimap.MapButton.GetGlobalRect();
             case HudArea.Minimap:
@@ -117,38 +115,20 @@ public partial class PadFocus : CanvasLayer
     private Rect2 AreaRect() => _focus.Area switch
     {
         HudArea.Hotbar => _main.Hotbar.GetGlobalRect(),
-        HudArea.Inventory => _main.Inventory.GetGlobalRect(),
         HudArea.Minimap => _main.Minimap.FocusRect(),
         _ => new Rect2(),
     };
 
     public HudLayout Layout()
     {
-        var groups = _main.Inventory.Groups();
-        var sizes = new int[groups.Count];
-        for (int i = 0; i < groups.Count; i++)
-            sizes[i] = groups[i].AsGodotArray()[1].AsGodotArray().Count;
         return new HudLayout(
             HotbarSlots.Slots,
             Hotbar.TABS.Length,
-            sizes,
-            !_main.Inventory.IsCollapsed(),
             _main.CurrentSnapshot?.Hero ?? new TilePos(0, 0),
             HotbarTab: System.Array.IndexOf(Hotbar.TABS, _main.Hotbar.Tab()),
             HotbarPages: _main.Hotbar.PageCount(),
             HotbarPage: _main.Hotbar.Page(),
             MinimapCollapsed: _main.Minimap.IsCollapsed());
-    }
-
-    /// <summary>The letter of the focused Inventory tile, in the column's order.</summary>
-    private string Letter()
-    {
-        int n = 0;
-        foreach (var g in _main.Inventory.Groups())
-            foreach (var l in g.AsGodotArray()[1].AsGodotArray())
-                if (n++ == _focus.Tile)
-                    return l.AsString();
-        return "";
     }
 
     /// <summary>A pad button with no Menu, sheet or getpos open; true when the focus took it.</summary>
@@ -170,12 +150,12 @@ public partial class PadFocus : CanvasLayer
         switch (b)
         {
             case JoyButton.B:
-                if (_main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen())
+                if (_main.Hotbar.EditOpen())
                     CloseLists();
                 else
                     _focus.Focus(HudArea.Map, layout);
                 break;
-            case JoyButton.A when _main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen():
+            case JoyButton.A when _main.Hotbar.EditOpen():
                 // The list's focused line; ui_accept has no pad button by default.
                 if (_canvas.GetViewport().GuiGetFocusOwner() is Button line)
                     line.EmitSignal(BaseButton.SignalName.Pressed);
@@ -202,12 +182,6 @@ public partial class PadFocus : CanvasLayer
             case HudArea.Hotbar:
                 _main.Hotbar.Press(_focus.Slot);
                 break;
-            case HudArea.Inventory:
-                bool asking = _main.Inventory.Asking();
-                _main.Inventory.Activate(Letter());
-                if (!asking)
-                    FocusFirstButton(_main.Inventory);
-                break;
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
                 _main.OpenMapFromPad();
                 break;
@@ -232,7 +206,6 @@ public partial class PadFocus : CanvasLayer
 
     private void CloseLists()
     {
-        _main.Inventory.CloseVerbs();
         _main.Hotbar.CloseEdit();
     }
 
@@ -241,7 +214,7 @@ public partial class PadFocus : CanvasLayer
     {
         if (_focus.Area == HudArea.Map)
             return false;
-        if (_main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen())
+        if (_main.Hotbar.EditOpen())
             return true; // the list's buttons have the D-pad
         if (TriggerHeld())
         {
@@ -270,7 +243,7 @@ public partial class PadFocus : CanvasLayer
         return true;
     }
 
-    /// <summary>The HUD changed (a Snapshot, the column toggled): keep the focus on something shown.</summary>
+    /// <summary>The HUD changed (a Snapshot): keep the focus on something shown.</summary>
     public void Refit()
     {
         if (_main == null)
@@ -288,7 +261,7 @@ public partial class PadFocus : CanvasLayer
             mini.Cursor = null;
         mini.QueueRedraw();
         _canvas.QueueRedraw();
-        string key = $"{_focus.Area}:{_focus.Tab}:{_focus.Slot}:{_focus.Tile}:{_focus.Cursor}";
+        string key = $"{_focus.Area}:{_focus.Tab}:{_focus.Slot}:{_focus.Cursor}";
         if (key != _restKey)
         {
             _restKey = key;
@@ -306,8 +279,8 @@ public partial class PadFocus : CanvasLayer
     {
         if (_focus.Area == HudArea.Map)
             return;
-        _canvas.QueueRedraw(); // tiles move when the column rebuilds
-        if (_main.Inventory.VerbsOpen() || _main.Hotbar.EditOpen())
+        _canvas.QueueRedraw();
+        if (_main.Hotbar.EditOpen())
         {
             HideTip();
             _rest = TipDelay;
@@ -331,10 +304,6 @@ public partial class PadFocus : CanvasLayer
             case HudArea.Hotbar:
                 var slot = _main.Hotbar.SlotNode(_focus.Slot);
                 return (slot.TooltipText, () => slot._MakeCustomTooltip(slot.TooltipText) as Control);
-            case HudArea.Inventory:
-                if (_main.Inventory.Tile(Letter()) is not Control tile)
-                    return ("", () => null);
-                return (tile.TooltipText, () => tile._MakeCustomTooltip(tile.TooltipText) as Control);
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
                 return ("Map\nⒶ", () => TextPanel("Map\nⒶ"));
             case HudArea.Minimap:
@@ -381,14 +350,14 @@ public partial class PadFocus : CanvasLayer
     }
 
     /// <summary>Beside the focused thing, toward the middle of the screen: above or below on the
-    /// hotbar and minimap, left or right in the inventory column.</summary>
+    /// hotbar and minimap.</summary>
     private void PlaceTip()
     {
         if (_tip == null)
             return;
         // The vitals sit right above the hotbar: a hotbar tip goes above them, not over the HP bar.
         var under = _focus.Area == HudArea.Hotbar ? _main.Vitals.ShownRect() : new Rect2();
-        HudTip.Place(_tip, ItemRect(), _canvas.GetViewportRect().Size, _focus.Area == HudArea.Inventory, under);
+        HudTip.Place(_tip, ItemRect(), _canvas.GetViewportRect().Size, false, under);
     }
 
     /// <summary>Look B: the area faintly lit, a soft glow round the focused thing.</summary>

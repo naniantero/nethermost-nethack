@@ -4,14 +4,15 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The full-screen map (Ctrl-M or the pad's Back button, like BG3's M): the minimap's drawing,
-/// large, over a dimmed view, with a legend. A click travels there (or picks it in getpos).
+/// The full-screen map (Ctrl-M, or the Hub's ↓ view): the minimap's drawing, large, over the dimmed
+/// world under the views' tabs, with a legend. A click travels there (or picks it in getpos).
 /// </summary>
 public partial class MapScreen : CanvasLayer
 {
     private readonly Control _root;
     private readonly Label _title;
     private readonly PanelContainer _panel;
+    private readonly Label _legend;
 
     public MinimapView View { get; }
 
@@ -39,11 +40,20 @@ public partial class MapScreen : CanvasLayer
         View = new MinimapView();
         col.AddChild(View);
         col.AddChild(HudTheme.Divider());
-        var legend = HudText.Make(TextRole.Body);
-        legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"
-            + "          Click or A: travel there  ·  Ctrl-M / Esc / B closes";
+        _legend = HudText.Make(TextRole.Body);
+        var legend = _legend;
+        ShowLegend();
         col.AddChild(legend);
     }
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += ShowLegend;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowLegend;
+
+    private void ShowLegend() => _legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster          "
+        + (HudButton.PadKeys()
+            ? "Ⓐ: travel there  ·  LB/RB: view  ·  Ⓑ back to the game"
+            : "Click: travel there  ·  Tab: next view  ·  Ctrl-M / Esc: back to the game");
 
     public bool IsOpen() => Visible;
 
@@ -170,18 +180,26 @@ public partial class MapScreen : CanvasLayer
             Layout();
     }
 
+    /// <summary>A Hub view: the whole screen under the views' title bar, the map as large as fits in it.</summary>
     private void Layout()
     {
-        var vp = _root.GetViewportRect().Size;
-        float w = Mathf.Min(vp.X - 80, 1440);
+        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size);
+        _panel.Position = r.Position;
+        _panel.CustomMinimumSize = r.Size;
+        _panel.Size = r.Size;
+        // Room for the map: the frame's padding, the title, the divider and the legend take the rest.
+        float pad = 2 * HudTheme.DialogPad;
+        float chrome = _title.GetCombinedMinimumSize().Y + _legend.GetCombinedMinimumSize().Y + 3 * HudTheme.SectionGap + 1;
+        float w = Mathf.Max(r.Size.X - pad, 60);
         float h = w * MapConstants.Rows / MapConstants.Cols;
-        if (h > vp.Y - 260)
+        float room = Mathf.Max(r.Size.Y - pad - chrome, 40);
+        if (h > room)
         {
-            h = Mathf.Max(vp.Y - 260, 60);
+            h = room;
             w = h * MapConstants.Cols / MapConstants.Rows;
         }
         View.CustomMinimumSize = new Vector2(w, h);
-        _panel.ResetSize();
-        _panel.Position = ((vp - _panel.GetCombinedMinimumSize()) / 2).Floor() - new Vector2(0, 40);
+        View.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        View.SizeFlagsVertical = Control.SizeFlags.ExpandFill | Control.SizeFlags.ShrinkCenter;
     }
 }

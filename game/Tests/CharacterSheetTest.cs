@@ -74,8 +74,9 @@ public static class CharacterSheetTest
 
         // Throw on the wielded sword: the Core's item Menu leaves it out as unlikely, behind
         // "* (list everything)"; the verb goes through both Menus straight to the direction question.
-        main.Inventory.OpenVerbs("a");
-        main.Inventory.PickVerb(main.Inventory.VerbLabels().IndexOf("Throw"));
+        main.Items.Open();
+        main.Items.SelectLetter("a");
+        main.Items.PickVerb(System.Array.IndexOf(main.Items.VerbLabels(), "Throw"));
         for (int i = 0; i < 6 && (snap == null || snap.Prompt.Length == 0); i++)
             await NextSnap();
         ctx.Check("sheet: Throw on an unlikely item asks the direction, no item Menu left",
@@ -107,11 +108,9 @@ public static class CharacterSheetTest
         ctx.Check("sheet: an empty slot opens no Context list", !main.Sheet.VerbsOpen());
         await Click(main.Sheet.SlotRect("weapon").GetCenter());
         ctx.Check("sheet: clicking the weapon slot opens its Context list", main.Sheet.VerbsOpen());
-        main.Inventory.OpenVerbs("a");
-        var invLabels = main.Inventory.VerbLabels();
-        main.Inventory.CloseVerbs();
-        ctx.Check("sheet: the same verbs as the inventory tile",
-            main.Sheet.VerbLabels().ToString() == invLabels.ToString(), main.Sheet.VerbLabels().ToString());
+        var invLabels = string.Join("|", NetHack3D.Core.ItemVerbs.ForItem(snap!.Invent.First(i => i.Letter == "a")).Select(v => v.Label));
+        ctx.Check("sheet: the same verbs as the item's in the Items view",
+            string.Join("|", main.Sheet.VerbLabels()) == invLabels, main.Sheet.VerbLabels().ToString());
 
         // A pick closes the sheet and the keys go out.
         main.Sheet.PickVerb(main.Sheet.VerbLabels().IndexOf("Unwield"));

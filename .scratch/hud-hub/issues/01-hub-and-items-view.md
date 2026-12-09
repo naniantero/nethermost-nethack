@@ -1,6 +1,6 @@
 # Hub + Items view (with prompt mode); pack column removed
 
-Status: ready-for-agent
+Status: resolved
 Spec: `.scratch/hud-hub/spec.md` (The Hub, Views, Items, Prompt mode, Character, Map, Removed: step 2)
 ADR: `docs/adr/0008-hud-hub-replaces-hotbar-and-pack.md`
 
@@ -21,3 +21,13 @@ button), `docs/design-system.md` (pack, bottom row), and the tests listed in the
 
 Note: the `hud-design-system` handoff's item 3 (collapsed pack Icon "i") and the
 `InventoryColumn.TipPanel` nit die here.
+
+## Answer
+
+Done 2026-12-09. Core: `ItemsList` (class tabs, rows, prompt-mode order), `HubNav` (compass, view order);
+`HudArea.Inventory` gone. Godot: `HubView`, `ItemsView` (with prompt mode), `ViewTabs`, `ItemText`
+(helpers from the column); `CharacterSheetView` and `MapScreen` full screen under the tabs; `InventoryColumn`
+deleted. Pad Start → Hub, Back → Settings (in getpos Back still toggles the full map: getpos has no
+Settings). `i` opens the Items view. Suite `hub` replaces `itemq`; `dnd` pins items with `Hotbar.PinItem`
+until the Hotbar goes (issue 03). Spells shows greyed "(soon)" in the compass and tabs.
+

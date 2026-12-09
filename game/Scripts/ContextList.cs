@@ -34,13 +34,13 @@ public partial class ContextList : PanelContainer
     {
         _verbs.Clear();
         foreach (var entry in ItemVerbs.ForItem(item))
-            _verbs.Add(InventoryColumn.ToEntryDict(entry));
+            _verbs.Add(ItemText.ToEntryDict(entry));
 
         foreach (Node c in _box.GetChildren())
             c.QueueFree();
 
         var head = HudText.Make(TextRole.Heading);
-        head.Text = InventoryColumn.ShortName(item.Name);
+        head.Text = ItemText.ShortName(item.Name);
         _box.AddChild(head);
 
         for (int i = 0; i < _verbs.Count; i++)

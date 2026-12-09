@@ -1,0 +1,218 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// The Hub and its views with the real Core: each input opens the Hub and sends the Core nothing; a
+/// direction only highlights, A/Enter opens; the views step with Tab / LB/RB; the Items view lists the
+/// pack, a letter selects, a verb sends the Core's keys and closes the view. Prompt mode: "What do you
+/// want to wield?" opens the Items view lit and dimmed, a letter or a pick answers, Esc cancels.
+/// With HUB_SHOTS set to a folder (and a window), saves screenshots at 1280×800 and 1600×900.
+/// </summary>
+public static class HubTest
+{
+    private const string Rt = "user://test_runtime_hub";
+
+    public static async Task Run(TestContext ctx)
+    {
+        TestContext.WipeDir(Rt);
+        ctx.Root.Size = new Vector2I(1600, 900);
+        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+        main.RuntimeDir = Rt;
+        ctx.Root.AddChild(main);
+        Snapshot? snap = null;
+        int count = 0;
+        main.Bridge.SnapshotReceived += (s, _) =>
+        {
+            snap = s;
+            count++;
+        };
+        ulong end = Time.GetTicksMsec() + 5000;
+        while (count == 0 && Time.GetTicksMsec() < end)
+            await ctx.WaitFrame();
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("hub: Core starts", count > 0 && snap != null);
+        if (snap == null)
+        {
+            main.QueueFree();
+            return;
+        }
+        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+
+        async Task NextSnap()
+        {
+            int before = count;
+            ulong until = Time.GetTicksMsec() + 4000;
+            while ((count == before || snap!.Step || main.IsStepping()) && Time.GetTicksMsec() < until)
+                await ctx.WaitFrame();
+            await ctx.WaitSeconds(0.1);
+        }
+
+        // ── the Hub ──
+        int sent = count;
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("hub: Tab opens the Hub", main.Hub.IsOpen());
+        await Shot(ctx, "hub_1600");
+        ctx.Root.Size = new Vector2I(1280, 800);
+        await Shot(ctx, "hub_1280");
+        ctx.Root.Size = new Vector2I(1600, 900);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("hub: Esc closes it", !main.Hub.IsOpen() && !main.Settings.IsOpen());
+        await Pad(ctx, JoyButton.Start);
+        ctx.Check("hub: pad Start opens it", main.Hub.IsOpen());
+        await Pad(ctx, JoyButton.B);
+        ctx.Check("hub: B closes it", !main.Hub.IsOpen());
+        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+        main.HubButton.EmitSignal(BaseButton.SignalName.Pressed);
+        await ctx.WaitFrame();
+        ctx.Check("hub: the Hub button opens it", main.Hub.IsOpen());
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("hub: opening the Hub sent the Core nothing", count == sent, $"{count - sent} Snapshots");
+        ctx.Check("hub: Spells is greyed until its step", main.Hub.ChoiceButton(HubTab.Spells).Disabled);
+
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("hub: a direction only highlights", main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Map && !main.MapScreen.IsOpen());
+        await Key(ctx, Godot.Key.Left);
+        ctx.Check("hub: ← highlights Items", main.Hub.Highlighted() == HubTab.Items);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("hub: Enter opens the highlighted view and closes the Hub", main.Items.IsOpen() && !main.Hub.IsOpen());
+        ctx.Check("hub: the title bar shows with Items selected", main.Tabs.Selected() == HubTab.Items);
+
+        // ── the Items view ──
+        var letters = snap.Invent.Select(i => i.Letter).OrderBy(l => l).ToArray();
+        ctx.Check("items: the rows are the pack",
+            main.Items.RowLetters().OrderBy(l => l).SequenceEqual(letters), string.Join(",", main.Items.RowLetters()));
+        ctx.Check("items: the class tabs are All and the classes carried",
+            main.Items.Classes()[0] == ItemClassTab.All && main.Items.Classes().Count == ItemsList.Classes(snap.Invent).Count);
+        await Key(ctx, Godot.Key.C);
+        ctx.Check("items: typing a letter selects its row", main.Items.SelectedLetter() == "c", main.Items.SelectedLetter());
+        await Key(ctx, Godot.Key.Bracketright, ']');
+        ctx.Check("items: ] steps to the next class", main.Items.Class() == main.Items.Classes()[1], main.Items.Class().ToString());
+        ctx.Check("items: a class lists only its own",
+            main.Items.RowLetters().All(l => ItemsList.ClassOf(snap.Invent.First(i => i.Letter == l).ItemClass) == main.Items.Class()));
+        await Key(ctx, Godot.Key.Bracketleft, '[');
+        ctx.Check("items: [ steps back to All", main.Items.Class() == ItemClassTab.All);
+        await Shot(ctx, "items_1600");
+        ctx.Root.Size = new Vector2I(1280, 800);
+        await Shot(ctx, "items_1280");
+        ctx.Root.Size = new Vector2I(1600, 900);
+
+        // ── views step with Tab and LB/RB, Spells left out ──
+        await Key(ctx, Godot.Key.Tab);
+        await NextSnap();
+        ctx.Check("views: Tab moves on to Character", main.Sheet.IsOpen() && !main.Items.IsOpen() && main.Tabs.Selected() == HubTab.Character);
+        await Shot(ctx, "character_1600");
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("views: Tab steps over Spells to the Map", main.MapScreen.IsOpen() && !main.Sheet.IsOpen() && main.Tabs.Selected() == HubTab.Map);
+        await Shot(ctx, "map_1600");
+        await Pad(ctx, JoyButton.RightShoulder);
+        ctx.Check("views: RB wraps round to Items", main.Items.IsOpen() && !main.MapScreen.IsOpen());
+        await Pad(ctx, JoyButton.LeftShoulder);
+        ctx.Check("views: LB goes back to the Map", main.MapScreen.IsOpen() && !main.Items.IsOpen());
+        main.Tabs.Tab(HubTab.Items).EmitSignal(BaseButton.SignalName.Pressed);
+        await ctx.WaitFrame();
+        ctx.Check("views: a click on a tab opens that view", main.Items.IsOpen() && !main.MapScreen.IsOpen());
+        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+        main.Tabs.CloseButton.EmitSignal(BaseButton.SignalName.Pressed);
+        await ctx.WaitFrame();
+        ctx.Check("views: the bar's Close goes back to the game (touch)", !main.Items.IsOpen() && !main.Hub.IsOpen());
+        main.OpenView(HubTab.Items);
+        await Key(ctx, Godot.Key.X, '\u0018');
+        ctx.Check("views: Ctrl-X in the Items view opens Character", !main.Items.IsOpen());
+        await NextSnap();
+        ctx.Check("views: (the sheet came)", main.Sheet.IsOpen());
+        main.OpenView(HubTab.Items);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("views: Esc goes back to the game, not to the Hub", !main.Items.IsOpen() && !main.Hub.IsOpen() && main.Tabs.Selected() == null);
+
+        // ── a verb ──
+        await Key(ctx, Godot.Key.I);
+        ctx.Check("items: i opens the Items view", main.Items.IsOpen() && !main.Menu.IsOpen());
+        await Key(ctx, Godot.Key.A);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("items: Enter moves to the selected item's verbs", main.Items.VerbsFocused() && main.Items.VerbLabels()[0] == "Unwield",
+            string.Join("|", main.Items.VerbLabels()));
+        await Key(ctx, Godot.Key.W);
+        ctx.Check("items: on the verbs, a verb's keycap (w) runs it and closes the view", !main.Items.IsOpen());
+        await NextSnap();
+        ctx.Check("items: the verb reached the Core", snap!.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
+
+        // ── prompt mode ──
+        main.SendKey('w');
+        await NextSnap();
+        ctx.Check("prompt: w opens the Items view in prompt mode, no dialog", main.Items.Asking() && !main.Menu.IsOpen());
+        ctx.Check("prompt: its title is the Core's question", main.Items.Title().StartsWith("What do you want to wield"), main.Items.Title());
+        ctx.Check("prompt: the cursor starts on the first offered item, not on bare hands",
+            main.Items.SelectedLetter() != "-" && main.Items.RowLit(main.Items.SelectedLetter()), main.Items.SelectedLetter());
+        ctx.Check("prompt: bare hands is a row at the top", main.Items.RowLetters()[0] == "-", string.Join(",", main.Items.RowLetters()));
+        ctx.Check("prompt: the dagger is lit, the shield dimmed", main.Items.RowLit("b") && !main.Items.RowLit("c"));
+        var order = main.Items.RowLetters().ToList();
+        ctx.Check("prompt: offered items come before the dimmed ones", order.IndexOf("b") < order.IndexOf("c"));
+        ctx.Check("prompt: no title bar of views while the Core asks", main.Tabs.Selected() == null);
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("prompt: Tab doesn't leave the question", main.Items.Asking() && !main.Hub.IsOpen());
+        await Shot(ctx, "prompt_1600");
+        ctx.Root.Size = new Vector2I(1280, 800);
+        await Shot(ctx, "prompt_1280");
+        ctx.Root.Size = new Vector2I(1600, 900);
+        await Key(ctx, Godot.Key.Escape);
+        await NextSnap();
+        ctx.Check("prompt: Esc cancels and closes the view", !main.Items.IsOpen() && main.CurrentSnapshot!.Menu == null);
+
+        main.SendKey('w');
+        await NextSnap();
+        main.Items.ActivateLetter("c");
+        await NextSnap();
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("prompt: picking the dimmed shield goes through list everything, no list left open",
+            !main.Items.IsOpen() && snap!.Menu == null && !main.Menu.IsOpen(), snap!.Menu?.Prompt ?? "");
+        if (snap!.Prompt.Length > 0)
+        {
+            await Key(ctx, Godot.Key.Escape);
+            await NextSnap();
+        }
+
+        main.SendKey('w');
+        await NextSnap();
+        await Key(ctx, Godot.Key.B);
+        await NextSnap();
+        var dagger = snap!.Invent.FirstOrDefault(it => it.Letter == "b");
+        ctx.Check("prompt: typing the letter answers", dagger?.Slot == "weapon" && !main.Items.IsOpen(), dagger?.Name ?? "-");
+
+        main.QueueFree();
+        await ctx.WaitFrame();
+    }
+
+    /// <summary>With HUB_SHOTS set to a folder (and a window, not --headless), saves the screen there.</summary>
+    private static async Task Shot(TestContext ctx, string name)
+    {
+        string dir = OS.GetEnvironment("HUB_SHOTS");
+        if (dir == "")
+            return;
+        await ctx.WaitSeconds(0.4);
+        ctx.Root.GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+    }
+
+    private static async Task Key(TestContext ctx, Key k, char ch = '\0')
+    {
+        if (ch == '\0' && k >= Godot.Key.A && k <= Godot.Key.Z)
+            ch = (char)('a' + (k - Godot.Key.A));
+        Input.ParseInputEvent(new InputEventKey { Keycode = k, Unicode = ch, Pressed = true });
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventKey { Keycode = k, Pressed = false });
+        await ctx.WaitSeconds(0.15);
+    }
+
+    private static async Task Pad(TestContext ctx, JoyButton b)
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+    }
+}

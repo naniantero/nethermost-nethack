@@ -1,0 +1,629 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Godot.Collections;
+using NetHack3D.Core;
+
+namespace NetHack3D;
+
+/// <summary>
+/// The Items view (Hub ←), SkyUI's layout: item classes as a column of tabs on the left, the items as
+/// rows in the middle (letter keycap, glyph, name, BUC, worn mark), the selected row's info and its
+/// verbs (the Context list's ItemVerbs) on the right. A verb sends the Core's key and answers its
+/// question with the item's letter; Main closes the view first. Typing a letter selects its row.
+///
+/// Prompt mode (Ask): the Core asks for one pack item. The title is its question, the offered items
+/// are lit and listed first, the rest dimmed but pickable; extra answers (bare hands…) are rows at
+/// the top. A pick or a typed letter answers at once; Esc / B cancels. No verbs pane.
+/// </summary>
+public partial class ItemsView : CanvasLayer
+{
+    public const float ClassWidth = 168;
+    public const float InfoWidth = 320;
+    public const float RowHeight = HudTheme.ButtonLarge;
+    public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
+    public const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
+
+    /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
+    public event System.Action<Dictionary>? VerbChosen;
+
+    /// <summary>An answer picked (prompt mode): the letter and how to answer the Core's Menu with it.</summary>
+    public event System.Action<string, ItemMenuPick>? Answered;
+
+    /// <summary>Esc / B / Cancel in prompt mode.</summary>
+    public event System.Action? AskCancelled;
+
+    /// <summary>One line of the middle list: an extra answer (prompt mode) or a pack item.</summary>
+    private sealed record Line(string Letter, InventoryItem? Item, ItemQuestionExtra? Extra, bool Lit);
+
+    private readonly Control _root;
+    private readonly PanelContainer _panel;
+    private readonly Label _title;
+    private readonly VBoxContainer _classes;
+    private readonly ScrollContainer _scroll;
+    private readonly VBoxContainer _list;
+    private readonly VBoxContainer _infoPane;
+    private readonly ColorRect _infoDivider;
+    private readonly Label _infoName;
+    private readonly Label _infoBuc;
+    private readonly Label _infoWorn;
+    private readonly VBoxContainer _verbBox;
+    private readonly Label _empty;
+    private readonly Label _hint;
+    private readonly Button _cancel;
+
+    private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>();
+    private IReadOnlyList<ItemClassTab> _classTabs = new[] { ItemClassTab.All };
+    private ItemClassTab _class = ItemClassTab.All;
+    private readonly List<Line> _lines = new();
+    private readonly List<Button> _rows = new();
+    private readonly List<Button> _verbs = new();
+    private readonly List<Dictionary> _verbEntries = new();
+    private readonly List<string> _verbKeys = new(); // each verb's keycap ("" without one)
+    private int _cursor;
+    private int _verb = -1; // the verb the keys/pad are on, -1 while they're on the rows
+    private ItemQuestion? _ask;
+
+    public ItemsView()
+    {
+        Layer = 6; // with the full-screen views, under getpos, text input and history
+        Visible = false;
+        _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
+        _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_root);
+        _root.AddChild(HudTheme.Dim(HudTheme.DimFull, stop: false));
+
+        _panel = new PanelContainer();
+        HudTheme.ApplyDialogFrame(_panel);
+        _root.AddChild(_panel);
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
+        _panel.AddChild(col);
+        _title = HudText.Make(TextRole.Title);
+        _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_title);
+
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        col.AddChild(body);
+
+        _classes = new VBoxContainer { CustomMinimumSize = new Vector2(ClassWidth, 0) };
+        _classes.AddThemeConstantOverride("separation", HudTheme.RowGap);
+        body.AddChild(_classes);
+        body.AddChild(HudTheme.Divider(vertical: true));
+
+        var middle = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        body.AddChild(middle);
+        _scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        middle.AddChild(_scroll);
+        _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
+        _scroll.AddChild(_list);
+        _empty = HudText.Make(TextRole.Hint, "Nothing here.");
+        _empty.Visible = false;
+        middle.AddChild(_empty);
+        _cancel = HudButton.Make(ButtonKind.Secondary, "Cancel", HudTheme.TextLarge);
+        _cancel.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        _cancel.FocusMode = Control.FocusModeEnum.None;
+        _cancel.Pressed += () => AskCancelled?.Invoke();
+        middle.AddChild(_cancel);
+
+        _infoDivider = HudTheme.Divider(vertical: true);
+        body.AddChild(_infoDivider);
+        _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(InfoWidth, 0) };
+        _infoPane.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+        body.AddChild(_infoPane);
+        _infoName = HudText.Make(TextRole.Subtitle);
+        _infoName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _infoName.CustomMinimumSize = new Vector2(InfoWidth, 0);
+        _infoPane.AddChild(_infoName);
+        _infoBuc = HudText.Make(TextRole.Body);
+        _infoPane.AddChild(_infoBuc);
+        _infoWorn = HudText.Make(TextRole.Body);
+        _infoPane.AddChild(_infoWorn);
+        _infoPane.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.SpaceS) });
+        _infoPane.AddChild(HudTheme.Divider());
+        _verbBox = new VBoxContainer();
+        _verbBox.AddThemeConstantOverride("separation", HudTheme.RowGap);
+        _infoPane.AddChild(_verbBox);
+
+        _hint = HudText.Make(TextRole.Hint);
+        col.AddChild(_hint);
+    }
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += ShowKeys;
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+
+    public override void _Ready() => GetViewport().SizeChanged += () =>
+    {
+        if (Visible)
+            Layout();
+    };
+
+    public bool IsOpen() => Visible;
+
+    public bool Asking() => Visible && _ask != null;
+
+    /// <summary>The pack, from a Snapshot that carries it; the open view follows.</summary>
+    public void Apply(IReadOnlyList<InventoryItem> pack)
+    {
+        _pack = pack;
+        if (Visible)
+            Build(keep: true);
+    }
+
+    /// <summary>Opens on the All tab (or the one last used), its first row selected.</summary>
+    public void Open()
+    {
+        _ask = null;
+        _cursor = 0;
+        _verb = -1;
+        Visible = true;
+        Build(keep: false);
+        Layout();
+    }
+
+    /// <summary>The Core asks for one pack item: opens in prompt mode on All, the offered items first.</summary>
+    public void Ask(ItemQuestion q, IReadOnlyList<InventoryItem> pack)
+    {
+        _pack = pack;
+        _ask = q;
+        _class = ItemClassTab.All;
+        _cursor = 0;
+        _verb = -1;
+        Visible = true;
+        Build(keep: false);
+        Layout();
+    }
+
+    /// <summary>The question is over (answered, cancelled or gone): the prompt-mode view closes.</summary>
+    public void EndAsk()
+    {
+        if (_ask == null)
+            return;
+        _ask = null;
+        Close();
+    }
+
+    public void Close()
+    {
+        Visible = false;
+        _verb = -1;
+    }
+
+    // ── state, for Main and tests ────────────────────────────────────────────
+
+    public ItemClassTab Class() => _class;
+    public IReadOnlyList<ItemClassTab> Classes() => _classTabs;
+
+    /// <summary>The middle list's letters, top to bottom (extras first in prompt mode).</summary>
+    public string[] RowLetters() => _lines.Select(l => l.Letter).ToArray();
+
+    /// <summary>Whether a row is lit (dimmed: the Core didn't offer it).</summary>
+    public bool RowLit(string letter) => _lines.FirstOrDefault(l => l.Letter == letter)?.Lit ?? false;
+
+    public string SelectedLetter() => _cursor < _lines.Count ? _lines[_cursor].Letter : "";
+
+    public string Title() => _title.Text;
+
+    /// <summary>The selected item's verbs, in order ([] in prompt mode).</summary>
+    public string[] VerbLabels() => _verbEntries.Select(v => v["label"].AsString()).ToArray();
+
+    public bool VerbsFocused() => _verb >= 0;
+
+    public Button? Row(string letter)
+    {
+        int i = _lines.FindIndex(l => l.Letter == letter);
+        return i >= 0 ? _rows[i] : null;
+    }
+
+    // ── input ────────────────────────────────────────────────────────────────
+
+    /// <summary>Selects a letter's row (switching to All when the tab hides it); true if the pack has it.</summary>
+    public bool SelectLetter(string letter)
+    {
+        int i = _lines.FindIndex(l => l.Letter == letter);
+        if (i < 0 && _class != ItemClassTab.All && _pack.Any(p => p.Letter == letter))
+        {
+            _class = ItemClassTab.All;
+            Build(keep: false);
+            i = _lines.FindIndex(l => l.Letter == letter);
+        }
+        if (i < 0)
+            return false;
+        _verb = -1;
+        Select(i);
+        return true;
+    }
+
+    /// <summary>Picks a row: answers in prompt mode; otherwise selects it (its verbs show on the right).</summary>
+    public void Activate(int i)
+    {
+        if (i < 0 || i >= _lines.Count)
+            return;
+        if (_ask == null)
+        {
+            Select(i);
+            return;
+        }
+        var line = _lines[i];
+        ItemMenuPick? pick = line.Extra is { } x ? new ItemMenuPick(x.Index, false) : _ask.Answer(line.Letter);
+        if (pick == null)
+            return;
+        if (_rows[i].GetNodeOrNull<Control>("Glyph") is { } g)
+            HudTheme.PunchSlot(g);
+        Answered?.Invoke(line.Letter, pick);
+    }
+
+    public void ActivateLetter(string letter)
+    {
+        int i = _lines.FindIndex(l => l.Letter == letter);
+        if (i < 0 && _class != ItemClassTab.All && _pack.Any(p => p.Letter == letter))
+        {
+            _class = ItemClassTab.All;
+            Build(keep: false);
+            i = _lines.FindIndex(l => l.Letter == letter);
+        }
+        if (i >= 0)
+            Activate(i);
+    }
+
+    /// <summary>Picks verb i of the selected item: its keys go out through VerbChosen.</summary>
+    public void PickVerb(int i)
+    {
+        if (i < 0 || i >= _verbEntries.Count)
+            return;
+        VerbChosen?.Invoke(_verbEntries[i]);
+    }
+
+    /// <summary>LT/RT, `[` / `]`: the previous or next class tab, wrapping.</summary>
+    public void StepClass(int step)
+    {
+        int at = Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
+        SetClass(_classTabs[Mathf.PosMod(at + System.Math.Sign(step), _classTabs.Count)]);
+    }
+
+    public void SetClass(ItemClassTab t)
+    {
+        if (!_classTabs.Contains(t))
+            return;
+        _class = t;
+        _cursor = 0;
+        _verb = -1;
+        Build(keep: false);
+    }
+
+    /// <summary>The D-pad, stick or arrows: up/down along the rows or verbs, right into the verbs, left back.</summary>
+    public void Move(int dx, int dy)
+    {
+        if (dx > 0 && _verb < 0 && _ask == null && _verbs.Count > 0)
+            FocusVerbs();
+        else if (dx < 0 && _verb >= 0)
+            LeaveVerbs();
+        else if (dy != 0 && _verb >= 0)
+        {
+            _verb = Mathf.Clamp(_verb + dy, 0, _verbs.Count - 1);
+            ShowVerbCursor();
+        }
+        else if (dy != 0)
+            Select(Mathf.Clamp(_cursor + dy, 0, Mathf.Max(0, _lines.Count - 1)));
+    }
+
+    /// <summary>Enter / A: on a row, into its verbs (prompt mode: answers); on a verb, picks it.</summary>
+    public void Accept()
+    {
+        if (_ask != null)
+            Activate(_cursor);
+        else if (_verb >= 0)
+            PickVerb(_verb);
+        else if (_verbs.Count > 0)
+            FocusVerbs();
+    }
+
+    /// <summary>Esc / B: out of the verbs first; then cancels the question, or closes the view.</summary>
+    public void Back()
+    {
+        if (_verb >= 0)
+            LeaveVerbs();
+        else if (_ask != null)
+            AskCancelled?.Invoke();
+        else
+            Close();
+    }
+
+    /// <summary>A key while the view is open (Tab, Shift-Tab are Main's: they change views).</summary>
+    public void Key(InputEventKey k)
+    {
+        switch (k.Keycode)
+        {
+            case Godot.Key.Up: Move(0, -1); return;
+            case Godot.Key.Down: Move(0, 1); return;
+            case Godot.Key.Left: Move(-1, 0); return;
+            case Godot.Key.Right: Move(1, 0); return;
+            case Godot.Key.Pageup: Move(0, -8); return;
+            case Godot.Key.Pagedown: Move(0, 8); return;
+            case Godot.Key.Enter or Godot.Key.KpEnter: Accept(); return;
+            case Godot.Key.Escape: Back(); return;
+        }
+        if (k.Unicode is '[' or ']')
+        {
+            StepClass(k.Unicode == '[' ? -1 : 1);
+            return;
+        }
+        if (k.Unicode <= 32 || k.Unicode >= 127)
+            return;
+        string letter = ((char)k.Unicode).ToString();
+        if (_verb >= 0 && _verbKeys.IndexOf(letter) is int v and >= 0)
+        {
+            PickVerb(v); // on the verbs, a verb's keycap runs it
+            return;
+        }
+        if (_ask != null)
+            ActivateLetter(letter); // typed, as in NetHack: answers at once
+        else
+            SelectLetter(letter);
+    }
+
+    /// <summary>A pad button while the view is open (LB/RB are Main's: they change views; the D-pad comes through Move, with repeat).</summary>
+    public void PadButton(JoyButton b)
+    {
+        switch (b)
+        {
+            case JoyButton.A: Accept(); break;
+            case JoyButton.B: Back(); break;
+        }
+    }
+
+    // ── building ─────────────────────────────────────────────────────────────
+
+    private void Build(bool keep)
+    {
+        string keepLetter = keep ? SelectedLetter() : "";
+        _classTabs = ItemsList.Classes(_pack);
+        if (!_classTabs.Contains(_class))
+            _class = ItemClassTab.All;
+
+        foreach (Node c in _classes.GetChildren())
+            c.QueueFree();
+        foreach (var t in _classTabs)
+        {
+            var tab = t;
+            var b = HudButton.Make(ButtonKind.Row, ClassName(t), HudTheme.TextLarge);
+            b.Alignment = HorizontalAlignment.Left;
+            b.FocusMode = Control.FocusModeEnum.None; // LT/RT and [ ] reach them
+            b.Pressed += () => SetClass(tab);
+            HudButton.SetSelected(b, t == _class);
+            _classes.AddChild(b);
+        }
+
+        _lines.Clear();
+        if (_ask != null)
+            foreach (var x in _ask.Extras)
+                _lines.Add(new Line(x.Letter, null, x, true));
+        foreach (var r in ItemsList.Rows(_pack, _class, _ask))
+            _lines.Add(new Line(r.Item.Letter, r.Item, null, r.Lit));
+
+        foreach (Node c in _list.GetChildren())
+        {
+            _list.RemoveChild(c);
+            c.QueueFree();
+        }
+        _rows.Clear();
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            var row = MakeRow(_lines[i], i);
+            _list.AddChild(row);
+            _rows.Add(row);
+        }
+        _empty.Visible = _lines.Count == 0;
+
+        _title.Text = _ask?.Title ?? (_class == ItemClassTab.All ? "Items" : ClassName(_class));
+        _cancel.Visible = _ask != null;
+        _infoPane.Visible = _ask == null;
+        _infoDivider.Visible = _ask == null;
+
+        int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
+        if (at < 0 && !keep && _ask != null)
+            at = _lines.FindIndex(l => l.Item != null && l.Lit); // not on an extra: Enter at once mustn't answer "bare hands"
+        Select(at >= 0 ? at : Mathf.Clamp(_cursor, 0, Mathf.Max(0, _lines.Count - 1)));
+        ShowKeys();
+    }
+
+    private static string ClassName(ItemClassTab t) => t.ToString();
+
+    private Button MakeRow(Line line, int i)
+    {
+        var b = HudButton.Make(ButtonKind.Row, "", HudTheme.TextLarge);
+        b.CustomMinimumSize = new Vector2(0, RowHeight);
+        b.FocusMode = Control.FocusModeEnum.None; // the cursor is ours, not Godot focus
+        b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the list
+        b.Pressed += () => Activate(i);
+        var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        h.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        h.OffsetLeft = HudButton.RowInset;
+        h.OffsetRight = -HudButton.RowInset;
+        b.AddChild(h);
+
+        var cap = HudButton.Keycap(line.Letter, HudTheme.BronzeMid, 1, inline: true);
+        cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(HudButton.KeycapHeight + 6, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        capBox.AddChild(cap);
+        h.AddChild(capBox);
+
+        var it = line.Item;
+        var glyph = HudText.Glyph(it?.GlyphCh ?? "", HudTheme.GlyphRow, it != null ? NetHackPalette.At(it.GlyphColor) : HudTheme.ParchmentText);
+        glyph.Name = "Glyph";
+        glyph.CustomMinimumSize = new Vector2(HudTheme.GlyphRow + 4, 0);
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        h.AddChild(glyph);
+
+        var name = HudText.Make(TextRole.Row);
+        name.Name = "Name";
+        name.Text = it != null ? ItemsList.RowName(it) : ExtraLabel(line.Extra!.Text);
+        name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        h.AddChild(name);
+
+        if (it != null)
+        {
+            var buc = HudText.Make(TextRole.Caption, BucMark(it.Buc), ItemText.BucTextColor(it.Buc));
+            buc.CustomMinimumSize = new Vector2(BucWidth, 0);
+            buc.HorizontalAlignment = HorizontalAlignment.Right;
+            buc.VerticalAlignment = VerticalAlignment.Center;
+            h.AddChild(buc);
+            var worn = new Control { CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+            if (it.Slot != "" && HudTheme.MakeIconRect(ItemText.BadgeIcon(it.Slot), new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
+            {
+                icon.Position = new Vector2(0, (RowHeight - BadgeSize) / 2);
+                worn.AddChild(icon);
+            }
+            h.AddChild(worn);
+        }
+        if (!line.Lit)
+        {
+            b.Modulate = new Color(1, 1, 1, HudTheme.FadedAlpha);
+            if (_ask != null && line.Item != null && _ask.Answer(line.Letter) == null)
+                b.MouseDefaultCursorShape = Control.CursorShape.Arrow; // no "list everything": it can't be the answer
+        }
+        return b;
+    }
+
+    /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>
+    private static string BucMark(string buc) => buc switch
+    {
+        "blessed" => "BLESSED",
+        "uncursed" => "UNCURSED",
+        "cursed" => "CURSED",
+        _ => "",
+    };
+
+    /// <summary>"your bare hands (wielded)" → "Bare hands (wielded)", "(list everything)" → "List everything".</summary>
+    private static string ExtraLabel(string text)
+    {
+        string t = text.Trim();
+        if (t.StartsWith('(') && t.EndsWith(')'))
+            t = t[1..^1];
+        if (t.StartsWith("your ", System.StringComparison.Ordinal))
+            t = t[5..];
+        return ItemText.Capitalise(t);
+    }
+
+    private void Select(int i)
+    {
+        _cursor = i;
+        for (int r = 0; r < _rows.Count; r++)
+        {
+            bool on = r == i;
+            if (_ask != null)
+                HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as MenuOverlay's cursor)
+            else
+                HudButton.SetSelected(_rows[r], on);
+            if (_rows[r].FindChild("Name", true, false) is Label n)
+                n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
+        }
+        if (i < _rows.Count)
+            Callable.From(() =>
+            {
+                if (i < _rows.Count && IsInstanceValid(_rows[i]))
+                    _scroll.EnsureControlVisible(_rows[i]);
+            }).CallDeferred();
+        ShowInfo();
+    }
+
+    private void ShowInfo()
+    {
+        foreach (Node c in _verbBox.GetChildren())
+        {
+            _verbBox.RemoveChild(c);
+            c.QueueFree();
+        }
+        _verbs.Clear();
+        _verbEntries.Clear();
+        _verbKeys.Clear();
+        var it = _cursor < _lines.Count ? _lines[_cursor].Item : null;
+        _infoPane.Modulate = it == null ? Colors.Transparent : Colors.White;
+        if (it == null || _ask != null)
+            return;
+        _infoName.Text = ItemsList.RowName(it); // what it's worn as goes on its own line
+        _infoBuc.Text = it.Buc == "" ? "BUC unknown" : ItemText.Capitalise(it.Buc);
+        _infoBuc.AddThemeColorOverride("font_color", ItemText.BucTextColor(it.Buc));
+        string worn = ItemsList.WornAs(it);
+        _infoWorn.Text = worn;
+        _infoWorn.Visible = worn != "";
+        foreach (var entry in ItemVerbs.ForItem(it))
+        {
+            var d = ItemText.ToEntryDict(entry);
+            int idx = _verbEntries.Count;
+            _verbEntries.Add(d);
+            var b = HudButton.Make(ButtonKind.Row, entry.Label, HudTheme.TextLarge);
+            b.Alignment = HorizontalAlignment.Left;
+            b.FocusMode = Control.FocusModeEnum.None;
+            string key = entry.Keys is { Length: > 0 } keys && keys[0] > 32 && keys[0] < 127 ? ((char)keys[0]).ToString() : "";
+            _verbKeys.Add(key);
+            if (key != "")
+                HudButton.SetKey(b, key);
+            b.Pressed += () => PickVerb(idx);
+            _verbBox.AddChild(b);
+            _verbs.Add(b);
+        }
+        if (_verb >= _verbs.Count)
+            _verb = -1;
+        ShowVerbCursor();
+    }
+
+    private void FocusVerbs()
+    {
+        _verb = 0;
+        ShowVerbCursor();
+        ShowKeys();
+    }
+
+    private void LeaveVerbs()
+    {
+        _verb = -1;
+        ShowVerbCursor();
+        ShowKeys();
+    }
+
+    private void ShowVerbCursor()
+    {
+        for (int i = 0; i < _verbs.Count; i++)
+            HudButton.SetCursor(_verbs[i], i == _verb);
+    }
+
+    private void ShowKeys()
+    {
+        bool pad = HudButton.PadKeys();
+        HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
+        if (_ask != null)
+            _hint.Text = pad
+                ? "Ⓐ answers  ·  LT/RT: class  ·  Ⓑ cancels"
+                : "A letter or Enter answers  ·  [ ]: class  ·  Esc cancels";
+        else if (_verb >= 0)
+            _hint.Text = pad ? "Ⓐ does it  ·  Ⓑ back to the items" : "Enter does it  ·  ← or Esc: back to the items";
+        else
+            _hint.Text = pad
+                ? "Ⓐ verbs  ·  LT/RT: class  ·  LB/RB: view  ·  Ⓑ back to the game"
+                : "Type a letter or ↑↓ to select  ·  Enter: verbs  ·  [ ]: class  ·  Tab: next view  ·  Esc: back to the game";
+    }
+
+    private void Layout()
+    {
+        var vp = _root.GetViewportRect().Size;
+        var r = ViewTabs.ViewRect(vp);
+        if (_ask != null)
+            r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
+        _panel.Position = r.Position;
+        _panel.CustomMinimumSize = r.Size;
+        _panel.Size = r.Size;
+    }
+}

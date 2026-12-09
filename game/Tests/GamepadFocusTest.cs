@@ -43,8 +43,6 @@ public static class GamepadFocusTest
             hotbarPicks++;
             picked = e["label"].AsString();
         };
-        int itemVerbs = 0;
-        main.Inventory.chosen += _ => itemVerbs++;
 
         async Task<bool> NextSnap(double timeout = 5.0)
         {
@@ -104,39 +102,6 @@ public static class GamepadFocusTest
         await Pad(JoyButton.B);
         ctx.Check("focus: B closes the edit list and keeps the focus",
             !main.Hotbar.EditOpen() && main.Focus.Area == HudArea.Hotbar);
-
-        await Pad(JoyButton.RightShoulder);
-        ctx.Check("focus: RB steps on to the inventory", main.Focus.Area == HudArea.Inventory, main.Focus.Area.ToString());
-        string first = main.Inventory.Groups()[0].AsGodotArray()[1].AsGodotArray()[0].AsString();
-        ctx.Check("focus: the frame is on the first item",
-            main.Inventory.Tile(first)!.GetGlobalRect().Encloses(main.Focus.ItemRect()), main.Focus.ItemRect().ToString());
-        await Pad(JoyButton.DpadRight);
-        string second = main.Inventory.Groups()[0].AsGodotArray()[1].AsGodotArray()[1].AsString();
-        ctx.Check("focus: the D-pad moves to the next item",
-            main.Inventory.Tile(second)!.GetGlobalRect().Encloses(main.Focus.ItemRect()), main.Focus.ItemRect().ToString());
-        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
-        string fullName = System.Linq.Enumerable.First(snap!.Invent, i => i.Letter == second).Name;
-        ctx.Check("focus: a resting focus shows the item's tip with its full name",
-            main.Focus.ShownTip().StartsWith(fullName + "\n"), $"'{main.Focus.ShownTip()}' vs '{fullName}'");
-        await Pad(JoyButton.A);
-        ctx.Check("focus: A opens the item's context list", main.Inventory.VerbsOpen());
-        int verbs = itemVerbs;
-        await Pad(JoyButton.A);
-        ctx.Check("focus: A in the context list picks its first verb", itemVerbs == verbs + 1 && !main.Inventory.VerbsOpen(),
-            $"{itemVerbs - verbs}");
-        await NextSnap();
-        await Pad(JoyButton.A);
-        await Pad(JoyButton.DpadDown);
-        string focused = (main.GetViewport().GuiGetFocusOwner() as Button)?.Text ?? "";
-        ctx.Check("focus: the D-pad moves down the context list",
-            main.Inventory.VerbLabels().Count > 1 && focused == main.Inventory.VerbLabels()[1].AsString(), focused);
-        var ring = (main.GetViewport().GuiGetFocusOwner() as Button)?.GetThemeStylebox("focus") as StyleBoxFlat;
-        ctx.Check("focus: the focused verb has a gold frame",
-            ring != null && ring.BorderWidthTop > 0 && ring.BorderColor == MinimapView.CursorColor,
-            ring?.BorderColor.ToString() ?? "no flat focus box");
-        await Pad(JoyButton.B);
-        ctx.Check("focus: B closes the list and keeps the focus",
-            !main.Inventory.VerbsOpen() && main.Focus.Area == HudArea.Inventory);
 
         await Pad(JoyButton.RightShoulder);
         ctx.Check("focus: RB steps on to the minimap", main.Focus.Area == HudArea.Minimap, main.Focus.Area.ToString());
@@ -245,13 +210,17 @@ public static class GamepadFocusTest
         await NextSnap(0.5);
         ctx.Check("full map: the D-pad does not walk", snap!.Hero == at, snap.Hero.ToString());
         await Pad(JoyButton.RightShoulder);
-        ctx.Check("full map: RB does nothing while it is open", main.MapScreen.IsOpen() && main.Focus.Area == HudArea.Minimap,
-            main.Focus.Area.ToString());
+        ctx.Check("full map: RB moves on to the next view, Items", !main.MapScreen.IsOpen() && main.Items.IsOpen()
+            && main.Focus.Area == HudArea.Minimap, main.Focus.Area.ToString());
+        await Pad(JoyButton.LeftShoulder);
+        ctx.Check("full map: LB comes back to it", main.MapScreen.IsOpen() && !main.Items.IsOpen());
         await Pad(JoyButton.B);
         ctx.Check("full map: B closes it", !main.MapScreen.IsOpen());
         ctx.Check("full map: closing it hides the tip", main.MapScreen.ShownTip() == "", main.MapScreen.ShownTip());
-        await Pad(JoyButton.Back);
-        ctx.Check("focus: Back opens the full map", main.MapScreen.IsOpen() && main.MapScreen.PadCursor == at,
+        await Pad(JoyButton.Start);
+        await Pad(JoyButton.DpadDown);
+        await Pad(JoyButton.A);
+        ctx.Check("focus: Start, D-pad ↓, A opens the full map through the Hub", main.MapScreen.IsOpen() && main.MapScreen.PadCursor == at,
             $"{main.MapScreen.PadCursor}");
         // A travels to a free neighbouring floor tile.
         TilePos? step = null;
@@ -277,9 +246,9 @@ public static class GamepadFocusTest
         else
         {
             GD.Print("skipped full map: A travels (no free floor beside the Hero)");
-            await Pad(JoyButton.Back);
+            await Pad(JoyButton.B);
         }
-        ctx.Check("focus: Back closes the full map", !main.MapScreen.IsOpen());
+        ctx.Check("focus: the full map is closed", !main.MapScreen.IsOpen());
         ctx.Root.Size = new Vector2I(1600, 900);
 
         main.QueueFree();
