@@ -27,16 +27,22 @@ public partial class MapScreen : CanvasLayer
         _root.AddChild(dim);
 
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _panel.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.9f)));
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: 14);
         _root.AddChild(_panel);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", 10);
         _panel.AddChild(col);
-        _title = Vitals.TextLabel(17, Vitals.FRAME);
+        _title = Vitals.TextLabel(18, HudTheme.GoldAccent);
         col.AddChild(_title);
         View = new MinimapView();
         col.AddChild(View);
-        var legend = Vitals.TextLabel(15, Vitals.TEXT);
+        col.AddChild(new ColorRect
+        {
+            Color = new Color(HudTheme.BronzeMid, 0.45f),
+            CustomMinimumSize = new Vector2(0, 1),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var legend = Vitals.TextLabel(14, HudTheme.ParchmentText);
         legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"
             + "          Click a spot to travel there  ·  Ctrl-M / Esc closes";
         col.AddChild(legend);

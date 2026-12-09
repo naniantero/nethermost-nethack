@@ -42,10 +42,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         _panel = new PanelContainer { Position = Vector2.Zero };
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
-        var sb = new StyleBoxFlat { BgColor = new Color(0.04f, 0.035f, 0.03f, 0.9f), BorderColor = Vitals.FRAME };
-        sb.BorderWidthRight = 2;
-        sb.SetContentMarginAll(16);
-        _panel.AddThemeStyleboxOverride("panel", sb);
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 0.0f, cornerAccent: 0.45f, margin: 16);
         AddChild(_panel);
 
         var v = new VBoxContainer();
@@ -62,7 +59,7 @@ public partial class MessageHistoryWindow : CanvasLayer
             _tabButtons[i] = b;
         }
         v.AddChild(tabs);
-        v.AddChild(new ColorRect { Color = new Color(Vitals.FRAME, 0.6f), CustomMinimumSize = new Vector2(0, 1) });
+        v.AddChild(new ColorRect { Color = new Color(HudTheme.BronzeMid, 0.55f), CustomMinimumSize = new Vector2(0, 1) });
 
         _scroll = new ScrollContainer
         {
@@ -164,10 +161,13 @@ public partial class MessageHistoryWindow : CanvasLayer
         foreach (var line in _history.Lines(Tabs[_tab].Kind))
         {
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 10);
+            row.AddThemeConstantOverride("separation", 8);
             var c = KindColor(line.Kind);
-            row.AddChild(new ColorRect { Color = c, CustomMinimumSize = new Vector2(3, 0) });
-            var l = Vitals.TextLabel(16, c);
+            var dot = Vitals.TextLabel(10, c);
+            dot.Text = "◆";
+            dot.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            row.AddChild(dot);
+            var l = Vitals.TextLabel(15, c);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

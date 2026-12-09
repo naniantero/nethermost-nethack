@@ -39,12 +39,12 @@ public partial class MenuOverlay : CanvasLayer
     public static readonly Vector2 TILE = new(232, 66); // content: two 15 px lines + 8 px margins
     public const int TILE_GAP = 6;
 
-    private static readonly StyleBoxFlat PanelBox = MakePanelBox();
-    private static readonly StyleBoxFlat TileNormal = MakeTileBox(FILL, false);
-    private static readonly StyleBoxFlat TileHover = MakeTileBox(HOVER, false);
-    private static readonly StyleBoxFlat TileSelected = MakeTileBox(FILL, true);
-    private static readonly StyleBoxFlat TileHoverSelected = MakeTileBox(HOVER, true);
-    private static readonly StyleBoxFlat ListHighlight = new() { BgColor = HOVER };
+    private static readonly SystemFont SerifFont = new()
+    {
+        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+    };
+
+    private static readonly StyleBoxFlat ListHighlight = MakeListHighlight();
 
     public int _how { get; private set; } = -1; // PICK_*; -1 while closed
     public Godot.Collections.Array _items { get; private set; } = new();
@@ -53,6 +53,7 @@ public partial class MenuOverlay : CanvasLayer
     public int _cursor { get; private set; } = -1; // the gamepad's line; -1 until the gamepad moves it
 
     private readonly List<Label?> _names = new(); // grid: each tile's name label; null elsewhere
+    private readonly System.Collections.Generic.Dictionary<int, ShaderMaterial> _tileMats = new();
     private bool _grid;
     private int _cols = 1;
     private readonly List<List<int>> _groups = new(); // grid: the line indexes of each group's tiles, in order
@@ -62,25 +63,19 @@ public partial class MenuOverlay : CanvasLayer
     private Label _hint = null!;
     private Control _root = null!;
 
-    private static StyleBoxFlat MakePanelBox()
+    private static StyleBoxFlat MakeListHighlight()
     {
-        var box = new StyleBoxFlat { BgColor = FILL };
-        box.SetCornerRadiusAll(6);
-        box.SetContentMarginAll(16);
-        return box;
-    }
-
-    private static StyleBoxFlat MakeTileBox(Color bg, bool selected)
-    {
-        var box = new StyleBoxFlat { BgColor = bg };
-        box.SetCornerRadiusAll(6);
-        box.SetContentMarginAll(8);
-        if (selected)
+        var sb = new StyleBoxFlat
         {
-            box.SetBorderWidthAll(2);
-            box.BorderColor = PICKED;
-        }
-        return box;
+            BgColor = new Color(0.32f, 0.24f, 0.11f, 0.78f),
+            BorderColor = HudTheme.BronzeBright,
+        };
+        sb.SetBorderWidthAll(1);
+        sb.SetCornerRadiusAll(2);
+        sb.SetContentMarginAll(2);
+        sb.ContentMarginLeft = 6;
+        sb.ContentMarginRight = 6;
+        return sb;
     }
 
     public override void _Ready()
@@ -92,7 +87,7 @@ public partial class MenuOverlay : CanvasLayer
 
         var dim = new ColorRect
         {
-            Color = new Color(0, 0, 0, 0.35f),
+            Color = new Color(0, 0, 0, 0.55f),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -103,16 +98,16 @@ public partial class MenuOverlay : CanvasLayer
             GrowHorizontal = Control.GrowDirection.Both,
             GrowVertical = Control.GrowDirection.Both,
         };
-        panel.AddThemeStyleboxOverride("panel", PanelBox);
+        HudTheme.ApplyPanelShader(panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: 18);
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
         _root.AddChild(panel);
 
         var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 8);
+        col.AddThemeConstantOverride("separation", 10);
         panel.AddChild(col);
 
         _title = new Label();
-        Style(_title, 22, PICKED);
+        Style(_title, 21, HudTheme.GoldAccent);
         col.AddChild(_title);
 
         _scroll = new ScrollContainer
@@ -122,11 +117,11 @@ public partial class MenuOverlay : CanvasLayer
         col.AddChild(_scroll);
 
         _list = new VBoxContainer();
-        _list.AddThemeConstantOverride("separation", 2);
+        _list.AddThemeConstantOverride("separation", 3);
         _scroll.AddChild(_list);
 
         _hint = new Label();
-        Style(_hint, 14, new Color(0.7f, 0.7f, 0.7f));
+        Style(_hint, 13, HudTheme.MutedSepia);
         col.AddChild(_hint);
 
         _root.Hide();
@@ -168,6 +163,7 @@ public partial class MenuOverlay : CanvasLayer
             c.QueueFree();
         _rows.Clear();
         _names.Clear();
+        _tileMats.Clear();
         _groups.Clear();
         _cursor = -1;
 
@@ -300,6 +296,10 @@ public partial class MenuOverlay : CanvasLayer
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             TooltipText = text,
         };
+        var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 3.0f);
+        t.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8));
+        HudTheme.AttachSlotJuice(t, mat);
+        _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
 
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -639,16 +639,14 @@ public partial class MenuOverlay : CanvasLayer
         {
             bool hovered = i == _cursor;
             bool sel = _selected[i];
-            var box = (hovered, sel) switch
+            if (_tileMats.TryGetValue(i, out var mat))
             {
-                (true, true) => TileHoverSelected,
-                (true, false) => TileHover,
-                (false, true) => TileSelected,
-                (false, false) => TileNormal,
-            };
-            rowControl.AddThemeStyleboxOverride("panel", box);
+                mat.SetShaderParameter("hover_t", hovered ? 1.0f : 0.0f);
+                mat.SetShaderParameter("active_t", sel ? 1.0f : 0.0f);
+                mat.SetShaderParameter("border_color", sel ? HudTheme.GoldAccent : HudTheme.BronzeMid);
+            }
             if (_names[i] is { } nm)
-                Style(nm, 15, sel ? PICKED : TEXT);
+                Style(nm, 15, sel ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             return;
         }
 
@@ -656,14 +654,14 @@ public partial class MenuOverlay : CanvasLayer
         if (_grid)
         {
             l.Text = it["text"].AsString();
-            Style(l, 16, HEADING);
+            Style(l, 15, HudTheme.BronzeBright);
             return;
         }
 
         if (selectable)
         {
             l.Text = LineText(i);
-            Style(l, 18, _selected[i] ? PICKED : TEXT);
+            Style(l, 17, _selected[i] ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             if (i == _cursor)
                 l.AddThemeStyleboxOverride("normal", ListHighlight);
@@ -674,16 +672,20 @@ public partial class MenuOverlay : CanvasLayer
         {
             string text = it["text"].AsString();
             l.Text = text;
-            Style(l, 18, text != "" && _how != PICK_NONE ? HEADING : TEXT);
+            Style(l, 17, text != "" && _how != PICK_NONE ? HudTheme.BronzeBright : HudTheme.ParchmentText);
         }
     }
 
-    /// <summary>Same look as the MessageLog: outlined labels.</summary>
+    /// <summary>Same look as the MessageLog: serif outlined labels.</summary>
     private static void Style(Label l, int size, Color color)
     {
+        l.AddThemeFontOverride("font", SerifFont);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);
-        l.AddThemeColorOverride("font_outline_color", Colors.Black);
-        l.AddThemeConstantOverride("outline_size", 6);
+        l.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.015f, 0.01f, 0.94f));
+        l.AddThemeConstantOverride("outline_size", 4);
+        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
+        l.AddThemeConstantOverride("shadow_offset_x", 1);
+        l.AddThemeConstantOverride("shadow_offset_y", 2);
     }
 }

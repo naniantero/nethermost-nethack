@@ -59,7 +59,7 @@ public partial class CharacterSheetView : CanvasLayer
         _root.AddChild(dim);
 
         _panel = new PanelContainer();
-        _panel.AddThemeStyleboxOverride("panel", Vitals.FrameBox(Bg, 2));
+        HudTheme.ApplyPanelShader(_panel, HudTheme.ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: 18);
         _root.AddChild(_panel);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 28);
@@ -68,15 +68,15 @@ public partial class CharacterSheetView : CanvasLayer
         var doll = new VBoxContainer();
         doll.AddThemeConstantOverride("separation", 8);
         row.AddChild(doll);
-        _title = Vitals.TextLabel(20, Vitals.FRAME);
+        _title = Vitals.TextLabel(21, HudTheme.GoldAccent);
         doll.AddChild(_title);
         _body = new GridContainer { Columns = 3 };
         _body.AddThemeConstantOverride("h_separation", 14);
         _body.AddThemeConstantOverride("v_separation", 8);
         doll.AddChild(_body);
-        doll.AddChild(new HSeparator());
+        doll.AddChild(MakeDivider());
         _weapons = new HBoxContainer();
-        _weapons.AddThemeConstantOverride("separation", 4);
+        _weapons.AddThemeConstantOverride("separation", 6);
         doll.AddChild(_weapons);
 
         var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -88,7 +88,7 @@ public partial class CharacterSheetView : CanvasLayer
         _info = new HFlowContainer();
         _info.AddThemeConstantOverride("h_separation", 18);
         right.AddChild(_info);
-        right.AddChild(new HSeparator());
+        right.AddChild(MakeDivider());
         _scroll = new ScrollContainer
         {
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
@@ -135,12 +135,12 @@ public partial class CharacterSheetView : CanvasLayer
             _abilities.AddChild(AbilityBox(label, value));
 
         Clear(_info);
-        AddInfo("⛨ AC " + _sheet.Ac, Vitals.TEXT);
-        AddInfo("Lvl " + _sheet.Level, Vitals.TEXT);
+        AddInfoIcon("stat_ac", "AC " + _sheet.Ac, new Color(0.84f, 0.88f, 0.94f));
+        AddInfo("Lvl " + _sheet.Level, HudTheme.GoldAccent);
         if (_sheet.Experience != "")
-            AddInfo("XP " + _sheet.Experience, Vitals.TEXT);
-        AddInfo(_sheet.Alignment, Vitals.TEXT);
-        AddInfo(_sheet.Hunger, Vitals.TEXT);
+            AddInfo("XP " + _sheet.Experience, HudTheme.ParchmentText);
+        AddInfo(_sheet.Alignment, HudTheme.ParchmentText);
+        AddInfo(_sheet.Hunger, HudTheme.ParchmentText);
         if (_sheet.Conditions.Count == 0)
             AddInfo("No conditions", Faded);
         else
@@ -151,7 +151,7 @@ public partial class CharacterSheetView : CanvasLayer
         {
             if (line.IsHeading && _text.GetChildCount() > 0)
                 _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
-            var l = Vitals.TextLabel(line.IsHeading ? 15 : 14, line.IsHeading ? Vitals.FRAME : Vitals.TEXT);
+            var l = Vitals.TextLabel(line.IsHeading ? 15 : 14, line.IsHeading ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -186,12 +186,17 @@ public partial class CharacterSheetView : CanvasLayer
             TooltipText = it?.Name ?? slot.Name + " (empty)",
             MouseFilter = Control.MouseFilterEnum.Stop,
         };
-        var sb = Vitals.FrameBox(new Color(Bg, it == null ? 0.45f : 0.9f), it == null ? 1 : 2);
-        if (it == null)
-            sb.BorderColor = new Color(Vitals.FRAME, 0.35f);
-        tile.AddThemeStyleboxOverride("panel", sb);
+        var mat = HudTheme.ApplySlotShader(
+            tile,
+            it != null ? HudTheme.BronzeMid : HudTheme.BronzeDark,
+            filled: it != null,
+            borderPx: it != null ? 1.8f : 1.2f,
+            cornerRadius: 3.0f);
+        if (it != null)
+            mat.SetShaderParameter("active_t", 0.25f);
+        HudTheme.AttachSlotJuice(tile, mat);
         var g = Vitals.TextLabel((int)(size * 0.45f),
-            it == null ? new Color(0.6f, 0.55f, 0.45f, 0.3f) : NetHackPalette.At(it.GlyphColor));
+            it == null ? new Color(0.6f, 0.55f, 0.45f, 0.28f) : NetHackPalette.At(it.GlyphColor));
         g.Text = it?.GlyphCh ?? EmptyGlyph[slot.Id];
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
@@ -199,7 +204,7 @@ public partial class CharacterSheetView : CanvasLayer
         col.AddChild(tile);
         _slots[slot.Id] = tile;
 
-        var caption = Vitals.TextLabel(12, it != null ? Vitals.TEXT : Faded);
+        var caption = Vitals.TextLabel(12, it != null ? HudTheme.ParchmentText : Faded);
         caption.Text = it != null ? InventoryColumn.ShortName(it.Name) : slot.Name;
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.CustomMinimumSize = new Vector2(size + 24, 0);
@@ -211,20 +216,44 @@ public partial class CharacterSheetView : CanvasLayer
 
     private static Control AbilityBox(string label, string value)
     {
-        var p = new PanelContainer { CustomMinimumSize = new Vector2(70, 0) };
-        p.AddThemeStyleboxOverride("panel", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.75f)));
+        var p = new PanelContainer { CustomMinimumSize = new Vector2(72, 0) };
+        HudTheme.ApplySlotShader(p, HudTheme.BronzeMid, filled: true, borderPx: 1.4f, cornerRadius: 3.0f);
+        p.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8, 5, 8, 6));
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", -2);
-        var a = Vitals.TextLabel(12, Vitals.FRAME);
+        var a = Vitals.TextLabel(11, HudTheme.BronzeBright);
         a.Text = label;
         a.HorizontalAlignment = HorizontalAlignment.Center;
-        var b = Vitals.TextLabel(22, Vitals.TEXT);
+        var b = Vitals.TextLabel(21, HudTheme.ParchmentText);
         b.Text = value;
         b.HorizontalAlignment = HorizontalAlignment.Center;
         v.AddChild(a);
         v.AddChild(b);
         p.AddChild(v);
         return p;
+    }
+
+    private static Control MakeDivider() => new ColorRect
+    {
+        Color = new Color(HudTheme.BronzeMid, 0.50f),
+        CustomMinimumSize = new Vector2(0, 1),
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+
+    private void AddInfoIcon(string iconName, string text, Color c)
+    {
+        var box = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 5);
+        var icon = HudTheme.MakeIconRect(iconName, new Vector2(14, 14), c);
+        if (icon != null)
+        {
+            icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            box.AddChild(icon);
+        }
+        var l = Vitals.TextLabel(16, c);
+        l.Text = icon != null ? text : "⛨ " + text;
+        box.AddChild(l);
+        _info.AddChild(box);
     }
 
     private void AddInfo(string text, Color c)
