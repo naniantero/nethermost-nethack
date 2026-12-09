@@ -48,7 +48,7 @@ Go through each; skip the ones that don't apply.
   screen that shows the same kind of thing.
 
 **Tokens**
-- Font sizes: only `HudTheme.Text*` (11/12/14/16/20) or `Glyph*`, best through a role. Grep the
+- Font sizes: only `HudTheme.Text*` (12/14/16/20) or `Glyph*`, best through a role. Grep the
   changed files for every call that takes a size: `TextLabel(`, `MakeLabel(`, `Style(`, `font_size`,
   `HudButton.Style(..., px)`, `FontSize =`. Any bare number there is a finding.
 - Spacing: `HudTheme.Space*` / named gaps. Flag raw margins/separations, and off-grid sums like `SpaceM + 2`.

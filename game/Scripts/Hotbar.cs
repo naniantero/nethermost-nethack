@@ -269,6 +269,7 @@ public partial class Hotbar : Control
         };
         HudButton.Style(b, ButtonKind.Row, HudTheme.TextSmall);
         HudButton.SetPadding(b, HudTheme.SpaceXs);
+        b.AddThemeColorOverride("font_hover_color", HudTheme.HoverGold); // a command on the bar, not a list line: the faint Row hover alone is too little
         b.FocusMode = FocusModeEnum.None; // the pad turns pages with the D-pad
         b.Pressed += () => Turn(step);
         AddChild(b);

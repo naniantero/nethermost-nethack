@@ -56,7 +56,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 
 One item tile, `ItemTile.Fill`, for the pack and the pick-up menu: a well on the left with the glyph (`GlyphTile`), or for a worn or wielded item its gold slot icon (sword, shield, ring…) instead; the `ItemName` on one line at 14, or two at 12; the letter in a keycap top-right and the count (`×3`) bottom-right (`TilePad - 1` in), `ItemTile.Height` (44) tall; the well is 24 wide, the corner column one keycap wide. Names drop the article ("Sky blue potion"); the pack also drops BUC, which its frame shows. Only the width differs: 156 in the pack, 232 in the menu. The frame is `ApplySlotShader`: the BUC colour in the pack, gold when picked in the menu. Hotbar slots are 56 wide, 64 tall (twelve must fit beside the Here panel and the pack at 1600) and have their own layout, with the same roles: the icon, `SpaceM` of air, the name `TilePad` above the bottom.
 
-In a NetHack menu (`MenuOverlay`) the item tiles sit in sections: the `Heading` `HeadingGap` above its tiles, sections `GroupGap` apart, as in the pack. A menu of lines (no items) has a `Row` per pickable line, its letter in a keycap before the words; headings, lines to read and lines without a letter line up with the lettered Rows' words (`HudButton.SetIndent`). A picked line in a pick-any menu has the selected Row's gold bar on its left, kept under hover and the cursor (there 4 px), not gold text alone.
+In a NetHack menu (`MenuOverlay`) the item tiles sit in sections: the `Heading` `HeadingGap` above its tiles, sections `GroupGap` apart, as in the pack. A menu of lines (no items) has a `Row` per pickable line, its letter in a keycap before the words; headings, lines to read and lines without a letter line up with the lettered Rows' words (`HudButton.SetIndent`). A picked line in a pick-any menu has the selected Row's fill and gold text and a 4 px gold bar on its left, all kept under hover; under the cursor the bar is the cursor frame's left side, 6 px; a hovered line only gets the faint Row hover, so it never reads as picked (developer's choice, 2026-12-09).
 
 Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`InventoryColumn.Capitalise`).
 Section headings use title case ("Comestibles").
@@ -92,7 +92,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state; press punch (`HudTheme.PunchSlot`) when it acts, by click, tap, pad Ⓐ or its letter or F-key (not on a dimmed or empty tile; a one-pick menu closes at once, so only toggles show it) | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
 States, the same on every kind:
-- **Hover**: text turns `HoverGold`, the fill lightens.
+- **Hover**: text turns `HoverGold`, the fill lightens. A `Row` is the exception: a faint fill (`RowHoverFill`, alpha 0.30) and its text stays parchment, because gold text on a Row means selected or picked; the Hotbar page arrows (a command on the bar, not a list line) keep `HoverGold`. Selected and cursor looks stay under hover.
 - **Selected** (`HudButton.SetSelected`, Rows only): a gold bar on the left and gold text: the open tab.
 - **Cursor** (`HudButton.SetCursor`) and Godot focus: `CursorFrame`, a 2 px `CursorGold` edge over a faint gold fill. This is where the keys or the pad are. MenuOverlay's line cursor uses the same frame (`HudButton.CursorFrame(x, y)`).
 - **Disabled**: muted text, dark frame, half the fill.

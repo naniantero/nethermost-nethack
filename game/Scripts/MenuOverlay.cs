@@ -639,19 +639,20 @@ public partial class MenuOverlay : CanvasLayer
     }
 
     /// <summary>
-    /// A picked line (pick-any menu): the selected Row's gold bar on its left, kept under hover and the cursor
-    /// (there the bar is the cursor frame's left side, twice as wide), so the pick shows without colour alone.
+    /// A picked line (pick-any menu): the selected Row's fill and gold text, a 4 px gold bar on its left, kept under hover
+    /// and the cursor (there the bar is the cursor frame's left side, 6 px), so the pick shows without colour alone.
     /// </summary>
     private static void MarkPicked(Button b, bool cursor)
     {
         if (!cursor)
             HudButton.SetSelected(b, true);
-        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed" })
+        // Under the cursor only its frame (normal, hover) widens; the other boxes have no gold edge to widen.
+        foreach (string k in cursor ? new[] { "normal", "hover" } : new[] { "normal", "hover", "pressed", "hover_pressed" })
         {
             if (b.GetThemeStylebox(k) is StyleBoxFlat src)
             {
                 var sb = (StyleBoxFlat)src.Duplicate();
-                sb.BorderWidthLeft = cursor ? 4 : 2;
+                sb.BorderWidthLeft = cursor ? 6 : 4;
                 if (!cursor)
                     sb.BorderColor = HudTheme.GoldAccent;
                 b.AddThemeStyleboxOverride(k, sb);

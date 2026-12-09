@@ -18,7 +18,7 @@ public static class HudTheme
     public static readonly Color GoldAccent = new(0.96f, 0.82f, 0.48f, 1.0f);
     public static readonly Color ParchmentText = new(0.90f, 0.84f, 0.72f, 1.0f);
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
-    public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer; a picked line
+    public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer (framed buttons); a picked or selected Row
     public static readonly Color ManaBlue = new(0.6f, 0.78f, 1.0f, 1.0f);    // Pw: a spell's cost
     public static readonly Color FieldWell = new(0.03f, 0.024f, 0.018f, 0.96f); // a text field's fill: darker than the dialog
     public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame

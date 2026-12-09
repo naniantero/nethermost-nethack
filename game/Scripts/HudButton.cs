@@ -35,6 +35,7 @@ public static class HudButton
     private static readonly Color PrimaryFillPressed = new(0.30f, 0.22f, 0.10f, 0.96f);
     private static readonly Color OutlineFill = new(0.12f, 0.09f, 0.06f, 0.55f);
     private static readonly Color HoverFill = new(0.35f, 0.28f, 0.10f, 0.70f);
+    private static readonly Color RowHoverFill = new(HoverFill, 0.30f); // alpha 0.30: faint, so a hovered Row never reads as a picked one
     private static readonly Color SelectedFill = new(0.32f, 0.24f, 0.11f, 0.78f);
 
     /// <summary>A new button of `kind`.</summary>
@@ -68,8 +69,8 @@ public static class HudButton
                 Fonts(b, HudTheme.ParchmentText, HudTheme.HoverGold);
                 break;
             case ButtonKind.Row:
-                Boxes(b, Box(kind, Colors.Transparent, null), Box(kind, HoverFill, null), Box(kind, SelectedFill, null));
-                Fonts(b, HudTheme.ParchmentText, HudTheme.HoverGold);
+                Boxes(b, Box(kind, Colors.Transparent, null), Box(kind, RowHoverFill, null), Box(kind, SelectedFill, null));
+                Fonts(b, HudTheme.ParchmentText, HudTheme.ParchmentText); // gold text on a Row means selected or picked
                 break;
             case ButtonKind.Toggle:
                 SetToggle(b, b.ButtonPressed, b.Text);
@@ -104,7 +105,7 @@ public static class HudButton
         KeyRoom(b);
     }
 
-    /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text.</summary>
+    /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text, kept under hover.</summary>
     public static void SetSelected(Button b, bool selected)
     {
         var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a tight Row (SetPadding) keeps its padding
@@ -113,8 +114,10 @@ public static class HudButton
             var sb = Box(ButtonKind.Row, SelectedFill, null);
             sb.BorderColor = HudTheme.GoldAccent;
             sb.BorderWidthLeft = 2;
-            b.AddThemeStyleboxOverride("normal", sb);
-            b.AddThemeColorOverride("font_color", HudTheme.HoverGold);
+            foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                b.AddThemeStyleboxOverride(k, sb);
+            foreach (string k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                b.AddThemeColorOverride(k, HudTheme.HoverGold);
         }
         else
         {
@@ -143,14 +146,16 @@ public static class HudButton
 
     /// <summary>
     /// The keys' or the pad's place on a button (it isn't Godot focus): the gold cursor frame,
-    /// the same look as focus. Off gives the button its kind's look back.
+    /// the same look as focus, kept under hover. Off gives the button its kind's look back.
     /// </summary>
     public static void SetCursor(Button b, bool on)
     {
         if (on)
         {
             b.AddThemeStyleboxOverride("normal", CursorFrame(KindOf(b)));
+            b.AddThemeStyleboxOverride("hover", CursorFrame(KindOf(b)));
             b.AddThemeColorOverride("font_color", HudTheme.CursorGold);
+            b.AddThemeColorOverride("font_hover_color", HudTheme.CursorGold);
             KeyRoom(b, cursor: true);
         }
         else
