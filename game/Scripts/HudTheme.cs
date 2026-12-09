@@ -20,6 +20,7 @@ public static class HudTheme
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
     public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer; a picked line
     public static readonly Color ManaBlue = new(0.6f, 0.78f, 1.0f, 1.0f);    // Pw: a spell's cost
+    public static readonly Color FieldWell = new(0.03f, 0.024f, 0.018f, 0.96f); // a text field's fill: darker than the dialog
     public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame
 
     // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
@@ -75,6 +76,54 @@ public static class HudTheme
     public const int ButtonBody = 28;   // docked panels, popovers (Here panel, hints, getpos)
     public const int ButtonLarge = 32;  // dialogs (menus, settings)
     public static int ButtonHeight(int textPx) => textPx <= TextSmall ? ButtonSmall : textPx <= TextBody ? ButtonBody : ButtonLarge;
+
+    // The dark wash over the 3D view behind a modal surface (developer's choice, 2026-12-09).
+    public const float DimPopover = 0.45f; // hints
+    public const float DimDialog = 0.55f;  // menus, settings, text prompt
+    public const float DimFull = 0.72f;    // full-screen views: map, Character sheet
+
+    /// <summary>A modal surface's dim: a full-rect wash of `alpha` that takes the clicks (`stop`) or lets them through.</summary>
+    public static ColorRect Dim(float alpha, bool stop = true)
+    {
+        var r = new ColorRect
+        {
+            Color = new Color(0, 0, 0, alpha),
+            MouseFilter = stop ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore,
+        };
+        r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        return r;
+    }
+
+    /// <summary>The one divider: a 1 px bronze line, across (`vertical` false) or down a row.</summary>
+    public static ColorRect Divider(bool vertical = false)
+    {
+        return new ColorRect
+        {
+            Color = new Color(BronzeDark, 0.9f), // developer's choice, 2026-12-09
+            CustomMinimumSize = vertical ? new Vector2(1, 0) : new Vector2(0, 1),
+            SizeFlagsHorizontal = vertical ? Control.SizeFlags.ShrinkCenter : Control.SizeFlags.Fill,
+            SizeFlagsVertical = vertical ? Control.SizeFlags.Fill : Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+    }
+
+    /// <summary>A text field (the # prompt): a dark well in a bronze frame, `ButtonLarge` tall; focus is the gold cursor edge.</summary>
+    public static void ApplyFieldFrame(LineEdit f)
+    {
+        StyleBoxFlat Box(Color border, int width)
+        {
+            var sb = new StyleBoxFlat { BgColor = FieldWell, BorderColor = border };
+            sb.SetBorderWidthAll(width);
+            sb.SetCornerRadiusAll(2);
+            sb.ContentMarginLeft = sb.ContentMarginRight = SpaceM;
+            sb.ContentMarginTop = sb.ContentMarginBottom = SpaceS;
+            return sb;
+        }
+        f.AddThemeStyleboxOverride("normal", Box(BronzeMid, 1));
+        f.AddThemeStyleboxOverride("focus", Box(CursorGold, 2));
+        f.AddThemeColorOverride("caret_color", GoldAccent);
+        f.CustomMinimumSize = new Vector2(f.CustomMinimumSize.X, ButtonLarge);
+    }
 
     /// <summary>A modal dialog's frame: menus, Character sheet, settings, text prompt, map, message history.</summary>
     public static ShaderMaterial ApplyDialogFrame(Control target) =>

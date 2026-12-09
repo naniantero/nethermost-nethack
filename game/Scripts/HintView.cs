@@ -21,7 +21,7 @@ public partial class HintView : CanvasLayer
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
     private readonly Label _body = HudText.Make(TextRole.Body);
-    private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
+    private readonly ColorRect _dim = HudTheme.Dim(HudTheme.DimPopover);
     private readonly Button _gotIt = new();
     private readonly Button _noMore = new();
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };

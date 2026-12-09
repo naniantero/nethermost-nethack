@@ -35,12 +35,10 @@ public partial class MenuOverlay : CanvasLayer
     public static readonly Vector2 TILE = new(232, ItemTile.Height); // the pack's ItemTile, wider
     public const int TILE_GAP = HudTheme.TileGap;
 
-    private static readonly StyleBoxFlat ListHighlight = MakeListHighlight();
-
     public int _how { get; private set; } = -1; // PICK_*; -1 while closed
     public Godot.Collections.Array _items { get; private set; } = new();
     public Array<bool> _selected { get; } = new();
-    public Godot.Collections.Array _rows { get; } = new(); // per line: a Label (list), a tile or heading (grid); null for skipped lines
+    public Godot.Collections.Array _rows { get; } = new(); // per line: a Row button (pickable list line), a Label (heading, text), a tile (grid); null for skipped lines
     public int _cursor { get; private set; } = -1; // the gamepad's line; -1 until the gamepad moves it
 
     private readonly List<Label?> _names = new(); // grid: each tile's name label; null elsewhere
@@ -55,9 +53,6 @@ public partial class MenuOverlay : CanvasLayer
     private Button _okButton = null!;     // a pick-any menu's answer; Close on a menu that only shows
     private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
-
-    /// <summary>The keys'/pad's line: the shared cursor frame (HudButton.CursorFrame).</summary>
-    private static StyleBoxFlat MakeListHighlight() => HudButton.CursorFrame(HudTheme.TilePad, HudTheme.SpaceXs);
 
     public override void _EnterTree() => HudButton.PadKeysChanged += Keys;
 
@@ -80,12 +75,7 @@ public partial class MenuOverlay : CanvasLayer
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
-        var dim = new ColorRect
-        {
-            Color = new Color(0, 0, 0, 0.55f),
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var dim = HudTheme.Dim(HudTheme.DimDialog, stop: false);
         _root.AddChild(dim);
 
         var panel = new PanelContainer
@@ -111,7 +101,7 @@ public partial class MenuOverlay : CanvasLayer
         };
         col.AddChild(_scroll);
 
-        _list = new VBoxContainer();
+        _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; // Rows span the list
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _scroll.AddChild(_list);
 
@@ -178,6 +168,7 @@ public partial class MenuOverlay : CanvasLayer
         _cursor = -1;
 
         _grid = false;
+        _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         for (int i = 0; i < _items.Count; i++)
         {
             var it = _items[i].AsGodotDictionary();
@@ -200,26 +191,54 @@ public partial class MenuOverlay : CanvasLayer
 
     public void apply(Dictionary s) => Apply(s);
 
+    /// <summary>
+    /// A pickable line is a Row button (hover, the cursor frame, its letter in a keycap);
+    /// a heading or a line to read is a Label, its text where a Row's starts.
+    /// </summary>
     private void BuildList(Vector2 view)
     {
         _cols = 1;
         float width = 0.0f;
         float height = 0.0f;
+        // Every line's words start where a lettered Row's words do, when any line has a letter.
+        float indent = 0.0f;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            var it = _items[i].AsGodotDictionary();
+            if (_how != PICK_NONE && it["selectable"].AsBool() && it["letter"].AsString() != "")
+                indent = Mathf.Max(indent, HudButton.KeyRoomFor(it["letter"].AsString()));
+        }
         for (int i = 0; i < _items.Count; i++)
         {
             int idx = i;
-            var l = new Label { MouseFilter = Control.MouseFilterEnum.Stop };
-            l.GuiInput += (e) => OnRowInput(e, idx);
-            _list.AddChild(l);
-            _rows.Add(l);
+            Control row;
+            if (_how != PICK_NONE && _items[i].AsGodotDictionary()["selectable"].AsBool())
+            {
+                var b = HudButton.Make(ButtonKind.Row, "");
+                b.Alignment = HorizontalAlignment.Left;
+                b.FocusMode = Control.FocusModeEnum.None; // the pad walks the lines with MoveCursor
+                b.Pressed += () => Press(idx);
+                if (indent > 0)
+                    HudButton.SetIndent(b, indent);
+                row = b;
+            }
+            else
+            {
+                var l = new Label { MouseFilter = Control.MouseFilterEnum.Stop };
+                l.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = HudTheme.SpaceM + indent, ContentMarginRight = HudTheme.SpaceM });
+                l.GuiInput += (e) => OnRowInput(e, idx);
+                row = l;
+            }
+            _list.AddChild(row);
+            _rows.Add(row);
             _names.Add(null);
             ShowRow(i);
-            Vector2 sz = l.GetMinimumSize();
+            Vector2 sz = row.GetCombinedMinimumSize();
             width = Mathf.Max(width, sz.X);
-            height += sz.Y + 2.0f;
+            height += sz.Y + (i > 0 ? HudTheme.RowGap : 0);
         }
         _scroll.CustomMinimumSize = new Vector2(
-            Mathf.Min(Mathf.Max(width + 16.0f, 320.0f), view.X * 0.9f),
+            Mathf.Min(Mathf.Max(width, 320.0f), view.X * 0.9f),
             Mathf.Min(height, view.Y * 0.7f));
     }
 
@@ -242,8 +261,20 @@ public partial class MenuOverlay : CanvasLayer
         _cols = Mathf.Clamp((int)((avail + TILE_GAP) / (TILE.X + TILE_GAP)), 1, widest);
         float width = Mathf.Min(avail, _cols * (TILE.X + TILE_GAP) - TILE_GAP);
         float height = 0.0f;
+        _list.AddThemeConstantOverride("separation", HudTheme.GroupGap);
+        VBoxContainer? section = null; // a heading and its tiles, HeadingGap apart; sections GroupGap apart
         HFlowContainer? flow = null;
         int inFlow = 0;
+
+        VBoxContainer Section()
+        {
+            var v = new VBoxContainer();
+            v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+            _list.AddChild(v);
+            if (_list.GetChildCount() > 1)
+                height += HudTheme.GroupGap;
+            return v;
+        }
 
         for (int i = 0; i < _items.Count; i++)
         {
@@ -257,13 +288,14 @@ public partial class MenuOverlay : CanvasLayer
                     continue;
                 }
                 if (flow is not null)
-                    height += Mathf.CeilToInt((float)inFlow / _cols) * (TILE.Y + TILE_GAP);
+                    height += FlowHeight(inFlow);
                 flow = null;
+                section = Section();
                 var h = new Label();
-                _list.AddChild(h);
+                section.AddChild(h);
                 _rows.Add(h);
                 ShowRow(i);
-                height += h.GetMinimumSize().Y + 2.0f;
+                height += h.GetMinimumSize().Y + HudTheme.HeadingGap;
                 continue;
             }
 
@@ -272,7 +304,8 @@ public partial class MenuOverlay : CanvasLayer
                 flow = new HFlowContainer { CustomMinimumSize = new Vector2(width, 0) }; // else it shrinks to one tile per row
                 flow.AddThemeConstantOverride("h_separation", TILE_GAP);
                 flow.AddThemeConstantOverride("v_separation", TILE_GAP);
-                _list.AddChild(flow);
+                (section ?? Section()).AddChild(flow);
+                section = null;
                 inFlow = 0;
                 _groups.Add(new List<int>());
             }
@@ -282,8 +315,14 @@ public partial class MenuOverlay : CanvasLayer
         }
 
         if (flow is not null)
-            height += Mathf.CeilToInt((float)inFlow / _cols) * (TILE.Y + TILE_GAP);
+            height += FlowHeight(inFlow);
         _scroll.CustomMinimumSize = new Vector2(width, Mathf.Min(height, view.Y * 0.7f));
+    }
+
+    private float FlowHeight(int tiles)
+    {
+        int rows = Mathf.CeilToInt((float)tiles / _cols);
+        return rows * TILE.Y + (rows - 1) * TILE_GAP;
     }
 
     /// <summary>
@@ -599,6 +638,27 @@ public partial class MenuOverlay : CanvasLayer
         _root.Hide();
     }
 
+    /// <summary>
+    /// A picked line (pick-any menu): the selected Row's gold bar on its left, kept under hover and the cursor
+    /// (there the bar is the cursor frame's left side, twice as wide), so the pick shows without colour alone.
+    /// </summary>
+    private static void MarkPicked(Button b, bool cursor)
+    {
+        if (!cursor)
+            HudButton.SetSelected(b, true);
+        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed" })
+        {
+            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
+            {
+                var sb = (StyleBoxFlat)src.Duplicate();
+                sb.BorderWidthLeft = cursor ? 4 : 2;
+                if (!cursor)
+                    sb.BorderColor = HudTheme.GoldAccent;
+                b.AddThemeStyleboxOverride(k, sb);
+            }
+        }
+    }
+
     private void ShowRow(int i)
     {
         if (_rows[i].VariantType == Variant.Type.Nil)
@@ -622,29 +682,20 @@ public partial class MenuOverlay : CanvasLayer
             return;
         }
 
-        var l = (Label)rowControl;
-        if (_grid)
+        if (rowControl is Button b)
         {
-            l.Text = it["text"].AsString();
-            HudText.Apply(l, TextRole.Heading);
+            b.Text = it["text"].AsString();
+            HudButton.SetKey(b, it["letter"].AsString());
+            bool cursor = i == _cursor;
+            HudButton.SetCursor(b, cursor);
+            if (_selected[i])
+                MarkPicked(b, cursor);
             return;
         }
 
-        if (selectable)
-        {
-            l.Text = LineText(i);
-            HudText.Apply(l, TextRole.Row, _selected[i] ? HudTheme.GoldAccent : null);
-            l.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
-            if (i == _cursor)
-                l.AddThemeStyleboxOverride("normal", ListHighlight);
-            else
-                l.RemoveThemeStyleboxOverride("normal");
-        }
-        else
-        {
-            string text = it["text"].AsString();
-            l.Text = text;
-            HudText.Apply(l, text != "" && _how != PICK_NONE ? TextRole.Heading : TextRole.Row);
-        }
+        var l = (Label)rowControl;
+        string line = it["text"].AsString();
+        l.Text = line;
+        HudText.Apply(l, line != "" && _how != PICK_NONE ? TextRole.Heading : TextRole.Row);
     }
 }

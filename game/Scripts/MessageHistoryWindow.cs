@@ -60,7 +60,7 @@ public partial class MessageHistoryWindow : CanvasLayer
             _tabButtons[i] = b;
         }
         v.AddChild(tabs);
-        v.AddChild(new ColorRect { Color = new Color(HudTheme.BronzeMid, 0.55f), CustomMinimumSize = new Vector2(0, 1) });
+        v.AddChild(HudTheme.Divider());
 
         _scroll = new ScrollContainer
         {

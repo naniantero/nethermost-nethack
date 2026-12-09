@@ -12,7 +12,7 @@ public partial class SettingsView : CanvasLayer
 {
     private const float Width = 420;
 
-    private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
+    private readonly ColorRect _dim = HudTheme.Dim(HudTheme.DimDialog);
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 0) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 0) };
@@ -30,7 +30,6 @@ public partial class SettingsView : CanvasLayer
     public SettingsView()
     {
         Layer = 2; // over the hints and the HUD
-        _dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_dim);
         HudTheme.ApplyDialogFrame(_panel);
         _panel.CustomMinimumSize = new Vector2(Width, 0);
@@ -42,7 +41,7 @@ public partial class SettingsView : CanvasLayer
         v.AddChild(Row("Newcomer hints", _hints, ButtonKind.Toggle));
         v.AddChild(Row("Show seen hints again", _forget, ButtonKind.Secondary));
         v.AddChild(_seen);
-        v.AddChild(new HSeparator());
+        v.AddChild(HudTheme.Divider());
         HudButton.Style(_resume, ButtonKind.Primary);
         _resume.FocusMode = Control.FocusModeEnum.None;
         v.AddChild(_resume);

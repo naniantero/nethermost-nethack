@@ -62,8 +62,7 @@ public partial class CharacterSheetView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var dim = new ColorRect { Color = new Color(0, 0, 0, 0.72f), MouseFilter = Control.MouseFilterEnum.Ignore };
-        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var dim = HudTheme.Dim(HudTheme.DimFull, stop: false);
         _root.AddChild(dim);
 
         _panel = new PanelContainer();
@@ -365,12 +364,7 @@ public partial class CharacterSheetView : CanvasLayer
         return p;
     }
 
-    private static Control MakeDivider() => new ColorRect
-    {
-        Color = new Color(HudTheme.BronzeMid, 0.50f),
-        CustomMinimumSize = new Vector2(0, 1),
-        MouseFilter = Control.MouseFilterEnum.Ignore,
-    };
+    private static Control MakeDivider() => HudTheme.Divider();
 
     private void AddInfoIcon(string iconName, string text, Color c)
     {

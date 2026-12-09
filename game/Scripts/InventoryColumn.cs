@@ -534,14 +534,8 @@ public partial class InventoryColumn : Control
         l.Text = text;
         h.AddChild(l);
 
-        var line = new ColorRect
-        {
-            Color = new Color(HudTheme.BronzeMid, 0.6f),
-            CustomMinimumSize = new Vector2(0, 1),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var line = HudTheme.Divider();
+        line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(line);
         return h;
     }

@@ -84,13 +84,7 @@ public partial class LevelInfo : PanelContainer
         return value;
     }
 
-    private static void AddDivider(HBoxContainer row) => row.AddChild(new ColorRect
-    {
-        Color = new Color(HudTheme.BronzeDark, 0.9f),
-        CustomMinimumSize = new Vector2(1, 0),
-        SizeFlagsVertical = Control.SizeFlags.Fill,
-        MouseFilter = MouseFilterEnum.Ignore,
-    });
+    private static void AddDivider(HBoxContainer row) => row.AddChild(HudTheme.Divider(vertical: true));
 
     /// <summary>
     /// Shows the Snapshot's status; a Snapshot without one leaves the last shown.

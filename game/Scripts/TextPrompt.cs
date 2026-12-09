@@ -38,8 +38,7 @@ public partial class TextPrompt : CanvasLayer
     public override void _Ready()
     {
         Layer = 21; // over the HUD and the history window
-        var dim = new ColorRect { Color = new Color(0, 0, 0, 0.35f), MouseFilter = Control.MouseFilterEnum.Stop };
-        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var dim = HudTheme.Dim(HudTheme.DimDialog);
         AddChild(dim);
 
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -65,17 +64,7 @@ public partial class TextPrompt : CanvasLayer
         _field.AddThemeFontOverride("font", HudButton.SerifFont);
         _field.AddThemeFontSizeOverride("font_size", HudText.Size(TextRole.Row));
         _field.AddThemeColorOverride("font_color", HudText.Color(TextRole.Row));
-        _field.AddThemeColorOverride("caret_color", HudTheme.GoldAccent);
-        var boxNormal = Vitals.FrameBox(new Color(0.03f, 0.024f, 0.018f, 0.96f), 1);
-        boxNormal.BorderColor = HudTheme.BronzeMid;
-        boxNormal.SetContentMarginAll(7);
-        boxNormal.ContentMarginLeft = 10;
-        var boxFocus = Vitals.FrameBox(new Color(0.04f, 0.032f, 0.022f, 0.98f), 2);
-        boxFocus.BorderColor = HudTheme.BronzeBright;
-        boxFocus.SetContentMarginAll(6);
-        boxFocus.ContentMarginLeft = 10;
-        _field.AddThemeStyleboxOverride("normal", boxNormal);
-        _field.AddThemeStyleboxOverride("focus", boxFocus);
+        HudTheme.ApplyFieldFrame(_field);
         _field.TextChanged += _ => Refilter();
         _field.TextSubmitted += _ => Submit();
         row.AddChild(_field);

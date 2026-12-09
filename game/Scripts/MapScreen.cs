@@ -25,8 +25,7 @@ public partial class MapScreen : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var dim = new ColorRect { Color = new Color(0, 0, 0, 0.72f), MouseFilter = Control.MouseFilterEnum.Ignore };
-        dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var dim = HudTheme.Dim(HudTheme.DimFull, stop: false);
         _root.AddChild(dim);
 
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -39,12 +38,7 @@ public partial class MapScreen : CanvasLayer
         col.AddChild(_title);
         View = new MinimapView();
         col.AddChild(View);
-        col.AddChild(new ColorRect
-        {
-            Color = new Color(HudTheme.BronzeMid, 0.45f),
-            CustomMinimumSize = new Vector2(0, 1),
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        });
+        col.AddChild(HudTheme.Divider());
         var legend = HudText.Make(TextRole.Body);
         legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"
             + "          Click or A: travel there  ·  Ctrl-M / Esc / B closes";

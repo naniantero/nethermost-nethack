@@ -271,22 +271,6 @@ public partial class Vitals : Control
             SetProcess(false);
     }
 
-    /// <summary>
-    /// A bronze-framed box, shared with the Minimap and other HUD panels.
-    /// </summary>
-    public static StyleBoxFlat FrameBox(Color bg, int border = 1)
-    {
-        var sb = new StyleBoxFlat
-        {
-            BgColor = bg,
-            BorderColor = HudTheme.BronzeMid,
-        };
-        sb.SetBorderWidthAll(border);
-        sb.SetCornerRadiusAll(2);
-        sb.SetContentMarginAll(HudTheme.SpaceM);
-        return sb;
-    }
-
     private static readonly Dictionary KindColorsDict = new()
     {
         ["deadly"] = KindColors["deadly"],
@@ -294,7 +278,6 @@ public partial class Vitals : Control
         ["info"] = KindColors["info"],
     };
 
-    public static StyleBoxFlat frame_box(Color bg, int border = 1) => FrameBox(bg, border);
     public static Color frame_color() => HudTheme.BronzeMid;
     public static Color text_color() => HudTheme.ParchmentText;
     public static Dictionary kind_color() => KindColorsDict;

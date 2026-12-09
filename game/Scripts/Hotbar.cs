@@ -163,13 +163,9 @@ public partial class Hotbar : Control
             _tabNodes[tabId] = t;
         }
 
-        var sep = new ColorRect
-        {
-            Color = new Color(HudTheme.BronzeMid, 0.55f),
-            Position = new Vector2(TABS_W, PAD),
-            Size = new Vector2(1, SLOT_H),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
+        var sep = HudTheme.Divider(vertical: true);
+        sep.Position = new Vector2(TABS_W, PAD);
+        sep.Size = new Vector2(1, SLOT_H);
         AddChild(sep);
 
         for (int i = 0; i < HotbarSlots.Slots; i++)

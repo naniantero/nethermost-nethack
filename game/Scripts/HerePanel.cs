@@ -40,9 +40,7 @@ public partial class HerePanel : PanelContainer
         v.AddChild(_title);
         v.AddChild(_rows);
         v.AddChild(_more);
-        var sep = new HSeparator();
-        sep.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        v.AddChild(sep);
+        v.AddChild(HudTheme.Divider());
         _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
         AddChild(v);
