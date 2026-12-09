@@ -49,6 +49,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         v.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _panel.AddChild(v);
         var tabs = new HBoxContainer();
+        tabs.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         for (int i = 0; i < Tabs.Length; i++)
         {
             var b = new Button { Text = Tabs[i].Label, FocusMode = Control.FocusModeEnum.None };

@@ -30,7 +30,7 @@ public partial class Hotbar : Control
     private const float ICON = 22;
     private const float ICON_Y = LABEL_Y - HudTheme.SpaceM - ICON; // the icon, SpaceM of air above the name
     private const float TAB_W = TABS_W - PAD - HudTheme.SpaceM;
-    private const float TAB_H = 20; // three tabs stacked beside the slots, TAB_STEP apart: 3 × 20 + 2 × 2 = SLOT_H
+    public const float TAB_H = 20; // three tabs stacked beside the slots, TAB_STEP apart: 3 × 20 + 2 × 2 = SLOT_H
     private const float TAB_STEP = (SLOT_H - 3 * TAB_H) / 2;
     public const float BELOW = HudTheme.Edge; // pixels from the screen's bottom: the line the Here panel and pack end on too
     public const float WIDTH = TABS_W + 8.0f + HotbarSlots.Slots * (SLOT + GAP) + 26.0f; // the page arrows at the end
@@ -158,9 +158,8 @@ public partial class Hotbar : Control
             t.FocusMode = FocusModeEnum.None;
             t.Alignment = HorizontalAlignment.Left;
             t.Position = new Vector2(PAD, PAD + i * (TAB_H + TAB_STEP));
-            t.Size = new Vector2(TAB_W, TAB_H);
             t.ButtonDown += () => SetTab(tabId);
-            AddChild(t);
+            AddChild(t); // sized in _Ready: out of the tree its min height is the default theme's 31, and a Control never shrinks below it
             _tabNodes[tabId] = t;
         }
 
@@ -222,6 +221,8 @@ public partial class Hotbar : Control
     public override void _Ready()
     {
         SetProcess(false);
+        foreach (var t in _tabNodes.Values)
+            t.Size = new Vector2(TAB_W, TAB_H);
     }
 
     /// <summary>Shows the Snapshot's items and spells; a Snapshot without them leaves the last shown.</summary>

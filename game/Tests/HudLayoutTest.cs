@@ -42,6 +42,12 @@ public static class HudLayoutTest
         await Settle(ctx);
 
         float barTop = main.Hotbar.GetGlobalRect().Position.Y;
+        foreach (string t in Hotbar.TABS)
+        {
+            Rect2 tab = main.Hotbar.TabNode(t).GetGlobalRect();
+            ctx.Check($"layout: the {t} tab is TAB_H tall, not grown past its neighbour", Mathf.Abs(tab.Size.Y - Hotbar.TAB_H) < 0.5f,
+                $"tab {tab}");
+        }
         Rect2 col = inv.ShownRect();
         ctx.Check("layout: on a Deck the column stops above the hotbar",
             col.End.Y <= barTop - 8 + 0.5f, $"column {col} hotbar top {barTop}");
