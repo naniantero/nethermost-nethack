@@ -3,6 +3,8 @@
   "real": 3.0,
   "real_note": "guess: MZ_GIGANTIC, kept small for the tile",
   "note": "NetHack: black dragon, black D.",
+  "tail_curl": 230,
+  "wing_fold": 80,
   "body": [
     0.5,
     0.28,
@@ -28,7 +30,7 @@
   "horns": 0.13,
   "neck": [
     0.26,
-    42
+    62
   ],
   "neck_width": 0.13,
   "tail": 0.55,

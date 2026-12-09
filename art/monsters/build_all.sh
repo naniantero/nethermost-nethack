@@ -10,7 +10,8 @@ ROOT=$(dirname "$(dirname "$HERE")")
 if [ $# -eq 0 ]; then
   set -- $(cd "$HERE" && ls *.json | sed 's/\.json$//')
 fi
-printf '%s\n' "$@" | xargs -I{} sh -c \
-  'blender -b -P "$0/build.py" -- {} glb 2>&1 | grep -E "^wrote|^size|Error|Traceback" || true' "$HERE"
+for id in "$@"; do
+  blender -b -P "$HERE/build.py" -- "$id" glb 2>&1 | grep -E "^wrote|^size|Error|Traceback" || true
+done
 "$GODOT" --headless --path "$ROOT/game" --import >/dev/null 2>&1
 echo "imported $(ls "$ROOT"/game/models/monsters/*.glb | wc -l | tr -d ' ') models"

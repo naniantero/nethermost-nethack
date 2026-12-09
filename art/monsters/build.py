@@ -175,21 +175,38 @@ def quadruped(d):
              "spine" if "spine" in MATS else "fur", rot=(-20, 0, 0), verts=4)
     if d.get("wings"):   # [span, chord, degrees raised]: dragon wings from the shoulders
         span, chord, up = d["wings"]
+        # wing_fold: degrees the wing is swept back along the flank (0 spread out
+        # sideways); a folded wing keeps a big dragon inside its tile
+        f = math.radians(d.get("wing_fold", 0))
+        outline = [(0, -chord * 0.25), (span * 0.55, -chord * 0.45), (span, -chord * 0.1),
+                   (span * 0.8, chord * 0.35), (span * 0.45, chord * 0.25), (span * 0.2, chord * 0.5), (0, chord * 0.35)]
+        outline = [(px * math.cos(f) - py * math.sin(f), px * math.sin(f) + py * math.cos(f)) for px, py in outline]
         for side, sx in (("l", 1), ("r", -1)):
             root = (sx * W * 0.35, -L * 0.15, z + H * 0.45)
             bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "body")
-            _membrane("wing_" + side, root, sx, [(0, -chord * 0.25), (span * 0.55, -chord * 0.45), (span, -chord * 0.1),
-                      (span * 0.8, chord * 0.35), (span * 0.45, chord * 0.25), (span * 0.2, chord * 0.5),
-                      (0, chord * 0.35)], up, "wing" if "wing" in MATS else "fur")
+            _membrane("wing_" + side, root, sx, outline, up, "wing" if "wing" in MATS else "fur")
     # legs with paws
     for name, (x, y) in legs.items():
         box(name, name, (lw, lw, leg + 0.02), (x, y, leg / 2 + 0.01), "fur", taper=(1, 1))
         box(name + "_paw", name, (lw * 1.15, lw * 1.4, lw * 0.5), (x, y - lw * 0.2, lw * 0.25), "paw", bevel=0.4)
     # tail: a cone from the rump along the tail bone
     tl, tw = t * 1.15, lw * d.get("tail_width", 1.0)
-    mid = Vector(tail_root) + Vector((0, math.cos(ta), math.sin(ta))) * (tl / 2 - t * 0.08)
-    cone("tail", "tail", tw * 0.45, tw * 0.2, tl, tuple(mid), "tail" if "tail" in MATS else "fur",
-         rot=(-90 + math.degrees(ta), 0, 0), verts=5)
+    curl = math.radians(d.get("tail_curl", 0))
+    if curl:   # degrees the tail turns along its length: it bends round the hip to lie by the flank
+        n = 10
+        pts, heading, p = [], 0.0, Vector(tail_root) - Vector((0, t * 0.08, 0))
+        rest = tw * 0.3                       # lying on the floor
+        for i in range(n + 1):
+            p.z = tail_root[2] + (rest - tail_root[2]) * min(1.0, i / n * 2.5)   # drops to the floor, then lies there
+            pts.append(tuple(p))
+            p = p + Vector((math.sin(heading), math.cos(heading), 0)) * (tl / n)
+            heading += curl / n
+        _tube("tail", "tail", pts, [tw * 0.45 * (1 - 0.6 * i / n) for i in range(n + 1)],
+              "tail" if "tail" in MATS else "fur", verts=5)
+    else:
+        mid = Vector(tail_root) + Vector((0, math.cos(ta), math.sin(ta))) * (tl / 2 - t * 0.08)
+        cone("tail", "tail", tw * 0.45, tw * 0.2, tl, tuple(mid), "tail" if "tail" in MATS else "fur",
+             rot=(-90 + math.degrees(ta), 0, 0), verts=5)
     return bones
 
 
@@ -565,7 +582,27 @@ def serpent(d):
     wave, rise = d.get("wave", L * 0.12), d.get("rise", Wd)
     hl, hw, hh = d["head"]
     pts = []
-    for i in range(n + 1):
+    coil = d.get("coil", 0)
+    if coil:   # turns of a spiral on the floor, tail outside, the neck rising from the middle:
+        # a long body (nagas, pythons) that stays inside its tile
+        body = 0.75                                # share of the length in the coil
+        R0 = L * body / (coil * 2 * math.pi * 0.72)   # outer radius; mean radius ~0.72 R0
+        end = (R0 * 0.45 * math.sin(coil * 2 * math.pi), R0 * 0.45 * math.cos(coil * 2 * math.pi))
+        for i in range(n + 1):
+            t = i / n
+            if t <= body:
+                s = t / body
+                a = s * coil * 2 * math.pi
+                r = R0 * (1 - 0.55 * s)
+                x, y = r * math.sin(a), r * math.cos(a)
+                w = Wd * min(1.0, 0.3 + 1.4 * t)
+                z = w * 0.42 + Wd * 0.5 * s        # on the floor, each inner turn resting on the outer one
+            else:
+                s = (t - body) / (1 - body)        # the neck: up from the coil, the head forward
+                x, y = end[0] * (1 - s), end[1] * (1 - s) - L * 0.06 * s
+                z = Wd * 0.95 + (rise + Wd * 0.45 - Wd * 0.95) * s * s * (3 - 2 * s)
+            pts.append((x, y, z))
+    for i in range(0 if coil else n + 1):
         t = i / n                                  # 0 tail tip, 1 neck
         y = L * 0.45 - t * L * 0.9
         x = wave * math.sin(t * math.pi * 2.2) * (0.4 + 0.6 * t) * (1 - max(0.0, t - 0.75) * 4)
@@ -1840,6 +1877,8 @@ REAL_AXIS = {"serpent": "length", "bug": "length", "flyer": "span"}
 
 def model_size(axis):
     import numpy as np
+    if axis == "length" and D["plan"] == "serpent":   # along the body's curve, coiled or not
+        return D["length"] + D["head"][0]
     co = np.array([v.co[:] for v in mesh.data.vertices]) @ np.array(mesh.matrix_world)[:3, :3].T
     ext = co.max(0) - co.min(0)
     return {"span": ext[0], "length": ext[1], "height": ext[2]}[axis]

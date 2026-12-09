@@ -122,6 +122,12 @@ use height). Fantasy sizes are guesses from NetHack's MZ_ class and D&D, marked 
 `"real_note"`. A JSON without `real` falls back to `"scale"`. Retune all sizes with the one
 exponent; never hand-tune a single model's scale.
 
+The rule keeps the true size, so a long or wide creature can spill over neighbouring tiles.
+Fix the pose, not the scale: `wing_fold` sweeps dragon wings back along the flank,
+`tail_curl` bends a quadruped's tail round the hip, `coil` winds a serpent into a spiral with
+the neck rising from it (snakes are measured along the body curve, so coiling keeps their size).
+Aim for a floor footprint under about 2 tiles; the measure script's x/y extents show it.
+
 ## Pipeline gotchas
 
 - Parts are joined before `bake_texture`. The unwrap selects only the non-"keep" faces, so
