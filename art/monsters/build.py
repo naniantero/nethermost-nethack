@@ -224,8 +224,7 @@ def _beast_head(d, hs, sw, sl, sh, hy, hz):
             (0, front - mz + 0.005, hz - hs * (0.08 if mz else 0.05)), "nose", bevel=0.4)
     es = d.get("eye", 1.0)
     for sx in (1, -1):
-        box("eye", "head", (hs * 0.14 * es, hs * 0.06 * es, hs * 0.14 * es),
-            (sx * hs * 0.24 * sw / 0.95, front, hz + hs * 0.12), "eye", bevel=0.3)
+        face_eye("head", (sx * hs * 0.24 * sw / 0.95, front, hz + hs * 0.12), hs * 0.14 * es, hs * 0.14 * es)
         if d.get("horns"):
             hl = d["horns"]
             a = math.radians(55)
@@ -308,8 +307,8 @@ def humanoid(d):
         box("arm", "arm_" + side, (aw, aw, arm * 0.8), (ax, 0, top - arm * 0.4 + aw * 0.3), "shirt", bevel=0.2)
         box("hand", "arm_" + side, (aw * 0.9, aw * 0.9, arm * 0.25), (ax, 0, top - arm * 0.88), "skin", bevel=0.3)
         # eyes, ears
-        box("eye", "head", (hs * 0.14, hs * 0.05, hs * 0.14 * d.get("eye", 1.0)),
-            (sx * hs * 0.22, -hs / 2, hz + hs * 0.08), "eye", bevel=0.3)
+        face_eye("head", (sx * hs * 0.22, -hs * d.get("head_depth", 1.0) / 2, hz + hs * 0.08), hs * 0.14,
+                 hs * 0.14 * d.get("eye", 1.0))
         ex = d.get("ear", 0)
         if ex:
             cone("ear", "head", hs * 0.12, 0.0, ex, (sx * (hs / 2 + ex / 2 - 0.01), 0, hz + hs * 0.1),
@@ -428,7 +427,7 @@ def blob(d):
         ez = (d["stalk"][1] if d.get("stalk") else h * 0.55)
         er = (d["stalk"][0] if d.get("stalk") else r * 0.8)
         for sx in (1, -1):
-            box("eye", "body", (r * 0.14, r * 0.06, r * 0.16), (sx * r * 0.22, -er * 0.97, ez), "eye", bevel=0.3)
+            face_eye("body", (sx * r * 0.22, -er * 0.97, ez), r * 0.14, r * 0.16)
     return bones
 
 
@@ -504,8 +503,7 @@ def bug(d):
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             _obj("wing", "wing_" + side, bm, "wing")
     for sx in (1, -1):
-        box("eye", "body", (hw * 0.2, hw * 0.1, hw * 0.2), (sx * hw * 0.25, hy - segs[0][0] / 2, zb + hh * 0.35),
-            "eye", bevel=0.3)
+        face_eye("body", (sx * hw * 0.25, hy - segs[0][0] / 2, zb + hh * 0.35), hw * 0.2, hw * 0.2)
         if d.get("antenna"):
             a = d["antenna"]
             cone("antenna", "body", hw * 0.05, hw * 0.02, a, (sx * hw * 0.2, hy - segs[0][0] / 2 - a * 0.35, zb + hh * 0.5 + a * 0.35),
@@ -544,7 +542,7 @@ def flyer(d):
     hy = -L / 2 - hs * 0.4
     box("skull", "head", (hs, hs, hs * 0.9), (0, hy, z + H * 0.15), "fur")
     for side, sx in (("l", 1), ("r", -1)):
-        box("eye", "head", (hs * 0.18, hs * 0.06, hs * 0.18), (sx * hs * 0.24, hy - hs / 2, z + H * 0.25), "eye", bevel=0.3)
+        face_eye("head", (sx * hs * 0.24, hy - hs / 2, z + H * 0.25), hs * 0.18, hs * 0.18)
         ex = d["ear"]
         cone("ear", "head", hs * 0.22, 0.0, ex, (sx * hs * 0.3, hy, z + H * 0.15 + hs * 0.45 + ex / 2 - 0.01), "ear",
              rot=(0, sx * 15, 0), verts=4)
@@ -641,8 +639,7 @@ def serpent(d):
                 "tongue", bevel=0)
     for sx in (1, -1):
         off = Vector((sx * hw * (0.25 if d.get("face") else 0.42), ey, ez))
-        box("eye", "head", (hw * 0.16, hl * 0.08 + (0 if d.get("face") else hw * 0.1), hh * 0.2), tuple(hc + off), "eye",
-            bevel=0.3)
+        face_eye("head", tuple(hc + off), hw * 0.16, hh * 0.2, (0, -1, 0) if d.get("face") else (sx, -0.35, 0))
     if d.get("hood"):   # cobra: a flat shield round the raised neck
         hb = Vector(pts[-2])
         _along("hood", "seg_%d" % (n - 1), hb, neck, d["hood"], Wd * 0.25, "hood" if "hood" in MATS else "body",
@@ -916,7 +913,8 @@ def _eye_image():
         e = np.abs(qx) / (ax * np.clip(1 - (qy / ay) ** 2, 1e-3, 1))
     else:
         e = np.sqrt((qx / ax) ** 2 + (qy / ay) ** 2)
-    col = col + (pupil - col) * inside(e, min(ax, ay))
+    if kind != "none":
+        col = col + (pupil - col) * inside(e, min(ax, ay))
     # one soft catchlight, upper left as the viewer sees it, the same in both eyes
     cx, cy, cr = -0.3 * min(R, 0.8), 0.28 * min(R, 0.8), 0.09 * min(R, 0.8)
     g = np.exp(-((qx - cx) ** 2 + (qy - cy) ** 2) / (2 * cr ** 2))[..., None]
@@ -964,6 +962,36 @@ def eye_part(bone, lens, at, look, er, rot=(0, 0, 0), shift=0.0, segs=16, rings=
             x, y = x * k, y * k
         uv.data[lp.index].uv = (min(max(0.5 + x, 0), 1), min(max(0.5 + y, 0), 1))
     return ob
+
+
+# The box plans (humanoid, quadruped, blob, bug, flyer, serpent) set their eyes into flat
+# faces. Without an "eye_style" in the JSON a dark eye is a glossy bead (all iris) and a
+# bright one a coloured eye with a pupil: a slit for dragons and snakes, none for bugs.
+BOX_EYE_PUPIL = {"quadruped": "slit", "serpent": "slit", "bug": "none"}
+
+
+def box_eye_style():
+    if D["plan"] not in ("humanoid", "quadruped", "blob", "bug", "flyer", "serpent") or "eye" not in D["colors"]:
+        return
+    c = D["colors"]["eye"]
+    if len(c) == 3:   # glossy unless the JSON says otherwise
+        MATS["eye"].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.2
+    if "eye_style" in D:
+        return
+    if sum(c[:3]) / 3 < 0.1:
+        D["eye_style"] = {"iris": 2.0}
+    else:
+        kind = BOX_EYE_PUPIL.get(D["plan"], "round")
+        D["eye_style"] = {"iris": 1.0, "pupil": kind, "pupil_size": 0.3 if kind == "slit" else 0.4}
+
+
+def face_eye(bone, at, w, h, look=(0, -1, 0)):
+    """An eye set into a flat face where a w x h box eye used to sit: a lens sunk
+    half its depth, the front cap bulging a quarter of its radius out of the face."""
+    r = w * 0.6   # the cap shows 0.87 r: about the box's area
+    g = Vector(look).normalized()
+    yaw = math.degrees(math.atan2(g.x, -g.y))   # the lens's flat side turned to face `look`
+    eye_part(bone, (r, r * 0.5, h / 2), Vector(at) - g * (r * 0.25), look, r, rot=(0, 0, yaw))
 
 
 def _paw(sk, x, y, lw, bone):
@@ -1222,7 +1250,8 @@ def human(d):
     sk.ball(P(0, 0.04, 4.55), 1.0, "pants", "body", scale=(0.78 * b, 0.52 * b, 0.46 * b))
     for s in (1, -1):
         sk.ball(P(s * 0.36, 0.32, 4.25), 0.36 * b, "pants", "body")
-        sk.ball(P(s * 0.34, -0.3, 5.92), 0.25 * b, "shirt", "chest")
+        if d.get("bust", 1.0):
+            sk.ball(P(s * 0.34, -0.3, 5.92), 0.25 * b * d.get("bust", 1.0), "shirt", "chest")
         sk.ball(P(s * 0.38, 0.3, 6.25), 1.0, "shirt", "chest", scale=(0.3 * b, 0.16 * b, 0.36 * b))
     # neck into head; trapezius slopes, not a shelf
     neck_top = Vector((0, 0.06 * hd, chin + 0.22 * hd))
@@ -1246,6 +1275,17 @@ def human(d):
     sk.ball(Q(0, -0.415, 0.31), 0.045 * hd, "skin", "head")
     sk.ball(Q(0, -0.36, 0.2), 1.0, "lip", "head", scale=(0.09 * hd, 0.025 * hd, 0.022 * hd), paint=8.0)        # mouth, painted
     sk.ball(Q(0, 0.2, 0.5), 1.0, "hair", "head", scale=(0.4 * hd, 0.34 * hd, 0.42 * hd), paint=3.0)            # hair mass
+    if d.get("hair_long"):   # loose hair down the back of the neck to this height (b units)
+        sk.chain([Q(0, 0.24, 0.45), Q(0, 0.3, 0.05), P(0, 0.42, d["hair_long"])], [0.32 * hd, 0.27 * hd, 0.2 * hd],
+                 "hair", "head", bones_end="chest", scale=(1, 0.55, 1), paint=3.0)
+    if d.get("ears"):        # elf ears: [length in hd, degrees swept back]
+        el, eb_ = d["ears"]
+        for s in (1, -1):
+            root = Q(s * 0.33, 0.1, 0.45)
+            a = math.radians(eb_)
+            tip = root + Vector((s * math.cos(a) * 0.45, math.sin(a), 0.75)).normalized() * el * hd
+            sk.chain([root, root.lerp(tip, 0.5), tip], [0.07 * hd, 0.05 * hd, 0.012 * hd], "skin", "head",
+                     scale=(0.45, 1, 1))
     # eyes: the cat's method, an eyeball behind the skin so the lids cut its outline
     er = 0.052 * hd * d.get("eye", 1.0)
     c = Q(0, 0.0, 0.5)
@@ -1280,8 +1320,10 @@ def human(d):
         sk.chain([sh, elbow], [0.22 * b, 0.16 * b], "shirt", arm)
         sk.ball(sh.lerp(elbow, 0.45) + Vector((0, -0.08 * b, 0)), 0.15 * b, "shirt", arm)            # biceps
         sk.ball(elbow + Vector((0, 0.06 * b, 0.05 * b)), 0.14 * b, "shirt", arm)                     # elbow point
-        sk.chain([elbow, elbow.lerp(wrist, 0.33), wrist], [0.17 * b, 0.18 * b, 0.11 * b], "skin", fore)
-        sk.chain([elbow.lerp(wrist, 0.55), wrist], [0.15 * b, 0.12 * b], "bracer", fore, paint=2.0)
+        sk.chain([elbow, elbow.lerp(wrist, 0.33), wrist], [0.17 * b, 0.18 * b, 0.11 * b],
+                 "shirt" if d.get("long_sleeves") else "skin", fore)
+        if "bracer" in MATS:
+            sk.chain([elbow.lerp(wrist, 0.55), wrist], [0.15 * b, 0.12 * b], "bracer", fore, paint=2.0)
         # hand: palm facing the thigh, fingers loosely curled, thumb forward
         hl = 0.8 * hd
         sk.ball(wrist + fdir * hl * 0.32, 1.0, "skin", fore, scale=(0.07 * hd, 0.16 * hd, 0.19 * hd), paint=2.0)
@@ -1324,7 +1366,7 @@ def human(d):
     no_arms.els = sk.els[:arms_from] + sk.els[arms_to:]
     rows, prev = [], None
     nrow, nang = 7, 28
-    for i in range(nrow):
+    for i in range(nrow if d.get("skirt") else 0):
         z = sk_top + (sk_hem - sk_top) * i / (nrow - 1)
         cc = Vector((0, 0.04 * b, z))
         row, rs = [], []
@@ -1343,21 +1385,24 @@ def human(d):
         t = _smooth01((sk_top - co.z) / (sk_top - sk_hem))
         side = _smooth01(0.5 + co.x / (2 * hipx))
         return {"body": 1 - 0.92 * t, "leg_l": 0.92 * t * side, "leg_r": 0.92 * t * (1 - side)}
-    _shell("skirt", rows, "robe", skirt_w, 0.012 * b * 8, closed=True)
+    if rows:
+        _shell("skirt", rows, "robe", skirt_w, 0.012 * b * 8, closed=True)
 
     # ---- belt round the waist over the hauberk
     bz = 4.85 * b
     ring = []
-    for k in range(24):
+    for k in range(24 if "belt" in MATS else 0):
         a = k / 24 * math.tau
         dr = Vector((math.sin(a), -math.cos(a), 0))
         cc = Vector((0, 0.04 * b, bz))
         ring.append(cc + dr * (_outer(sk, cc, dr, 1.5 * b) + 0.05 * b))
-    belt = _tube("belt", "body", ring, [0.07 * b] * 24, "belt", verts=6, closed=True)
-    for p in belt.data.polygons:
-        p.use_smooth = True
-    _sphere("buckle", "body", (0.11 * b, 0.05 * b, 0.09 * b), ring[0] + Vector((0, -0.06 * b, 0)), "buckle",
-            segs=10, rings=6)
+    if ring:
+        belt = _tube("belt", "body", ring, [0.07 * b] * 24, "belt", verts=6, closed=True)
+        for p in belt.data.polygons:
+            p.use_smooth = True
+    if ring and "buckle" in MATS:
+        _sphere("buckle", "body", (0.11 * b, 0.05 * b, 0.09 * b), ring[0] + Vector((0, -0.06 * b, 0)), "buckle",
+                segs=10, rings=6)
 
     # ---- cloak from the shoulders, hanging behind; chest at the top fading to body
     if d.get("cloak"):
@@ -1389,6 +1434,8 @@ def human(d):
         _shell("cloak", rows, "cloak", cloak_w, 0.025 * b)
 
     # ---- helmet: a cap over the crown cut at the brow, a rim band, a nasal, wings
+    if "helmet" not in MATS:
+        return _braids(d, bones, Q, P, hd, b)
     sc = Q(0, 0.06, 0.6)
     hr = Vector((0.36 * hd, 0.44 * hd, 0.42 * hd)) * 1.12
     bm = bmesh.new()
@@ -1421,7 +1468,11 @@ def human(d):
                 (0, -0.25), (0.3, -0.3), (0.7, -0.1), (1.0, 0.35), (0.78, 0.38), (0.62, 0.55), (0.45, 0.42),
                 (0.28, 0.52), (0.12, 0.38), (0, 0.3))], up, "wing")
 
-    # ---- braids: lobed tubes from behind the ears down over the chest, head -> chest
+    return _braids(d, bones, Q, P, hd, b)
+
+
+def _braids(d, bones, Q, P, hd, b):
+    """Lobed tubes from behind the ears down over the chest, head -> chest."""
     br = d.get("braids")
     if br:
         for s in (1, -1):
@@ -1660,6 +1711,7 @@ ANIM_PRESETS = {
             {"bone": "body", "rot": ["x", 6], "off": -6}]},
     },
 }
+box_eye_style()
 bones = BODY_PLANS[D["plan"]](D)
 
 # ---------- join and rig ----------
@@ -1667,6 +1719,8 @@ bones = BODY_PLANS[D["plan"]](D)
 bpy.ops.object.select_all(action="DESELECT")
 for ob in parts:
     ob.select_set(True)
+    if any(p.data.uv_layers for p in parts) and not ob.data.uv_layers:   # the join keeps only the active part's
+        ob.data.uv_layers.new(name="UVMap")                              # layers: the eyes' painted UVs need one
 bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.join()
 mesh = bpy.context.active_object
