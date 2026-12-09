@@ -143,6 +143,8 @@ public partial class Main : Node3D
         GetNode("Hud").AddChild(Minimap);
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
+        Inventory.Answered += i => AnswerAsk(i);
+        Inventory.AskCancelled += () => AnswerAsk(null);
         Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
         Here.Other += OpenHeroRing;
         MapScreen = new MapScreen { Name = "MapScreen" };
@@ -385,7 +387,18 @@ public partial class Main : Node3D
             Getpos.Close();
         }
         if (PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
+        {
+            Inventory.EndAsk();
             return;
+        }
+        if (snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } ask)
+        {
+            // One item of the pack: asked in the pack column, not a dialog.
+            Menu.Apply(new Dictionary()); // no "menu": closes a dialog left open
+            Inventory.Ask(ask);
+            return;
+        }
+        Inventory.EndAsk();
         Menu.Apply(raw);
         var answers = PromptAnswers.ForPrompt(snap);
         if (_pointer && answers != null)
@@ -529,6 +542,18 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled();
         }
+        else if (e is InputEventKey keyAsk && keyAsk.Pressed && Inventory.Asking())
+        {
+            if (!keyAsk.Echo)
+            {
+                int k = KeyToCommand(keyAsk);
+                if (keyAsk.Keycode == Key.Escape)
+                    AnswerAsk(null);
+                else if (k > 0 && Inventory.AskIndex(((char)k).ToString()) is int i)
+                    AnswerAsk(i);
+            }
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey keyMenu && keyMenu.Pressed && Menu.IsOpen())
         {
             if (!keyMenu.Echo)
@@ -586,7 +611,11 @@ public partial class Main : Node3D
             if (key.Echo && _awaiting)
                 return;
             int k = KeyToCommand(key);
-            if (k > 0)
+            if (k == 'i' && key.Echo)
+            {
+                GetViewport().SetInputAsHandled(); // a held i would flicker the pack column
+            }
+            else if (k > 0)
             {
                 _pointer = false;
                 SendKey(k);
@@ -611,7 +640,11 @@ public partial class Main : Node3D
                 Inventory.CloseVerbs();
                 Hotbar.CloseEdit();
             }
-            if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+            if (mb.Pressed && Inventory.Asking())
+            {
+                // The Core waits on the item question: the map takes no clicks till it is answered.
+            }
+            else if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
             {
                 if (Click(mb.Position))
                     GetViewport().SetInputAsHandled();
@@ -696,6 +729,11 @@ public partial class Main : Node3D
 
     private void PadButton(JoyButton b)
     {
+        if (Inventory.Asking() && b == JoyButton.B)
+        {
+            AnswerAsk(null);
+            return;
+        }
         if (Menu.IsOpen())
         {
             switch (b)
@@ -978,6 +1016,17 @@ public partial class Main : Node3D
 
     private void OnMenuCancelled() => SendKey(27);
 
+    /// <summary>The pack column's item question answered with a Menu line, or cancelled (null).</summary>
+    private void AnswerAsk(int? index)
+    {
+        if (!Inventory.Asking() || _awaiting)
+            return; // the next Snapshot ends the question (or asks the next one, after "list everything")
+        if (index is int i)
+            SendMenu(new[] { i });
+        else
+            SendKey(27);
+    }
+
     public void SendMenu(int[] picks)
     {
         if (IsStepping())
@@ -993,6 +1042,12 @@ public partial class Main : Node3D
         if (k == 16) // Ctrl-P from the ring or the hotbar: our history window
         {
             History.Toggle(Messages.History);
+            return;
+        }
+        if (k == 'i' && _snap is { Menu: null } && _snap.Prompt.Length == 0)
+        {
+            // The pack column is the inventory: i (key, ring or hotbar) shows and hides it, the Core's i menu never opens.
+            Inventory.Toggle();
             return;
         }
         if (IsStepping())

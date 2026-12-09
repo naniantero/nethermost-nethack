@@ -57,6 +57,8 @@ public partial class TestRunner : SceneTree
                 await RestartTest.Run(ctx);
             if (suite is "all" or "settings")
                 await SettingsTest.Run(ctx);
+            if (suite is "all" or "itemq")
+                await ItemQuestionTest.Run(ctx);
         }
         catch (Exception ex)
         {

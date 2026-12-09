@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Godot;
 using Godot.Collections;
@@ -116,6 +117,11 @@ public partial class InventoryColumn : Control
     private readonly Label _burdenLabel;
     private readonly Button _tab;
     private readonly ContextList _menu;
+    private readonly VBoxContainer _askBox; // the item question's title and extra answers, over the tiles
+    private readonly Label _askTitle;
+    private readonly HFlowContainer _askButtons;
+    private ItemQuestion? _ask; // the Core's open item question, answered here, or null
+    private bool _openedForAsk; // the column was collapsed when the question came: collapse again after
     private Control? _tip; // the long-press tip, or null
 
     private static StyleBoxFlat MakeButtonBox(Color bg)
@@ -170,14 +176,29 @@ public partial class InventoryColumn : Control
         _burdenLabel.Hide();
         col.AddChild(_burdenLabel);
 
-        _tab = new Button
-        {
-            Text = "◂ Pack",
-            TooltipText = "Show the inventory (Tab)",
-            GrowHorizontal = GrowDirection.Begin,
-        };
-        StyleButton(_tab, 14);
-        _tab.AddThemeStyleboxOverride("normal", Vitals.FrameBox(new Color(0.06f, 0.05f, 0.04f, 0.82f), 1));
+        _askBox = new VBoxContainer { Visible = false };
+        _askBox.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+        col.AddChild(_askBox);
+        col.MoveChild(_askBox, 0);
+        _askTitle = Vitals.TextLabel(HudTheme.TextBody, HudTheme.GoldAccent);
+        _askTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _askTitle.CustomMinimumSize = new Vector2(WIDTH - 2 * HudTheme.PanelPad, 0);
+        _askBox.AddChild(_askTitle);
+        _askButtons = new HFlowContainer();
+        _askButtons.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
+        _askBox.AddChild(_askButtons);
+
+        _tab = Minimap.MakeIconButton("cmd_inventory", "Inventory (i)");
+        _tab.GrowHorizontal = GrowDirection.Begin;
+        var key = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
+        key.Text = "i";
+        key.MouseFilter = MouseFilterEnum.Ignore;
+        _tab.AddChild(key);
+        key.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
+        key.GrowHorizontal = GrowDirection.Begin;
+        key.GrowVertical = GrowDirection.Begin;
+        key.OffsetRight = -HudTheme.SpaceS;
+        key.OffsetBottom = 0;
         _tab.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         _tab.OffsetRight = -HudTheme.Edge;
         _tab.OffsetTop = TOP;
@@ -278,9 +299,111 @@ public partial class InventoryColumn : Control
         _tab.Visible = _collapsed;
         if (_collapsed)
             CloseVerbs();
+        _openedForAsk = false; // the player chose: leave it as they set it
     }
 
     public void toggle() => Toggle();
+
+    /// <summary>An offered item, or an extra answer, picked: the Menu line to send.</summary>
+    public event System.Action<int>? Answered;
+
+    /// <summary>The question's Cancel button.</summary>
+    public event System.Action? AskCancelled;
+
+    /// <summary>The Core asks for one pack item: title over the tiles, offered ones lit, the rest dimmed.</summary>
+    public void Ask(ItemQuestion q)
+    {
+        CloseVerbs();
+        HideTip();
+        if (_collapsed && _ask == null)
+        {
+            Toggle();
+            _openedForAsk = true;
+        }
+        _ask = q;
+        _askTitle.Text = q.Title;
+        foreach (Node c in _askButtons.GetChildren())
+            c.QueueFree();
+        foreach (var extra in q.Extras)
+        {
+            int index = extra.Index;
+            _askButtons.AddChild(AskButton($"{ExtraLabel(extra.Text)} ({extra.Letter})", () => Answered?.Invoke(index)));
+        }
+        _askButtons.AddChild(AskButton("Cancel (Esc)", () => AskCancelled?.Invoke()));
+        _askBox.Visible = true;
+        ShowAsk();
+        CallDeferred(MethodName.FitHeight);
+    }
+
+    /// <summary>The question is over (answered, cancelled or gone): back to the plain pack.</summary>
+    public void EndAsk()
+    {
+        if (_ask == null)
+            return;
+        _ask = null;
+        _askBox.Visible = false;
+        ShowAsk();
+        if (_openedForAsk && !_collapsed)
+            Toggle();
+        _openedForAsk = false;
+        CallDeferred(MethodName.FitHeight);
+    }
+
+    public bool Asking() => _ask != null;
+
+    /// <summary>The Menu line for a key typed during the question (a pack letter or an extra's), or null.</summary>
+    public int? AskIndex(string letter)
+    {
+        if (_ask == null)
+            return null;
+        if (_ask.IndexOf(letter) is int i)
+            return i;
+        foreach (var extra in _ask.Extras)
+            if (extra.Letter == letter)
+                return extra.Index;
+        return null;
+    }
+
+    /// <summary>The extra answers' and Cancel's labels, in order (for tests).</summary>
+    public string[] AskButtonTexts() =>
+        _askButtons.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion()).Select(b => b.Text).ToArray();
+
+    /// <summary>A tile picked: answers the question when one is open, else opens the item's verbs.</summary>
+    public void Activate(string letter)
+    {
+        if (_ask == null)
+            OpenVerbs(letter);
+        else if (_ask.IndexOf(letter) is int i)
+            Answered?.Invoke(i);
+    }
+
+    /// <summary>"your bare hands" → "Bare hands", "(list everything)" → "List everything".</summary>
+    private static string ExtraLabel(string text)
+    {
+        string t = text.Trim().TrimStart('(').TrimEnd(')');
+        if (t.StartsWith("your ", System.StringComparison.Ordinal))
+            t = t[5..];
+        return Capitalise(t);
+    }
+
+    private static Button AskButton(string text, System.Action pressed)
+    {
+        var b = new Button { Text = text, MouseDefaultCursorShape = CursorShape.PointingHand };
+        StyleButton(b, HudTheme.TextSmall);
+        b.Pressed += pressed;
+        return b;
+    }
+
+    /// <summary>Lights the offered tiles and dims the rest while asking; plain tiles otherwise.</summary>
+    private void ShowAsk()
+    {
+        foreach (var (letter, tile) in _tiles)
+        {
+            bool dim = _ask != null && _ask.IndexOf(letter) == null;
+            tile.Modulate = dim ? new Color(1, 1, 1, 0.3f) : Colors.White;
+            tile.MouseDefaultCursorShape = dim ? CursorShape.Arrow : CursorShape.PointingHand;
+        }
+    }
 
     public bool IsCollapsed() => _collapsed;
 
@@ -389,6 +512,7 @@ public partial class InventoryColumn : Control
                 _tiles[letter] = t;
             }
         }
+        ShowAsk();
         CallDeferred(MethodName.FitHeight); // the new tiles' sizes settle first
     }
 
@@ -396,7 +520,8 @@ public partial class InventoryColumn : Control
     private void FitHeight()
     {
         float burdenExtra = _burdenLabel.Visible ? _burdenLabel.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
-        float room = Bottom() - _top - 2 * HudTheme.PanelPad - burdenExtra;
+        float askExtra = _askBox.Visible ? _askBox.GetCombinedMinimumSize().Y + 4.0f : 0.0f;
+        float room = Bottom() - _top - 2 * HudTheme.PanelPad - burdenExtra - askExtra;
         float y = Mathf.Clamp(_list.GetCombinedMinimumSize().Y, 0.0f, Mathf.Max(room, TILE.Y));
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, y);
         _panel.ResetSize();
@@ -544,7 +669,7 @@ public partial class InventoryColumn : Control
             else if (_clickLetter == letter)
             {
                 _clickLetter = "";
-                OpenVerbs(letter);
+                Activate(letter);
             }
         }
         else if (e is InputEventScreenTouch st && st.Pressed)
@@ -562,7 +687,7 @@ public partial class InventoryColumn : Control
             SetProcess(false);
             HideTip();
             if (tapped)
-                OpenVerbs(letter); // a tap; a long press only showed the tip
+                Activate(letter); // a tap; a long press only showed the tip
         }
     }
 

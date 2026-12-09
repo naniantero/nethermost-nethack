@@ -204,8 +204,10 @@ public partial class PadFocus : CanvasLayer
                 _main.Hotbar.Press(_focus.Slot);
                 break;
             case HudArea.Inventory:
-                _main.Inventory.OpenVerbs(Letter());
-                FocusFirstButton(_main.Inventory);
+                bool asking = _main.Inventory.Asking();
+                _main.Inventory.Activate(Letter());
+                if (!asking)
+                    FocusFirstButton(_main.Inventory);
                 break;
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
                 _main.OpenMapFromPad();

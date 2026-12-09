@@ -140,12 +140,10 @@ public static class SmokeTest
         var shown = main.Messages.Lines();
         ctx.Check("smoke: messages show in log", said.Count > 0 && shown.Count == Math.Min(said.Count, MessageLog.MAX_LINES));
 
-        main.Bridge.SendKey('i');
-        await NextSnap();
-        ctx.Check("smoke: i opens inventory grid", main.Menu.IsOpen() && main.Menu.IsGrid());
-        ctx.Root.PushInput(MakeKey(0, Key.Escape));
-        await NextSnap();
-        ctx.Check("smoke: Esc closes menu", !main.Menu.IsOpen());
+        bool collapsed = main.Inventory.IsCollapsed();
+        main.SendKey('i');
+        ctx.Check("smoke: i toggles the pack column, no menu", main.Inventory.IsCollapsed() != collapsed && !main.Menu.IsOpen());
+        main.SendKey('i');
 
         for (int f = 0; f < 40; f++) await ctx.WaitFrame();
         var me = main.Cam.UnprojectPosition(new Vector3(snap.Hero.X, 0, snap.Hero.Y));
@@ -156,10 +154,10 @@ public static class SmokeTest
         var at = main.Ring.EntryPoint(invIdx);
         ctx.Root.PushInput(MakeMotion(at));
         ctx.Root.PushInput(MakeMouse(at, MouseButton.Right, false));
-        await NextSnap();
-        ctx.Check("smoke: drag & release opens Inventory", !main.Ring.IsOpen() && main.Menu.IsOpen());
-        ctx.Root.PushInput(MakeKey(0, Key.Escape));
-        await NextSnap();
+        await ctx.WaitFrame();
+        ctx.Check("smoke: drag & release on Inventory toggles the pack column",
+            !main.Ring.IsOpen() && !main.Menu.IsOpen() && main.Inventory.IsCollapsed() != collapsed);
+        main.SendKey('i');
 
         var col = main.Inventory;
         var loose = snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");

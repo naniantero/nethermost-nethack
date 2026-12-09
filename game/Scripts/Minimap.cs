@@ -219,7 +219,8 @@ public partial class Minimap : PanelContainer
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
 
     /// <summary>A HUD icon button: the slot frame (as on the Hotbar) under a gold icon, with its hover sheen.</summary>
-    private static Button MakeIconButton(string icon, string tip)
+    /// <summary>A gold SVG icon in a slot frame (the map and settings buttons, the collapsed pack).</summary>
+    internal static Button MakeIconButton(string icon, string tip)
     {
         var b = new Button
         {
