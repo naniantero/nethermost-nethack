@@ -225,7 +225,8 @@ public partial class Vitals : Control
         _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
-        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y - 8.0f);
+        // The line box centres ascent + descent; the digits have no descent, so 2 px down puts them on the diamond's centre.
+        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y - 8.0f + 2.0f);
         _levelLabel.Size = new Vector2(Diamond, 32);
         _levelLabel.ZIndex = 1;
         AddChild(_levelLabel);
