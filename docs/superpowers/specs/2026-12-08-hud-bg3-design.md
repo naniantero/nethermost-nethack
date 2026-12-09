@@ -1,5 +1,8 @@
 # HUD redesign in the BG3 direction
 
+> Partly superseded (2026-12-09): the Hotbar and the inventory column give way to the Hub
+> (ADR 0008, `.scratch/hud-hub/spec.md`).
+
 Plan step 5 (README). The HUD moves toward Baldur's Gate 3's layout: a hotbar at the bottom, vitals
 above it, an always-on inventory column, a minimap, a character sheet, and tooltips everywhere. We
 take the layout and interaction model only, not BG3's art. The look is settled from rendered

@@ -1,3 +1,7 @@
+---
+Status: superseded in part by ADR 0008 (Hotbar, always-on inventory column)
+---
+
 # The HUD follows Baldur's Gate 3's layout, not its art
 
 The HUD uses BG3's screen layout. A hotbar with Common/Items/Spells tabs sits at the bottom

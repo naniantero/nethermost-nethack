@@ -72,6 +72,18 @@ _Avoid_: dialog, popup, window
 A ring of Commands round the cursor (right button) or finger (long press), for the Tile under it first and every other Command one ring further; picked by direction.
 _Avoid_: radial menu (in docs), pie menu, action wheel
 
+**Hub**:
+The 4-way choice that one input opens over the dimmed 3D world: ← Items, → Spells, ↑ Character, ↓ Map; it leads to a Hub view and costs no turn.
+_Avoid_: pause menu, inventory screen, wheel
+
+**Hub view**:
+One of the Hub's four full-screen pages (Items view, Spells view, Character sheet, full map), stepped through with LB/RB or Tab without going back to the Hub.
+_Avoid_: tab, screen, panel
+
+**Favourites**:
+The short list of starred items and spells that opens with one input from the map; every learned spell is starred on its own, items by hand.
+_Avoid_: quick slots, hotbar, pins
+
 **Inventory column**:
 The Hero's items down the right edge of the screen, always on, as tiles grouped by class; Tab or a narrow screen collapses it.
 _Avoid_: inventory panel, bag, backpack screen
