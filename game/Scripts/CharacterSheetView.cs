@@ -158,6 +158,7 @@ public partial class CharacterSheetView : CanvasLayer
         var item = _sheet?.Slots.FirstOrDefault(s => s.Id == id)?.Item;
         if (item == null || !_slots.TryGetValue(id, out var tile))
             return;
+        HudTheme.PunchSlot(tile);
         _verbs.Open(item, tile.GetGlobalRect(), right: true);
     }
 

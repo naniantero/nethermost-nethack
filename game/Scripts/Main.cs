@@ -562,7 +562,10 @@ public partial class Main : Node3D
                 if (keyAsk.Keycode == Key.Escape)
                     AnswerAsk(null);
                 else if (k > 0 && Inventory.AskIndex(((char)k).ToString()) is int i)
+                {
+                    Inventory.Punch(((char)k).ToString());
                     AnswerAsk(i);
+                }
             }
             GetViewport().SetInputAsHandled();
         }

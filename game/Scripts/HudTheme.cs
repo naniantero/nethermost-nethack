@@ -232,11 +232,15 @@ public static class HudTheme
         };
     }
 
-    /// <summary>Fires a crisp scale punch + shader press flash on click/activation.</summary>
+    /// <summary>
+    /// Fires a crisp scale punch + shader press flash when a slot or tile is activated (click, tap, key or pad);
+    /// `mat` defaults to the target's own slot shader.
+    /// </summary>
     public static void PunchSlot(Control target, ShaderMaterial? mat = null)
     {
         if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
             return;
+        mat ??= target.Material as ShaderMaterial;
         target.PivotOffset = target.Size * 0.5f;
         var tw = target.CreateTween();
         tw.SetParallel(true);

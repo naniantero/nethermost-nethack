@@ -85,7 +85,7 @@ Everything the player can click or press is one of these, and looks like it **wi
 | `Row` | flat, no frame, square corners; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
 | `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD; the game menu shows no key (Esc · Start in its tooltip) | game menu ≡ (top left, `Main.MenuButton`), map, collapsed pack |
-| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
+| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state; press punch (`HudTheme.PunchSlot`) when it acts, by click, tap, pad Ⓐ or its letter or F-key (not on a dimmed or empty tile; a one-pick menu closes at once, so only toggles show it) | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
 States, the same on every kind:
 - **Hover**: text turns `HoverGold`, the fill lightens.

@@ -552,6 +552,8 @@ public partial class MenuOverlay : CanvasLayer
 
     private void Press(int i)
     {
+        if (_grid && _rows[i].AsGodotObject() is Control tile)
+            HudTheme.PunchSlot(tile);
         if (_how == PICK_ONE)
         {
             Answer(new[] { i });

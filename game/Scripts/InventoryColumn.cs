@@ -354,9 +354,23 @@ public partial class InventoryColumn : Control
     public void Activate(string letter)
     {
         if (_ask == null)
+        {
+            if (_coreItems.ContainsKey(letter))
+                Punch(letter);
             OpenVerbs(letter);
+        }
         else if (_ask.IndexOf(letter) is int i)
+        {
+            Punch(letter);
             Answered?.Invoke(i);
+        }
+    }
+
+    /// <summary>The press punch on a tile that acts (a tile that does nothing stays still).</summary>
+    public void Punch(string letter)
+    {
+        if (_tiles.TryGetValue(letter, out var tile))
+            HudTheme.PunchSlot(tile);
     }
 
     /// <summary>"your bare hands" → "Bare hands", "(list everything)" → "List everything".</summary>
