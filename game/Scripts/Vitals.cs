@@ -473,8 +473,8 @@ public partial class Vitals : Control
         HudTheme.ApplyPanelShader(
             tile,
             bg,
-            borderPx: 1.5f,
-            cornerRadius: 3.0f,
+            borderPx: HudTheme.SlotBorder,
+            cornerRadius: HudTheme.SlotRadius,
             cornerAccent: kind == "deadly" ? 1.0f : 0.45f,
             margin: 0,
             frameMid: kind == "deadly" ? c : HudTheme.BronzeMid,

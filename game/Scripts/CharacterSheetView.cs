@@ -312,8 +312,8 @@ public partial class CharacterSheetView : CanvasLayer
             tile,
             it != null ? HudTheme.BronzeMid : HudTheme.BronzeDark,
             filled: it != null,
-            borderPx: it != null ? 1.8f : 1.2f,
-            cornerRadius: 3.0f);
+            borderPx: it != null ? HudTheme.SlotBorderStrong : HudTheme.SlotBorderFaint,
+            cornerRadius: HudTheme.SlotRadius);
         if (it != null)
             mat.SetShaderParameter("active_t", 0.25f);
         HudTheme.AttachSlotJuice(tile, mat);
@@ -349,7 +349,7 @@ public partial class CharacterSheetView : CanvasLayer
     private static Control AbilityBox(string label, string value)
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(72, 0) };
-        HudTheme.ApplySlotShader(p, HudTheme.BronzeMid, filled: true, borderPx: 1.4f, cornerRadius: 3.0f);
+        HudTheme.ApplySlotShader(p, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         p.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8, 5, 8, 6));
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", -2);

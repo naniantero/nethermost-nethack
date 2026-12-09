@@ -75,6 +75,9 @@ public static class HudButton
                 SetToggle(b, b.ButtonPressed, b.Text);
                 break;
         }
+        // A framed button's height comes from its text size, so buttons of one surface line up; a Row sizes to its text.
+        if (kind != ButtonKind.Row)
+            b.CustomMinimumSize = new Vector2(b.CustomMinimumSize.X, HudTheme.ButtonHeight(px));
         KeyRoom(b);
     }
 
@@ -202,7 +205,7 @@ public static class HudButton
         var frame = new Panel { ShowBehindParent = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         b.AddChild(frame);
-        var mat = HudTheme.ApplySlotShader(frame, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
+        var mat = HudTheme.ApplySlotShader(frame, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         HudTheme.AttachSlotJuice(b, mat);
         b.Pressed += () => HudTheme.PunchSlot(b, mat);
         return b;

@@ -64,6 +64,18 @@ public static class HudTheme
 
     public const float TipGap = SpaceL; // a tip's distance from the thing it describes
 
+    // Slot / tile frames (ApplySlotShader): one width, a strong one for a state that matters, a faint one for empty.
+    public const float SlotBorder = 1.5f;
+    public const float SlotBorderStrong = 2.0f; // blessed/cursed pack tile, filled doll slot
+    public const float SlotBorderFaint = 1.0f;  // empty doll slot
+    public const float SlotRadius = 2.5f;
+
+    // Button heights (Primary, Secondary, Toggle) by text size; Rows size to their text, Icon is IconButton, Hotbar tabs Hotbar.TAB_H.
+    public const int ButtonSmall = 24;  // pack answers
+    public const int ButtonBody = 28;   // docked panels, popovers (Here panel, hints, getpos)
+    public const int ButtonLarge = 32;  // dialogs (menus, settings)
+    public static int ButtonHeight(int textPx) => textPx <= TextSmall ? ButtonSmall : textPx <= TextBody ? ButtonBody : ButtonLarge;
+
     /// <summary>A modal dialog's frame: menus, Character sheet, settings, text prompt, map, message history.</summary>
     public static ShaderMaterial ApplyDialogFrame(Control target) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
@@ -177,8 +189,8 @@ public static class HudTheme
         Control target,
         Color borderColor,
         bool filled = true,
-        float borderPx = 1.5f,
-        float cornerRadius = 2.5f)
+        float borderPx = SlotBorder,
+        float cornerRadius = SlotRadius)
     {
         var mat = new ShaderMaterial { Shader = SlotShader };
         mat.SetShaderParameter("border_color", borderColor);

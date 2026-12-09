@@ -181,7 +181,7 @@ public partial class Hotbar : Control
                 Size = new Vector2(SLOT, SLOT_H),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            var slotMat = HudTheme.ApplySlotShader(s, HudTheme.BronzeMid, filled: false, borderPx: 1.5f, cornerRadius: 2.5f);
+            var slotMat = HudTheme.ApplySlotShader(s, HudTheme.BronzeMid, filled: false, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
             HudTheme.AttachSlotJuice(s, slotMat);
             s.GuiInput += (e) => OnSlotInput(e, idx);
             s.DragFrom = _ => DragFromSlot(idx);

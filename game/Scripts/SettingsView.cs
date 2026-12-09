@@ -14,8 +14,8 @@ public partial class SettingsView : CanvasLayer
 
     private readonly ColorRect _dim = new() { Color = new Color(0, 0, 0, 0.45f), MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
-    private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 34) };
-    private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 34) };
+    private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 0) };
+    private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 0) };
     private readonly Button _resume = new() { Text = "Resume" };
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly Button[] _rows;

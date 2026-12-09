@@ -41,7 +41,7 @@ public partial class DragGhost : Control
         MouseFilter = MouseFilterEnum.Ignore;
         float s = Hotbar.SLOT, h = Hotbar.SLOT_H; // the Hotbar slot it drops into
         var p = new Panel { Size = new Vector2(s, h), Position = new Vector2(-s * 0.3f, -s * 0.3f), Modulate = new Color(1, 1, 1, 0.85f), MouseFilter = MouseFilterEnum.Ignore };
-        var mat = HudTheme.ApplySlotShader(p, HudTheme.GoldAccent, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
+        var mat = HudTheme.ApplySlotShader(p, HudTheme.GoldAccent, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         mat.SetShaderParameter("hover_t", 1.0f);
         AddChild(p);
 

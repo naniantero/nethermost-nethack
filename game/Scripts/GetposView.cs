@@ -43,9 +43,9 @@ public partial class GetposView : CanvasLayer
         _info = HudText.Make(TextRole.Body);
         _info.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_info);
-        ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
+        ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None };
         HudButton.Style(ConfirmButton, ButtonKind.Primary, HudTheme.TextBody);
-        CancelButton = new Button { Text = "✖ Cancel", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
+        CancelButton = new Button { Text = "✖ Cancel", FocusMode = Control.FocusModeEnum.None };
         HudButton.Style(CancelButton, ButtonKind.Secondary, HudTheme.TextBody);
         row.AddChild(CancelButton); // Secondary first, the Primary at the end
         row.AddChild(ConfirmButton);

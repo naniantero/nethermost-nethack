@@ -563,8 +563,8 @@ public partial class InventoryColumn : Control
             "cursed" => HudTheme.BucCursed,
             _ => HudTheme.BucUnknown,
         };
-        float borderPx = coreItem.Buc is "blessed" or "cursed" ? 1.8f : 1.3f;
-        var mat = HudTheme.ApplySlotShader(t, border, filled: true, borderPx: borderPx, cornerRadius: 2.5f);
+        float borderPx = coreItem.Buc is "blessed" or "cursed" ? HudTheme.SlotBorderStrong : HudTheme.SlotBorder;
+        var mat = HudTheme.ApplySlotShader(t, border, filled: true, borderPx: borderPx, cornerRadius: HudTheme.SlotRadius);
         if (coreItem.Slot != "")
             mat.SetShaderParameter("active_t", 0.35f);
         HudTheme.AttachSlotJuice(t, mat);

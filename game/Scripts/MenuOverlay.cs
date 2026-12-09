@@ -306,7 +306,7 @@ public partial class MenuOverlay : CanvasLayer
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             TooltipText = text,
         };
-        var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
+        var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
