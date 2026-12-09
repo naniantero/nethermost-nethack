@@ -821,6 +821,111 @@ def _sphere(name, bone, r, at, mat, segs=16, rings=10, rot=(0, 0, 0)):
     return ob
 
 
+# ---------- eyes ----------
+# One eye model for every creature: a glossy lens whose iris, pupil and
+# catchlight are painted into a small texture, not stuck-on polygons. The
+# lens's UVs are a planar projection along the eye's look direction, centred
+# where that ray meets the lens, so the pupil sits where the eye looks however
+# the skin around it cuts the lens. Per creature only the lens shape and the
+# JSON's "eye_style" change: {"iris": radius in eye radii (big = no white
+# showing), "pupil": "slit" | "round" | "bar", "pupil_size": pupil width / iris
+# radius, "white": sclera rgb}. The iris colour is colors.eye (its 4th value the
+# gloss), the pupil colors.pupil. Both eyes share the texture; the catchlight is
+# not mirrored, so the light comes from the same side in both.
+
+EYE_SPAN = 1.4      # the texture's half-width, in eye radii
+EYE_TEX = {}
+
+
+def _eye_image():
+    import numpy as np
+    if "img" in EYE_TEX:
+        return EYE_TEX["img"]
+    st = D.get("eye_style", {})
+    n = 256
+    y, x = np.mgrid[0:n, 0:n]          # row 0 is the image's bottom (v = 0)
+    qx = ((x + 0.5) / n * 2 - 1) * EYE_SPAN
+    qy = ((y + 0.5) / n * 2 - 1) * EYE_SPAN
+    r, th = np.hypot(qx, qy), np.arctan2(qy, qx)
+    px = 2 * EYE_SPAN / n
+    R = st.get("iris", 0.8)
+    iris = np.array(D["colors"]["eye"][:3], np.float32)
+    pupil = np.array(D["colors"].get("pupil", [0.01, 0.01, 0.01])[:3], np.float32)
+    white = np.array(st.get("white", [0.86, 0.83, 0.76]), np.float32)
+
+    def inside(e, scale):   # antialiased 1 inside / 0 outside of the shape e <= 1
+        return np.clip((1 - e) * scale / px + 0.5, 0, 1)[..., None]
+
+    rng = np.random.default_rng(7)
+    streak = sum(a * np.sin(k * th + rng.uniform(0, math.tau)) for k, a in ((7, .025), (19, .035), (37, .03), (61, .025), (97, .02)))
+    rr = r / R
+    shade = (1.25 - 0.45 * rr) * (1 + streak)
+    limbal = 1 - 0.55 * np.clip((rr - 0.78) / 0.22, 0, 1) ** 2
+    col = iris * (shade * limbal)[..., None]
+    sc = white * (1 - 0.3 * np.clip((r - R) / (EYE_SPAN - R + 1e-6), 0, 1))[..., None]
+    col = sc + (col - sc) * inside(rr, R)
+    w = st.get("pupil_size", 0.4)
+    kind = st.get("pupil", "round")
+    if kind == "slit":
+        ax, ay = w * R, 0.88 * R
+    elif kind == "bar":
+        ax, ay = 0.8 * R, w * R
+    else:
+        ax = ay = w * R
+    if kind == "slit":   # pointed at both ends, like a cat's
+        e = np.abs(qx) / (ax * np.clip(1 - (qy / ay) ** 2, 1e-3, 1))
+    else:
+        e = np.sqrt((qx / ax) ** 2 + (qy / ay) ** 2)
+    col = col + (pupil - col) * inside(e, min(ax, ay))
+    # one soft catchlight, upper left as the viewer sees it, the same in both eyes
+    cx, cy, cr = -0.3 * min(R, 0.8), 0.28 * min(R, 0.8), 0.09 * min(R, 0.8)
+    g = np.exp(-((qx - cx) ** 2 + (qy - cy) ** 2) / (2 * cr ** 2))[..., None]
+    col = col + (1 - col) * g * 0.95
+    rgba = np.concatenate([np.clip(col, 0, 1), np.ones((n, n, 1), np.float32)], -1)
+    img = bpy.data.images.new(MON_ID + "_eye", n, n)
+    img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
+    img.filepath_raw, img.file_format = os.path.join(HERE, "out", MON_ID + "_eye.png"), "PNG"
+    img.save()   # a copy to review
+    img.pack()
+    nt = MATS["eye"].node_tree
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.label = "eye_tex"
+    tn.image, tn.extension = img, "EXTEND"
+    nt.links.new(tn.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    EYE_TEX["img"] = img
+    return img
+
+
+def eye_part(bone, lens, at, look, er, rot=(0, 0, 0), shift=0.0, segs=16, rings=10):
+    """An eye: a lens ellipsoid (radii `lens`, rotated by `rot`) at `at`, painted
+    to look along `look`; er is the eye radius the texture is measured in. The
+    skin may hide the lens unevenly: `shift` (eye radii, + = the viewer's right)
+    moves the painted iris to the middle of what shows."""
+    _eye_image()
+    g = Vector(look).normalized()
+    m = Euler([math.radians(a) for a in rot]).to_matrix()
+    dl = m.transposed() @ g
+    t = 1 / math.sqrt(sum((dl[k] / lens[k]) ** 2 for k in range(3)))
+    hit = Vector(at) + g * t
+    u = Vector((0, 0, 1)).cross(g).normalized()   # the viewer's right, the same for both eyes
+    v = g.cross(u).normalized()
+    hit += u * (shift * er)
+    ob = _sphere("eye", bone, lens, at, "eye", segs=segs, rings=rings, rot=rot)
+    me = ob.data
+    uv = me.uv_layers.new(name="UVMap")
+    span = 2 * EYE_SPAN * er
+    for lp in me.loops:
+        p = me.vertices[lp.vertex_index].co
+        o = p - hit
+        x, y = o.dot(u) / span, o.dot(v) / span
+        if (p - Vector(at)).dot(g) < 0:     # the back half: out to the white rim, no seam
+            k = 0.5 / max(math.hypot(x, y), 1e-6)
+            x, y = x * k, y * k
+        uv.data[lp.index].uv = (min(max(0.5 + x, 0), 1), min(max(0.5 + y, 0), 1))
+    return ob
+
+
 def _paw(sk, x, y, lw, bone):
     """A paw: a flattened pad with four toes fanned round its front."""
     sk.ball((x, y + lw * 0.06, lw * 0.18), 1.0, "paw", bone, scale=(lw * 0.3, lw * 0.36, lw * 0.19))
@@ -901,24 +1006,13 @@ def beast(d):
             surf = c + n_ * sk.reach(c, n_, hs)
             e = surf - f * er * 0.3  # a flat lens: only a thin cap shows
             sk.ball(surf + Vector((s * er * 0.1, er * 0.25, er * 0.85)), er * 0.45, "fur", "head")  # brow
-            _sphere("eye", "head", (er * 1.15, er * 0.42, er * 0.85), e, "eye", rot=rot)
-            # the skin hides more of the lens on the outer side: aim the pupil straight ahead,
-            # a little inward, and put it on the lens surface along that ray
-            g = Vector((-s * 0.12, -1, 0)).normalized()
-            lens = Vector((er * 1.15, er * 0.42, er * 0.85))
-            dl = Euler([math.radians(a) for a in rot]).to_matrix().transposed() @ g
-            t = 1 / math.sqrt(sum((dl[k] / lens[k]) ** 2 for k in range(3)))
-            _sphere("pupil", "head", (er * 0.16, er * 0.05, er * 0.7), e + g * (t - er * 0.02), "pupil", segs=10,
-                    rings=6, rot=rot)
-            # no glint mesh: the glossy eye material catches the light itself
+            # the skin hides more of the lens on the outer side: the eye looks straight ahead,
+            # a little inward, so the painted pupil sits in the middle of what shows
+            eye_part("head", (er * 1.15, er * 0.42, er * 0.85), e, (-s * 0.12, -1, 0), er, rot=rot, shift=-s * 0.25, segs=24, rings=14)
             continue
         sk.ball(e + Vector((0, -er * 0.3, 0)), er * 1.05, "fur", "head", neg=True)
         sk.ball(e + Vector((s * er * 0.1, er * 0.5, er * 0.9)), er * 0.75, "fur", "head")  # brow
-        _sphere("eye", "head", (er, er, er), e, "eye")
-        pr = (er * 0.55, er * 0.3, er * 0.55)
-        _sphere("pupil", "head", pr, e + Vector((s * er * 0.1, -er * 0.8, 0)), "pupil", segs=10, rings=6)
-        _sphere("glint", "head", (er * 0.16,) * 3, e + Vector((s * er * 0.3, -er * 0.95, er * 0.35)), "glint",
-                segs=6, rings=4)
+        eye_part("head", (er, er, er), e, (s * 0.12, -1, 0), er, segs=24, rings=14)
 
     # ears
     ex = d["ear"]
@@ -1315,8 +1409,20 @@ def bake_texture(ob, tx):
             _fur_nodes(m, k, tx)
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
+    # unwrap only the faces that get baked: the eyes keep their own (painted) UVs
+    names = list(MATS)
+    if not ob.data.uv_layers:
+        ob.data.uv_layers.new(name="UVMap")
+    me = ob.data
+    for v in me.vertices:
+        v.select = False
+    for p in me.polygons:   # kept parts are separate pieces, so selecting by vertex is exact
+        p.select = not (p.material_index < len(names) and names[p.material_index] in keep)
+        for vi in p.vertices:
+            me.vertices[vi].select |= p.select
+    for e in me.edges:
+        e.select = all(me.vertices[vi].select for vi in e.vertices)
     bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004)
     bpy.ops.object.mode_set(mode="OBJECT")
     scene.render.engine = "CYCLES"
@@ -1324,11 +1430,14 @@ def bake_texture(ob, tx):
     scene.cycles.samples = tx.get("samples", 16)
     scene.render.bake.margin = 6
 
+    # the kept faces' UVs overlap the atlas: they bake into a throwaway image
+    spare = bpy.data.images.new("_spare", 8, 8)
+
     def bake(kind, **kw):
         img = bpy.data.images.new("%s_%s" % (MON_ID, kind.lower()), size, size)
-        for m in MATS.values():
+        for k, m in MATS.items():
             n = m.node_tree.nodes.new("ShaderNodeTexImage")
-            n.image = img
+            n.image = spare if k in keep else img
             m.node_tree.nodes.active = n
         bpy.ops.object.bake(type=kind, use_clear=True, **kw)
         return img
@@ -1360,13 +1469,13 @@ def bake_texture(ob, tx):
     sb.inputs["Roughness"].default_value = tx.get("roughness", 0.85)
     ob.data.materials.append(skin)
     si = len(ob.data.materials) - 1
-    names = list(MATS)
     for p in ob.data.polygons:
         if p.material_index < len(names) and names[p.material_index] not in keep:
             p.material_index = si
-    for m in MATS.values():   # drop the bake nodes from the kept materials
-        for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE"]:
+    for m in MATS.values():   # drop the bake nodes from the kept materials, not the eye texture
+        for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.label != "eye_tex"]:
             m.node_tree.nodes.remove(n)
+    bpy.data.images.remove(spare)
     with bpy.context.temp_override(object=ob, active_object=ob):
         bpy.ops.object.material_slot_remove_unused()
     ob.select_set(False)

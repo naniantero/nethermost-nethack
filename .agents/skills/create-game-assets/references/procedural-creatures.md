@@ -51,11 +51,23 @@ view hides.
   only its front cap pokes through and the skin cuts the almond outline. Make it a flat lens
   (depth 0.42 er) sunk 0.3 er, so it barely rises above the skin. A small brow ball above
   forms the upper lid.
-- **Pupils:** the skin hides more of the lens on the outer side, so a pupil placed along the
-  eye's own direction looks wall-eyed from the front. Aim it straight ahead (slightly inward),
-  ray-cast that onto the lens ellipsoid and set it just under the surface, or it gets buried.
-- **No glint meshes:** a white ball for the highlight reads as a polygon stuck on the eye. A
-  glossy eye material (roughness 0.15) catches a real highlight.
+- **One eye model, `eye_part()`:** pupil, iris and catchlight are painted into a 256px texture
+  (`_eye_image`, numpy), never separate meshes: a black ellipsoid pupil or a white glint ball
+  reads as a polygon stuck on the eye. The lens's UVs are a planar projection along the look
+  direction, centred where that ray meets the lens. Per creature only the lens shape and the
+  JSON's `eye_style` change: `iris` (radius in eye radii; ~1.1 cat, 0.95 dog = almost no white;
+  ~0.5 human), `pupil` slit/round/bar, `pupil_size`, `white`. Iris colour and gloss come from
+  `colors.eye`. A slit is pointed at both ends (`|x| / (w(1 - y²))`), not an ellipse: an ellipse
+  cropped by the lids reads as a bar.
+- **Centring the pupil:** the skin cuts the lens unevenly (the cat's visible cap sits inward of
+  the lens centre). Turning the look direction barely moves the hit point on a flat lens. Use
+  `shift` (eye radii along the viewer's right) to move the paint, and check at `--zoom 6`: at
+  zoom 4 an off-centre pupil and the catchlight are hard to see.
+- **Catchlight:** keep it the same (unmirrored) in both eyes, so the light comes from one side.
+  The projection's right axis is `up × look`. With `look × up` the paint comes out mirrored.
+- **UV seam on the lens's back half:** don't send its UVs to one corner. Faces across the
+  boundary then smear the whole texture into a dark streak where the lens pokes through the
+  skin. Push them radially out to the white rim.
 - **Close-ups:** `still --zoom 4 --head --yaw 20 --pitch 10` aims at the head bone. The face
   problems (eyes, patches, puffy muzzle) don't show in the sheet's 256px cells.
 - **Accessories (collars, tags):** fit them with `Skin.reach(at, dir)`, which samples the
@@ -83,6 +95,13 @@ Bound each one so that a value cannot break the anatomy (e.g. a tail thinner tha
 This idea comes from runevision's procedural creatures work.
 
 ## Pipeline gotchas
+
+- Parts are joined before `bake_texture`. The unwrap selects only the non-"keep" faces, so
+  the eyes keep their painted UVs. The kept faces' UVs overlap the atlas: in the bake their
+  materials get a throwaway image as the active node, or they bake over the atlas. The cleanup
+  leaves the TEX_IMAGE node labelled `eye_tex` in place. The glTF export embeds the eye image
+  (clamp sampler). Check that it shows in Godot.
+- Blender runs of `build.py` started in parallel fail silently. Run them one after another.
 
 - The Godot import drops untracked `*_albedo.png` and `.import` files into
   `game/models/monsters/`. Delete them; don't commit them.
