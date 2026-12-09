@@ -37,7 +37,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 
 | Role | Size | Colour | Where |
 |---|---|---|---|
-| `Title` | `TextTitle` | gold | dialog titles, single big numbers |
+| `Title` | `TextTitle` | gold | dialog titles, single big numbers (LevelInfo tile values, coloured per stat) |
 | `Subtitle` | `TextLarge` | gold | popover and docked-panel titles: tips, Here panel, hints |
 | `Heading` | `TextBody` | bronze bright | section headings: Weapons, Coins, menu groups |
 | `Row` | `TextLarge` | parchment | dialog list lines, setting names, Character sheet values, message history |
@@ -45,7 +45,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 | `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |
 | `Hint` | `TextBody` | muted sepia | footer key hints, "3 more…", "0 of 8 hints seen" |
 | `SlotLabel` | `TextCaption` | parchment | a command's name under its Hotbar icon (shrinks to fit) |
-| `Caption` | `TextCaption` | muted sepia | item letters, F-keys, page numbers |
+| `Caption` | `TextCaption` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (DEPTH, TURN…, letter-spaced capitals) |
 | `Count` | `TextCaption` | parchment | ×3 on a tile |
 
 **Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, tile tips) is outlined: that's `Vitals.TextLabel`.
@@ -75,9 +75,10 @@ Everything the player can click or press is one of these, and looks like it **wi
 | Kind | Look | When | Examples |
 |---|---|---|---|
 | `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, OK in a pick-any menu, the Here panel's default action |
-| `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers, ≡ Menu (Esc) |
+| `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
 | `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, Hotbar tabs, message history tabs, page arrows |
 | `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
+| HUD menu (`Minimap.MakeMenuButton`) | raised: filled, bright bronze frame with a heavier bottom edge, top shine, drop shadow; ≡ icon, parchment text, the key in an `Esc` keycap | the one docked entry to the game menu, top right over the minimap; **only this button** | ≡ Menu [Esc] |
 | `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | map, collapsed pack |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | item tiles (pack, pick-up menu), Hotbar slots, doll slots |
 
@@ -91,7 +92,7 @@ States, the same on every kind:
 Rules:
 - Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
 - Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
-- A key hint goes in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`).
+- A key hint goes in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`). The one exception is the HUD menu button, whose `Esc` sits in a keycap (developer's choice, 2026-12-09).
 - Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers, `TextSmall` in the pack.
 
 ## Layout rules

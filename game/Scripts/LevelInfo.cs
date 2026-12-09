@@ -61,7 +61,7 @@ public partial class LevelInfo : PanelContainer
         col.AddThemeConstantOverride("separation", 1);
         margin.AddChild(col);
 
-        var key = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
+        var key = HudText.Make(TextRole.Caption);
         key.AddThemeFontOverride("font", CapsFont);
         key.Text = name.ToUpperInvariant();
         col.AddChild(key);
@@ -73,8 +73,7 @@ public partial class LevelInfo : PanelContainer
             icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             box.AddChild(icon);
         }
-        var value = Vitals.TextLabel(HudTheme.TextTitle, color);
-        value.AddThemeConstantOverride("outline_size", 0);
+        var value = HudText.Make(TextRole.Title, color: color);
         value.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         value.ClipText = true;
         value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
