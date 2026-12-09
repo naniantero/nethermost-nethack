@@ -982,13 +982,16 @@ def beast(d):
     else:
         top = (0, face + sy_ * 0.35, hz - sz_ * 0.1)
         tip = (0, face - mz, hz - sz_ * 0.32)
-        sk.chain([top, tip], [hs * 0.2, hs * 0.15], "muzzle", "head")
+        # muzzle_taper < 1 narrows the snout towards the nose (wild canines), so a long
+        # muzzle reads as a wedge instead of a sausage
+        mt = d.get("muzzle_taper", 1.0)
+        sk.chain([top, tip], [hs * 0.2, hs * 0.15 * mt], "muzzle", "head")
         sk.chain([(0, hy - sy_ * 0.2, hz - sz_ * 0.55), (0, face - mz * 0.8, hz - sz_ * 0.62)],
-                 [hs * 0.13, hs * 0.07], "muzzle", "head")
+                 [hs * 0.13, hs * 0.07 * mt], "muzzle", "head")
         for s in (1, -1):
             sk.ball((s * sx_ * 0.5, hy - sy_ * 0.5, hz - sz_ * 0.3), sx_ * 0.38, "muzzle", "head")
         nose = (tip[0], tip[1] - hs * 0.07, tip[2] + hs * 0.03)
-        nose_r = (hs * 0.065, hs * 0.05, hs * 0.05)
+        nose_r = tuple(v * (0.5 + 0.5 * mt) for v in (hs * 0.065, hs * 0.05, hs * 0.05))
     _sphere("nose", "head", nose_r, nose, "nose")
 
     # eyes in sockets

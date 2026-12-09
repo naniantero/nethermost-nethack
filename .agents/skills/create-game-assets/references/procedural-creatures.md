@@ -80,6 +80,23 @@ view hides.
 - **Tiny detail** such as individual toes does not read at game distance. Don't spend the
   triangle budget there.
 
+## Canines (moving from "quadruped" to "beast")
+
+- `muzzle` means different things in the two plans. In "quadruped" it is the snout box's
+  length (~0.09); in "beast" it is how far the snout reaches past the skull (little dog 0.028,
+  jackal 0.035, wolf 0.048). Copying the old value gives a long sausage.
+- A long, even-thickness snout also reads as a sausage. `muzzle_taper` (~0.55 fox, 0.65
+  jackal/coyote, 0.75-0.8 wolves) narrows it to the nose and shrinks the nose to match.
+- Wild canines: upright ears (`ear` ~0.5 of head size, smaller than the old plan's), `head_lift`
+  -0.03 (head carried near the back line), tail hanging (`tail_angle` -55, `tail_curl` -15),
+  bushy (`tail_width` 2.2-3.2), `tail_tip` 0.2-0.3 with a dark (or, fox, white) `colors.tail`.
+  No collar. Dog and large dog are the little dog grown: copy its JSON, change the sizes.
+- Colours come out paler and greyer than the JSON values in the renders: push the fur's
+  saturation (jackal fur [0.72, 0.42, 0.15] reads as tawny, [0.62, 0.47, 0.3] as beige).
+  A very dark muzzle colour (hell hound) turns the whole snout into a blob: keep it mid-dark.
+- A saddle is `texture.patches` with `z_from` near the back's height (leg + H * 0.7 or so).
+- Look at all the new sheets at once: paste four 512px sheets into one 1024px image (PIL).
+
 ## Field maths (keep the numpy copy in sync)
 
 Blender's metaball field for each element is `s * (1 - d²/R²)^3`, with stiffness `MB_STIFF`

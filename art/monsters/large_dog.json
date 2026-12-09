@@ -1,21 +1,19 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: large dog, white d.",
+  "note": "NetHack: large dog, white d. The grown dog: same coat, bigger and heavier.",
   "body": [
     0.54,
     0.2,
     0.2
   ],
-  "leg": 0.22,
-  "leg_width": 0.072,
-  "head": 0.17,
-  "muzzle": 0.111,
-  "ear": 0.09,
-  "ear_tilt": 12,
-  "tail": 0.2,
-  "tail_angle": -20,
-  "tail_width": 1.7,
+  "leg": 0.2,
+  "leg_width": 0.088,
+  "head": 0.195,
+  "muzzle": 0.04,
+  "ear": 0.1,
+  "ear_tilt": 18,
+  "tail": 0.22,
   "colors": {
     "fur": [
       0.86,
@@ -23,39 +21,183 @@
       0.78
     ],
     "belly": [
-      0.902,
-      0.888,
-      0.846
+      0.95,
+      0.94,
+      0.9
     ],
     "muzzle": [
-      0.881,
-      0.864,
-      0.813
+      0.93,
+      0.91,
+      0.86
     ],
     "ear": [
-      0.645,
-      0.63,
-      0.585
+      0.55,
+      0.42,
+      0.3
     ],
     "paw": [
-      0.731,
-      0.714,
-      0.663
+      0.78,
+      0.75,
+      0.68
     ],
     "nose": [
       0.05,
       0.04,
-      0.04
+      0.04,
+      0.3
     ],
     "eye": [
-      0.03,
-      0.03,
-      0.03
+      0.25,
+      0.15,
+      0.08,
+      0.15
     ],
     "tail": [
-      0.774,
-      0.756,
-      0.702
+      0.95,
+      0.94,
+      0.9
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
+      0.1
+    ],
+    "collar": [
+      0.75,
+      0.15,
+      0.12,
+      0.5
+    ],
+    "tag": [
+      0.9,
+      0.7,
+      0.25,
+      0.3
     ]
-  }
+  },
+  "anims": {
+    "idle": {
+      "frames": 60,
+      "channels": [
+        {
+          "bone": "tail",
+          "rot": [
+            "z",
+            35
+          ],
+          "rate": 3
+        },
+        {
+          "bone": "head",
+          "rot": [
+            "y",
+            6
+          ],
+          "phase": 0.25
+        },
+        {
+          "bone": "body",
+          "loc": [
+            "z",
+            0.004
+          ],
+          "rate": 2
+        }
+      ]
+    },
+    "walk": {
+      "frames": 16,
+      "channels": [
+        {
+          "bone": "leg_fl",
+          "rot": [
+            "x",
+            28
+          ]
+        },
+        {
+          "bone": "leg_br",
+          "rot": [
+            "x",
+            28
+          ]
+        },
+        {
+          "bone": "leg_fr",
+          "rot": [
+            "x",
+            28
+          ],
+          "phase": 0.5
+        },
+        {
+          "bone": "leg_bl",
+          "rot": [
+            "x",
+            28
+          ],
+          "phase": 0.5
+        },
+        {
+          "bone": "body",
+          "loc": [
+            "z",
+            0.012
+          ],
+          "rate": 2,
+          "abs": true
+        },
+        {
+          "bone": "head",
+          "rot": [
+            "x",
+            4
+          ],
+          "rate": 2
+        },
+        {
+          "bone": "tail",
+          "rot": [
+            "z",
+            20
+          ],
+          "rate": 2
+        }
+      ]
+    }
+  },
+  "kind": "dog",
+  "ear_shape": "flop",
+  "eye": 1.0,
+  "tail_angle": 55,
+  "tail_curl": 90,
+  "tail_width": 1.0,
+  "tail_tip": 0.3,
+  "collar": 25,
+  "texture": {
+    "size": 1024,
+    "grain": 0.12,
+    "mottle": 0.06,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.6,
+        0.42,
+        0.27
+      ],
+      "scale": 4.0,
+      "z_from": 0.15,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.46
+    }
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "tris": 20000
 }

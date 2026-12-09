@@ -1,61 +1,102 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: hell hound pup, red d.",
+  "note": "NetHack: hell hound pup, red d. A red-brown pup with a sooty muzzle and fiery eyes.",
+  "kind": "dog",
   "body": [
-    0.4,
+    0.38,
     0.15,
     0.15
   ],
-  "leg": 0.17,
+  "leg": 0.16,
   "leg_width": 0.054,
-  "head": 0.14,
-  "muzzle": 0.091,
-  "ear": 0.08,
-  "ear_tilt": 12,
+  "head": 0.15,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "head_lift": -0.03,
+  "muzzle": 0.032,
+  "muzzle_taper": 0.75,
+  "ear": 0.065,
   "tail": 0.18,
-  "tail_angle": -20,
-  "tail_width": 1.7,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 1.6,
+  "tail_tip": 0.3,
   "colors": {
     "fur": [
-      0.45,
-      0.12,
+      0.48,
+      0.14,
       0.08
     ],
     "belly": [
-      0.615,
-      0.384,
-      0.356
+      0.6,
+      0.3,
+      0.2
     ],
     "muzzle": [
-      0.532,
-      0.252,
-      0.218
+      0.34,
+      0.11,
+      0.07
     ],
     "ear": [
-      0.338,
-      0.09,
-      0.06
+      0.22,
+      0.07,
+      0.05
     ],
     "paw": [
-      0.383,
-      0.102,
-      0.068
+      0.2,
+      0.07,
+      0.05
     ],
     "nose": [
-      0.05,
-      0.04,
-      0.04
+      0.03,
+      0.02,
+      0.02,
+      0.3
     ],
     "eye": [
       1.0,
-      0.6,
+      0.35,
+      0.05,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
       0.1
     ],
     "tail": [
-      0.405,
-      0.108,
-      0.072
+      0.12,
+      0.05,
+      0.04
     ]
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.1,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.25,
+        0.07,
+        0.05
+      ],
+      "scale": 3.0,
+      "z_from": 0.27,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.5
+    }
   }
 }

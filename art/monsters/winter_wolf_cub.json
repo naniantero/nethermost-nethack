@@ -1,61 +1,102 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: winter wolf cub, cyan d.",
+  "note": "NetHack: winter wolf cub, cyan d. A pale, icy-white cub: big head, short muzzle, ice-blue eyes.",
+  "kind": "dog",
   "body": [
-    0.4,
+    0.38,
     0.14,
     0.14
   ],
-  "leg": 0.17,
+  "leg": 0.16,
   "leg_width": 0.05,
-  "head": 0.13,
-  "muzzle": 0.085,
-  "ear": 0.08,
-  "ear_tilt": 12,
+  "head": 0.14,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "head_lift": -0.03,
+  "muzzle": 0.03,
+  "muzzle_taper": 0.8,
+  "ear": 0.065,
   "tail": 0.18,
-  "tail_angle": -20,
-  "tail_width": 1.7,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 2.4,
+  "tail_tip": 0.0,
   "colors": {
     "fur": [
-      0.8,
+      0.82,
       0.9,
       0.95
     ],
     "belly": [
-      0.86,
-      0.93,
-      0.965
+      0.92,
+      0.96,
+      0.98
     ],
     "muzzle": [
-      0.83,
-      0.915,
-      0.958
+      0.9,
+      0.95,
+      0.98
     ],
     "ear": [
-      0.6,
-      0.675,
-      0.712
+      0.62,
+      0.72,
+      0.8
     ],
     "paw": [
-      0.68,
-      0.765,
-      0.807
+      0.7,
+      0.8,
+      0.86
     ],
     "nose": [
       0.05,
       0.04,
-      0.04
+      0.04,
+      0.3
     ],
     "eye": [
-      0.2,
-      0.6,
-      0.9
+      0.35,
+      0.68,
+      0.92,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
+      0.1
     ],
     "tail": [
-      0.72,
-      0.81,
-      0.855
+      0.8,
+      0.88,
+      0.94
     ]
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.06,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.6,
+        0.74,
+        0.84
+      ],
+      "scale": 3.0,
+      "z_from": 0.26,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.52
+    }
   }
 }

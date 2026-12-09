@@ -1,61 +1,103 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: warg, brown d. A huge wolf.",
+  "note": "NetHack: warg, brown d. A huge dark wolf with glaring yellow eyes.",
+  "kind": "dog",
   "body": [
     0.62,
     0.22,
     0.23
   ],
   "leg": 0.26,
-  "leg_width": 0.079,
+  "leg_width": 0.08,
   "head": 0.19,
-  "muzzle": 0.124,
-  "ear": 0.11,
-  "ear_tilt": 12,
-  "tail": 0.28,
-  "tail_angle": -20,
-  "tail_width": 1.7,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "head_lift": -0.03,
+  "muzzle": 0.058,
+  "muzzle_taper": 0.78,
+  "ear": 0.085,
+  "tail": 0.32,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 2.6,
+  "tail_tip": 0.25,
   "colors": {
     "fur": [
-      0.32,
-      0.26,
-      0.2
+      0.33,
+      0.27,
+      0.21
     ],
     "belly": [
-      0.524,
-      0.482,
-      0.44
+      0.5,
+      0.45,
+      0.4
     ],
     "muzzle": [
-      0.422,
-      0.371,
-      0.32
+      0.45,
+      0.4,
+      0.34
     ],
     "ear": [
       0.24,
-      0.195,
+      0.2,
       0.15
     ],
     "paw": [
-      0.272,
-      0.221,
-      0.17
+      0.3,
+      0.25,
+      0.2
     ],
     "nose": [
       0.05,
       0.04,
-      0.04
+      0.04,
+      0.3
     ],
     "eye": [
-      0.9,
-      0.6,
+      0.95,
+      0.65,
+      0.1,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
       0.1
     ],
     "tail": [
-      0.288,
-      0.234,
-      0.18
+      0.12,
+      0.1,
+      0.08
     ]
-  }
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.1,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.18,
+        0.15,
+        0.12
+      ],
+      "scale": 3.0,
+      "z_from": 0.43,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.5
+    }
+  },
+  "tris": 20000
 }

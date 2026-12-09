@@ -1,25 +1,102 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: coyote, brown d.",
-  "body": [0.5, 0.17, 0.18],
-  "leg": 0.24,
-  "leg_width": 0.055,
-  "head": 0.15,
-  "muzzle": 0.1,
-  "ear": 0.1,
-  "ear_tilt": 12,
-  "tail": 0.28,
-  "tail_angle": -35,
-  "tail_width": 1.8,
+  "note": "NetHack: coyote, brown d. Grizzled grey-tawny, rusty legs and ears, black tail tip.",
+  "kind": "dog",
+  "body": [
+    0.46,
+    0.15,
+    0.16
+  ],
+  "leg": 0.2,
+  "leg_width": 0.052,
+  "head": 0.14,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "head_lift": -0.03,
+  "muzzle": 0.042,
+  "muzzle_taper": 0.65,
+  "ear": 0.072,
+  "tail": 0.26,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 2.4,
+  "tail_tip": 0.2,
   "colors": {
-    "fur": [0.55, 0.5, 0.42],
-    "belly": [0.8, 0.76, 0.66],
-    "muzzle": [0.7, 0.6, 0.45],
-    "ear": [0.5, 0.4, 0.3],
-    "paw": [0.6, 0.5, 0.38],
-    "nose": [0.05, 0.04, 0.04],
-    "eye": [0.03, 0.03, 0.03],
-    "tail": [0.42, 0.38, 0.32]
+    "fur": [
+      0.62,
+      0.5,
+      0.36
+    ],
+    "belly": [
+      0.86,
+      0.8,
+      0.68
+    ],
+    "muzzle": [
+      0.72,
+      0.52,
+      0.32
+    ],
+    "ear": [
+      0.72,
+      0.45,
+      0.22
+    ],
+    "paw": [
+      0.68,
+      0.48,
+      0.28
+    ],
+    "nose": [
+      0.05,
+      0.04,
+      0.04,
+      0.3
+    ],
+    "eye": [
+      0.75,
+      0.55,
+      0.15,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
+      0.1
+    ],
+    "tail": [
+      0.1,
+      0.08,
+      0.07
+    ]
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.12,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.42,
+        0.37,
+        0.32
+      ],
+      "scale": 3.0,
+      "z_from": 0.3,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.48
+    }
   }
 }

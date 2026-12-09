@@ -1,61 +1,102 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: wolf, brown d.",
+  "note": "NetHack: wolf, brown d. Grey wolf: grizzled grey-brown, darker saddle, pale face and belly.",
+  "kind": "dog",
   "body": [
     0.52,
     0.17,
     0.18
   ],
-  "leg": 0.23,
-  "leg_width": 0.061,
-  "head": 0.15,
-  "muzzle": 0.098,
-  "ear": 0.1,
-  "ear_tilt": 12,
-  "tail": 0.24,
-  "tail_angle": -20,
-  "tail_width": 1.7,
+  "leg": 0.22,
+  "leg_width": 0.062,
+  "head": 0.155,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "head_lift": -0.03,
+  "muzzle": 0.048,
+  "muzzle_taper": 0.75,
+  "ear": 0.072,
+  "tail": 0.27,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 2.6,
+  "tail_tip": 0.25,
   "colors": {
     "fur": [
+      0.56,
       0.5,
-      0.42,
-      0.33
+      0.42
     ],
     "belly": [
-      0.65,
-      0.594,
-      0.531
+      0.86,
+      0.82,
+      0.74
     ],
     "muzzle": [
-      0.575,
-      0.507,
-      0.43
+      0.82,
+      0.77,
+      0.68
     ],
     "ear": [
-      0.375,
-      0.315,
-      0.247
+      0.45,
+      0.38,
+      0.3
     ],
     "paw": [
-      0.425,
-      0.357,
-      0.281
+      0.62,
+      0.56,
+      0.47
     ],
     "nose": [
       0.05,
       0.04,
-      0.04
+      0.04,
+      0.3
     ],
     "eye": [
-      0.03,
-      0.03,
-      0.03
+      0.85,
+      0.6,
+      0.12,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
+      0.1
     ],
     "tail": [
-      0.45,
-      0.378,
-      0.297
+      0.18,
+      0.16,
+      0.14
     ]
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.1,
+    "ao": 0.65,
+    "patches": {
+      "color": [
+        0.3,
+        0.27,
+        0.24
+      ],
+      "scale": 3.0,
+      "z_from": 0.36,
+      "on": [
+        "fur"
+      ],
+      "amount": 0.5
+    }
   }
 }

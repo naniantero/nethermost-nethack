@@ -1,25 +1,89 @@
 {
-  "plan": "quadruped",
+  "plan": "beast",
   "scale": 1.8,
-  "note": "NetHack: jackal, brown d, packs on dungeon level 1.",
-  "body": [0.42, 0.14, 0.15],
-  "leg": 0.2,
+  "note": "NetHack: jackal, brown d, packs on dungeon level 1. A golden jackal: leggy, tawny, pale throat and belly, dark tail tip.",
+  "kind": "dog",
+  "body": [
+    0.4,
+    0.14,
+    0.15
+  ],
+  "leg": 0.18,
   "leg_width": 0.05,
   "head": 0.13,
-  "muzzle": 0.09,
-  "ear": 0.09,
-  "ear_tilt": 12,
+  "head_shape": [
+    0.95,
+    1.05,
+    0.95
+  ],
+  "muzzle": 0.035,
+  "ear": 0.066,
   "tail": 0.22,
-  "tail_angle": -25,
-  "tail_width": 1.6,
+  "tail_angle": -55,
+  "tail_curl": -15,
+  "tail_width": 2.2,
+  "tail_tip": 0.3,
   "colors": {
-    "fur": [0.6, 0.45, 0.28],
-    "belly": [0.82, 0.72, 0.55],
-    "muzzle": [0.72, 0.6, 0.42],
-    "ear": [0.45, 0.32, 0.2],
-    "paw": [0.5, 0.38, 0.24],
-    "nose": [0.05, 0.04, 0.04],
-    "eye": [0.03, 0.03, 0.03],
-    "tail": [0.35, 0.27, 0.18]
-  }
+    "fur": [
+      0.72,
+      0.42,
+      0.15
+    ],
+    "belly": [
+      0.86,
+      0.7,
+      0.46
+    ],
+    "muzzle": [
+      0.7,
+      0.48,
+      0.26
+    ],
+    "ear": [
+      0.68,
+      0.4,
+      0.16
+    ],
+    "paw": [
+      0.66,
+      0.42,
+      0.18
+    ],
+    "nose": [
+      0.05,
+      0.04,
+      0.04,
+      0.3
+    ],
+    "eye": [
+      0.6,
+      0.4,
+      0.12,
+      0.15
+    ],
+    "pupil": [
+      0.01,
+      0.01,
+      0.01,
+      0.1
+    ],
+    "tail": [
+      0.12,
+      0.1,
+      0.08
+    ]
+  },
+  "eye_style": {
+    "iris": 0.95,
+    "pupil": "round",
+    "pupil_size": 0.5
+  },
+  "texture": {
+    "size": 1024,
+    "grain": 0.14,
+    "mottle": 0.08,
+    "ao": 0.65
+  },
+  "head_lift": -0.03,
+  "muzzle_taper": 0.65
 }
