@@ -25,9 +25,11 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | `TextSmall` | 12 | item names on pack tiles |
 | `TextBody` | 14 | info rows (Dlvl, gold, turn, AC), section headings, footer hints, HP/Pw bar text, tile tips |
 | `TextLarge` | 16 | dialog list rows and buttons, message log, popover titles |
-| `TextTitle` | 20 | dialog titles, single large numbers |
+| `TextTitle` | 20 | dialog titles, single large numbers (Lvl), on-screen keyboard keys |
 
-Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: 19 on pack tiles, 24 in slots, 26 in menus.
+Only these five sizes. No 13, 15 or 18: pick the token above or below. A slot name may shrink to fit (down to 9, `Hotbar.FitLabel`); that's the only computed size.
+
+Glyphs (the NetHack character standing in for an item) aren't text. They scale with their tile: `GlyphRow` 16 at the start of a text row, `GlyphTile` 19 on pack tiles, `GlyphSlot` 24 in slots, 26 in menus, 45 % of a doll slot.
 
 Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`InventoryColumn.Capitalise`).
 Section headings use title case ("Comestibles").
@@ -40,8 +42,34 @@ Section headings use title case ("Comestibles").
 | Popover | `ApplyPanelShader`, `ObsidianDeep`, `PopoverPad` (`PanelPad` if it has buttons) | tips, context lists, hotbar menu, hints |
 | Dialog | `ApplyPanelShader`, `ObsidianDeep`, `DialogPad`, a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Character sheet, settings, text prompt, map, message history |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled) | pack tiles, hotbar slots |
-| Icon button | a slot frame under a 22 px gold SVG icon, with hover sheen and press punch | ⚙ settings, map button |
-| Text button | `InventoryColumn.StyleButton`: no frame, gold on hover | list rows, page arrows |
+
+Colours are the `HudTheme` palette: obsidian (`ObsidianBg`, `ObsidianDeep`), bronze (`BronzeDark`, `BronzeMid`, `BronzeBright`), gold (`GoldAccent`; `HoverGold` under the pointer; `CursorGold` for the cursor), text (`ParchmentText`, `MutedSepia`), BUC (`Buc*`). No new `new Color(...)` in HUD code without a token.
+
+## Buttons
+
+Everything the player can click or press is one of these, and looks like it **without hover** (a pad and a touch screen have no hover). Build them with `HudButton` (`game/Scripts/HudButton.cs`), never with your own StyleBox.
+
+| Kind | Look | When | Examples |
+|---|---|---|---|
+| `Primary` | filled bronze, bright bronze frame, gold text | the main action of a dialog or popover; **at most one per surface**, at the end of its button row | Resume, Confirm (getpos), Got it, the Here panel's default action |
+| `Secondary` | dark fill, bronze outline, parchment text | every other action | Cancel, No more hints, Reset, Other…, pack answers |
+| `Row` | flat, no frame; hover fill | a line in a list, menu or tab row; the list's frame is what says "clickable" | context list verbs, `#` command matches, Hotbar edit menu, message history tabs, page arrows |
+| `Toggle` | rounded pill; filled + gold "On", outline + muted "Off" | an On/Off setting | Newcomer hints |
+| `Icon` (`HudButton.Icon`) | slot frame under a 22 px gold SVG icon, hover sheen, press punch | a command without words, docked on the HUD | ⚙ settings, map, collapsed pack |
+| Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state | a thing (item, slot), not a command | pack tiles, Hotbar slots and tabs, doll slots |
+
+States, the same on every kind:
+- **Hover**: text turns `HoverGold`, the fill lightens.
+- **Selected** (`HudButton.SetSelected`, Rows only): a gold bar on the left and gold text: the open tab.
+- **Cursor** (`HudButton.SetCursor`) and Godot focus: `CursorFrame`, a 2 px `CursorGold` edge over a faint gold fill. This is where the keys or the pad are. MenuOverlay's line cursor uses the same frame (`HudButton.CursorFrame(x, y)`).
+- **Disabled**: muted text, dark frame, half the fill.
+- The pointer is a hand over every kind.
+
+Rules:
+- Never plain text that is secretly clickable. A clickable line in a list is a `Row`; anything else is a framed kind.
+- Never two Primaries side by side. In a two-button row: Secondary first, then Primary.
+- A key hint goes in the label (`Resume  (Esc · Ⓑ)`, `✔ Travel here  [.]`).
+- Button text size: `TextLarge` in dialogs, `TextBody` in docked panels and popovers, `TextSmall` in the pack.
 
 ## Layout rules
 

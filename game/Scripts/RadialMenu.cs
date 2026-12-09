@@ -35,7 +35,7 @@ public partial class RadialMenu : CanvasLayer
     public static readonly Color FILL = new(0.04f, 0.04f, 0.06f, 0.82f);
     public static readonly Color HOVER = new(0.35f, 0.28f, 0.1f, 0.92f);
     public static readonly Color TEXT = new(0.92f, 0.92f, 0.88f);
-    public static readonly Color PICKED = new(1.0f, 0.85f, 0.4f);
+    public static readonly Color PICKED = HudTheme.HoverGold;
     public static readonly Color TITLE = new(0.6f, 0.75f, 1.0f);
 
     private const float RING_PAD = 24.0f;

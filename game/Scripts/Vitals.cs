@@ -193,7 +193,7 @@ public partial class Vitals : Control
         HudTheme.ApplyPanelShader(diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
         AddChild(diamond);
 
-        _levelLabel = TextLabel(18, HudTheme.GoldAccent);
+        _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
         _levelLabel.Position = new Vector2(WIDTH / 2.0f - 16.0f, y - 6.0f);

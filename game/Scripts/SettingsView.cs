@@ -39,11 +39,11 @@ public partial class SettingsView : CanvasLayer
         var title = Vitals.TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         title.Text = "Settings";
         v.AddChild(title);
-        v.AddChild(Row("Newcomer hints", _hints));
-        v.AddChild(Row("Show seen hints again", _forget));
+        v.AddChild(Row("Newcomer hints", _hints, ButtonKind.Toggle));
+        v.AddChild(Row("Show seen hints again", _forget, ButtonKind.Secondary));
         v.AddChild(_seen);
         v.AddChild(new HSeparator());
-        InventoryColumn.StyleButton(_resume, HudTheme.TextLarge);
+        HudButton.Style(_resume, ButtonKind.Primary);
         _resume.FocusMode = Control.FocusModeEnum.None;
         v.AddChild(_resume);
         _panel.AddChild(v);
@@ -78,7 +78,9 @@ public partial class SettingsView : CanvasLayer
     /// <summary>Shows the hints' state: On/Off and how many were seen.</summary>
     public void ShowHints(bool on, int seen, int total)
     {
-        _hints.Text = on ? "On" : "Off";
+        HudButton.SetToggle(_hints, on, on ? "On" : "Off");
+        if (Visible)
+            Frame();
         _seen.Text = $"{seen} of {total} hints seen";
     }
 
@@ -122,16 +124,7 @@ public partial class SettingsView : CanvasLayer
     private void Frame()
     {
         for (int i = 0; i < _rows.Length; i++)
-        {
-            if (i == _row)
-            {
-                var fb = Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 2);
-                fb.BorderColor = HudTheme.GoldAccent;
-                _rows[i].AddThemeStyleboxOverride("normal", fb);
-            }
-            else
-                _rows[i].RemoveThemeStyleboxOverride("normal");
-        }
+            HudButton.SetCursor(_rows[i], i == _row);
     }
 
     private void Place()
@@ -142,7 +135,7 @@ public partial class SettingsView : CanvasLayer
         _panel.Position = (view - size) / 2;
     }
 
-    private static Control Row(string label, Button b)
+    private static Control Row(string label, Button b, ButtonKind kind)
     {
         var h = new HBoxContainer();
         h.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
@@ -150,7 +143,7 @@ public partial class SettingsView : CanvasLayer
         l.Text = label;
         l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         h.AddChild(l);
-        InventoryColumn.StyleButton(b, HudTheme.TextLarge);
+        HudButton.Style(b, kind);
         b.FocusMode = Control.FocusModeEnum.None;
         h.AddChild(b);
         return h;

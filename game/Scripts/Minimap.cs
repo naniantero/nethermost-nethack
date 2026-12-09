@@ -22,7 +22,7 @@ public partial class MinimapView : Control
     public static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     public static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     public static readonly Color Hero = new(1f, 0.95f, 0.75f);
-    public static readonly Color CursorColor = new(1f, 0.82f, 0.4f);
+    public static readonly Color CursorColor = HudTheme.CursorGold;
 
     public MinimapModel? Model { get; private set; }
     public TilePos? Cursor { get; set; }
@@ -177,10 +177,10 @@ public partial class Minimap : PanelContainer
         InfoRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         InfoRow.AddThemeConstantOverride("separation", HudTheme.SpaceL);
         Column.AddChild(InfoRow);
-        MapButton = MakeIconButton("cmd_overview", "Map (Ctrl-M)");
+        MapButton = HudButton.Icon("cmd_overview", "Map (Ctrl-M)", BUTTON);
         MapButton.Visible = false;
         InfoRow.AddChild(MapButton);
-        SettingsButton = MakeIconButton("cmd_settings", "Settings (Esc)");
+        SettingsButton = HudButton.Icon("cmd_settings", "Settings (Esc)", BUTTON);
         InfoRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         InfoRow.AddChild(SettingsButton);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
@@ -218,36 +218,6 @@ public partial class Minimap : PanelContainer
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
 
-    /// <summary>A HUD icon button: the slot frame (as on the Hotbar) under a gold icon, with its hover sheen.</summary>
-    /// <summary>A gold SVG icon in a slot frame (the map and settings buttons, the collapsed pack).</summary>
-    internal static Button MakeIconButton(string icon, string tip)
-    {
-        var b = new Button
-        {
-            CustomMinimumSize = BUTTON,
-            TooltipText = tip,
-            Icon = HudTheme.LoadIcon(icon),
-            ExpandIcon = true,
-            IconAlignment = HorizontalAlignment.Center,
-            VerticalIconAlignment = VerticalAlignment.Center,
-            FocusMode = FocusModeEnum.None,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        b.AddThemeConstantOverride("icon_max_width", 22);
-        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
-            b.AddThemeColorOverride(state, HudTheme.GoldAccent);
-        var empty = new StyleBoxEmpty();
-        foreach (var state in new[] { "normal", "hover", "pressed", "focus" })
-            b.AddThemeStyleboxOverride(state, empty);
-        var frame = new Panel { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore };
-        frame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        b.AddChild(frame);
-        var mat = HudTheme.ApplySlotShader(frame, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
-        HudTheme.AttachSlotJuice(b, mat);
-        b.Pressed += () => HudTheme.PunchSlot(b, mat);
-        return b;
-    }
 
     public void SetHoverForTest(TilePos t) => View.Hover(t);
     public void ClickForTest(TilePos t) => View.Click(t);

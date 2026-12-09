@@ -52,7 +52,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         for (int i = 0; i < Tabs.Length; i++)
         {
             var b = new Button { Text = Tabs[i].Label, FocusMode = Control.FocusModeEnum.None };
-            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
+            HudButton.Style(b, ButtonKind.Row);
             int n = i;
             b.Pressed += () => SetTab(n);
             tabs.AddChild(b);
@@ -147,15 +147,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         for (int i = 0; i < _tabButtons.Length; i++)
         {
             var b = _tabButtons[i];
-            if (i == _tab)
-            {
-                b.AddThemeStyleboxOverride("normal", b.GetThemeStylebox("hover"));
-                b.AddThemeColorOverride("font_color", new Color(1.0f, 0.85f, 0.4f));
-            }
-            else
-            {
-                InventoryColumn.StyleButton(b, HudTheme.TextLarge);
-            }
+            HudButton.SetSelected(b, i == _tab);
         }
         _list.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         foreach (var line in _history.Lines(Tabs[_tab].Kind))

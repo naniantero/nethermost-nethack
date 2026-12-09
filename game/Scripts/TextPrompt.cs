@@ -294,7 +294,7 @@ public partial class TextPrompt : CanvasLayer
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(width, 40), MouseFilter = Control.MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", hot ? HotKeyBox : KeyBox);
-        var l = Vitals.TextLabel(19, hot ? HudTheme.GoldAccent
+        var l = Vitals.TextLabel(HudTheme.TextTitle, hot ? HudTheme.GoldAccent
             : label == "OK" ? HudTheme.GoldAccent
             : special ? HudTheme.MutedSepia : HudTheme.ParchmentText);
         l.AddThemeFontOverride("font", _font);
@@ -358,12 +358,9 @@ public partial class TextPrompt : CanvasLayer
                 FocusMode = Control.FocusModeEnum.None,
                 ClipText = true,
             };
-            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
+            HudButton.Style(b, ButtonKind.Row);
             if (i == _hot)
-            {
-                b.AddThemeStyleboxOverride("normal", b.GetThemeStylebox("hover"));
-                b.AddThemeColorOverride("font_color", new Color(1.0f, 0.85f, 0.4f));
-            }
+                HudButton.SetCursor(b, true);
             int at = i;
             b.Pressed += () =>
             {

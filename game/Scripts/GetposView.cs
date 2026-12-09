@@ -44,11 +44,11 @@ public partial class GetposView : CanvasLayer
         _info.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_info);
         ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
-        InventoryColumn.StyleButton(ConfirmButton, HudTheme.TextLarge);
-        row.AddChild(ConfirmButton);
+        HudButton.Style(ConfirmButton, ButtonKind.Primary);
         CancelButton = new Button { Text = "✖ Cancel  [Esc]", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 44) };
-        InventoryColumn.StyleButton(CancelButton, HudTheme.TextLarge);
-        row.AddChild(CancelButton);
+        HudButton.Style(CancelButton, ButtonKind.Secondary);
+        row.AddChild(CancelButton); // Secondary first, the Primary at the end
+        row.AddChild(ConfirmButton);
         ConfirmButton.Pressed += Confirm;
         CancelButton.Pressed += () => Cancelled?.Invoke();
     }

@@ -273,7 +273,7 @@ public partial class CharacterSheetView : CanvasLayer
         {
             if (line.IsHeading && _text.GetChildCount() > 0)
                 _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
-            var l = Vitals.TextLabel(line.IsHeading ? 15 : 14, line.IsHeading ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+            var l = Vitals.TextLabel(HudTheme.TextBody, line.IsHeading ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

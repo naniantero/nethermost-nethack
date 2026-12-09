@@ -14,15 +14,6 @@ public partial class ContextList : PanelContainer
     [Signal]
     public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
 
-    /// <summary>The pad-focused verb: PadFocus.DrawGlow's inner frame, a gold edge over a faint gold fill.</summary>
-    private static readonly StyleBoxFlat FocusFrame = new()
-    {
-        BgColor = new Color(MinimapView.CursorColor, 0.12f),
-        BorderColor = MinimapView.CursorColor,
-        BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-        CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
-    };
-
     private readonly VBoxContainer _box;
     private readonly List<Godot.Collections.Dictionary> _verbs = new();
 
@@ -60,9 +51,7 @@ public partial class ContextList : PanelContainer
                 Text = _verbs[i]["label"].AsString(),
                 Alignment = HorizontalAlignment.Left,
             };
-            InventoryColumn.StyleButton(b, HudTheme.TextLarge);
-            b.AddThemeStyleboxOverride("focus", FocusFrame);
-            b.AddThemeColorOverride("font_focus_color", MinimapView.CursorColor);
+            HudButton.Style(b, ButtonKind.Row);
             b.Pressed += () => Pick(idx);
             _box.AddChild(b);
         }

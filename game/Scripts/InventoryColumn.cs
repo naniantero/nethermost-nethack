@@ -92,9 +92,6 @@ public partial class InventoryColumn : Control
         FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
     };
 
-    private static readonly StyleBoxFlat ButtonFlat = MakeButtonBox(new Color(0, 0, 0, 0));
-    private static readonly StyleBoxFlat ButtonHover = MakeButtonBox(RadialMenu.HOVER);
-    private static readonly StyleBoxEmpty ButtonFocus = new();
 
     private readonly System.Collections.Generic.Dictionary<string, Dictionary> _items = new(); // letter -> invent entry
     private readonly System.Collections.Generic.Dictionary<string, InventoryItem> _coreItems = new();
@@ -123,15 +120,6 @@ public partial class InventoryColumn : Control
     private ItemQuestion? _ask; // the Core's open item question, answered here, or null
     private bool _openedForAsk; // the column was collapsed when the question came: collapse again after
     private Control? _tip; // the long-press tip, or null
-
-    private static StyleBoxFlat MakeButtonBox(Color bg)
-    {
-        var sb = new StyleBoxFlat { BgColor = bg };
-        sb.SetContentMarginAll(4);
-        sb.ContentMarginLeft = 10;
-        sb.ContentMarginRight = 14;
-        return sb;
-    }
 
     private static StyleBoxFlat MakeTileBox(Color border)
     {
@@ -171,7 +159,7 @@ public partial class InventoryColumn : Control
         _list.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _scroll.AddChild(_list);
 
-        _burdenLabel = Vitals.TextLabel(15, Vitals.KindColors["info"]);
+        _burdenLabel = Vitals.TextLabel(HudTheme.TextBody, Vitals.KindColors["info"]);
         _burdenLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _burdenLabel.Hide();
         col.AddChild(_burdenLabel);
@@ -188,7 +176,7 @@ public partial class InventoryColumn : Control
         _askButtons.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
         _askBox.AddChild(_askButtons);
 
-        _tab = Minimap.MakeIconButton("cmd_inventory", "Inventory (i)");
+        _tab = HudButton.Icon("cmd_inventory", "Inventory (i)", Minimap.BUTTON);
         _tab.GrowHorizontal = GrowDirection.Begin;
         var key = Vitals.TextLabel(HudTheme.TextCaption, HudTheme.MutedSepia);
         key.Text = "i";
@@ -392,8 +380,7 @@ public partial class InventoryColumn : Control
 
     private static Button AskButton(string text, System.Action pressed)
     {
-        var b = new Button { Text = text, MouseDefaultCursorShape = CursorShape.PointingHand };
-        StyleButton(b, HudTheme.TextSmall);
+        var b = HudButton.Make(ButtonKind.Secondary, text, HudTheme.TextSmall);
         b.Pressed += pressed;
         return b;
     }
@@ -590,7 +577,7 @@ public partial class InventoryColumn : Control
         };
         t.AddChild(glyphWell);
 
-        var g = Vitals.TextLabel(19, NetHackPalette.At(coreItem.GlyphColor));
+        var g = Vitals.TextLabel(HudTheme.GlyphTile, NetHackPalette.At(coreItem.GlyphColor));
         g.Text = coreItem.GlyphCh;
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
@@ -772,7 +759,7 @@ public partial class InventoryColumn : Control
         Color[] colors = { HudTheme.GoldAccent, bucColor, HudTheme.ParchmentText };
         for (int i = 0; i < lines.Length; i++)
         {
-            var l = Vitals.TextLabel(i == 0 ? 16 : 13, colors[Mathf.Min(i, 2)]);
+            var l = Vitals.TextLabel(i == 0 ? HudTheme.TextLarge : HudTheme.TextBody, colors[Mathf.Min(i, 2)]);
             l.Text = lines[i];
             v.AddChild(l);
         }
@@ -812,21 +799,6 @@ public partial class InventoryColumn : Control
         }
         return n;
     }
-
-    /// <summary>A list button in the HUD's look: serif, no frame, gold on hover. Shared with the Hotbar.</summary>
-    public static void StyleButton(Button b, int px)
-    {
-        b.AddThemeFontOverride("font", SerifFont);
-        b.AddThemeFontSizeOverride("font_size", px);
-        b.AddThemeColorOverride("font_color", Vitals.TEXT);
-        b.AddThemeColorOverride("font_hover_color", new Color(1.0f, 0.85f, 0.4f));
-        b.AddThemeStyleboxOverride("normal", ButtonFlat);
-        b.AddThemeStyleboxOverride("hover", ButtonHover);
-        b.AddThemeStyleboxOverride("pressed", ButtonHover);
-        b.AddThemeStyleboxOverride("focus", ButtonFocus);
-    }
-
-    public static void style_button(Button b, int px) => StyleButton(b, px);
 
     internal static InventoryItem ToInventoryItem(Dictionary it) => new(
         GetString(it, "letter"),

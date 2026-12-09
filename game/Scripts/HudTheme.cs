@@ -18,6 +18,8 @@ public static class HudTheme
     public static readonly Color GoldAccent = new(0.96f, 0.82f, 0.48f, 1.0f);
     public static readonly Color ParchmentText = new(0.90f, 0.84f, 0.72f, 1.0f);
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
+    public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer; a picked line
+    public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame
 
     // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
     public static readonly Color BucBlessed = new(0.38f, 0.76f, 0.96f, 1.0f);
@@ -49,7 +51,12 @@ public static class HudTheme
     public const int TextSmall = 12;    // item names on tiles
     public const int TextBody = 14;     // info rows, list rows, section headings
     public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
-    public const int TextTitle = 20;    // dialog titles, single big numbers
+    public const int TextTitle = 20;    // dialog titles, single big numbers, on-screen keyboard keys
+
+    // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.
+    public const int GlyphRow = 16;     // a glyph at the start of a text row (Here panel)
+    public const int GlyphTile = 19;    // pack tiles
+    public const int GlyphSlot = 24;    // Hotbar slots, the dragged item
 
     private static Shader? _panelShader;
     private static Shader? _barShader;

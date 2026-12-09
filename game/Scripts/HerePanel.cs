@@ -17,9 +17,9 @@ public partial class HerePanel : PanelContainer
     public const float MinWidth = 320;
     private float _right = -1;
 
-    private readonly Label _title = Vitals.TextLabel(16, HudTheme.GoldAccent);
+    private readonly Label _title = Vitals.TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
     private readonly VBoxContainer _rows = new();
-    private readonly Label _more = Vitals.TextLabel(13, HudTheme.MutedSepia);
+    private readonly Label _more = Vitals.TextLabel(HudTheme.TextSmall, HudTheme.MutedSepia);
     private readonly HBoxContainer _buttons = new();
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
     private bool _pad;
@@ -102,11 +102,11 @@ public partial class HerePanel : PanelContainer
     {
         var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         h.AddThemeConstantOverride("separation", 8);
-        var g = Vitals.TextLabel(16, NetHackPalette.At(it.GlyphColor));
+        var g = Vitals.TextLabel(HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor));
         g.Text = it.GlyphCh != "" ? it.GlyphCh : it.ItemClass;
         g.CustomMinimumSize = new Vector2(14, 0);
         g.HorizontalAlignment = HorizontalAlignment.Center;
-        var name = Vitals.TextLabel(14, HudTheme.ParchmentText);
+        var name = Vitals.TextLabel(HudTheme.TextBody, HudTheme.ParchmentText);
         name.Text = it.Name;
         h.AddChild(g);
         h.AddChild(name);
@@ -126,28 +126,19 @@ public partial class HerePanel : PanelContainer
             string text = _pad
                 ? (i == 0 ? "Ⓧ " + e.Label : e.Label)
                 : e.Label + "   " + HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
-            AddButton(text, () => Chosen?.Invoke(e));
+            AddButton(text, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
         }
-        AddButton(_pad ? "Ⓐ Other…" : "Other…", () => Other?.Invoke());
+        AddButton(_pad ? "Ⓐ Other…" : "Other…", ButtonKind.Secondary, () => Other?.Invoke());
     }
 
-    private void AddButton(string text, Action pressed)
+    /// <summary>An action button; the first (the default, Ⓧ on a pad) is the Primary.</summary>
+    private void AddButton(string text, ButtonKind kind, Action pressed)
     {
-        var b = new Button { Text = text, FocusMode = FocusModeEnum.None };
-        InventoryColumn.StyleButton(b, 14);
-        b.AddThemeStyleboxOverride("normal", Framed);
+        var b = HudButton.Make(kind, text, HudTheme.TextBody);
+        b.FocusMode = FocusModeEnum.None;
         b.Pressed += pressed;
         _buttons.AddChild(b);
     }
-
-    private static readonly StyleBoxFlat Framed = new()
-    {
-        BgColor = new Color(0.35f, 0.28f, 0.1f, 0.35f),
-        BorderColor = new Color(HudTheme.BronzeBright, 0.6f),
-        BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-        CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
-        ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 3,
-    };
 
     /// <summary>Where the panel's right edge goes (Main.LayoutBottom), or below 0 to size it to its words.</summary>
     public void SetRight(float x)

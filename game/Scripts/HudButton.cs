@@ -1,0 +1,248 @@
+using Godot;
+
+namespace NetHack3D;
+
+/// <summary>What a button is for. Each kind has one look; see docs/design-system.md, "Buttons".</summary>
+public enum ButtonKind
+{
+    /// <summary>The main action of a dialog or popover: filled bronze. At most one per surface.</summary>
+    Primary,
+    /// <summary>Any other action: a bronze outline.</summary>
+    Secondary,
+    /// <summary>A line in a list, menu or tab row: flat. The surrounding list shows it can be clicked.</summary>
+    Row,
+    /// <summary>An On/Off setting: a framed pill, filled when on.</summary>
+    Toggle,
+}
+
+/// <summary>
+/// The HUD's buttons. Every clickable text in the HUD is one of the <see cref="ButtonKind"/>s;
+/// an icon command is <see cref="Icon"/>. Slots and tiles (pack, Hotbar, doll) are their own kind,
+/// built with HudTheme.ApplySlotShader.
+/// </summary>
+public static class HudButton
+{
+    private const string KindMeta = "hud_button_kind";
+
+    public static readonly SystemFont SerifFont = new()
+    {
+        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+    };
+
+    // Fills
+    private static readonly Color PrimaryFill = new(0.40f, 0.30f, 0.13f, 0.92f);
+    private static readonly Color PrimaryFillHover = new(0.52f, 0.39f, 0.17f, 0.96f);
+    private static readonly Color PrimaryFillPressed = new(0.30f, 0.22f, 0.10f, 0.96f);
+    private static readonly Color OutlineFill = new(0.12f, 0.09f, 0.06f, 0.55f);
+    private static readonly Color HoverFill = new(0.35f, 0.28f, 0.10f, 0.70f);
+    private static readonly Color SelectedFill = new(0.32f, 0.24f, 0.11f, 0.78f);
+
+    /// <summary>A new button of `kind`.</summary>
+    public static Button Make(ButtonKind kind, string text, int px = HudTheme.TextLarge)
+    {
+        var b = new Button { Text = text };
+        Style(b, kind, px);
+        return b;
+    }
+
+    /// <summary>Gives an existing button the look of `kind`, at type size `px` (a HudTheme.Text* token).</summary>
+    public static void Style(Button b, ButtonKind kind, int px = HudTheme.TextLarge)
+    {
+        b.SetMeta(KindMeta, (int)kind);
+        b.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        b.AddThemeFontOverride("font", SerifFont);
+        b.AddThemeFontSizeOverride("font_size", px);
+        b.AddThemeStyleboxOverride("focus", CursorFrame(kind));
+        b.AddThemeColorOverride("font_focus_color", HudTheme.CursorGold);
+        b.AddThemeColorOverride("font_disabled_color", new Color(HudTheme.MutedSepia, 0.6f));
+        switch (kind)
+        {
+            case ButtonKind.Primary:
+                Boxes(b, Box(kind, PrimaryFill, HudTheme.BronzeBright), Box(kind, PrimaryFillHover, HudTheme.GoldAccent),
+                    Box(kind, PrimaryFillPressed, HudTheme.GoldAccent));
+                Fonts(b, HudTheme.GoldAccent, HudTheme.HoverGold);
+                break;
+            case ButtonKind.Secondary:
+                Boxes(b, Box(kind, OutlineFill, HudTheme.BronzeMid), Box(kind, HoverFill, HudTheme.BronzeBright),
+                    Box(kind, PrimaryFillPressed, HudTheme.BronzeBright));
+                Fonts(b, HudTheme.ParchmentText, HudTheme.HoverGold);
+                break;
+            case ButtonKind.Row:
+                Boxes(b, Box(kind, Colors.Transparent, null), Box(kind, HoverFill, null), Box(kind, SelectedFill, null));
+                Fonts(b, HudTheme.ParchmentText, HudTheme.HoverGold);
+                break;
+            case ButtonKind.Toggle:
+                SetToggle(b, b.ButtonPressed, b.Text);
+                break;
+        }
+    }
+
+    /// <summary>A Toggle's state: filled with gold text when on, an outline with muted text when off.</summary>
+    public static void SetToggle(Button b, bool on, string? text = null)
+    {
+        if (text != null)
+            b.Text = text;
+        b.SetMeta("hud_toggle_on", on);
+        if (on)
+        {
+            Boxes(b, Box(ButtonKind.Toggle, PrimaryFill, HudTheme.BronzeBright),
+                Box(ButtonKind.Toggle, PrimaryFillHover, HudTheme.GoldAccent),
+                Box(ButtonKind.Toggle, PrimaryFillPressed, HudTheme.GoldAccent));
+            Fonts(b, HudTheme.GoldAccent, HudTheme.HoverGold);
+        }
+        else
+        {
+            Boxes(b, Box(ButtonKind.Toggle, OutlineFill, HudTheme.BronzeDark),
+                Box(ButtonKind.Toggle, HoverFill, HudTheme.BronzeMid),
+                Box(ButtonKind.Toggle, PrimaryFillPressed, HudTheme.BronzeMid));
+            Fonts(b, HudTheme.MutedSepia, HudTheme.HoverGold);
+        }
+    }
+
+    /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text.</summary>
+    public static void SetSelected(Button b, bool selected)
+    {
+        if (selected)
+        {
+            var sb = Box(ButtonKind.Row, SelectedFill, null);
+            sb.BorderColor = HudTheme.GoldAccent;
+            sb.BorderWidthLeft = 2;
+            b.AddThemeStyleboxOverride("normal", sb);
+            b.AddThemeColorOverride("font_color", HudTheme.HoverGold);
+        }
+        else
+        {
+            Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
+        }
+    }
+
+    /// <summary>
+    /// The keys' or the pad's place on a button (it isn't Godot focus): the gold cursor frame,
+    /// the same look as focus. Off gives the button its kind's look back.
+    /// </summary>
+    public static void SetCursor(Button b, bool on)
+    {
+        if (on)
+        {
+            b.AddThemeStyleboxOverride("normal", CursorFrame(KindOf(b)));
+            b.AddThemeColorOverride("font_color", HudTheme.CursorGold);
+        }
+        else
+        {
+            if (KindOf(b) == ButtonKind.Toggle)
+                SetToggle(b, b.HasMeta("hud_toggle_on") && b.GetMeta("hud_toggle_on").AsBool());
+            else
+                Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
+        }
+    }
+
+    /// <summary>The keyboard/pad cursor and focus frame: a gold edge over a faint gold fill, padded like `kind`.</summary>
+    public static StyleBoxFlat CursorFrame(ButtonKind kind)
+    {
+        var sb = Box(kind, new Color(HudTheme.CursorGold, 0.12f), HudTheme.CursorGold);
+        sb.SetBorderWidthAll(2);
+        return sb;
+    }
+
+    /// <summary>The cursor frame for a list line that isn't a Button (MenuOverlay rows), with its own padding.</summary>
+    public static StyleBoxFlat CursorFrame(int marginX, int marginY)
+    {
+        var sb = new StyleBoxFlat { BgColor = new Color(HudTheme.CursorGold, 0.12f), BorderColor = HudTheme.CursorGold };
+        sb.SetBorderWidthAll(1);
+        sb.SetCornerRadiusAll(2);
+        sb.ContentMarginLeft = sb.ContentMarginRight = marginX;
+        sb.ContentMarginTop = sb.ContentMarginBottom = marginY;
+        return sb;
+    }
+
+    /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack).</summary>
+    public static Button Icon(string icon, string tip, Vector2 size)
+    {
+        var b = new Button
+        {
+            CustomMinimumSize = size,
+            TooltipText = tip,
+            Icon = HudTheme.LoadIcon(icon),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
+            VerticalIconAlignment = VerticalAlignment.Center,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+        };
+        b.AddThemeConstantOverride("icon_max_width", 22);
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+            b.AddThemeColorOverride(state, HudTheme.GoldAccent);
+        var empty = new StyleBoxEmpty();
+        foreach (var state in new[] { "normal", "hover", "pressed", "focus" })
+            b.AddThemeStyleboxOverride(state, empty);
+        var frame = new Panel { ShowBehindParent = true, MouseFilter = Control.MouseFilterEnum.Ignore };
+        frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        b.AddChild(frame);
+        var mat = HudTheme.ApplySlotShader(frame, HudTheme.BronzeMid, filled: true, borderPx: 1.5f, cornerRadius: 2.5f);
+        HudTheme.AttachSlotJuice(b, mat);
+        b.Pressed += () => HudTheme.PunchSlot(b, mat);
+        return b;
+    }
+
+    /// <summary>Sets every content margin of the button's boxes (a tight Row such as the Hotbar's page arrows).</summary>
+    public static void SetPadding(Button b, int px)
+    {
+        foreach (string k in new[] { "normal", "hover", "pressed", "disabled", "focus" })
+        {
+            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
+            {
+                var sb = (StyleBoxFlat)src.Duplicate();
+                sb.SetContentMarginAll(px);
+                b.AddThemeStyleboxOverride(k, sb);
+            }
+        }
+    }
+
+    public static ButtonKind KindOf(Button b) =>
+        b.HasMeta(KindMeta) ? (ButtonKind)b.GetMeta(KindMeta).AsInt32() : ButtonKind.Row;
+
+    private static void Boxes(Button b, StyleBoxFlat normal, StyleBoxFlat hover, StyleBoxFlat pressed)
+    {
+        b.AddThemeStyleboxOverride("normal", normal);
+        b.AddThemeStyleboxOverride("hover", hover);
+        b.AddThemeStyleboxOverride("pressed", pressed);
+        b.AddThemeStyleboxOverride("hover_pressed", pressed);
+        var disabled = (StyleBoxFlat)normal.Duplicate();
+        if (disabled.BorderWidthTop > 0)
+            disabled.BorderColor = HudTheme.BronzeDark;
+        disabled.BgColor = new Color(disabled.BgColor, disabled.BgColor.A * 0.5f);
+        b.AddThemeStyleboxOverride("disabled", disabled);
+    }
+
+    private static void Fonts(Button b, Color normal, Color hover)
+    {
+        b.AddThemeColorOverride("font_color", normal);
+        b.AddThemeColorOverride("font_hover_color", hover);
+        b.AddThemeColorOverride("font_pressed_color", hover);
+        b.AddThemeColorOverride("font_hover_pressed_color", hover);
+    }
+
+    /// <summary>A box padded for `kind`; framed (1 px, rounded) when `border` is given.</summary>
+    private static StyleBoxFlat Box(ButtonKind kind, Color fill, Color? border)
+    {
+        var sb = new StyleBoxFlat { BgColor = fill };
+        if (border is Color c)
+        {
+            sb.BorderColor = c;
+            sb.SetBorderWidthAll(1);
+        }
+        sb.SetCornerRadiusAll(kind == ButtonKind.Toggle ? 10 : 2);
+        if (kind == ButtonKind.Row)
+        {
+            sb.ContentMarginLeft = HudTheme.SpaceM;
+            sb.ContentMarginRight = HudTheme.SpaceL;
+        }
+        else
+        {
+            sb.ContentMarginLeft = sb.ContentMarginRight = HudTheme.SpaceL;
+        }
+        sb.ContentMarginTop = sb.ContentMarginBottom = HudTheme.SpaceS;
+        return sb;
+    }
+}

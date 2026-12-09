@@ -32,7 +32,7 @@ public partial class MenuOverlay : CanvasLayer
     public static int pick_any() => PICK_ANY;
 
     public static readonly Color TEXT = new(0.92f, 0.92f, 0.88f);
-    public static readonly Color PICKED = new(1.0f, 0.85f, 0.4f);
+    public static readonly Color PICKED = HudTheme.HoverGold;
     public static readonly Color HEADING = new(0.6f, 0.75f, 1.0f);
     public static readonly Color FILL = new(0.04f, 0.04f, 0.06f, 0.82f);
     public static readonly Color HOVER = new(0.35f, 0.28f, 0.1f, 0.92f);
@@ -63,20 +63,8 @@ public partial class MenuOverlay : CanvasLayer
     private Label _hint = null!;
     private Control _root = null!;
 
-    private static StyleBoxFlat MakeListHighlight()
-    {
-        var sb = new StyleBoxFlat
-        {
-            BgColor = new Color(0.32f, 0.24f, 0.11f, 0.78f),
-            BorderColor = HudTheme.BronzeBright,
-        };
-        sb.SetBorderWidthAll(1);
-        sb.SetCornerRadiusAll(2);
-        sb.SetContentMarginAll(2);
-        sb.ContentMarginLeft = 6;
-        sb.ContentMarginRight = 6;
-        return sb;
-    }
+    /// <summary>The keys'/pad's line: the shared cursor frame (HudButton.CursorFrame).</summary>
+    private static StyleBoxFlat MakeListHighlight() => HudButton.CursorFrame(HudTheme.SpaceS + HudTheme.SpaceXs, HudTheme.SpaceXs);
 
     public override void _Ready()
     {

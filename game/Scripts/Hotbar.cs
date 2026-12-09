@@ -271,13 +271,8 @@ public partial class Hotbar : Control
             Size = new Vector2(22, 20),
             TooltipText = step > 0 ? "Next page (PgDn)" : "Previous page (PgUp)",
         };
-        InventoryColumn.StyleButton(b, 13);
-        foreach (string k in new[] { "normal", "hover", "pressed" })
-        {
-            var sb = (StyleBoxFlat)b.GetThemeStylebox(k).Duplicate();
-            sb.SetContentMarginAll(2);
-            b.AddThemeStyleboxOverride(k, sb);
-        }
+        HudButton.Style(b, ButtonKind.Row, HudTheme.TextSmall);
+        HudButton.SetPadding(b, HudTheme.SpaceXs);
         b.Pressed += () => Turn(step);
         AddChild(b);
         return b;
@@ -335,7 +330,7 @@ public partial class Hotbar : Control
 
     private static Label MakeBadge()
     {
-        var l = Vitals.TextLabel(10, Colors.White);
+        var l = Vitals.TextLabel(HudTheme.TextCaption, Colors.White);
         l.AddThemeConstantOverride("outline_size", 3);
         var sb = new StyleBoxFlat { BgColor = BadgeColors["A"] };
         sb.SetCornerRadiusAll(7);
@@ -517,7 +512,7 @@ public partial class Hotbar : Control
                 Text = lines[j].Label,
                 Alignment = HorizontalAlignment.Left,
             };
-            InventoryColumn.StyleButton(b, 15);
+            HudButton.Style(b, ButtonKind.Row);
             b.Pressed += () => PickEdit(idx);
             _menuBox.AddChild(b);
         }
@@ -836,7 +831,7 @@ public partial class Hotbar : Control
             long qty = it["quantity"].AsInt64();
             string label = e["label"].AsString();
 
-            node.AddChild(MakeLabel(glyphCh, 24, NetHackPalette.At(glyphColor), new Rect2(0, 2, SLOT, LABEL_Y - 2)));
+            node.AddChild(MakeLabel(glyphCh, HudTheme.GlyphSlot, NetHackPalette.At(glyphColor), new Rect2(0, 2, SLOT, LABEL_Y - 2)));
             node.AddChild(FitLabel(MakeLabel(InventoryColumn.Capitalise(label), HudTheme.TextCaption, HudTheme.ParchmentText, new Rect2(1, LABEL_Y, SLOT - 2, 14))));
             node.AddChild(MakeLabel(letter, HudTheme.TextCaption, HudTheme.MutedSepia, new Rect2(0, 2, SLOT - 4, 12), HorizontalAlignment.Right));
             if (qty > 1)
@@ -968,7 +963,7 @@ public partial class HotbarSlotTile : DragTile
         string[] lines = forText.Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
-            var l = Vitals.TextLabel(i == 0 ? 16 : 13, i == 0 ? HudTheme.GoldAccent : HudTheme.ParchmentText);
+            var l = Vitals.TextLabel(i == 0 ? HudTheme.TextLarge : HudTheme.TextBody, i == 0 ? HudTheme.GoldAccent : HudTheme.ParchmentText);
             l.Text = lines[i];
             v.AddChild(l);
         }
