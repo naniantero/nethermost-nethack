@@ -73,6 +73,7 @@ public partial class Main : Node3D
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
     public static string HintsDefault { get; set; } = "user://hints.cfg";
     public HintView Hints { get; private set; } = null!;
+    public SettingsView Settings { get; private set; } = null!;
     private NewcomerHints _hints = null!;
 
     private bool _animateMovement = true;
@@ -136,6 +137,7 @@ public partial class Main : Node3D
         LevelInfo.GetParent().RemoveChild(LevelInfo);
         Minimap.AddInfo(LevelInfo);
         Minimap.MapButton.Pressed += () => ToggleMap();
+        Minimap.SettingsButton.Pressed += () => OpenSettings();
         Minimap.Resized += () => Inventory.SetTop(Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
         GetNode("Hud").AddChild(Minimap);
         MapScreen = new MapScreen { Name = "MapScreen" };
@@ -156,6 +158,27 @@ public partial class Main : Node3D
             return Cam.IsPositionBehind(w) ? null : Cam.UnprojectPosition(w);
         };
         Hints.NoMore += () => _hints.TurnOff();
+        Settings = new SettingsView { Name = "Settings" };
+        AddChild(Settings);
+        Settings.ToggleHints += () =>
+        {
+            if (_hints.On)
+                _hints.TurnOff();
+            else
+                _hints.TurnOn();
+            ShowHintSettings();
+        };
+        Settings.ForgetHints += () =>
+        {
+            _hints.ForgetSeen();
+            ShowHintSettings();
+        };
+        Settings.Closed += () =>
+        {
+            if (_snap != null)
+                OfferHint(_snap);
+        };
+        ShowHintSettings();
 
         Level.AnimateMovement = _animateMovement;
         Level.Fx.Camera = Cam;
@@ -465,6 +488,15 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled(); // the field has the keys
         }
+        else if (Settings.IsOpen() && e is InputEventKey or InputEventJoypadButton)
+        {
+            // The Settings menu has the keys and the pad.
+            if (e is InputEventKey sk && sk.Pressed && !sk.Echo)
+                Settings.HandleKey(sk);
+            else if (e is InputEventJoypadButton sb && sb.Pressed)
+                Settings.PadButton(sb.ButtonIndex);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey keyMap && keyMap.Pressed && !keyMap.Echo
                  && (IsMapKey(keyMap) || (MapScreen.IsOpen() && keyMap.Keycode == Key.Escape)))
         {
@@ -542,6 +574,12 @@ public partial class Main : Node3D
                 GetViewport().SetInputAsHandled();
             else
                 _UnhandledInput(e);
+        }
+        else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
+        {
+            // Nothing else waits for this Esc (NetHack ignores it on the map): Settings.
+            OpenSettings();
+            GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey key && key.Pressed)
         {
@@ -630,6 +668,15 @@ public partial class Main : Node3D
         Tip.Hover(_hoverAt.Value, t.HasValue ? Variant.From(t.Value) : default, text);
     }
 
+    public void OpenSettings()
+    {
+        Tip.HideTip();
+        ShowHintSettings();
+        Settings.Open();
+    }
+
+    private void ShowHintSettings() => Settings.ShowHints(_hints.On, _hints.SeenCount, NewcomerHints.Total);
+
     /// <summary>A Newcomer hint, when one is due and nothing else asks for the player.</summary>
     private void OfferHint(Snapshot snap)
     {
@@ -641,7 +688,7 @@ public partial class Main : Node3D
             else if (now != shown)
                 Hints.Show(now);
         }
-        if (Hints.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen())
+        if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
             Hints.Show(card);
@@ -718,12 +765,17 @@ public partial class Main : Node3D
             case JoyButton.B: SendKey(27); break;
             case JoyButton.X: SendKey(','); break;
             case JoyButton.Y: SendKey('s'); break;
-            case JoyButton.Start: SendKey('i'); break;
+            case JoyButton.Start: OpenSettings(); break;
         }
     }
 
     private void PadStep()
     {
+        if (Settings.IsOpen())
+        {
+            _padNext = 0;
+            return;
+        }
         // In a focused HUD area the D-pad moves there; the left stick still walks.
         bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && Focus.Poll();
         // A held trigger keeps the D-pad for Hotbar Chords (page turns).

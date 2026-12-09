@@ -1,0 +1,102 @@
+using System.Threading.Tasks;
+using Godot;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// The Settings menu: Esc on the map, pad Start and the ⚙ button open it; Esc or B closes it; an Esc
+/// that something else is waiting for (the Command ring) stays there. Its Newcomer hints rows turn
+/// the hints back on and show seen ones again, saved across a restart.
+/// </summary>
+public static class SettingsTest
+{
+    private const string Rt = "user://test_runtime_settings";
+    private const string HintsFile = "user://test_settings_hints.cfg";
+
+    public static async Task Run(TestContext ctx)
+    {
+        TestContext.WipeDir(Rt);
+        new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(HintsFile)).TurnOff();
+        ctx.Root.Size = new Vector2I(1280, 800);
+
+        var main = await Start(ctx);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("settings: Esc on the map opens Settings", main.Settings.IsOpen());
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("settings: Esc closes it", !main.Settings.IsOpen());
+
+        await Pad(ctx, JoyButton.A);
+        ctx.Check("settings: (A opens the Command ring)", main.Ring.IsOpen());
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("settings: Esc with the Command ring open closes the ring, not Settings",
+            !main.Ring.IsOpen() && !main.Settings.IsOpen());
+
+        await Pad(ctx, JoyButton.Start);
+        ctx.Check("settings: Start on the map opens Settings", main.Settings.IsOpen());
+        var at = main.CurrentSnapshot!.Hero;
+        await Pad(ctx, JoyButton.DpadRight);
+        await ctx.WaitSeconds(0.4);
+        ctx.Check("settings: the D-pad does not walk behind it", main.CurrentSnapshot!.Hero == at);
+        await Pad(ctx, JoyButton.B);
+        ctx.Check("settings: B closes it", !main.Settings.IsOpen());
+
+        main.Minimap.SettingsButton.EmitSignal(BaseButton.SignalName.Pressed);
+        await ctx.WaitFrame();
+        ctx.Check("settings: the ⚙ button opens it", main.Settings.IsOpen());
+        ctx.Check("settings: hints show Off (turned off before)", main.Settings.HintsText() == "Off", main.Settings.HintsText());
+        main.Settings.PressHints();
+        ctx.Check("settings: pressing Newcomer hints turns them On", main.Settings.HintsText() == "On", main.Settings.HintsText());
+        main.Settings.Close();
+        main.QueueFree();
+        await ctx.WaitFrame();
+
+        main = await Start(ctx);
+        await Key(ctx, Godot.Key.Escape);
+        if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
+            main.Hints.PressGotIt();
+        ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Enter);
+        await Key(ctx, Godot.Key.Escape);
+        await ctx.WaitFrame();
+        ctx.Check("settings: Show seen hints again brings the start card back once closed",
+            main.Hints.ShownId() == "start", main.Hints.ShownId());
+
+        main.QueueFree();
+        await ctx.WaitFrame();
+    }
+
+    private static async Task<Main> Start(TestContext ctx)
+    {
+        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
+        main.RuntimeDir = Rt;
+        main.HintsPath = HintsFile;
+        ctx.Root.AddChild(main);
+        int count = 0;
+        main.Bridge.SnapshotReceived += (s, _) => count++;
+        ulong end = Time.GetTicksMsec() + 5000;
+        while (count == 0 && Time.GetTicksMsec() < end)
+            await ctx.WaitFrame();
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("settings: Core starts", count > 0);
+        return main;
+    }
+
+    private static async Task Key(TestContext ctx, Key k)
+    {
+        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = k });
+        await ctx.WaitFrame();
+        ctx.Root.PushInput(new InputEventKey { Pressed = false, Keycode = k });
+        await ctx.WaitFrame();
+    }
+
+    private static async Task Pad(TestContext ctx, JoyButton b)
+    {
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+    }
+}

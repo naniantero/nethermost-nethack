@@ -241,4 +241,7 @@ Newcomer hints: one hint the first time (start, low HP, hostile monster, item un
 stairs down, altar, fountain/sink, closed door) · look 1a: callout beside the Tile, banner at the
 top centre when about no Tile · a Tile card follows its thing and goes once it is gone (door opened,
 monster left) · words follow the last device · pad A on the map = Got it, X = No
-more hints · `user://hints.cfg`; turning them back on waits for a settings menu.
+more hints · `user://hints.cfg`; the Settings menu turns them back on.
+Settings menu: Esc on the map (nothing else waiting for it) · pad Start (was NetHack's `i`) · ⚙ at
+the right end of the minimap row · rows Newcomer hints On/Off, Show seen hints again · up/down,
+Enter/A, Esc/B/Start close · see `2026-12-09-settings-menu-design.md`.

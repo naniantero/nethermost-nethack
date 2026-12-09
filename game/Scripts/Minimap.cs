@@ -154,10 +154,12 @@ public partial class Minimap : PanelContainer
 
     public MinimapView View { get; }
     public VBoxContainer Column { get; }
-    /// <summary>The row under the map: the map button (narrow screens) and LevelInfo.</summary>
+    /// <summary>The row under the map: the map button (narrow screens), LevelInfo and ⚙.</summary>
     public HBoxContainer InfoRow { get; }
     /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
     public Button MapButton { get; }
+    /// <summary>⚙ at the row's right end: opens Settings.</summary>
+    public Button SettingsButton { get; }
     public MinimapModel? Model => View.Model;
 
     private bool _collapsed;
@@ -192,6 +194,20 @@ public partial class Minimap : PanelContainer
         MapButton.AddThemeStyleboxOverride("hover", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
         MapButton.AddThemeStyleboxOverride("pressed", Vitals.FrameBox(new Color(0.18f, 0.14f, 0.09f, 0.95f), 1));
         InfoRow.AddChild(MapButton);
+        SettingsButton = new Button
+        {
+            Text = "⚙",
+            CustomMinimumSize = BUTTON,
+            TooltipText = "Settings (Esc)",
+            FocusMode = FocusModeEnum.None,
+        };
+        SettingsButton.AddThemeFontSizeOverride("font_size", 22);
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
+            SettingsButton.AddThemeColorOverride(state, HudTheme.GoldAccent);
+        foreach (var state in new[] { "normal", "hover", "pressed" })
+            SettingsButton.AddThemeStyleboxOverride(state, MapButton.GetThemeStylebox(state));
+        InfoRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        InfoRow.AddChild(SettingsButton);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
         OffsetRight = -12;
@@ -209,6 +225,7 @@ public partial class Minimap : PanelContainer
     {
         info.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         InfoRow.AddChild(info);
+        InfoRow.MoveChild(info, MapButton.GetIndex() + 1);
     }
 
     public bool IsCollapsed() => _collapsed;

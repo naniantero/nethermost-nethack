@@ -8,7 +8,7 @@ namespace NetHack3D;
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
 /// arrow on that Tile, or a banner at the top centre when it is about nothing on the map. It names
 /// the pad's buttons or the keys, after the device last used. "Got it" closes it; "No more hints"
-/// turns the hints off for good.
+/// turns the hints off until Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
 {
@@ -20,6 +20,7 @@ public partial class HintView : CanvasLayer
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Label _title = Vitals.TextLabel(17, HudTheme.GoldAccent);
     private readonly Label _body = Vitals.TextLabel(14, HudTheme.ParchmentText);
+    private readonly Label _back = Vitals.TextLabel(12, HudTheme.MutedSepia);
     private readonly Button _gotIt = new();
     private readonly Button _noMore = new();
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };
@@ -50,6 +51,8 @@ public partial class HintView : CanvasLayer
             buttons.AddChild(b);
         }
         v.AddChild(buttons);
+        _back.HorizontalAlignment = HorizontalAlignment.Right;
+        v.AddChild(_back);
         _panel.AddChild(v);
         AddChild(_arrow);
         AddChild(_panel);
@@ -104,6 +107,7 @@ public partial class HintView : CanvasLayer
         _body.Text = _pad ? _card.PadText : _card.KeysText;
         _gotIt.Text = _pad ? "Ⓐ Got it" : "Got it";
         _noMore.Text = _pad ? "Ⓧ No more hints" : "No more hints";
+        _back.Text = _pad ? "Turn them back on in Settings (Start)" : "Turn them back on in Settings (Esc)";
     }
 
     /// <summary>Notes the device last used; the card's words follow it. Never takes the event.</summary>

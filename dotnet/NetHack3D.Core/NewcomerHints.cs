@@ -54,6 +54,30 @@ public sealed class NewcomerHints
         Save();
     }
 
+    /// <summary>Every hint's id, in Candidates' order.</summary>
+    private static readonly string[] Ids =
+        { "start", "low_hp", "monster", "item_here", "hungry", "stairs", "altar", "fountain", "door" };
+
+    /// <summary>How many hints there are.</summary>
+    public static int Total => Ids.Length;
+
+    /// <summary>How many of them were seen.</summary>
+    public int SeenCount => Ids.Count(_seen.Contains);
+
+    /// <summary>Settings: "Show seen hints again" — every hint can come once more (saved).</summary>
+    public void ForgetSeen()
+    {
+        _seen.Clear();
+        Save();
+    }
+
+    /// <summary>Settings: hints back on; seen ones stay seen.</summary>
+    public void TurnOn()
+    {
+        On = true;
+        Save();
+    }
+
     private void Load()
     {
         if (!File.Exists(_path))

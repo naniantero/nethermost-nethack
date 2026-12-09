@@ -159,6 +159,34 @@ public class NewcomerHintsTests
         Assert.Null(again.Next(Room(hunger: "Hungry"), Name));
     }
 
+    [Fact]
+    public void TurningHintsBackOn_BringsTheUnseenOnes_AndIsSaved()
+    {
+        string path = TempPath();
+        var h = PastStart(path);
+        h.TurnOff();
+        h.TurnOn();
+        Assert.True(h.On);
+        Assert.Null(h.Next(Room(), Name));
+        Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
+        Assert.True(new NewcomerHints(path).On);
+    }
+
+    [Fact]
+    public void ForgettingSeenHints_ShowsThemAgain_AndIsSaved()
+    {
+        string path = TempPath();
+        var h = PastStart(path);
+        Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
+        Assert.Equal(2, h.SeenCount);
+        Assert.Equal(9, NewcomerHints.Total);
+
+        h.ForgetSeen();
+        Assert.Equal(0, h.SeenCount);
+        Assert.Equal(0, new NewcomerHints(path).SeenCount);
+        Assert.Equal("start", h.Next(Room(), Name)?.Id);
+    }
+
     [Theory]
     [InlineData("stairs", 5, TerrainKind.StairsDown)]
     [InlineData("altar", 3, TerrainKind.Feature)]
