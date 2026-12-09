@@ -151,6 +151,7 @@ public partial class Main : Node3D
         GetNode("Hud").AddChild(Minimap);
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
+        GetNode("Hud").MoveChild(Here, Hotbar.GetIndex()); // under the Hotbar: its Change to… grid opens over the strip
         Inventory.Answered += AnswerAsk;
         Inventory.AskCancelled += CancelAsk;
         Here.Chosen += e => OnRingChosen(InventoryColumn.ToEntryDict(e));
@@ -1165,7 +1166,12 @@ public partial class Main : Node3D
         float dx = left - (view - Hotbar.WIDTH) / 2.0f;
         Hotbar.ShiftX(dx);
         Vitals.ShiftX(dx);
-        Here.SetRight(left - gap >= HudTheme.Edge + HerePanel.MinWidth ? left - gap : -1);
+        if (left - gap >= HudTheme.Edge + HerePanel.MinWidth)
+            Here.SetRight(left - gap);
+        else
+            Here.SetStrip(left, Inventory.IsCollapsed()
+                ? left + Hotbar.WIDTH
+                : Mathf.Min(left + Hotbar.WIDTH, view - HudTheme.Edge - InventoryColumn.WIDTH - gap));
     }
 
     public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
