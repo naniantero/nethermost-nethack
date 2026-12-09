@@ -788,6 +788,9 @@ class Skin:
                 for b, w in e["bones"].items():
                     W[names.index(b)] += f[i] * w
         W /= np.maximum(W.sum(0), 1e-9)
+        if len(names) > 4:   # glTF/Godot skin with 4 influences: keep the strongest, renormalise
+            W[np.argsort(-W, axis=0)[4:], np.arange(W.shape[1])] = 0
+            W /= np.maximum(W.sum(0), 1e-9)
         for j, b in enumerate(names):
             vg = ob.vertex_groups.new(name=b)
             for vi in np.nonzero(W[j] > 0.02)[0]:
@@ -1104,8 +1107,308 @@ def beast(d):
     return bones
 
 
+def _outer(sk, c, direction, far):
+    """Distance from c along direction to the outermost surface, marching in
+    from `far` (so a start point between the legs still finds the thighs); 0 if
+    the ray misses."""
+    import numpy as np
+    d = Vector(direction).normalized()
+    ts = np.linspace(far, 0, 1200, dtype=np.float32)
+    pts = np.array(c, np.float32) + ts[:, None] * np.array(d, np.float32)
+    inside = sk.field(pts).sum(0) > MB_THRESH
+    hit = np.nonzero(inside)[0]
+    return float(ts[hit[0]]) if len(hit) else 0.0
+
+
+def _shell(name, rows, mat, weigh, thick, closed=False):
+    """A cloth surface through rows of points (each row a list of Vectors, the
+    same length), thickened to a thin slab; weigh(co) -> {bone: w} skins each
+    vertex from its position (the body's bones, so it follows the skin)."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in row] for row in rows]
+    n = len(rows[0])
+    for a, b in zip(vs, vs[1:]):
+        for k in range(n if closed else n - 1):
+            k2 = (k + 1) % n
+            bm.faces.new((a[k], a[k2], b[k2], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=thick)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = _obj(name, "body", bm, mat)
+    _weigh(ob, weigh)
+    return ob
+
+
+def _weigh(ob, weigh):
+    """Replace a part's single rigid group with per-vertex weights."""
+    me = ob.data
+    ob.vertex_groups.clear()
+    groups = {}
+    for v in me.vertices:
+        ws = {k: w for k, w in weigh(v.co).items() if w > 0.01}
+        tot = sum(ws.values()) or 1.0
+        for k, w in ws.items():
+            if k not in groups:
+                groups[k] = ob.vertex_groups.new(name=k)
+            groups[k].add([v.index], w / tot, "REPLACE")
+    for p in me.polygons:
+        p.use_smooth = True
+
+
+def _smooth01(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def human(d):
+    """A lifelike human (the hero) as one continuous skin, built from Loomis's
+    head-unit landmarks: `height` metres crown to heel, `heads` tall. Below the
+    chin the body is the 8-head figure squeezed into heads - 1, so `b` is the
+    body's unit and `h` the head's. Tight clothes (mail, trousers, boots,
+    bracers) are materials of the skin; the skirt and cloak are thin shells
+    skinned from the body's bones; helm, wings and braids are separate parts.
+    Bones: the humanoid plan's (body, chest, head, arm_*, leg_*) so its clips
+    fit, plus forearm_* and shin_* for elbows and knees."""
+    H, heads = d["height"], d.get("heads", 7.5)
+    h = H / heads
+    b = h * (heads - 1) / 7
+    hd = h * d.get("head_scale", 1.0)     # the head drawn a little big reads better from above
+    sk = Skin()
+
+    def P(x, y, z):
+        return Vector((x * b, y * b, z * b))
+
+    chin = 7 * b + (h - hd)
+    # ---- torso: ribcage, waist, pelvis; glutes, bust, shoulder blades
+    sk.ball(P(0, 0.02, 6.0), 1.0, "shirt", "chest", scale=(0.68 * b, 0.5 * b, 0.8 * b), rot=(-6, 0, 0))
+    sk.ball(P(0, 0.0, 5.15), 1.0, "shirt", {"chest": 0.5, "body": 0.5}, scale=(0.5 * b, 0.4 * b, 0.4 * b))
+    sk.ball(P(0, 0.04, 4.55), 1.0, "pants", "body", scale=(0.78 * b, 0.52 * b, 0.46 * b))
+    for s in (1, -1):
+        sk.ball(P(s * 0.36, 0.32, 4.25), 0.36 * b, "pants", "body")
+        sk.ball(P(s * 0.34, -0.3, 5.92), 0.25 * b, "shirt", "chest")
+        sk.ball(P(s * 0.38, 0.3, 6.25), 1.0, "shirt", "chest", scale=(0.3 * b, 0.16 * b, 0.36 * b))
+    # neck into head; trapezius slopes, not a shelf
+    neck_top = Vector((0, 0.06 * hd, chin + 0.22 * hd))
+    sk.chain([P(0, 0.06, 6.55), neck_top], [0.28 * b, 0.24 * b], "skin", "chest", bones_end="head", paint=3.0)
+    for s in (1, -1):
+        sk.chain([P(0, 0.14, 6.85), P(s * 0.74, 0.06, 6.6)], [0.24 * b, 0.13 * b], "shirt", "chest")
+    torso_n = len(sk.els)    # the cloak and skirt drape over these elements only
+
+    # ---- head (in head units hd from the chin)
+    def Q(x, y, z):
+        return Vector((x * hd, y * hd, chin + z * hd))
+
+    sk.ball(Q(0, 0.06, 0.6), 1.0, "skin", "head", scale=(0.36 * hd, 0.44 * hd, 0.42 * hd))
+    sk.ball(Q(0, -0.13, 0.32), 1.0, "skin", "head", scale=(0.27 * hd, 0.26 * hd, 0.26 * hd))   # lower face
+    for s in (1, -1):
+        sk.chain([Q(s * 0.25, 0.08, 0.36), Q(s * 0.1, -0.24, 0.12)], [0.09 * hd, 0.07 * hd], "skin", "head")  # jaw
+        sk.ball(Q(s * 0.2, -0.27, 0.42), 0.085 * hd, "skin", "head")                                         # cheekbone
+    sk.ball(Q(0, -0.29, 0.08), 0.085 * hd, "skin", "head")                                                    # chin
+    sk.ball(Q(0, -0.31, 0.62), 1.0, "skin", "head", scale=(0.26 * hd, 0.07 * hd, 0.05 * hd))                 # brow
+    sk.chain([Q(0, -0.35, 0.53), Q(0, -0.43, 0.34)], [0.032 * hd, 0.042 * hd], "skin", "head")               # nose
+    sk.ball(Q(0, -0.415, 0.31), 0.045 * hd, "skin", "head")
+    sk.ball(Q(0, -0.36, 0.2), 1.0, "lip", "head", scale=(0.09 * hd, 0.025 * hd, 0.022 * hd), paint=8.0)        # mouth, painted
+    sk.ball(Q(0, 0.2, 0.5), 1.0, "hair", "head", scale=(0.4 * hd, 0.34 * hd, 0.42 * hd), paint=3.0)            # hair mass
+    # eyes: the cat's method, an eyeball behind the skin so the lids cut its outline
+    er = 0.052 * hd * d.get("eye", 1.0)
+    c = Q(0, 0.0, 0.5)
+    for s in (1, -1):
+        n_ = Vector((s * 0.135, -0.36, 0.0)).normalized()
+        surf = c + n_ * sk.reach(c, n_, hd)
+        yaw = s * 10
+        f = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))
+        sk.ball(surf + Vector((0, er * 0.15, er * 0.62)), 1.0, "skin", "head",                       # upper lid
+                scale=(er * 1.05, er * 0.4, er * 0.32), rot=(0, 0, yaw))
+        eye_part("head", (er * 1.1, er * 0.45, er * 0.72), surf - f * er * d.get("eye_sink", 0.15), (0, -1, 0), er, rot=(0, 0, yaw),
+                 shift=d.get("eye_shift", 0.0) * -s, segs=20, rings=12)
+
+    arms_from = len(sk.els)
+    # ---- arms: deltoid, upper arm, forearm (meaty top, box wrist), mitten hand
+    bones = {
+        "body": ((0, 0, 4.3 * b), (0, -0.1, 4.3 * b), None),
+        "chest": ((0, 0, 4.95 * b), tuple(P(0, 0, 6.7)), "body"),
+        "head": (tuple(neck_top), tuple(neck_top + Vector((0, -0.1, 0))), "chest"),
+    }
+    al = math.radians(d.get("arm_angle", 12))
+    for s, side in ((1, "l"), (-1, "r")):
+        arm, fore = "arm_" + side, "forearm_" + side
+        sh = P(s * 0.82, 0.02, 6.55)
+        elbow = sh + Vector((s * math.sin(al), 0.02, -math.cos(al))) * 1.45 * b
+        fdir = Vector((s * math.sin(al) * 0.7, -0.2, -1)).normalized()
+        wrist = elbow + fdir * 1.15 * b
+        bones[arm] = (tuple(sh), tuple(elbow), "chest")
+        bones[fore] = (tuple(elbow), tuple(wrist), arm)
+        sk.ball(P(s * 0.86, -0.02, 6.42), 1.0, "shirt", {"chest": 0.35, arm: 0.65},
+                scale=(0.2 * b, 0.24 * b, 0.32 * b), rot=(0, s * -12, 0))
+        sk.chain([sh, elbow], [0.22 * b, 0.16 * b], "shirt", arm)
+        sk.ball(sh.lerp(elbow, 0.45) + Vector((0, -0.08 * b, 0)), 0.15 * b, "shirt", arm)            # biceps
+        sk.ball(elbow + Vector((0, 0.06 * b, 0.05 * b)), 0.14 * b, "shirt", arm)                     # elbow point
+        sk.chain([elbow, elbow.lerp(wrist, 0.33), wrist], [0.17 * b, 0.18 * b, 0.11 * b], "skin", fore)
+        sk.chain([elbow.lerp(wrist, 0.55), wrist], [0.15 * b, 0.12 * b], "bracer", fore, paint=2.0)
+        # hand: palm facing the thigh, fingers loosely curled, thumb forward
+        hl = 0.8 * hd
+        sk.ball(wrist + fdir * hl * 0.32, 1.0, "skin", fore, scale=(0.07 * hd, 0.16 * hd, 0.19 * hd), paint=2.0)
+        sk.ball(wrist + fdir * hl * 0.7 + Vector((-s * 0.02 * hd, 0.02 * hd, 0)), 1.0, "skin", fore,
+                scale=(0.08 * hd, 0.14 * hd, 0.15 * hd), paint=2.0)
+        sk.chain([wrist + Vector((-s * 0.02 * hd, -0.12 * hd, -0.08 * hd)),
+                  wrist + fdir * hl * 0.5 + Vector((-s * 0.05 * hd, -0.18 * hd, 0))],
+                 [0.055 * hd, 0.045 * hd], "skin", fore, paint=2.0)
+
+    arms_to = len(sk.els)
+    # ---- legs: thigh, knee, calf (inner head low), shin into the boot, foot
+    for s, side in ((1, "l"), (-1, "r")):
+        leg, shin = "leg_" + side, "shin_" + side
+        hip, knee, ankle = P(s * 0.42, 0.0, 4.25), P(s * 0.3, -0.05, 2.1), P(s * 0.28, 0.05, 0.34)
+        bones[leg] = (tuple(hip), tuple(knee), "body")
+        bones[shin] = (tuple(knee), tuple(ankle), leg)
+        sk.chain([hip, knee], [0.44 * b, 0.24 * b], "pants", {"body": 0.25, leg: 0.75}, bones_end=leg)
+        sk.ball(P(s * 0.52, 0.02, 3.9), 1.0, "pants", leg, scale=(0.3 * b, 0.36 * b, 0.5 * b))          # outer thigh
+        sk.ball(knee + Vector((0, -0.04 * b, 0.02 * b)), 0.2 * b, "pants", leg)                         # kneecap
+        top = P(s * 0.29, 0.0, 1.45)
+        sk.chain([knee, top], [0.21 * b, 0.2 * b], "pants", shin)
+        sk.ball(P(s * 0.31, 0.1, 1.62), 1.0, "boots", shin, scale=(0.24 * b, 0.27 * b, 0.42 * b))       # calf
+        sk.ball(P(s * 0.24, 0.1, 1.45), 0.2 * b, "boots", shin)
+        sk.ball(top, 1.0, "boots", shin, scale=(0.27 * b, 0.29 * b, 0.1 * b), paint=3.0)                 # boot cuff
+        sk.chain([top, ankle], [0.22 * b, 0.14 * b], "boots", shin)
+        sk.ball(P(s * 0.28, 0.14, 0.16), 0.16 * b, "boots", shin)                                          # heel
+        sk.chain([P(s * 0.28, 0.0, 0.2), P(s * 0.31, -0.85, 0.1)], [0.17 * b, 0.11 * b], "boots", shin,
+                 scale=(1, 1, 0.75))
+
+    sk.build("skin", d.get("res", 0.003), d.get("tris", 18000))
+    if "--bare" in argv:    # review the body and face without clothes over them
+        return bones
+
+    hipx = 0.42 * b
+
+    # ---- skirt: the mail hauberk's hem, hanging from the waist, split weights so it
+    # follows the thighs in the walk without tearing
+    sk_top, sk_hem = 4.85 * b, d.get("skirt", 3.2) * b
+    no_arms = Skin()
+    no_arms.els = sk.els[:arms_from] + sk.els[arms_to:]
+    rows, prev = [], None
+    nrow, nang = 7, 28
+    for i in range(nrow):
+        z = sk_top + (sk_hem - sk_top) * i / (nrow - 1)
+        cc = Vector((0, 0.04 * b, z))
+        row, rs = [], []
+        for k in range(nang):
+            a = k / nang * math.tau
+            dr = Vector((math.sin(a), -math.cos(a), 0))
+            r = _outer(no_arms, cc, dr, 1.5 * b) + 0.04 * b
+            if prev:
+                r = max(r, prev[k] + d.get("skirt_flare", 0.03) * b)
+            rs.append(r)
+            row.append(cc + dr * r)
+        rows.append(row)
+        prev = rs
+
+    def skirt_w(co):
+        t = _smooth01((sk_top - co.z) / (sk_top - sk_hem))
+        side = _smooth01(0.5 + co.x / (2 * hipx))
+        return {"body": 1 - 0.75 * t, "leg_l": 0.75 * t * side, "leg_r": 0.75 * t * (1 - side)}
+    _shell("skirt", rows, "robe", skirt_w, 0.012 * b * 8, closed=True)
+
+    # ---- belt round the waist over the hauberk
+    bz = 4.85 * b
+    ring = []
+    for k in range(24):
+        a = k / 24 * math.tau
+        dr = Vector((math.sin(a), -math.cos(a), 0))
+        cc = Vector((0, 0.04 * b, bz))
+        ring.append(cc + dr * (_outer(sk, cc, dr, 1.5 * b) + 0.05 * b))
+    belt = _tube("belt", "body", ring, [0.07 * b] * 24, "belt", verts=6, closed=True)
+    for p in belt.data.polygons:
+        p.use_smooth = True
+    _sphere("buckle", "body", (0.11 * b, 0.05 * b, 0.09 * b), ring[0] + Vector((0, -0.06 * b, 0)), "buckle",
+            segs=10, rings=6)
+
+    # ---- cloak from the shoulders, hanging behind; chest at the top fading to body
+    if d.get("cloak"):
+        c_top, c_hem = 6.9 * b, d["cloak"] * b
+        rows, prev = [], None
+        nrow, nang = 10, 15
+        span = math.radians(d.get("cloak_span", 80))
+        for i in range(nrow):
+            z = c_top + (c_hem - c_top) * (i / (nrow - 1)) ** 0.9
+            cc = Vector((0, 0.0, z))
+            row, rs = [], []
+            for k in range(nang):
+                a = -span + 2 * span * k / (nang - 1)
+                dr = Vector((math.sin(a), math.cos(a), 0))
+                r = _outer(no_arms, cc, dr, 1.5 * b) + 0.06 * b
+                if prev:
+                    r = max(r, prev[k] + 0.02 * b)
+                rs.append(r)
+                row.append(cc + dr * r)
+            rows.append(row)
+            prev = rs
+
+        def cloak_w(co):
+            t = _smooth01((c_top - co.z) / (c_top - 4.6 * b))
+            return {"chest": 1 - t, "body": t}
+        _shell("cloak", rows, "cloak", cloak_w, 0.025 * b)
+
+    # ---- helmet: a cap over the crown cut at the brow, a rim band, a nasal, wings
+    sc = Q(0, 0.06, 0.6)
+    hr = Vector((0.36 * hd, 0.44 * hd, 0.42 * hd)) * 1.12
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
+    for v in bm.verts:
+        lo = 0.12 + 0.12 * max(0.0, v.co.y)         # lower at the back
+        v.co = Vector((v.co.x * hr.x, v.co.y * hr.y, max(v.co.z, lo) * hr.z)) + sc
+    bm.verts.ensure_lookup_table()
+    helm = _obj("helmet", "head", bm, "helmet")
+    for p in helm.data.polygons:
+        p.use_smooth = True
+    rim = []
+    for k in range(24):
+        a = k / 24 * math.tau
+        y = -math.cos(a)
+        lo = 0.12 + 0.12 * max(0.0, y)
+        rr = math.sqrt(max(0.0, 1 - lo * lo))
+        rim.append(sc + Vector((math.sin(a) * hr.x * rr, y * hr.y * rr, lo * hr.z)))
+    band = _tube("helm_rim", "head", rim, [0.03 * hd] * 24, "helmet", verts=6, closed=True)
+    for p in band.data.polygons:
+        p.use_smooth = True
+    _sphere("nasal", "head", (0.035 * hd, 0.025 * hd, 0.12 * hd), sc + Vector((0, -hr.y * 0.97, -0.05 * hd)),
+            "helmet", segs=8, rings=6)
+    wing = d.get("helm_wings")
+    if wing:   # [length, degrees raised]: swept-back feathered wings on the sides
+        wl, up = wing
+        for s in (1, -1):
+            root = sc + Vector((s * hr.x * 0.92, 0.05 * hd, 0.15 * hd))
+            _membrane("head", tuple(root), s, [(x * wl, y * wl) for x, y in (
+                (0, -0.25), (0.3, -0.3), (0.7, -0.1), (1.0, 0.35), (0.78, 0.38), (0.62, 0.55), (0.45, 0.42),
+                (0.28, 0.52), (0.12, 0.38), (0, 0.3))], up, "wing")
+
+    # ---- braids: lobed tubes from behind the ears down over the chest, head -> chest
+    br = d.get("braids")
+    if br:
+        for s in (1, -1):
+            root = Q(s * 0.33, 0.12, 0.3)
+            pts = [root, Q(s * 0.38, -0.02, 0.05), P(s * 0.5, -0.32, 6.5), P(s * 0.48, -0.5, 6.0),
+                   P(s * 0.45, -0.52, br)]
+            dense, radii = [], []
+            for i, (p0, p1) in enumerate(zip(pts, pts[1:])):
+                for j in range(4):
+                    dense.append(p0.lerp(p1, j / 4))
+            dense.append(pts[-1])
+            for i in range(len(dense)):
+                lobe = 1.0 if i % 2 else 0.72
+                radii.append(0.075 * hd * lobe * (1 - 0.35 * i / len(dense)))
+            radii[-1] *= 0.6
+            ob = _tube("braid", "head", dense, radii, "hair", verts=6)
+            z0, z1 = root.z, br * b
+
+            def braid_w(co, z0=z0, z1=z1):
+                t = _smooth01((z0 - co.z) / (z0 - z1) * 1.6)
+                return {"head": 1 - t, "chest": t}
+            _weigh(ob, braid_w)
+    return bones
+
+
 BODY_PLANS = {"beast": beast, "quadruped": quadruped, "humanoid": humanoid, "blob": blob, "eye": eye, "bug": bug, "flyer": flyer,
-              "serpent": serpent}
+              "serpent": serpent, "human": human}
 
 # Loops each plan gets unless the JSON brings its own "anims".
 DEFAULT_ANIMS = {
@@ -1198,6 +1501,17 @@ DEFAULT_ANIMS = {
     },
 }
 DEFAULT_ANIMS["beast"] = DEFAULT_ANIMS["quadruped"]
+# The human's elbows and knees: forearms hang a little bent, knees bend as the leg swings through.
+DEFAULT_ANIMS["human"] = {
+    "idle": {"frames": 90, "channels": DEFAULT_ANIMS["humanoid"]["idle"]["channels"] + [
+        {"bone": "forearm_l", "rot": ["x", 3], "off": 12, "rate": 2},
+        {"bone": "forearm_r", "rot": ["x", 3], "off": 12, "rate": 2, "phase": 0.5}]},
+    "walk": {"frames": 20, "channels": DEFAULT_ANIMS["humanoid"]["walk"]["channels"] + [
+        {"bone": "shin_l", "rot": ["x", 22], "off": 22, "phase": 0.75},
+        {"bone": "shin_r", "rot": ["x", 22], "off": 22, "phase": 0.25},
+        {"bone": "forearm_l", "rot": ["x", 10], "off": 18, "phase": 0.5},
+        {"bone": "forearm_r", "rot": ["x", 10], "off": 18}]},
+}
 
 # One-shot clips for fights, added to every model whose JSON doesn't define them.
 # "rate": 0.5 is half a sine: 0 -> peak -> 0 (attack, hurt); "rate": 0.25 is a
@@ -1252,6 +1566,10 @@ ONESHOT_ANIMS = {
     },
 }
 ONESHOT_ANIMS["beast"] = ONESHOT_ANIMS["quadruped"]
+ONESHOT_ANIMS["human"] = _oneshots("body", "head", ("arm_l", "arm_r"), extra_attack=[
+    {"bone": "chest", "rot": ["x", -10], "rate": 0.5},
+    {"bone": "forearm_l", "rot": ["x", 40], "rate": 0.5},
+    {"bone": "forearm_r", "rot": ["x", 40], "rate": 0.5}])
 
 # Named loops a JSON can pick with "anims": "<name>" instead of spelling them
 # out. "off" holds a pose: the channel swings round it.
@@ -1579,6 +1897,8 @@ else:
         rig.animation_data.action = bpy.data.actions[act_name]
         for tr in rig.animation_data.nla_tracks:
             tr.mute = True
+    else:   # the rest pose, not whatever the stacked NLA tracks give at frame 0
+        rig.data.pose_position = "REST"
     scene.frame_set(frame)
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = scene.render.resolution_y = 512
@@ -1636,6 +1956,76 @@ else:
         out = bpy.data.images.new("sheet", cell * 2, cell * 2, alpha=True)
         out.pixels[:] = sheet.ravel()
         out.filepath_raw = os.path.join(out_dir, "%s_sheet%s.png" % (MON_ID, suffix))
+        out.file_format = "PNG"
+        out.save()
+        print("wrote", out.filepath_raw)
+    elif MODE == "game":
+        import numpy
+        # the play camera (FollowCamera: offset (0, 13, 6), 50° vertical fov, 1600x900) at
+        # native pixels: a 160px crop round the model, facing the camera, turned 45° and away,
+        # each blown up 3x with nearest-neighbour so the pixels stay honest
+        cam.data.sensor_fit = "VERTICAL"
+        cam.data.angle = math.radians(50)
+        scene.render.resolution_x, scene.render.resolution_y = 1600, 900
+        scene.render.use_border = scene.render.use_crop_to_border = True
+        c = 80
+        scene.render.border_min_x, scene.render.border_max_x = (800 - c) / 1600, (800 + c) / 1600
+        scene.render.border_min_y, scene.render.border_max_y = (450 - c) / 900, (450 + c) / 900
+        dist = math.hypot(13, 6)
+        target = Vector((0, 0, D.get("height", dims.z) * 0.45))
+        k = 3
+        sheet = numpy.zeros((2 * c * k, 2 * c * k * 3, 4), dtype=numpy.float32)
+        tmp = os.path.join(out_dir, "_cell.png")
+        for i, yaw in enumerate((0, 45, 180)):
+            aim(yaw, math.degrees(math.atan2(13, 6)))
+            scene.render.filepath = tmp
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(tmp, check_existing=False)
+            w, hh = img.size
+            px = numpy.array(img.pixels[:], dtype=numpy.float32).reshape(hh, w, 4)[:2 * c, :2 * c]
+            bpy.data.images.remove(img)
+            px = px.repeat(k, 0).repeat(k, 1)
+            sheet[:px.shape[0], i * 2 * c * k:i * 2 * c * k + px.shape[1]] = px
+        os.remove(tmp)
+        out = bpy.data.images.new("game", sheet.shape[1], sheet.shape[0], alpha=True)
+        out.pixels[:] = sheet.ravel()
+        out.filepath_raw = os.path.join(out_dir, "%s_game%s.png" % (MON_ID, suffix))
+        out.file_format = "PNG"
+        out.save()
+        print("wrote", out.filepath_raw)
+    elif MODE == "ortho":
+        import numpy
+        # orthographic front and side against the body's landmark grid: red lines at
+        # k * b (8-head landmarks: chin 7, nipples 6, navel 5, crotch 4, knee ~2.1), white at the crown
+        cell = opt("--cell", 384)
+        scene.render.resolution_x = scene.render.resolution_y = cell
+        cam.data.type = "ORTHO"
+        top = D.get("height", dims.z)
+        cam.data.ortho_scale = S = top * 1.15
+        cz = top / 2
+        target = Vector((0, 0, cz))
+        heads = D.get("heads", 8)
+        h = top / heads
+        b = h * (heads - 1) / 7
+        lines = [(k * b, (0.9, 0.2, 0.2)) for k in range(8)] + [(top, (1, 1, 1))]
+        sheet = numpy.zeros((cell, cell * 2, 4), dtype=numpy.float32)
+        tmp = os.path.join(out_dir, "_cell.png")
+        for i, yaw in enumerate((0, 90)):
+            aim(yaw, 0)
+            scene.render.filepath = tmp
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(tmp, check_existing=False)
+            px = numpy.array(img.pixels[:], dtype=numpy.float32).reshape(cell, cell, 4)
+            bpy.data.images.remove(img)
+            for z, col in lines:
+                row = int((z - (cz - S / 2)) / S * cell)
+                if 0 <= row < cell:
+                    px[row, :, :3] = px[row, :, :3] * 0.4 + numpy.array(col) * 0.6
+            sheet[:, i * cell:(i + 1) * cell] = px
+        os.remove(tmp)
+        out = bpy.data.images.new("ortho", cell * 2, cell, alpha=True)
+        out.pixels[:] = sheet.ravel()
+        out.filepath_raw = os.path.join(out_dir, "%s_ortho%s.png" % (MON_ID, suffix))
         out.file_format = "PNG"
         out.save()
         print("wrote", out.filepath_raw)
