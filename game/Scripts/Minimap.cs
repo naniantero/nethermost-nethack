@@ -143,8 +143,8 @@ public partial class MinimapView : Control
 
 /// <summary>
 /// The HUD's top-right stack, at the inventory column's width: the whole level in its own frame
-/// (MapPanel), and LevelInfo's Depth/Turn/Gold/Armor tiles in a panel under it.
-/// On a narrow screen the map frame hides and a map button above the tiles opens the full map.
+/// (MapPanel).
+/// On a narrow screen the map frame hides and a map button in its place opens the full map.
 /// The inventory column starts GAP_BELOW under the stack.
 /// </summary>
 public partial class Minimap : VBoxContainer
@@ -195,9 +195,6 @@ public partial class Minimap : VBoxContainer
         GetViewport().SizeChanged += Fit;
         Fit();
     }
-
-    /// <summary>Puts LevelInfo's tile panel under the map.</summary>
-    public void AddInfo(Control info) => AddChild(info);
 
     public bool IsCollapsed() => _collapsed;
 

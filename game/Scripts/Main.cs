@@ -138,8 +138,9 @@ public partial class Main : Node3D
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
         Minimap = new Minimap { Name = "Minimap" };
-        LevelInfo.GetParent().RemoveChild(LevelInfo);
-        Minimap.AddInfo(LevelInfo);
+        // The top-left row: the Menu button, as tall as LevelInfo beside it; the messages under the row.
+        LevelInfo.Resized += PlaceTopLeft;
+        Callable.From(PlaceTopLeft).CallDeferred(); // the first size comes before the signal is joined
         Minimap.MapButton.Pressed += () => ToggleMap();
         MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Start", Minimap.BUTTON);
         MenuButton.Name = "MenuButton";
@@ -1080,6 +1081,15 @@ public partial class Main : Node3D
     private void OnMenuCancelled() => SendKey(27);
 
     /// <summary>The pack column's item question answered with a Menu line, or cancelled (null).</summary>
+    private void PlaceTopLeft()
+    {
+        float h = LevelInfo.Size.Y;
+        MenuButton.CustomMinimumSize = new Vector2(h, h);
+        MenuButton.Size = new Vector2(h, h);
+        LevelInfo.Position = new Vector2(HudTheme.Edge + h + HudTheme.SpaceM, HudTheme.Edge);
+        Messages.SetTopLeft(new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceL));
+    }
+
     /// <summary>Answers the pack column's question; an item left out goes through "list everything" first.</summary>
     private void AnswerAsk(string letter, ItemMenuPick pick)
     {

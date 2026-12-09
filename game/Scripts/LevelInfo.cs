@@ -4,16 +4,13 @@ using Godot.Collections;
 namespace NetHack3D;
 
 /// <summary>
-/// Where the Hero is and how it stands, a panel of four tiles under the map:
-/// Depth, Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
-/// in small capitals over a large number.
+/// How the Hero stands, a panel of three tiles in the top-left corner beside the Menu button:
+/// Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
+/// in small capitals over a large number. The depth shows over the bottom HUD (Vitals), not here.
 /// </summary>
 [GlobalClass]
 public partial class LevelInfo : PanelContainer
 {
-    /// <summary>A Depth value longer than this ("Astral Plane") is set at body size to fit its tile.</summary>
-    private const int SHORT_VALUE = 5;
-
     private Dictionary _values = new()
     {
         ["dlvl"] = "",
@@ -23,7 +20,9 @@ public partial class LevelInfo : PanelContainer
     };
 
     private readonly System.Collections.Generic.Dictionary<string, Label> _labels = new();
-    private const string TileMeta = "tile"; // a value Label's tile, which carries the tip
+
+    /// <summary>A tile's least width: room for a five-digit turn count.</summary>
+    private const float TILE_W = 84;
 
     private static readonly FontVariation CapsFont = new()
     {
@@ -39,8 +38,6 @@ public partial class LevelInfo : PanelContainer
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
 
-        _labels["dlvl"] = AddTile(row, "Depth", "Dungeon level", null, HudTheme.ParchmentText);
-        AddDivider(row);
         _labels["turn"] = AddTile(row, "Turn", "Game turns so far", null, HudTheme.ParchmentText);
         AddDivider(row);
         _labels["gold"] = AddTile(row, "Gold", "Gold carried",
@@ -52,7 +49,13 @@ public partial class LevelInfo : PanelContainer
 
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)
     {
-        var margin = new TipMargin { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, MouseFilter = MouseFilterEnum.Pass };
+        var margin = new TipMargin
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(TILE_W, 0),
+            TooltipText = tip,
+            MouseFilter = MouseFilterEnum.Pass,
+        };
         margin.AddThemeConstantOverride("margin_left", 10);
         margin.AddThemeConstantOverride("margin_right", HudTheme.SpaceS);
         margin.AddThemeConstantOverride("margin_top", 7);
@@ -80,7 +83,6 @@ public partial class LevelInfo : PanelContainer
         value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         box.AddChild(value);
         col.AddChild(box);
-        value.SetMeta(TileMeta, margin);
         return value;
     }
 
@@ -105,21 +107,12 @@ public partial class LevelInfo : PanelContainer
             ["turn"] = turn,
             ["ac"] = ac,
         };
-        string depth = DepthText(dlvl);
-        _labels["dlvl"].Text = depth;
-        _labels["dlvl"].AddThemeFontSizeOverride("font_size", depth.Length > SHORT_VALUE ? HudTheme.TextBody : HudTheme.TextTitle);
-        ((Control)_labels["dlvl"].GetMeta(TileMeta)).TooltipText =
-            depth.Length > SHORT_VALUE ? "Dungeon level\n" + depth : "Dungeon level"; // a long name may be cut short
         _labels["gold"].Text = gold;
         _labels["turn"].Text = turn;
         _labels["ac"].Text = ac;
     }
 
     public void apply(Dictionary s) => Apply(s);
-
-    /// <summary>"Dlvl 3" -> "3"; a named level ("Home 1", "Astral Plane") stays whole.</summary>
-    internal static string DepthText(string dlvl) =>
-        dlvl.StartsWith("Dlvl ") ? dlvl["Dlvl ".Length..].Trim() : dlvl;
 
     /// <summary>
     /// The shown values, without their icons: {dlvl, gold, turn, ac}.

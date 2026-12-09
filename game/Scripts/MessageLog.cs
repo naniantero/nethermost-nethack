@@ -29,12 +29,19 @@ public partial class MessageLog : CanvasLayer
 
     public void ClearHistory() => History = new MessageHistory();
 
-    /// <summary>The log starts SpaceL right of the Menu button in the top-left corner.</summary>
-    public const float LEFT = HudTheme.Edge + HudTheme.IconButton + HudTheme.SpaceL;
+    /// <summary>Where the log's lines start: under the top-left row (Menu button, LevelInfo), placed by Main.</summary>
+    public void SetTopLeft(Vector2 at)
+    {
+        _at = at;
+        if (_lines != null)
+            _lines.Position = at;
+    }
+
+    private Vector2 _at = new(HudTheme.Edge, HudTheme.Edge);
 
     public override void _Ready()
     {
-        _lines = new VBoxContainer { Position = new Vector2(LEFT, HudTheme.Edge) };
+        _lines = new VBoxContainer { Position = _at };
         _lines.AddThemeConstantOverride("separation", HudTheme.RowGap);
         AddChild(_lines);
 

@@ -47,7 +47,7 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 | `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |
 | `Hint` | `TextBody` | muted sepia | footer key hints, "3 more…", "0 of 8 hints seen" |
 | `SlotLabel` | `TextSmall` | parchment | a command's name under its Hotbar icon (shrinks to fit) |
-| `Caption` | `TextSmall` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (DEPTH, TURN…, letter-spaced capitals) |
+| `Caption` | `TextSmall` | muted sepia | item letters, F-keys, page numbers, LevelInfo tile names (TURN, GOLD…, letter-spaced capitals) |
 | `Count` | `TextSmall` | parchment | ×3 on a Hotbar slot |
 
 **Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, radial menu labels, the drag ghost's "✕ Unpin") is outlined, always 4 px: that's `Vitals.TextLabel`. Every other label is `HudText.Make` or `HudText.Glyph`. One font: `HudButton.SerifFont`.
