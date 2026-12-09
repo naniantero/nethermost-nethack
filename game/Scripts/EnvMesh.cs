@@ -118,27 +118,78 @@ public partial class EnvMesh : RefCounted
     public static ArrayMesh door(float height, int bands) => Door(height, bands);
 
     /// <summary>
-    /// Ascending 4-step bevelled stone staircase (0.72x0.42x0.72, centred at origin).
+    /// Ascending 5-step stone staircase rising toward -z, built of jointed, bevelled blocks
+    /// between stepped side walls (0.94x0.69x0.86; base at y = -0.21, where LevelView places it).
     /// </summary>
     public static ArrayMesh StairsUp()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const int steps = 4;
-        const float w = 0.72f;
-        const float h = 0.42f;
-        const float d = 0.72f;
+        const int steps = 5;
+        const float y0 = -0.21f;
+        const float h = 0.62f;
+        const float hw = 0.36f;    // half width of the treads
+        const float wall = 0.09f;  // side wall thickness
+        const float zf = 0.43f;
+        const float zb = -0.43f;
         const float stepH = h / steps;
-        const float stepD = d / steps;
+        const float stepD = (zf - zb) / steps;
+        const float joint = 0.006f;
         for (int i = 0; i < steps; i++)
         {
-            float y0 = -h * 0.5f;
-            float y1 = y0 + (i + 1) * stepH;
-            float z0 = d * 0.5f - (i + 1) * stepD;
-            float z1 = d * 0.5f - i * stepD;
-            float ao = Mathf.Lerp(0.75f, 1.0f, (float)i / (steps - 1));
-            var col = new Color(1.0f, ao, 1.0f, 1.0f);
-            AddBevelBox(st, -w * 0.5f, w * 0.5f, y0, y1, z0, z1, 0.018f, col);
+            float top = y0 + (i + 1) * stepH;
+            float z1 = zf - i * stepD;
+            float z0 = zb;
+            float ao = Mathf.Lerp(0.62f, 1.0f, (float)i / (steps - 1));
+            // riser block, then a tread slab whose nosing overhangs the riser below
+            float shade = ao * Mathf.Lerp(0.88f, 1.04f, Hash3(i, 1, 13));
+            const float slab = 0.035f;
+            const float nose = 0.025f;
+            AddBox(st, -hw + joint, hw - joint, y0, top - slab, z0, z1 - nose, new Color(1.0f, shade * 0.38f, 1.0f, 1.0f), false);
+            AddBevelBox(st, -hw + joint, hw - joint, top - slab, top + Mathf.Lerp(-0.004f, 0.004f, Hash3(i, 2, 11)),
+                z0, z1, 0.014f, new Color(1.0f, shade, 1.0f, 1.0f));
+        }
+        // sloped parapets either side, following the step nosings a hand higher, capped with a coping
+        float yFront = y0 + stepH + 0.07f;
+        float yBack = y0 + h + 0.07f;
+        float zSlope0 = zf - stepD * 0.5f, zSlope1 = zb + stepD * 0.5f;
+        foreach (float side in new[] { -1.0f, 1.0f })
+        {
+            float xa = side * (hw + joint), xb = side * (hw + wall);
+            float xo = Mathf.Max(xa, xb), xi = Mathf.Min(xa, xb);
+            var cWall = new Color(1.0f, 0.50f, 1.0f, 1.0f);
+            var cCap = new Color(1.0f, 0.78f, 1.0f, 1.0f);
+            // outline in (z, y): front foot, front top, slope start, slope end, back top, back foot
+            Vector2[] o =
+            {
+                new(zf, y0), new(zf, yFront), new(zSlope0, yFront), new(zSlope1, yBack), new(zb, yBack), new(zb, y0),
+            };
+            Vector3 P(float x, Vector2 q) => new(x, q.Y, q.X);
+            // two side faces as a fan from the foot centre
+            var footMid = new Vector2((zf + zb) * 0.5f, y0);
+            for (int k = 0; k < o.Length - 1; k++)
+            {
+                AddTriCols(st, P(xo, footMid), P(xo, o[k]), P(xo, o[k + 1]), Vector3.Right, cWall, cWall, cWall);
+                AddTriCols(st, P(xi, footMid), P(xi, o[k]), P(xi, o[k + 1]), Vector3.Left, cWall, cWall, cWall);
+            }
+            // top edge strips (front face, coping along the top, back face)
+            for (int k = 0; k < o.Length - 1; k++)
+            {
+                var a = o[k];
+                var b = o[k + 1];
+                var d = b - a;
+                var outN = new Vector3(0, -d.X, d.Y); // (z,y) edge normal, pointing out of the outline
+                if (outN.Dot(new Vector3(0, a.Y + b.Y - 2 * y0, a.X + b.X)) < 0) outN = -outN;
+                var col = k >= 1 && k <= 3 ? cCap : cWall;
+                AddQuad(st, P(xi, a), P(xo, a), P(xo, b), P(xi, b), outN, col);
+            }
+            // coping: a thin raised strip along the slope
+            var c0 = o[2] + new Vector2(0, 0.022f);
+            var c1 = o[3] + new Vector2(0, 0.022f);
+            float m = 0.012f;
+            AddQuad(st, P(xi - m, c0), P(xo + m, c0), P(xo + m, c1), P(xi - m, c1), Vector3.Up + Vector3.Back, cCap);
+            AddQuad(st, P(xo + m, o[2]), P(xo + m, c0), P(xo + m, c1), P(xo + m, o[3]), Vector3.Right, cWall);
+            AddQuad(st, P(xi - m, o[2]), P(xi - m, c0), P(xi - m, c1), P(xi - m, o[3]), Vector3.Left, cWall);
         }
         return st.Commit();
     }
@@ -146,27 +197,67 @@ public partial class EnvMesh : RefCounted
     public static ArrayMesh stairs_up() => StairsUp();
 
     /// <summary>
-    /// Sunken stone stairwell curb with descending steps (0.78x0.12x0.78).
+    /// Stairwell sunk into the floor: a curb of jointed stones round a 0.6x0.6 opening, and steps
+    /// descending toward -z into the dark (1x1 Tile; LevelView draws no floor under it).
     /// </summary>
     public static ArrayMesh StairsDown()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const float outer = 0.39f;
-        const float inner = 0.27f;
-        var rim = new Color(1.0f, 0.85f, 1.0f, 1.0f);
-        AddBevelBox(st, -outer, outer, -0.02f, 0.06f, -outer, -inner, 0.018f, rim);
-        AddBevelBox(st, -outer, outer, -0.02f, 0.06f, inner, outer, 0.018f, rim);
-        AddBevelBox(st, -outer, -inner, -0.02f, 0.06f, -inner, inner, 0.018f, rim);
-        AddBevelBox(st, inner, outer, -0.02f, 0.06f, -inner, inner, 0.018f, rim);
-        AddBox(st, -inner, inner, -0.03f, -0.01f, -inner, inner, new Color(0.0f, 0.15f, 0.0f, 1.0f), false);
-        for (int i = 0; i < 3; i++)
+        const float outer = 0.5f;
+        const float inner = 0.30f;
+        const float curbTop = 0.03f;
+        const float curbBot = -0.07f;
+        const float pitBot = -0.85f;
+        const float joint = 0.006f;
+        // curb: front/back runs span the full width, side runs fill between; two stones each
+        void Curb(float x0, float x1, float z0, float z1, int seed)
         {
-            float t0 = -inner + i * ((inner * 2.0f) / 3.0f);
-            float t1 = t0 + (inner * 2.0f) / 3.0f;
-            float ty = 0.035f - i * 0.016f;
-            float ao = 0.55f - i * 0.15f;
-            AddBox(st, -inner, inner, -0.02f, ty, t0, t1, new Color(1.0f, ao, 1.0f, 1.0f), false);
+            bool alongX = x1 - x0 > z1 - z0;
+            float lo = alongX ? x0 : z0, hi = alongX ? x1 : z1;
+            float cut = Mathf.Lerp(lo, hi, Mathf.Lerp(0.38f, 0.62f, Hash3(seed, 5, 3)));
+            for (int k = 0; k < 2; k++)
+            {
+                float a = k == 0 ? lo : cut + joint, b = k == 0 ? cut - joint : hi;
+                float shade = Mathf.Lerp(0.82f, 1.0f, Hash3(seed, k, 19));
+                float top = curbTop + Mathf.Lerp(-0.006f, 0.004f, Hash3(seed, k, 23));
+                var c = new Color(1.0f, shade, 1.0f, 1.0f);
+                if (alongX) AddBevelBox(st, a, b, curbBot, top, z0, z1, 0.02f, c);
+                else AddBevelBox(st, x0, x1, curbBot, top, a, b, 0.02f, c);
+            }
+        }
+        Curb(-outer, outer, -outer, -inner - joint, 1);
+        Curb(-outer, outer, inner + joint, outer, 2);
+        Curb(-outer, -inner - joint, -inner, inner, 3);
+        Curb(inner + joint, outer, -inner, inner, 4);
+
+        // pit walls facing inward, darkening with depth
+        var lit = new Color(1.0f, 0.42f, 1.0f, 1.0f);
+        var dark = new Color(1.0f, 0.03f, 1.0f, 1.0f);
+        void Wall(Vector3 a, Vector3 b, Vector3 inward)
+        {
+            var a1 = new Vector3(a.X, pitBot, a.Z);
+            var b1 = new Vector3(b.X, pitBot, b.Z);
+            AddTriCols(st, a, b, b1, inward, lit, lit, dark);
+            AddTriCols(st, a, b1, a1, inward, lit, dark, dark);
+        }
+        Wall(new Vector3(-inner, curbBot, -inner), new Vector3(inner, curbBot, -inner), Vector3.Back);
+        Wall(new Vector3(-inner, curbBot, inner), new Vector3(inner, curbBot, inner), Vector3.Forward);
+        Wall(new Vector3(-inner, curbBot, -inner), new Vector3(-inner, curbBot, inner), Vector3.Right);
+        Wall(new Vector3(inner, curbBot, -inner), new Vector3(inner, curbBot, inner), Vector3.Left);
+
+        // steps going down from the front edge toward the back wall
+        const int steps = 5;
+        const float stepD = inner * 2.0f / steps;
+        const float stepH = 0.11f;
+        for (int k = 0; k < steps; k++)
+        {
+            float z1 = inner - k * stepD;
+            float z0 = z1 - stepD;
+            float top = curbBot - (k + 1) * stepH + 0.04f;
+            float shade = Mathf.Lerp(0.78f, 0.08f, (float)k / (steps - 1)) * Mathf.Lerp(0.9f, 1.05f, Hash3(k, 2, 29));
+            AddBevelBox(st, -inner + joint, inner - joint, pitBot, top, z0 + joint, z1, 0.018f,
+                new Color(1.0f, shade, 1.0f, 1.0f));
         }
         return st.Commit();
     }

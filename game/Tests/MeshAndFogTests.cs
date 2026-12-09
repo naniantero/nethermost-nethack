@@ -146,7 +146,7 @@ public static class MeshAndFogTests
             var norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
             var cols = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
             int tris = verts.Length / 3;
-            ctx.Check($"{kind} polygon count", tris >= 16 && tris < 400, $"{tris} tris");
+            ctx.Check($"{kind} polygon count", tris >= 16 && tris < 800, $"{tris} tris"); // smooth lathes; a few per screen, MultiMeshed
             ctx.Check($"{kind} arrays aligned", verts.Length == norms.Length && verts.Length == cols.Length);
             bool unitOk = true;
             int tinted = 0;

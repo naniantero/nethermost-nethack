@@ -10,7 +10,8 @@ namespace NetHack3D;
 /// Vertex COLOR encodes material roles for the item shader:
 ///   r: tint weight (1.0 = NetHack item color, 0.0 = neutral secondary color)
 ///   g: cavity / facet shade (0.5..1.0)
-///   b: neutral base selector (0.0 = cork/leather wood, 0.5 = parchment, 1.0 = steel)
+///   b: neutral base selector (0.0 = cork/leather wood, 0.25 = glass (r 1 = liquid inside),
+///      0.38 = red sealing wax, 0.5 = parchment, 1.0 = steel)
 ///   a: gloss / metallic finish (0.0 = matte, 0.6 = glass, 0.95 = polished metal/gem)
 /// </summary>
 [GlobalClass]
@@ -79,25 +80,35 @@ public partial class ItemMesh : RefCounted
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const int sides = 8;
+        const int sides = 16;
+        // Round-bellied flask: tinted liquid fills the belly, clear glass above the liquid line.
+        Color Liquid(float shade) => new(1.0f, shade, 0.25f, 0.6f);
+        Color Glass(float shade) => new(0.0f, shade, 0.25f, 0.95f);
         LathePoint[] profile =
         {
-            new(0.00f, 0.085f, new Color(1.0f, 0.65f, 1.0f, 0.65f)),
-            new(0.05f, 0.145f, new Color(1.0f, 0.85f, 1.0f, 0.65f)),
-            new(0.14f, 0.155f, new Color(1.0f, 1.00f, 1.0f, 0.65f)),
-            new(0.22f, 0.115f, new Color(1.0f, 0.95f, 1.0f, 0.65f)),
-            new(0.27f, 0.055f, new Color(1.0f, 0.82f, 1.0f, 0.65f)),
-            new(0.34f, 0.055f, new Color(1.0f, 0.92f, 1.0f, 0.65f)),
-            new(0.36f, 0.075f, new Color(0.85f, 1.00f, 1.0f, 0.70f)),
-            new(0.38f, 0.068f, new Color(0.85f, 0.90f, 1.0f, 0.70f)),
+            new(0.000f, 0.050f, Liquid(0.70f)),
+            new(0.018f, 0.105f, Liquid(0.80f)),
+            new(0.055f, 0.150f, Liquid(0.92f)),
+            new(0.110f, 0.168f, Liquid(1.00f)),
+            new(0.165f, 0.155f, Liquid(1.00f)),
+            new(0.195f, 0.135f, Liquid(0.95f)),
+            new(0.230f, 0.100f, Glass(1.0f)),
+            new(0.262f, 0.060f, Glass(1.0f)),
+            new(0.290f, 0.042f, Glass(1.0f)),
+            new(0.350f, 0.040f, Glass(1.0f)),
+            new(0.362f, 0.056f, Glass(1.0f)),
+            new(0.384f, 0.056f, Glass(1.0f)),
+            new(0.392f, 0.044f, Glass(1.0f)),
         };
         AddLathe(st, profile, sides, true, true);
+        var cCork = new Color(0.0f, 0.95f, 0.0f, 0.06f);
         LathePoint[] cork =
         {
-            new(0.37f, 0.046f, new Color(0.0f, 0.78f, 0.0f, 0.08f)),
-            new(0.44f, 0.054f, new Color(0.0f, 0.98f, 0.0f, 0.08f)),
+            new(0.380f, 0.040f, cCork),
+            new(0.430f, 0.046f, cCork),
+            new(0.448f, 0.040f, new Color(0.0f, 1.0f, 0.0f, 0.06f)),
         };
-        AddLathe(st, cork, sides, false, true);
+        AddLathe(st, cork, 10, false, true);
         return st.Commit();
     }
 
@@ -107,33 +118,106 @@ public partial class ItemMesh : RefCounted
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var xf = new Transform3D(Basis.FromEuler(new Vector3(0.42f, 0.35f, -1.08f)), new Vector3(0.0f, 0.16f, 0.0f));
-        const int sides = 8;
-        var cPaper = new Color(0.15f, 0.96f, 0.5f, 0.08f);
-        var cPaperDark = new Color(0.15f, 0.78f, 0.5f, 0.08f);
-        var cBand = new Color(1.0f, 1.0f, 0.5f, 0.45f);
-        var cWood = new Color(0.0f, 0.85f, 0.0f, 0.15f);
-        LathePoint[] body =
-        {
-            new(-0.19f, 0.078f, cPaperDark),
-            new(-0.045f, 0.080f, cPaper),
-            new(-0.040f, 0.088f, cBand),
-            new(0.040f, 0.088f, cBand),
-            new(0.045f, 0.080f, cPaper),
-            new(0.19f, 0.078f, cPaperDark),
-        };
-        AddLatheXf(st, body, sides, true, true, xf);
+        // A parchment roll lying on its side with a length of it unrolled across the floor,
+        // inked with lines of glyphs, tied with a ribbon (item colour) and a red wax seal.
+        var cPaper = new Color(0.08f, 1.00f, 0.5f, 0.06f);
+        var cPaperEnd = new Color(0.08f, 0.62f, 0.5f, 0.06f);
+        var cInk = new Color(0.0f, 0.30f, 0.0f, 0.10f);
+        var cRibbon = new Color(1.0f, 0.95f, 0.5f, 0.35f);
+        var cWax = new Color(0.0f, 0.95f, 0.38f, 0.55f);
+        var cKnob = new Color(0.0f, 0.80f, 0.0f, 0.30f);
+        const float rollR = 0.062f;
+        const float halfW = 0.165f;
+        const float rollZ = -0.10f;
+        var rollXf = new Transform3D(Basis.FromEuler(new Vector3(0.0f, 0.0f, Mathf.Pi * 0.5f)), new Vector3(0.0f, rollR, rollZ));
         AddLatheXf(st, new LathePoint[]
         {
-            new(-0.225f, 0.036f, cWood),
-            new(-0.19f, 0.044f, cWood),
-        }, sides, true, false, xf);
+            new(-halfW, rollR * 0.92f, cPaperEnd),
+            new(-halfW + 0.006f, rollR, cPaper),
+            new(-0.030f, rollR, cPaper),
+            new(-0.028f, rollR + 0.007f, cRibbon),
+            new(0.028f, rollR + 0.007f, cRibbon),
+            new(0.030f, rollR, cPaper),
+            new(halfW - 0.006f, rollR, cPaper),
+            new(halfW, rollR * 0.92f, cPaperEnd),
+        }, 14, true, true, rollXf);
         AddLatheXf(st, new LathePoint[]
         {
-            new(0.19f, 0.044f, cWood),
-            new(0.225f, 0.036f, cWood),
-        }, sides, false, true, xf);
+            new(-halfW - 0.045f, 0.012f, cKnob),
+            new(-halfW - 0.035f, 0.024f, cKnob),
+            new(-halfW - 0.012f, 0.018f, cKnob),
+            new(-halfW + 0.004f, 0.014f, cKnob),
+        }, 8, true, false, rollXf);
+        AddLatheXf(st, new LathePoint[]
+        {
+            new(halfW - 0.004f, 0.014f, cKnob),
+            new(halfW + 0.012f, 0.018f, cKnob),
+            new(halfW + 0.035f, 0.024f, cKnob),
+            new(halfW + 0.045f, 0.012f, cKnob),
+        }, 8, false, true, rollXf);
+
+        // The unrolled sheet leaves the roll's underside and lies forward, its far edge curling up.
+        const int segs = 7;
+        const float sheetLen = 0.27f;
+        const float thick = 0.006f;
+        float SheetY(float t) => thick + 0.002f * Mathf.Sin(t * 9.0f) + 0.035f * Mathf.Pow(Mathf.Max(0.0f, t - 0.72f) / 0.28f, 2.0f);
+        float SheetW(float t) => halfW - 0.004f - 0.006f * Mathf.Sin(t * 5.0f + 0.7f);
+        for (int i = 0; i < segs; i++)
+        {
+            float t0 = (float)i / segs, t1 = (float)(i + 1) / segs;
+            float z0 = rollZ + t0 * sheetLen, z1 = rollZ + t1 * sheetLen;
+            float y0 = SheetY(t0), y1 = SheetY(t1);
+            float w0 = SheetW(t0), w1 = SheetW(t1);
+            var a = new Vector3(-w0, y0, z0); var b = new Vector3(w0, y0, z0);
+            var c = new Vector3(w1, y1, z1); var d = new Vector3(-w1, y1, z1);
+            var up = (new Vector3(0, y1 - y0, z1 - z0)).Cross(Vector3.Right).Normalized();
+            if (up.Y < 0) up = -up;
+            AddQuad(st, a, b, c, d, up, cPaper);
+            var down = new Vector3(0, -thick, 0);
+            AddQuad(st, a + down, b + down, c + down, d + down, -up, cPaperEnd);
+            AddQuad(st, b + down, b, c, c + down, Vector3.Right, cPaperEnd);
+            AddQuad(st, a + down, a, d, d + down, Vector3.Left, cPaperEnd);
+            if (i == segs - 1)
+                AddQuad(st, d + down, c + down, c, d, new Vector3(0, -0.2f, 1), cPaperEnd);
+        }
+        // Lines of ink glyphs: short dashes of uneven length.
+        for (int line = 0; line < 4; line++)
+        {
+            float t = 0.22f + line * 0.14f;
+            float z = rollZ + t * sheetLen;
+            float y = SheetY(t) + 0.0015f;
+            float x = -0.13f;
+            float end = line == 3 ? 0.05f : 0.13f; // the last line stops short
+            int k = 0;
+            while (x < end - 0.01f)
+            {
+                float len = 0.018f + 0.03f * Hash(line * 31 + k * 7);
+                float x1 = Mathf.Min(x + len, end);
+                AddQuad(st, new Vector3(x, y, z - 0.006f), new Vector3(x1, y, z - 0.006f),
+                        new Vector3(x1, y, z + 0.006f), new Vector3(x, y, z + 0.006f), Vector3.Up, cInk);
+                x = x1 + 0.012f;
+                k++;
+            }
+        }
+        // Wax seal on the ribbon, facing the viewer.
+        var sealXf = new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi * 0.5f - 0.35f, 0.0f, 0.0f)), new Vector3(0.0f, rollR * 0.95f, rollZ + rollR * 0.95f));
+        AddLatheXf(st, new LathePoint[]
+        {
+            new(-0.006f, 0.034f, cWax),
+            new(0.006f, 0.040f, cWax),
+            new(0.014f, 0.032f, cWax),
+            new(0.016f, 0.018f, new Color(0.0f, 0.70f, 0.38f, 0.55f)),
+        }, 10, false, true, sealXf);
         return GroundMesh(st.Commit());
+    }
+
+    private static float Hash(int n)
+    {
+        uint h = (uint)n * 2654435761u;
+        h ^= h >> 15;
+        h *= 2246822519u;
+        h ^= h >> 13;
+        return (h & 0xFFFF) / 65535.0f;
     }
 
     public static ArrayMesh scroll() => Scroll();
@@ -161,7 +245,7 @@ public partial class ItemMesh : RefCounted
             {
                 new(0.0f, coin.R, cSide),
                 new(coin.H, coin.R, cTop),
-            }, 8, true, true, xf);
+            }, 16, true, true, xf);
         }
         return GroundMesh(st.Commit());
     }
@@ -180,7 +264,7 @@ public partial class ItemMesh : RefCounted
             new(0.24f, 0.120f, new Color(1.0f, 1.00f, 1.0f, 0.95f)),
             new(0.33f, 0.040f, new Color(1.0f, 1.00f, 1.0f, 0.95f)),
         };
-        AddLatheXf(st, profile, 8, true, true, xf);
+        AddLatheXf(st, profile, 8, true, true, xf, smooth: false);
         return GroundMesh(st.Commit());
     }
 
@@ -202,7 +286,7 @@ public partial class ItemMesh : RefCounted
             new(-0.19f, 0.036f, cGuard),
             new(-0.18f, 0.022f, cGrip),
             new(-0.07f, 0.024f, cGrip),
-        }, 6, true, true, xf);
+        }, 10, true, true, xf);
 
         AddBoxXf(st, -0.12f, 0.12f, -0.07f, -0.035f, -0.028f, 0.028f, cGuard, xf);
 
@@ -284,7 +368,7 @@ public partial class ItemMesh : RefCounted
         {
             new(0.00f, 0.055f, cBoss),
             new(0.032f, 0.022f, cBoss),
-        }, 6, false, true, bossXf);
+        }, 12, false, true, bossXf);
         return GroundMesh(st.Commit());
     }
 
@@ -310,13 +394,13 @@ public partial class ItemMesh : RefCounted
             new(0.16f, 0.018f, cShaft),
             new(0.18f, 0.028f, cCollar),
             new(0.20f, 0.024f, cCollar),
-        }, 6, true, true, xf);
+        }, 10, true, true, xf);
         AddLatheXf(st, new LathePoint[]
         {
             new(0.195f, 0.022f, cTip),
             new(0.245f, 0.052f, cTip),
             new(0.305f, 0.014f, cTip),
-        }, 6, false, true, xf);
+        }, 8, false, true, xf, smooth: false);
         return GroundMesh(st.Commit());
     }
 
@@ -330,7 +414,7 @@ public partial class ItemMesh : RefCounted
         var cBand = new Color(0.82f, 0.94f, 1.0f, 0.92f);
         var cBezel = new Color(0.45f, 0.96f, 1.0f, 0.90f);
         var cGem = new Color(1.0f, 1.00f, 1.0f, 0.95f);
-        AddOvalTorusXf(st, 0.125f, 0.125f, 0.034f, 10, 6, cBand, xf);
+        AddOvalTorusXf(st, 0.125f, 0.125f, 0.034f, 20, 8, cBand, xf);
         var gemXf = xf * new Transform3D(Basis.Identity, new Vector3(0.0f, 0.145f, 0.0f));
         AddLatheXf(st, new LathePoint[]
         {
@@ -338,7 +422,7 @@ public partial class ItemMesh : RefCounted
             new(0.018f, 0.056f, cBezel),
             new(0.048f, 0.054f, cGem),
             new(0.082f, 0.024f, cGem),
-        }, 6, true, true, gemXf);
+        }, 8, true, true, gemXf, smooth: false);
         return GroundMesh(st.Commit());
     }
 
@@ -360,9 +444,9 @@ public partial class ItemMesh : RefCounted
             new(0.022f, 0.105f, cMedallion),
             new(0.042f, 0.058f, cBoss),
             new(0.056f, 0.022f, cBoss),
-        }, 8, true, true, diskXf);
+        }, 16, true, true, diskXf);
         var chainXf = xf * new Transform3D(Basis.FromEuler(new Vector3(0.18f, 0.0f, 0.0f)), new Vector3(0.0f, 0.11f, -0.02f));
-        AddOvalTorusXf(st, 0.105f, 0.125f, 0.015f, 10, 4, cChain, chainXf);
+        AddOvalTorusXf(st, 0.105f, 0.125f, 0.015f, 18, 6, cChain, chainXf);
         return GroundMesh(st.Commit());
     }
 
@@ -381,7 +465,7 @@ public partial class ItemMesh : RefCounted
         {
             new(0.00f, 0.165f, cBoard),
             new(0.030f, 0.185f, cBoard),
-        }, 8, true, true, xf);
+        }, 14, true, true, xf);
         var loafXf = xf * new Transform3D(Basis.Identity.Scaled(new Vector3(1.25f, 1.0f, 0.85f)), new Vector3(-0.02f, 0.028f, -0.01f));
         AddLatheXf(st, new LathePoint[]
         {
@@ -389,7 +473,7 @@ public partial class ItemMesh : RefCounted
             new(0.045f, 0.125f, cLoaf),
             new(0.095f, 0.105f, cCrust),
             new(0.130f, 0.058f, cCrust),
-        }, 8, false, true, loafXf);
+        }, 14, false, true, loafXf);
         var fruitXf = xf * new Transform3D(Basis.Identity, new Vector3(0.095f, 0.028f, 0.075f));
         AddLatheXf(st, new LathePoint[]
         {
@@ -397,7 +481,7 @@ public partial class ItemMesh : RefCounted
             new(0.035f, 0.058f, cFruit),
             new(0.075f, 0.052f, cFruit),
             new(0.100f, 0.022f, cFruit),
-        }, 6, false, true, fruitXf);
+        }, 12, false, true, fruitXf);
         return GroundMesh(st.Commit());
     }
 
@@ -516,9 +600,9 @@ public partial class ItemMesh : RefCounted
             new(0.23f, 0.138f, cIron),
             new(0.29f, 0.078f, cIron),
             new(0.32f, 0.036f, cRing),
-        }, 8, true, true);
+        }, 16, true, true);
         var shackleXf = new Transform3D(Basis.FromEuler(new Vector3(0.0f, 0.35f, 0.0f)), new Vector3(0.0f, 0.365f, 0.0f));
-        AddOvalTorusXf(st, 0.056f, 0.056f, 0.017f, 8, 4, cRing, shackleXf);
+        AddOvalTorusXf(st, 0.056f, 0.056f, 0.017f, 14, 6, cRing, shackleXf);
         return GroundMesh(st.Commit());
     }
 
@@ -531,11 +615,11 @@ public partial class ItemMesh : RefCounted
         var cA = new Color(0.85f, 0.92f, 1.0f, 0.86f);
         var cB = new Color(0.85f, 0.80f, 1.0f, 0.86f);
         var xf0 = new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi * 0.5f + 0.12f, 0.25f, 0.0f)), new Vector3(-0.11f, 0.03f, 0.02f));
-        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 10, 4, cA, xf0);
+        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 16, 6, cA, xf0);
         var xf1 = new Transform3D(Basis.FromEuler(new Vector3(0.32f, -0.15f, 0.10f)), new Vector3(0.00f, 0.07f, 0.00f));
-        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 10, 4, cB, xf1);
+        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 16, 6, cB, xf1);
         var xf2 = new Transform3D(Basis.FromEuler(new Vector3(Mathf.Pi * 0.5f - 0.18f, -0.35f, 0.0f)), new Vector3(0.11f, 0.03f, -0.02f));
-        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 10, 4, cA, xf2);
+        AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 16, 6, cA, xf2);
         return GroundMesh(st.Commit());
     }
 
@@ -546,7 +630,7 @@ public partial class ItemMesh : RefCounted
         AddLatheXf(st, profile, sides, capBottom, capTop, Transform3D.Identity);
 
     private static void AddLatheXf(SurfaceTool st, LathePoint[] profile, int sides,
-        bool capBottom, bool capTop, Transform3D xf)
+        bool capBottom, bool capTop, Transform3D xf, bool smooth = true)
     {
         var rings = new Vector3[profile.Length][];
         for (int i = 0; i < profile.Length; i++)
@@ -562,23 +646,51 @@ public partial class ItemMesh : RefCounted
             rings[i] = ring;
         }
 
+        // Smooth shading: each ring's normal averages the slopes of the segments either side of it,
+        // unless they meet at a crease (> ~45°), where each segment keeps its own.
+        var segN = new Vector2[profile.Length - 1]; // (radial, up) per segment
+        for (int i = 0; i < segN.Length; i++)
+        {
+            float dr = profile[i + 1].Radius - profile[i].Radius;
+            float dy = profile[i + 1].Y - profile[i].Y;
+            segN[i] = new Vector2(dy, -dr).Normalized();
+        }
+        Vector2 RingN(int ring, int seg)
+        {
+            var own = segN[seg];
+            int other = ring == seg ? seg - 1 : seg + 1;
+            if (other < 0 || other >= segN.Length || own.Dot(segN[other]) < 0.7f)
+                return own;
+            return (own + segN[other]).Normalized();
+        }
         for (int ri = 0; ri < rings.Length - 1; ri++)
         {
-            var r0 = rings[ri];
-            var r1 = rings[ri + 1];
             var col = profile[ri + 1].Color;
-            var c0 = xf * new Vector3(0.0f, profile[ri].Y, 0.0f);
-            var c1 = xf * new Vector3(0.0f, profile[ri + 1].Y, 0.0f);
-            var axis = (c0 + c1) * 0.5f;
+            var n0 = RingN(ri, ri);
+            var n1 = RingN(ri + 1, ri);
+            if (segN[ri] == Vector2.Zero)
+                continue;
+            if (!smooth)
+            {
+                var axis = (xf * new Vector3(0.0f, profile[ri].Y, 0.0f) + xf * new Vector3(0.0f, profile[ri + 1].Y, 0.0f)) * 0.5f;
+                for (int s = 0; s < sides; s++)
+                {
+                    int sn = (s + 1) % sides;
+                    var mid = (rings[ri][s] + rings[ri][sn] + rings[ri + 1][s] + rings[ri + 1][sn]) * 0.25f;
+                    AddQuad(st, rings[ri][s], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][s], mid - axis, col);
+                }
+                continue;
+            }
             for (int s = 0; s < sides; s++)
             {
                 int sn = (s + 1) % sides;
-                var p0 = r0[s];
-                var p1 = r0[sn];
-                var q0 = r1[s];
-                var q1 = r1[sn];
-                var mid = (p0 + p1 + q0 + q1) * 0.25f;
-                AddQuad(st, p0, p1, q1, q0, mid - axis, col);
+                Vector3 N(Vector2 n, int k)
+                {
+                    float ang = Mathf.Tau * k / sides;
+                    return (xf.Basis * new Vector3(Mathf.Cos(ang) * n.X, n.Y, Mathf.Sin(ang) * n.X)).Normalized();
+                }
+                AddSmoothQuad(st, rings[ri][s], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][s],
+                    N(n0, s), N(n0, sn), N(n1, sn), N(n1, s), col);
             }
         }
 
@@ -635,16 +747,12 @@ public partial class ItemMesh : RefCounted
         for (int i = 0; i < majorSegs; i++)
         {
             int inx = (i + 1) % majorSegs;
-            var cMid = (centers[i] + centers[inx]) * 0.5f;
             for (int j = 0; j < minorSegs; j++)
             {
                 int jnx = (j + 1) % minorSegs;
-                var p0 = rings[i][j];
-                var p1 = rings[inx][j];
-                var q0 = rings[i][jnx];
-                var q1 = rings[inx][jnx];
-                var mid = (p0 + p1 + q0 + q1) * 0.25f;
-                AddQuad(st, p0, p1, q1, q0, mid - cMid, col);
+                Vector3 N(int a, int b) => (rings[a][b] - centers[a]).Normalized();
+                AddSmoothQuad(st, rings[i][j], rings[inx][j], rings[inx][jnx], rings[i][jnx],
+                    N(i, j), N(inx, j), N(inx, jnx), N(i, jnx), col);
             }
         }
     }
@@ -679,6 +787,26 @@ public partial class ItemMesh : RefCounted
         var outMesh = new ArrayMesh();
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return outMesh;
+    }
+
+    private static void AddSmoothQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color col)
+    {
+        var face = (c - a).Cross(b - a);
+        var avg = na + nb + nc + nd;
+        if (face.Dot(avg) < 0.0f)
+        {
+            (b, d) = (d, b);
+            (nb, nd) = (nd, nb);
+        }
+        void V(Vector3 p, Vector3 n)
+        {
+            st.SetNormal(n);
+            st.SetColor(col);
+            st.AddVertex(p);
+        }
+        V(a, na); V(b, nb); V(c, nc);
+        V(a, na); V(c, nc); V(d, nd);
     }
 
     private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d,

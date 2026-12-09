@@ -694,30 +694,74 @@ void fragment() {
 
     private const string ItemShaderCode = """
 shader_type spatial;
+// Vertex COLOR roles: see ItemMesh. INSTANCE_CUSTOM: rgb NetHack colour (linear), a 1 in view.
 varying flat vec4 icust;
 varying vec4 vcol;
+varying vec3 lpos;
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x),
+			mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x),
+			mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 void vertex() {
 	icust = INSTANCE_CUSTOM;
 	vcol = COLOR;
+	lpos = VERTEX;
 }
 void fragment() {
-	vec3 cork = vec3(0.46, 0.29, 0.15);
-	vec3 paper = vec3(0.87, 0.81, 0.66);
-	vec3 steel = vec3(0.78, 0.80, 0.85);
-	vec3 neutral = vcol.b < 0.25 ? cork : (vcol.b < 0.75 ? paper : steel);
-	vec3 base = mix(neutral, icust.rgb, vcol.r) * vcol.g;
 	float seen = icust.a;
-	ALBEDO = base * mix(0.45, 1.0, seen);
+	float vis = mix(0.45, 1.0, seen);
+	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float fres = pow(1.0 - ndv, 3.0);
+	float b = vcol.b;
+	if (b > 0.15 && b < 0.32) {
+		vec3 t = icust.rgb;
+		if (vcol.r > 0.5) {
+			// liquid seen through glass: glows from within, brightest through the middle
+			vec3 liq = t * vcol.g;
+			ALBEDO = liq * 0.45 * vis;
+			ROUGHNESS = 0.06;
+			SPECULAR = 0.9;
+			EMISSION = liq * mix(0.12, 0.75, ndv * ndv) * vis + vec3(0.85, 0.92, 1.0) * fres * 0.35 * vis;
+		} else {
+			// empty clear glass: dark body, bright rim
+			ALBEDO = (vec3(0.07, 0.09, 0.10) + t * 0.04) * vis;
+			ROUGHNESS = 0.03;
+			SPECULAR = 1.0;
+			EMISSION = (vec3(0.70, 0.82, 0.90) * fres * 0.6 + t * 0.05) * vis;
+		}
+	} else {
+	vec3 cork = vec3(0.44, 0.27, 0.14);
+	vec3 wax = vec3(0.62, 0.07, 0.06);
+	vec3 paper = vec3(0.90, 0.82, 0.62);
+	vec3 steel = vec3(0.78, 0.80, 0.85);
+	vec3 neutral = b < 0.15 ? cork : (b < 0.44 ? wax : (b < 0.75 ? paper : steel));
+	float grain = vnoise(lpos * 38.0) * 0.6 + vnoise(lpos * 95.0) * 0.4;
+	if (b < 0.15) neutral *= 0.82 + 0.3 * vnoise(vec3(lpos.x * 30.0, lpos.y * 160.0, lpos.z * 30.0));
+	else if (b < 0.75 && b >= 0.44) neutral *= 0.86 + 0.2 * grain; // parchment mottling
+	vec3 base = mix(neutral, icust.rgb, vcol.r) * vcol.g;
+	ALBEDO = base * vis;
 	METALLIC = vcol.a * 0.72;
-	ROUGHNESS = mix(0.76, 0.18, vcol.a);
+	ROUGHNESS = mix(0.78, 0.16, vcol.a) + (grain - 0.5) * 0.1;
 	SPECULAR = mix(0.35, 0.85, vcol.a);
-	EMISSION = base * mix(0.10, 0.22, seen);
+	EMISSION = base * mix(0.10, 0.22, seen) + base * fres * 0.35 * vis;
+	}
 }
 """;
 
     private const string ItemOrbShaderCode = """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+// A soft pool of the item's colour on the floor under it, slowly breathing.
 varying flat vec4 icust;
 varying flat float phase;
 void vertex() {
@@ -726,12 +770,12 @@ void vertex() {
 	phase = w.x * 1.7 + w.z * 2.3;
 }
 void fragment() {
-	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
-	float rim = pow(1.0 - ndv, 2.0);
-	float pulse = 0.88 + 0.12 * sin(TIME * 2.2 + phase);
+	float r = length(UV - 0.5) * 2.0;
+	float pool = pow(clamp(1.0 - r, 0.0, 1.0), 2.2);
+	float pulse = 0.85 + 0.15 * sin(TIME * 1.6 + phase);
 	float seen = icust.a;
-	ALBEDO = mix(vec3(1.0), icust.rgb, 0.80);
-	ALPHA = (0.04 + 0.22 * rim) * pulse * mix(0.32, 1.0, seen);
+	ALBEDO = mix(vec3(1.0), icust.rgb, 0.7);
+	ALPHA = pool * 0.30 * pulse * mix(0.35, 1.0, seen);
 }
 """;
 
@@ -851,8 +895,8 @@ void fragment() {
         AddBlock("door", EnvMesh.Door(1.3f, 2), new Color(0.45f, 0.28f, 0.12f), 0.65f, SurfDoor);
         AddBlock("front_door", EnvMesh.Door(FrontWallH + 0.05f, 1), new Color(0.45f, 0.28f, 0.12f), (FrontWallH + 0.05f) / 2.0f, SurfDoor);
         ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
-        AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.8f, 0.78f, 0.7f), 0.21f);
-        AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.42f, 0.4f, 0.38f), 0.01f);
+        AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), 0.21f);
+        AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
         AddBlock("feature", EnvMesh.Feature(), new Color(0.7f, 0.7f, 0.8f), 0.27f);
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
@@ -1214,8 +1258,7 @@ void fragment() {
                         _blockTransforms["floor"].Add(rotated);
                         _blockTransforms["stairs_up"].Add(at);
                         break;
-                    case TerrainKind.StairsDown:
-                        _blockTransforms["floor"].Add(rotated);
+                    case TerrainKind.StairsDown: // the stairwell is its own floor: it opens downward
                         _blockTransforms["stairs_down"].Add(at);
                         break;
                     case TerrainKind.Feature:
@@ -1428,7 +1471,7 @@ void fragment() {
                 var g = (GlyphClass)gclass[i];
                 var t = (TerrainKind)terrain[i];
                 bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
-                    || (g == GlyphClass.Terrain && (t is TerrainKind.StairsUp or TerrainKind.StairsDown or TerrainKind.Feature || chars[i] == 94));
+                    || (g == GlyphClass.Terrain && (t is TerrainKind.Feature || chars[i] == 94)); // stairs read as 3D, no Card
                 var pos2 = new Vector2I(x, y);
                 if (!card || pos2 == _heroTile)
                     continue;
@@ -2112,12 +2155,10 @@ void fragment() {
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseCustomData = true,
-            Mesh = new SphereMesh
+            Mesh = new PlaneMesh
             {
-                Radius = ItemOrbRadius,
-                Height = ItemOrbRadius * 2.0f,
-                RadialSegments = 16,
-                Rings = 8,
+                Size = new Vector2(ItemOrbRadius * 3.0f, ItemOrbRadius * 3.0f),
+                CenterOffset = new Vector3(0.0f, ItemY + 0.012f - ItemOrbY, 0.0f),
             },
         };
         var orbShader = new Shader { Code = ItemOrbShaderCode };
