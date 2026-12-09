@@ -90,6 +90,7 @@ public partial class PadFocus : CanvasLayer
 
     /// <summary>The text of the focused thing's tip on show, or "".</summary>
     public string ShownTip() => _tip != null ? _tipText : "";
+    public Rect2 ShownTipRect() => _tip != null ? new Rect2(_tip.Position, _tip.Size) : new Rect2();
 
     public bool FrameShown() => _focus.Area != HudArea.Map && ItemRect().HasArea();
 
@@ -401,8 +402,14 @@ public partial class PadFocus : CanvasLayer
         }
         else
         {
-            float y = r.GetCenter().Y > view.Y / 2 ? r.Position.Y - size.Y - TipGap : r.End.Y + TipGap;
-            at = new Vector2(r.GetCenter().X - size.X / 2, y);
+            float top = r.Position.Y;
+            float x = r.GetCenter().X - size.X / 2;
+            // The vitals sit right above the hotbar: a hotbar tip goes above them, not over the HP bar.
+            var vitals = _main.Vitals.GetGlobalRect();
+            if (_focus.Area == HudArea.Hotbar && x < vitals.End.X && x + size.X > vitals.Position.X)
+                top = Mathf.Min(top, vitals.Position.Y);
+            float y = r.GetCenter().Y > view.Y / 2 ? top - size.Y - TipGap : r.End.Y + TipGap;
+            at = new Vector2(x, y);
         }
         _tip.Size = size;
         _tip.Position = new Vector2(
