@@ -1217,8 +1217,8 @@ def human(d):
         surf = c + n_ * sk.reach(c, n_, hd)
         yaw = s * 10
         f = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))
-        sk.ball(surf + Vector((0, er * 0.15, er * 0.62)), 1.0, "skin", "head",                       # upper lid
-                scale=(er * 1.05, er * 0.4, er * 0.32), rot=(0, 0, yaw))
+        sk.ball(surf + Vector((0, er * 0.12, er * 0.5)), 1.0, "skin", "head",                        # upper lid
+                scale=(er * 1.12, er * 0.45, er * 0.34), rot=(0, 0, yaw))
         eye_part("head", (er * 1.1, er * 0.45, er * 0.72), surf - f * er * d.get("eye_sink", 0.15), (0, -1, 0), er, rot=(0, 0, yaw),
                  shift=d.get("eye_shift", 0.0) * -s, segs=20, rings=12)
 
@@ -1343,9 +1343,12 @@ def human(d):
             rows.append(row)
             prev = rs
 
+        # a cloak bone below the shoulders swings the lower cloak back in the walk, clear of the legs
+        bones["cloak"] = (tuple(P(0, 0.45, 6.4)), tuple(P(0, 0.55, c_hem / b)), "chest")
+
         def cloak_w(co):
-            t = _smooth01((c_top - co.z) / (c_top - 4.6 * b))
-            return {"chest": 1 - t, "body": t}
+            t = _smooth01((c_top - co.z) / (c_top - 5.2 * b))
+            return {"chest": 1 - t, "cloak": t}
         _shell("cloak", rows, "cloak", cloak_w, 0.025 * b)
 
     # ---- helmet: a cap over the crown cut at the brow, a rim band, a nasal, wings
@@ -1504,11 +1507,13 @@ DEFAULT_ANIMS["beast"] = DEFAULT_ANIMS["quadruped"]
 # The human's elbows and knees: forearms hang a little bent, knees bend as the leg swings through.
 DEFAULT_ANIMS["human"] = {
     "idle": {"frames": 90, "channels": DEFAULT_ANIMS["humanoid"]["idle"]["channels"] + [
+        {"bone": "cloak", "rot": ["x", 2], "rate": 2, "phase": 0.3},
         {"bone": "forearm_l", "rot": ["x", 3], "off": 12, "rate": 2},
         {"bone": "forearm_r", "rot": ["x", 3], "off": 12, "rate": 2, "phase": 0.5}]},
     "walk": {"frames": 20, "channels": DEFAULT_ANIMS["humanoid"]["walk"]["channels"] + [
         {"bone": "shin_l", "rot": ["x", 22], "off": 22, "phase": 0.75},
         {"bone": "shin_r", "rot": ["x", 22], "off": 22, "phase": 0.25},
+        {"bone": "cloak", "rot": ["x", 4], "off": 14, "rate": 2},
         {"bone": "forearm_l", "rot": ["x", 10], "off": 18, "phase": 0.5},
         {"bone": "forearm_r", "rot": ["x", 10], "off": 18}]},
 }
