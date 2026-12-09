@@ -452,6 +452,12 @@ public partial class Main : Node3D
         {
             if (e is InputEventJoypadButton tjb && tjb.Pressed)
                 TextPadButton(tjb.ButtonIndex);
+            else if (e is InputEventJoypadMotion tjm)
+            {
+                if (Math.Abs(tjm.AxisValue) >= 0.5f)
+                    TextInput.ShowKeyboard();
+                TextInput.PadAxis(tjm.Axis, tjm.AxisValue);
+            }
             GetViewport().SetInputAsHandled(); // the field has the keys
         }
         else if (e is InputEventKey keyMap && keyMap.Pressed && !keyMap.Echo
@@ -900,11 +906,25 @@ public partial class Main : Node3D
 
     private void TextPadButton(JoyButton b)
     {
+        // The first pad input shows the on-screen keyboard; only B and Start act on it too.
+        if (!TextInput.KeyboardShown())
+        {
+            TextInput.ShowKeyboard();
+            if (b is not (JoyButton.B or JoyButton.Start))
+                return;
+        }
         switch (b)
         {
-            case JoyButton.DpadUp: TextInput.MoveHot(-1); break;
-            case JoyButton.DpadDown: TextInput.MoveHot(1); break;
-            case JoyButton.A: TextInput.Submit(); break;
+            case JoyButton.DpadUp: TextInput.PadMove(0, -1); break;
+            case JoyButton.DpadDown: TextInput.PadMove(0, 1); break;
+            case JoyButton.DpadLeft: TextInput.PadMove(-1, 0); break;
+            case JoyButton.DpadRight: TextInput.PadMove(1, 0); break;
+            case JoyButton.A: TextInput.Pad(PadAction.Press); break;
+            case JoyButton.X: TextInput.Pad(PadAction.Delete); break;
+            case JoyButton.Y: TextInput.Pad(PadAction.Space); break;
+            case JoyButton.Start: TextInput.Pad(PadAction.Submit); break;
+            case JoyButton.LeftShoulder: TextInput.MoveHot(-1); break;
+            case JoyButton.RightShoulder: TextInput.MoveHot(1); break;
             case JoyButton.B:
                 TextInput.Close();
                 SendKey(27);

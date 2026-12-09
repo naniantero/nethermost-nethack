@@ -128,6 +128,64 @@ public static class TextInputTest
         bool got = await NextSnap();
         ctx.Check("text: Esc cancels the getlin", got && snap?.TextInput == null && !main.TextInput.IsOpen(), $"{snap?.TextInput}");
 
+        // The gamepad types on the on-screen keyboard; it shows at the first pad input.
+        async Task Pad(params JoyButton[] buttons)
+        {
+            foreach (var b in buttons)
+            {
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+                await ctx.WaitFrame();
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
+                await ctx.WaitFrame();
+            }
+        }
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        ctx.Check("text: no keyboard before the pad is used", !main.TextInput.KeyboardShown());
+        await Pad(JoyButton.DpadDown);
+        ctx.Check("text: a pad button shows the keyboard", main.TextInput.KeyboardShown());
+        ctx.Check("text: that first press only shows it", main.TextInput.HotKey() == "q", main.TextInput.HotKey());
+        await Pad(JoyButton.DpadRight, JoyButton.DpadRight, JoyButton.A); // e
+        string first = main.TextInput.HotMatch();
+        await Pad(JoyButton.RightShoulder);
+        ctx.Check("text: RB moves the list's highlight", main.TextInput.HotMatch() != first, main.TextInput.HotMatch());
+        await Pad(JoyButton.LeftShoulder);
+        ctx.Check("text: LB moves it back", main.TextInput.HotMatch() == first, main.TextInput.HotMatch());
+        await Pad(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadRight,
+                  JoyButton.DpadRight, JoyButton.DpadRight, JoyButton.A,          // n
+                  JoyButton.DpadUp, JoyButton.A);                                 // h
+        ctx.Check("text: D-pad and A type into the # field", main.TextInput.FieldText() == "enh", main.TextInput.FieldText());
+        await Pad(JoyButton.Start);
+        await NextSnap();
+        ctx.Check("text: Start runs #enhance from the pad",
+            snap?.Menu != null && snap.Menu.Items.Any(i => i.Text.Contains("Skills", StringComparison.OrdinalIgnoreCase)),
+            snap?.Menu?.Prompt ?? "no menu");
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+
+        ctx.Root.PushInput(Key('#'));
+        await NextSnap();
+        await Type("annotate");
+        ctx.Root.PushInput(Key(0, Godot.Key.Enter));
+        await NextSnap();
+        await Pad(JoyButton.A); // shows the keyboard, types nothing
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f });
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0f });
+        await ctx.WaitFrame();
+        await Pad(JoyButton.A, JoyButton.Y, JoyButton.X, JoyButton.DpadRight, JoyButton.A);
+        ctx.Check("text: LT shifts, Y spaces, X deletes", main.TextInput.FieldText() == "Qw", main.TextInput.FieldText());
+        await Pad(JoyButton.Start);
+        await NextSnap();
+        ctx.Check("text: Start answers the getlin and the keyboard goes", !main.TextInput.IsOpen() && !main.TextInput.KeyboardShown());
+        ctx.Root.PushInput(Key(0, Godot.Key.O, ctrl: true));
+        await NextSnap();
+        ctx.Check("text: the pad-typed name reached the Core",
+            snap?.Menu != null && snap.Menu.Items.Any(i => i.Text.Contains("Qw")),
+            snap?.Menu == null ? "no menu" : string.Join(" | ", snap.Menu.Items.Select(i => i.Text)));
+        ctx.Root.PushInput(Key(0, Godot.Key.Escape));
+        await NextSnap();
+
         main.Bridge.SaveAndStop();
         main.QueueFree();
         await ctx.WaitFrame();

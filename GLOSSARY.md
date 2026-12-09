@@ -92,6 +92,10 @@ _Avoid_: action bar, quickbar, skill bar
 A held gamepad trigger and a face button using a Hotbar slot on the page shown: LT reaches F1–F4, RT F5–F8, both F9–F12, with A, B, X, Y left to right; trigger + D-pad turns the page.
 _Avoid_: combo, shortcut
 
+**Pad keyboard**:
+The on-screen keyboard in the text prompt (getlin and the `#` list) that the gamepad types with; it shows at the first pad input there. Core model: `PadKeyboard`.
+_Avoid_: virtual keyboard, OSK
+
 **Pin**:
 A Hotbar slot held for one item or spell letter, so auto-fill fills around it; it shows faded while the letter is gone.
 _Avoid_: lock, favourite
