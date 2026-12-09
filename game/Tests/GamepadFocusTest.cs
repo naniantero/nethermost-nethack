@@ -127,6 +127,10 @@ public static class GamepadFocusTest
         string focused = (main.GetViewport().GuiGetFocusOwner() as Button)?.Text ?? "";
         ctx.Check("focus: the D-pad moves down the context list",
             main.Inventory.VerbLabels().Count > 1 && focused == main.Inventory.VerbLabels()[1].AsString(), focused);
+        var ring = (main.GetViewport().GuiGetFocusOwner() as Button)?.GetThemeStylebox("focus") as StyleBoxFlat;
+        ctx.Check("focus: the focused verb has a gold frame",
+            ring != null && ring.BorderWidthTop > 0 && ring.BorderColor == MinimapView.CursorColor,
+            ring?.BorderColor.ToString() ?? "no flat focus box");
         await Pad(JoyButton.B);
         ctx.Check("focus: B closes the list and keeps the focus",
             !main.Inventory.VerbsOpen() && main.Focus.Area == HudArea.Inventory);
