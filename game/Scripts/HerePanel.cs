@@ -192,7 +192,7 @@ public partial class HerePanel : PanelContainer
         g.CustomMinimumSize = new Vector2(HudTheme.GlyphRow, 0);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         var name = HudText.Make(TextRole.ItemName);
-        name.Text = it.Name;
+        name.Text = InventoryColumn.Capitalise(MenuOverlay.NoArticle(it.Name)); // as in the pick-up menu: "2 uncursed daggers" -> "2 Uncursed daggers"
         Clip(name);
         h.AddChild(g);
         h.AddChild(name);

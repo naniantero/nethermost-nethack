@@ -359,7 +359,7 @@ public partial class MenuOverlay : CanvasLayer
     }
 
     /// <summary>"a sky blue potion" -> "sky blue potion", as on the pack's tiles; counts and BUC stay.</summary>
-    private static string NoArticle(string name) =>
+    internal static string NoArticle(string name) =>
         System.Text.RegularExpressions.Regex.Replace(name, "^(an? |the )", "");
 
     public bool IsOpen() => _how >= 0;
