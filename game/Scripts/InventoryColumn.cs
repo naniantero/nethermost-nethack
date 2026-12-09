@@ -144,7 +144,7 @@ public partial class InventoryColumn : Control
         col.AddChild(_burdenLabel);
 
         _askBox = new VBoxContainer { Visible = false };
-        _askBox.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+        _askBox.AddThemeConstantOverride("separation", HudTheme.HeadingGap); // as the Here panel's title to its content
         col.AddChild(_askBox);
         col.MoveChild(_askBox, 0);
         _askTitle = HudText.Make(TextRole.Heading, color: HudTheme.GoldAccent);
@@ -152,8 +152,10 @@ public partial class InventoryColumn : Control
         _askTitle.CustomMinimumSize = new Vector2(WIDTH - 2 * HudTheme.PanelPad, 0);
         _askBox.AddChild(_askTitle);
         _askButtons = new HFlowContainer();
-        _askButtons.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
+        _askButtons.AddThemeConstantOverride("h_separation", HudTheme.SpaceM);
+        _askButtons.AddThemeConstantOverride("v_separation", HudTheme.SpaceM);
         _askBox.AddChild(_askButtons);
+        _askBox.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.HeadingGap) }); // the pack starts a section below
 
         _tab = HudButton.Icon("cmd_inventory", "Inventory\ni", Minimap.BUTTON);
         _tab.GrowHorizontal = GrowDirection.Begin;
@@ -385,9 +387,10 @@ public partial class InventoryColumn : Control
 
     private static Button AskButton(string text, string key, System.Action pressed)
     {
-        var b = HudButton.Make(ButtonKind.Secondary, text, HudTheme.TextSmall);
+        var b = HudButton.Make(ButtonKind.Secondary, text, HudTheme.TextBody); // as the Here panel's buttons
         HudButton.SetKey(b, key);
         b.FocusMode = FocusModeEnum.None; // the pad answers on the tiles
+        b.SizeFlagsHorizontal = SizeFlags.ExpandFill; // the buttons share the row's width, as the Here panel's
         b.Pressed += pressed;
         return b;
     }
