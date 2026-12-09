@@ -1294,7 +1294,7 @@ def human(d):
         for k in range(nang):
             a = k / nang * math.tau
             dr = Vector((math.sin(a), -math.cos(a), 0))
-            r = _outer(no_arms, cc, dr, 1.5 * b) + 0.04 * b
+            r = _outer(no_arms, cc, dr, 1.5 * b) + d.get("skirt_gap", 0.04) * b
             if prev:
                 r = max(r, prev[k] + d.get("skirt_flare", 0.03) * b)
             rs.append(r)
@@ -1305,7 +1305,7 @@ def human(d):
     def skirt_w(co):
         t = _smooth01((sk_top - co.z) / (sk_top - sk_hem))
         side = _smooth01(0.5 + co.x / (2 * hipx))
-        return {"body": 1 - 0.75 * t, "leg_l": 0.75 * t * side, "leg_r": 0.75 * t * (1 - side)}
+        return {"body": 1 - 0.92 * t, "leg_l": 0.92 * t * side, "leg_r": 0.92 * t * (1 - side)}
     _shell("skirt", rows, "robe", skirt_w, 0.012 * b * 8, closed=True)
 
     # ---- belt round the waist over the hauberk

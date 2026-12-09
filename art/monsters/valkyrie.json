@@ -7,7 +7,7 @@
   "head_scale": 1.08,
   "arm_angle": 12,
   "eye": 1.5,
-  "skirt": 3.4,
+  "skirt": 3.75,
   "cloak": 2.0,
   "braids": 5.6,
   "helm_wings": [
@@ -120,5 +120,6 @@
       "buckle"
     ]
   },
-  "skirt_flare": 0.015
+  "skirt_flare": 0.004,
+  "skirt_gap": 0.035
 }
