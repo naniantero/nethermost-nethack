@@ -1644,18 +1644,11 @@ void fragment() {
         rot.Z = Mathf.Pi / 2.0f;
         body.Rotation = rot;
 
-        float low = float.PositiveInfinity;
-        var inv = c.GlobalTransform.AffineInverse();
         var meshes = CombatFx.Meshes(c);
-        foreach (var mi in meshes)
-        {
-            var box = (inv * mi.GlobalTransform) * mi.GetAabb();
-            low = Mathf.Min(low, box.Position.Y);
-        }
-        if (!float.IsPositiveInfinity(low))
+        if (CombatFx.BoundsOf(c) is Aabb bounds)
         {
             var pos = body.Position;
-            pos.Y -= low;
+            pos.Y -= bounds.Position.Y;
             body.Position = pos;
         }
 

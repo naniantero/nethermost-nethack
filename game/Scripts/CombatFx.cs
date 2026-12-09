@@ -40,6 +40,8 @@ public partial class CombatFx : Node3D
     public const float VanishDissolveTime = 0.35f;
     public const float SquashTime = 0.18f;
     public const float SparkTime = 0.35f;
+    public const float DefaultHitHeight = 0.6f;
+    public const float HitFraction = 0.6f;
     public static readonly Color HitSparkColor = new(1.0f, 0.88f, 0.55f);
     public static readonly Color HeroHitSparkColor = new(1.0f, 0.38f, 0.22f);
     public static readonly Color KillSparkColor = new(1.0f, 0.58f, 0.18f);
@@ -356,7 +358,8 @@ void fragment() {
                     hitStopDuration: isHeroHit ? 0.05f : 0.04f,
                     hitStopSlow: isHeroHit ? 0.06f : 0.08f,
                     sparkCount: isHeroHit ? 12 : 10,
-                    sparkColor: isHeroHit ? HeroHitSparkColor : HitSparkColor);
+                    sparkColor: isHeroHit ? HeroHitSparkColor : HitSparkColor,
+                    sparkHeight: HitHeight(target));
                 break;
 
             case "miss":
@@ -380,7 +383,8 @@ void fragment() {
                     hitStopDuration: 0.12f,
                     hitStopSlow: 0.04f,
                     sparkCount: 28,
-                    sparkColor: HeroDieSparkColor);
+                    sparkColor: HeroDieSparkColor,
+                    sparkHeight: HitHeight(target));
                 break;
 
             case "kill":
@@ -394,7 +398,8 @@ void fragment() {
                     hitStopDuration: 0.09f,
                     hitStopSlow: 0.05f,
                     sparkCount: 22,
-                    sparkColor: KillSparkColor);
+                    sparkColor: KillSparkColor,
+                    sparkHeight: HitHeight(dying ?? target));
                 break;
         }
     }
@@ -418,14 +423,15 @@ void fragment() {
         }
     }
 
-    private void ApplyFeedback(Vector3 at, float trauma, float hitStopDuration, float hitStopSlow, int sparkCount, Color sparkColor)
+    private void ApplyFeedback(Vector3 at, float trauma, float hitStopDuration, float hitStopSlow, int sparkCount, Color sparkColor,
+        float sparkHeight = DefaultHitHeight)
     {
         if (trauma > 0.0f && Camera != null && IsInstanceValid(Camera))
             Camera.AddTrauma(trauma);
         if (hitStopDuration > 0.0f)
             HitStop(hitStopDuration, hitStopSlow);
         if (sparkCount > 0)
-            Sparks(at, sparkCount, sparkColor);
+            Sparks(at, sparkCount, sparkColor, sparkHeight);
     }
 
     /// <summary>
@@ -710,7 +716,7 @@ void fragment() {
     /// <summary>
     /// Bright HDR impact spark burst at hit height, freed automatically when done.
     /// </summary>
-    public CpuParticles3D Sparks(Vector3 at, int amount, Color color)
+    public CpuParticles3D Sparks(Vector3 at, int amount, Color color, float height = DefaultHitHeight)
     {
         if (_sparkMesh == null)
         {
@@ -745,7 +751,7 @@ void fragment() {
             Mesh = _sparkMesh,
         };
         AddChild(p);
-        p.GlobalPosition = at + new Vector3(0, 0.6f, 0);
+        p.GlobalPosition = at + new Vector3(0, height, 0);
         p.Emitting = true;
         var tw = p.CreateTween();
         tw.TweenInterval(SparkTime + 0.2f);
@@ -754,6 +760,23 @@ void fragment() {
     }
 
     public CpuParticles3D sparks(Vector3 at, int amount, Color color) => Sparks(at, amount, color);
+
+    /// <summary>
+    /// Where a blow lands on a model: HitFraction of its rest-pose height above its
+    /// feet (monsters range from 0.12 to 2.3 units tall), measured once and kept in
+    /// the "hit_h" meta. DefaultHitHeight without a model.
+    /// </summary>
+    public static float HitHeight(Node3D? model)
+    {
+        if (model == null || !IsInstanceValid(model))
+            return DefaultHitHeight;
+        if (model.HasMeta("hit_h"))
+            return model.GetMeta("hit_h").AsSingle();
+        var b = BoundsOf(model);
+        float h = b is Aabb box ? Mathf.Max(box.Position.Y + box.Size.Y * HitFraction, 0.05f) : DefaultHitHeight;
+        model.SetMeta("hit_h", h);
+        return h;
+    }
 
     private void OutAndBack(Node3D? body, Vector3 dir, float dist, float secs)
     {
@@ -795,6 +818,27 @@ void fragment() {
     }
 
     public static Godot.Collections.Array<MeshInstance3D> _meshes(Node3D model) => Meshes(model);
+
+    /// <summary>
+    /// The model's meshes' bounds in the model's own space, null without meshes.
+    /// A skinned mesh's AABB (Godot 4.7) already holds the rig's scale but not its
+    /// rotation, so it takes the transform with the scale removed; a plain mesh
+    /// takes the whole transform.
+    /// </summary>
+    public static Aabb? BoundsOf(Node3D model)
+    {
+        Aabb? all = null;
+        var inv = model.GlobalTransform.AffineInverse();
+        foreach (var mi in Meshes(model))
+        {
+            var rel = inv * mi.GlobalTransform;
+            if (mi.Skin != null || !mi.Skeleton.IsEmpty)
+                rel.Basis = rel.Basis.Orthonormalized();
+            var box = rel * mi.GetAabb();
+            all = all is Aabb a ? a.Merge(box) : box;
+        }
+        return all;
+    }
 
     public static bool PlayOnce(AnimationPlayer? anim, string name)
     {

@@ -399,6 +399,17 @@ public static class LevelViewTests
         ctx.Check("feel: bundle hit-stop restores time scale",
             Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
 
+        // 5. Sparks land at the struck model's height: low on a newt, high on a titan.
+        var newt = GD.Load<PackedScene>("res://models/monsters/newt.glb").Instantiate<Node3D>();
+        var titan = GD.Load<PackedScene>("res://models/monsters/titan.glb").Instantiate<Node3D>();
+        fx.AddChild(newt);
+        fx.AddChild(titan);
+        float hn = CombatFx.HitHeight(newt), ht = CombatFx.HitHeight(titan);
+        ctx.Check("feel: hit height follows the model", hn < 0.15f && ht > 1.2f && CombatFx.HitHeight(null) == CombatFx.DefaultHitHeight,
+            $"newt={hn:F2} titan={ht:F2}");
+        newt.QueueFree();
+        titan.QueueFree();
+
         cam.QueueFree();
         fx.QueueFree();
     }
