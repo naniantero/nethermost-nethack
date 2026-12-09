@@ -53,6 +53,15 @@ public partial class MapScreen : CanvasLayer
 
     public bool IsOpen() => Visible;
 
+    private const float TipGap = 12;
+    private Snapshot? _snap;
+    private Control? _tip;
+    private string _tipText = "";
+    private double _rest;
+
+    /// <summary>The text of the pad cursor's tile tip on show, or "".</summary>
+    public string ShownTip() => _tip != null ? _tipText : "";
+
     /// <summary>Opens the map; the pad opens it with its cursor at `padAt`.</summary>
     public void Open(Snapshot s, TilePos? padAt = null)
     {
@@ -66,6 +75,7 @@ public partial class MapScreen : CanvasLayer
     public void Close()
     {
         Visible = false;
+        HideTip();
         if (PadCursor == null)
             return;
         PadCursor = null;
@@ -96,6 +106,11 @@ public partial class MapScreen : CanvasLayer
 
     private void Point(TilePos t)
     {
+        if (PadCursor != t)
+        {
+            HideTip();
+            _rest = PadFocus.TipDelay;
+        }
         PadCursor = t;
         View.Cursor = t;
         View.CursorGlow = true;
@@ -104,8 +119,56 @@ public partial class MapScreen : CanvasLayer
 
     public void Apply(Snapshot s)
     {
+        _snap = s;
         View.Apply(MinimapModel.Build(s));
         _title.Text = "Dlvl " + s.Depth;
+        if (_tip != null && PadCursor is TilePos t && PadFocus.TileTipText(s, t) != _tipText)
+        {
+            HideTip(); // the tile changed under a resting cursor: show it anew
+            _rest = 0;
+        }
+    }
+
+    /// <summary>Like the minimap's pad focus: a cursor at rest for TipDelay shows its tile's tip.</summary>
+    public override void _Process(double delta)
+    {
+        if (!Visible || PadCursor is not TilePos t || _tip != null)
+            return;
+        _rest -= delta;
+        if (_rest > 0)
+            return;
+        _rest = double.MaxValue; // once per rest
+        string text = PadFocus.TileTipText(_snap, t);
+        if (text == "" || PadFocus.TextPanel(text) is not Control tip)
+            return;
+        tip.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _tip = tip;
+        _tipText = text;
+        _root.AddChild(tip);
+        PlaceTip(t);
+    }
+
+    private void HideTip()
+    {
+        _tip?.QueueFree();
+        _tip = null;
+        _tipText = "";
+    }
+
+    /// <summary>Above or below the tile, toward the middle of the screen.</summary>
+    private void PlaceTip(TilePos t)
+    {
+        if (_tip == null)
+            return;
+        var c = View.PointOf(t);
+        float half = View.Size.Y / MapConstants.Rows / 2 + 4; // past the glow
+        var size = _tip.GetCombinedMinimumSize();
+        var view = _root.GetViewportRect().Size;
+        float y = c.Y > view.Y / 2 ? c.Y - half - size.Y - TipGap : c.Y + half + TipGap;
+        _tip.Size = size;
+        _tip.Position = new Vector2(
+            Mathf.Clamp(c.X - size.X / 2, 0, Mathf.Max(0, view.X - size.X)),
+            Mathf.Clamp(y, 0, Mathf.Max(0, view.Y - size.Y)));
     }
 
     public override void _Notification(int what)

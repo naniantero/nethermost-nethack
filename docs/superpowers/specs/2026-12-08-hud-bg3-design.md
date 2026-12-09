@@ -132,7 +132,8 @@ for gamepad or touch. `getlin`, `#` commands and getpos have no UI, so naming, e
 - The full map on the pad: opened by the pad (Back, or A on the map button) it has a gold-glow
   cursor (`PadFocus.DrawGlow`) on the minimap's focus cursor, else on the Hero; opened by mouse or
   key, the first D-pad or stick press puts it on the Hero. D-pad or stick move it, A travels there
-  (closing the map), B or Back closes; LB/RB do nothing while it is open. In getpos the pad moves
+  (closing the map), B or Back closes; LB/RB do nothing while it is open. A cursor at rest shows the
+  tile's tip, as on the minimap's pad focus. In getpos the pad moves
   getpos's own cursor on the map instead.
 - Open: the Steam Deck (1280 wide) is above the 1100 limit, so it shows the full layout.
 

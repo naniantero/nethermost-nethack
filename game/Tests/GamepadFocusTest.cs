@@ -218,7 +218,13 @@ public static class GamepadFocusTest
         ctx.Check("focus: A on the map button opens the full map", main.MapScreen.IsOpen());
         var at = snap!.Hero;
         ctx.Check("full map: the pad cursor starts on the Hero", main.MapScreen.PadCursor == at, $"{main.MapScreen.PadCursor} vs {at}");
+        ctx.Check("full map: no tip before the cursor rests", main.MapScreen.ShownTip() == "", main.MapScreen.ShownTip());
+        await ctx.WaitSeconds(PadFocus.TipDelay + 0.2);
+        string atName = TileCommands.Describe(snap!, at, NetHack3D.Bridge.NetHackBridgeClient.GlyphName);
+        ctx.Check("full map: a resting cursor shows the tile's tip",
+            atName != "" && main.MapScreen.ShownTip().StartsWith(atName), $"'{main.MapScreen.ShownTip()}' vs '{atName}'");
         await Pad(JoyButton.DpadLeft);
+        ctx.Check("full map: moving the cursor hides the tip", main.MapScreen.ShownTip() == "", main.MapScreen.ShownTip());
         ctx.Check("full map: the D-pad moves the cursor",
             main.MapScreen.PadCursor == new TilePos(at.X - 1, at.Y), $"{main.MapScreen.PadCursor}");
         await NextSnap(0.5);
@@ -228,6 +234,7 @@ public static class GamepadFocusTest
             main.Focus.Area.ToString());
         await Pad(JoyButton.B);
         ctx.Check("full map: B closes it", !main.MapScreen.IsOpen());
+        ctx.Check("full map: closing it hides the tip", main.MapScreen.ShownTip() == "", main.MapScreen.ShownTip());
         await Pad(JoyButton.Back);
         ctx.Check("focus: Back opens the full map", main.MapScreen.IsOpen() && main.MapScreen.PadCursor == at,
             $"{main.MapScreen.PadCursor}");

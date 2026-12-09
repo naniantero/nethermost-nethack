@@ -336,18 +336,16 @@ public partial class PadFocus : CanvasLayer
             case HudArea.Minimap when _main.Minimap.IsCollapsed():
                 return ("Map (A)", () => TextPanel("Map (A)"));
             case HudArea.Minimap:
-                string text = MinimapText();
+                string text = TileTipText(_main.CurrentSnapshot, _focus.Cursor);
                 return (text, () => TextPanel(text));
             default:
                 return ("", () => null);
         }
     }
 
-    /// <summary>The minimap tile's name and hint line, as the map's Tile Tip says them.</summary>
-    private string MinimapText()
+    /// <summary>A map tile's name and hint line, as the map's Tile Tip says them ("" on a plain tile).</summary>
+    public static string TileTipText(Snapshot? s, TilePos tp)
     {
-        var s = _main.CurrentSnapshot;
-        var tp = _focus.Cursor;
         if (s == null || TileCommands.IsPlain(s, tp, NetHackBridgeClient.GlyphName))
             return "";
         string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName);
@@ -358,7 +356,7 @@ public partial class PadFocus : CanvasLayer
     }
 
     /// <summary>Plain lines in the hotbar's tip look (title line first).</summary>
-    private static Control? TextPanel(string text)
+    public static Control? TextPanel(string text)
     {
         var maker = new HotbarSlotTile();
         var panel = maker._MakeCustomTooltip(text) as Control;
