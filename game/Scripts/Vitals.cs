@@ -531,6 +531,16 @@ public partial class Vitals : Control
     /// The condition icons, most pressing first as the Core orders them: {name, kind, tip}.
     /// </summary>
     public Array<Dictionary> Icons() => _icons;
+
+    /// <summary>Status icon i's tile, for tests; null past the row.</summary>
+    public Control? IconTile(int i)
+    {
+        int n = 0;
+        foreach (Node c in _iconRow.GetChildren())
+            if (!c.IsQueuedForDeletion() && n++ == i)
+                return (Control)c;
+        return null;
+    }
     public Array<Dictionary> icons() => Icons();
 
     private static float Fraction(int n, int most) =>

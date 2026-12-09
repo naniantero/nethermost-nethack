@@ -105,6 +105,26 @@ public static class HudLayoutTest
         await ctx.WaitFrame();
         ctx.Check("layout: moving off hides the hover tip", main.HoverTip.Shown() == "", main.HoverTip.Shown());
 
+        // A status icon above the HP bar tells what it is on hover.
+        main.Vitals.Apply(new Godot.Collections.Dictionary
+        {
+            ["status"] = new Godot.Collections.Dictionary { ["hp"] = "16", ["hpmax"] = "16", ["hunger"] = "Hungry" },
+        });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        var icon = main.Vitals.IconTile(0);
+        ctx.Check("layout: Hungry shows a status icon", icon != null && icon.IsVisibleInTree());
+        if (icon != null)
+        {
+            at = icon.GetGlobalRect().GetCenter();
+            ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            await ctx.WaitSeconds(HoverTip.Delay + 0.3);
+            ctx.Check("layout: a hovered status icon shows its tip", main.HoverTip.Shown().Contains("Hungry"),
+                $"'{main.HoverTip.Shown()}' hovered {main.GetViewport().GuiGetHoveredControl()?.GetPath()} icon {icon.GetGlobalRect()}");
+            ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
+            await ctx.WaitFrame();
+        }
+
         main.Hotbar.OpenEdit(2);
         await Settle(ctx);
         Rect2 edit = main.Hotbar.EditRect();
