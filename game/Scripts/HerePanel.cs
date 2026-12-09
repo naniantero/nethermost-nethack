@@ -184,19 +184,14 @@ public partial class HerePanel : PanelContainer
         Callable.From(Place).CallDeferred();
     }
 
-    private static HBoxContainer Row(InventoryItem it)
+    /// <summary>A thing's name, as in the pick-up menu ("2 uncursed daggers" -> "2 Uncursed daggers"); no map symbol.</summary>
+    private static Label Row(InventoryItem it)
     {
-        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        var g = HudText.Glyph(it.GlyphCh != "" ? it.GlyphCh : it.ItemClass, HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor));
-        g.CustomMinimumSize = new Vector2(HudTheme.GlyphRow, 0);
-        g.HorizontalAlignment = HorizontalAlignment.Center;
         var name = HudText.Make(TextRole.ItemName);
-        name.Text = InventoryColumn.Capitalise(MenuOverlay.NoArticle(it.Name)); // as in the pick-up menu: "2 uncursed daggers" -> "2 Uncursed daggers"
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        name.Text = InventoryColumn.Capitalise(MenuOverlay.NoArticle(it.Name));
         Clip(name);
-        h.AddChild(g);
-        h.AddChild(name);
-        return h;
+        return name;
     }
 
     /// <summary>A long name ends in "…" instead of widening the panel over the Hotbar.</summary>

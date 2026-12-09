@@ -58,7 +58,7 @@ public static class HudTheme
     public const int TextTitle = 20;    // dialog titles, single big numbers, on-screen keyboard keys
 
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.
-    public const int GlyphRow = 16;     // a glyph at the start of a text row (Here panel)
+    public const int GlyphRow = 16;     // a glyph at the start of a text row (Vitals)
     public const int GlyphTile = 19;    // pack tiles
     public const int GlyphSlot = 24;    // Hotbar slots, the dragged item
     public const int GlyphDoll = 28;    // Character sheet doll slots
