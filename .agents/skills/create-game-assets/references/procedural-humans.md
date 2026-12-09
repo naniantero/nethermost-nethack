@@ -272,3 +272,36 @@ Render with `blender -b -P .../build.py -- valkyrie sheet --tag <round>`, then:
 - [MPFB-BM] https://static.makehumancommunity.org/mpfb/docs/assets/concept_basemesh_and_helpers.html
 - [MPFB-LIC] https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.ASSETS.md
 - [PCT] http://wiki.polycount.com/wiki/Topology · [PCS] http://wiki.polycount.com/wiki/ShoulderTopology
+
+## Lessons from building the valkyrie (plan "human", 2026-12-09)
+
+- **Units:** `h` = height / heads for the head, `b` = h·(heads−1)/7 for the body: the 8-head
+  landmark table (section 2) squeezed below the chin, so the table's numbers work unchanged at
+  7.5 heads. `head_scale` grows only the head.
+- **Game camera:** the hero is about 30 px tall at the play camera (FollowCamera offset (0, 13, 6),
+  50° fov, 900 px high); the head is about 8 px. Render `-- <id> game` (native pixels ×3) every
+  round. Faces barely read there; the helm, braids, skirt colour and cloak do.
+- **Review renders without the walk:** with no `--action`, renders now use the rest pose
+  (`pose_position = REST`). Before that, the stacked NLA tracks showed walk frame 0.
+- `--bare` skips skirt, cloak, helm and braids, to review the body and face.
+- `ortho` draws red lines at k·b and a white line at the crown. Chin, nipples, navel, crotch, knee
+  and wrist-at-crotch were all checked against it.
+- **Arms at 12° from vertical** don't web onto the ribs (no negative armpit ball was needed), and
+  the clips need no arm-down offset.
+- **Eyes:** iris 0.5 with a small lid ball reads as staring. Use iris 0.6, eye 1.5×, the lens sunk
+  only 0.15 er, and a wide flat upper-lid ellipsoid (1.12 × 0.45 × 0.34 er, at 0.5 er above the
+  eye's surface point), which covers the top of the iris.
+- **Brow:** a brow ellipsoid 0.07 hd deep, standing proud of the eyes, reads as a Neanderthal
+  shelf. Set it back to y −0.31 hd and 0.05 hd high.
+- **Neck material:** mail from the trapezius bleeds up the neck. Give the neck chain `paint` 3.
+- **Shells:** skirt and cloak rings use `_outer()` (march in from outside). The plain `reach()`
+  returns 0 between the legs. Leave the arm elements out of the field, or the skirt balloons
+  over the hands. Make each ring's radius never smaller than the ring above, so the cloth hangs.
+- **Skirt weights:** body → legs reaching 0.92 at the hem, split by x. At 0.75 the swinging thigh
+  poked through a short skirt.
+- **Cloak:** chest at the top fading to its own `cloak` bone (from 5.2 b down). The walk holds it
+  14° back; without that the back leg passes through it.
+- **Knees:** `rot x` positive bends the knee backward (foot back) on these down-pointing bones.
+  `shin_*` take a 22° offset ± 22°, at a quarter phase from the leg swing.
+- `_skin` caps weights to the strongest 4 and renormalises; the exporter would drop the rest.
+- **Godot import:** textured GLBs need `gltf/embedded_image_handling=3` (see creatures doc).
