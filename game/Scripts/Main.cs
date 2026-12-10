@@ -573,6 +573,18 @@ public partial class Main : Node3D
         return true;
     }
 
+    /// <summary>
+    /// The Core's "Things that are here:" window when the Here panel already lists them all: answer it
+    /// at once, the panel is enough (developer's choice 2026-12-10).
+    /// </summary>
+    private bool SkipHereList(Snapshot snap)
+    {
+        if (snap.Menu == null || !HereActions.PanelListsWindow(snap.Menu, snap, HerePanel.Rows))
+            return false;
+        SendMenu(System.Array.Empty<int>());
+        return true;
+    }
+
     private void ShowQuestions(Snapshot snap, Dictionary raw)
     {
         Messages.Apply(raw);
@@ -591,7 +603,7 @@ public partial class Main : Node3D
         {
             Getpos.Close();
         }
-        if (AnswerNext(snap) || PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
+        if (AnswerNext(snap) || PickItem(snap) || AfterTravel(snap) || OpenSheet(snap) || SkipHereList(snap))
         {
             Items.EndAsk();
             Spells.EndAsk();

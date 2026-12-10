@@ -235,10 +235,7 @@ public partial class HerePanel : PanelContainer
         }
         _actions = HereActions.For(s);
         int total = Math.Max(s.HereTotal, s.Here.Count);
-        string things = total == 0 ? "" : total == 1 ? "1 thing" : $"{total} things";
-        _title.Text = s.HereFeature != ""
-            ? char.ToUpperInvariant(s.HereFeature[0]) + s.HereFeature[1..] + (things != "" ? " · " + things : "")
-            : "Here: " + things;
+        _title.Text = HereActions.Title(s);
         foreach (var c in _rows.GetChildren())
         {
             _rows.RemoveChild(c); // out now, so the deferred Place doesn't measure them

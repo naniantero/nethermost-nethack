@@ -43,6 +43,30 @@ public static class HereActions
     /// <summary>True when the Tile holds something to show: objects, or a feature with an action.</summary>
     public static bool Worth(Snapshot s) => s.HereTotal > 0 || s.Here.Count > 0 || For(s).Count > 0;
 
+    /// <summary>
+    /// The Here panel's title: "2 things here", or the feature first ("Fountain · 1 thing").
+    /// </summary>
+    public static string Title(Snapshot s)
+    {
+        int total = Math.Max(s.HereTotal, s.Here.Count);
+        string things = total == 0 ? "" : total == 1 ? "1 thing" : $"{total} things";
+        if (s.HereFeature == "")
+            return things == "" ? "" : things + " here";
+        return char.ToUpperInvariant(s.HereFeature[0]) + s.HereFeature[1..] + (things != "" ? " · " + things : "");
+    }
+
+    /// <summary>
+    /// Whether a Menu is the Core's look_here text window ("Things that are here:") and the Here panel,
+    /// with <paramref name="rows"/> rows, already lists every one of those things; then the window
+    /// only repeats the panel and can be answered at once.
+    /// </summary>
+    public static bool PanelListsWindow(MenuData m, Snapshot s, int rows) =>
+        m.Items.Count > 0
+        && m.Items.All(i => !i.Selectable)
+        && m.Items.Any(i => i.Text.TrimEnd() is "Things that are here:" or "Things that you feel here:")
+        && s.Here.Count > 0
+        && Math.Max(s.HereTotal, s.Here.Count) <= rows;
+
     /// <summary>A key sequence as NetHack's own help writes it: ",", "M-l", "^D".</summary>
     public static string KeyLabel(IReadOnlyList<int> keys) =>
         string.Concat(keys.Select(k => k >= 0x80 ? "M-" + (char)(k & 0x7F)

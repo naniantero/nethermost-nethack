@@ -76,4 +76,31 @@ public class HereActionsTests
     [InlineData(4, "^D")]
     public void KeyLabel_AsNetHackWritesIt(int key, string label) =>
         Assert.Equal(label, HereActions.KeyLabel(new[] { key }));
+
+    private static MenuLine Text(string t) => new("", t, false, false, "", 7, false);
+
+    [Fact]
+    public void Title_CountFirst_FeatureLeads()
+    {
+        Assert.Equal("2 things here", HereActions.Title(Here("", Item("a dagger"), Item("a dark potion"))));
+        Assert.Equal("1 thing here", HereActions.Title(Here("", Item("a dagger"))));
+        Assert.Equal("Fountain · 1 thing", HereActions.Title(Here("fountain", Item("a dagger"))));
+        Assert.Equal("Fountain", HereActions.Title(Here("fountain")));
+    }
+
+    [Fact]
+    public void ThingsHereWindow_SkippedWhenThePanelListsThemAll()
+    {
+        var two = Here("", Item("an orcish helm"), Item("a dark potion"));
+        var list = new MenuData(0, "", new[] { Text("Things that are here:"), Text("an orcish helm"), Text("a dark potion") });
+        Assert.True(HereActions.PanelListsWindow(list, two, rows: 4));
+
+        var withFeature = new MenuData(0, "", new[] { Text("There is a fountain here."), Text(""), Text("Things that are here:"), Text("a dagger") });
+        Assert.True(HereActions.PanelListsWindow(withFeature, Here("fountain", Item("a dagger")), rows: 4));
+
+        var five = Here("", Item("a"), Item("b"), Item("c"), Item("d"), Item("e"));
+        Assert.False(HereActions.PanelListsWindow(list, five, rows: 4)); // the panel shows "+N more"
+        Assert.False(HereActions.PanelListsWindow(new MenuData(0, "", new[] { Text("Hero's attributes:") }), two, rows: 4));
+        Assert.False(HereActions.PanelListsWindow(new MenuData(1, "", new[] { Text("Things that are here:"), new MenuLine("a", "a dagger", true, false, "", 7, false) }), two, rows: 4));
+    }
 }
