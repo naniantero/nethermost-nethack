@@ -74,7 +74,7 @@ public static class GetposTest
 
         // ---- UI ----
         ctx.Check("getpos: the minimap shows the Hero",
-            main.Minimap.Visible && main.Minimap.Model?.Markers.Any(m => m.Kind == MinimapMarkerKind.Hero && m.At == snap!.Hero) == true);
+            main.Minimap.Model?.Markers.Any(m => m.Kind == MinimapMarkerKind.Hero && m.At == snap!.Hero) == true);
 
         // Ctrl-M opens the full-screen map; Esc closes it.
         ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = Key.M, CtrlPressed = true });
@@ -92,14 +92,14 @@ public static class GetposTest
             main.Getpos.IsOpen() && main.Getpos.Cursor?.At == hero && main.Getpos.InfoText().Length > 0,
             $"{main.Getpos.IsOpen()} {main.Getpos.Cursor?.At} '{main.Getpos.InfoText()}'");
         Rect2 box = main.Getpos.BoxRect();
-        ctx.Check("getpos: the info line sits PanelGap above the vitals, clear of the Here panel",
-            Mathf.Abs(main.Vitals.ShownRect().Position.Y - box.End.Y - HudTheme.PanelGap) < 1
-                && !(main.Here.Visible && box.Intersects(main.Here.GetGlobalRect())),
+        float stackTop = main.Here.Visible ? main.Here.GetGlobalRect().Position.Y : main.Vitals.ShownRect().Position.Y;
+        ctx.Check("getpos: the info line sits PanelGap above the bottom centre's stack (the Here panel, or the vitals)",
+            Mathf.Abs(stackTop - box.End.Y - HudTheme.PanelGap) < 1,
             $"box {box} vitals {main.Vitals.ShownRect()} here {main.Here.Visible} {main.Here.GetGlobalRect()}");
         var next = new TilePos(hero.X + 1, hero.Y);
-        main.Minimap.SetHoverForTest(next);
+        main.MapScreen.View.Hover(next);
         await ctx.WaitFrame();
-        ctx.Check("getpos: pointing at the minimap moves the cursor", main.Getpos.Cursor?.At == next, $"{main.Getpos.Cursor?.At}");
+        ctx.Check("getpos: pointing at the full map moves the cursor", main.Getpos.Cursor?.At == next, $"{main.Getpos.Cursor?.At}");
 
         // On the full map in getpos the pad moves getpos's cursor, not a map cursor of its own.
         async Task Pad(JoyButton b)
@@ -133,37 +133,8 @@ public static class GetposTest
         ctx.Check("getpos: the Select button picks the tile", !main.Getpos.IsOpen() && snap?.Getpos == null && snap!.Messages.Count > 0,
             string.Join(" | ", snap?.Messages ?? System.Array.Empty<string>()));
 
-        // Clicking a tile on the minimap travels there.
-        var target = FarFloor(snap!);
-        if (target.HasValue)
-        {
-            main.Minimap.ClickForTest(target.Value);
-            for (int i = 0; i < 20 && snap!.Hero != target.Value; i++)
-                if (!await NextSnap(1.0))
-                    break;
-            ctx.Check("getpos: clicking the minimap travels there", snap!.Hero == target.Value, $"{snap.Hero} vs {target}");
-        }
-        else
-        {
-            GD.Print("skipped getpos: clicking the minimap travels there (no remembered floor 3+ tiles away)");
-        }
-
         main.Bridge.SaveAndStop();
         main.QueueFree();
         await ctx.WaitFrame();
-    }
-
-    // A remembered floor tile 3+ tiles from the Hero, nothing on it.
-    private static TilePos? FarFloor(Snapshot s)
-    {
-        for (int i = 0; i < MapConstants.TileCount; i++)
-        {
-            var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
-            int d = System.Math.Max(System.Math.Abs(p.X - s.Hero.X), System.Math.Abs(p.Y - s.Hero.Y));
-            if (d >= 3 && s.Terrain[i] == (byte)TerrainKind.Floor && s.Glyphs[i] >= 0
-                && s.GClass[i] == (byte)GlyphClass.Terrain && (s.Flags[i] & (byte)TileFlags.Seen) != 0)
-                return p;
-        }
-        return null;
     }
 }

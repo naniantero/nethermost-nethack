@@ -24,9 +24,9 @@ public static class HintsTest
         for (int i = 0; i < 4; i++)
             await ctx.WaitFrame();
         Rect2 card = main.Hints.CardRect(), herePanel = main.Here.GetGlobalRect(), vit = main.Vitals.GetGlobalRect();
-        ctx.Check("hints: the start card (about nothing on the map) is a banner PanelGap over the Here panel, the vitals over it",
+        ctx.Check("hints: the start card (about nothing on the map) is a banner PanelGap over the Here panel, the vitals under it",
             main.Here.Visible && Mathf.Abs(card.GetCenter().X - 800) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
-                && Mathf.Abs(card.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
+                && Mathf.Abs(vit.Position.Y - herePanel.End.Y - HudTheme.PanelGap) < 1,
             $"card {card} here {herePanel} vitals {vit}");
         string shots = OS.GetEnvironment("HUD_SHOTS");
         if (shots != "")
@@ -55,15 +55,16 @@ public static class HintsTest
         await Pad(ctx, JoyButton.A);
         ctx.Check("hints: A closes the Off note", !main.Hints.IsOpen() && !main.Ring.IsOpen());
 
-        // The Hero starts on the up staircase: the Here panel names it, bottom-left.
+        // The Hero starts on the up staircase: the Here panel names it, bottom centre.
         var here = main.Here;
         ctx.Check("here: the panel shows on the start staircase", here.Visible, string.Join("|", here.ButtonTexts()));
         ctx.Check("here: it offers Go up, the default, first and Other… last",
             here.Actions.Count > 0 && here.Actions[0].Label == "Go up"
             && here.ButtonTexts()[0].StartsWith("Go up") && here.ButtonTexts()[^1].StartsWith("Other…"),
             string.Join("|", here.ButtonTexts()));
-        ctx.Check("here: it sits at the bottom centre",
-            Mathf.Abs(here.GetGlobalRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 1 && here.GetGlobalRect().End.Y > ctx.Root.Size.Y - 40,
+        ctx.Check("here: it sits at the bottom centre, over the vitals",
+            Mathf.Abs(here.GetGlobalRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 1
+                && Mathf.Abs(here.GetGlobalRect().End.Y - (ctx.Root.Size.Y - HerePanel.FromBottom)) < 1,
             here.GetGlobalRect().ToString());
         main.QueueFree();
         await ctx.WaitFrame();

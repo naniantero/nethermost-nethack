@@ -7,7 +7,7 @@ namespace NetHack3D;
 /// <summary>
 /// Draws a MinimapModel: the whole 80×21 level, explored tiles only, the ones out of the
 /// Hero's sight dimmer, markers for the Hero, stairs, altars, fountains and seen monsters.
-/// Clicking a tile, or pointing at it, is reported; Main decides what it means.
+/// On the full map (Interactive) clicking a tile, or pointing at it, is reported; Main decides what it means.
 /// </summary>
 public partial class MinimapView : Control
 {
@@ -34,6 +34,20 @@ public partial class MinimapView : Control
     public event Action<TilePos>? TileClicked;
     public event Action<TilePos>? TileHovered;
 
+    /// <summary>Report clicks and pointing (the full map). Off, a view only: it still takes the mouse, so a
+    /// click on it never reaches the 3D view under it, and shows its tip.</summary>
+    public bool Interactive
+    {
+        get => _interactive;
+        set
+        {
+            _interactive = value;
+            MouseDefaultCursorShape = value ? CursorShape.PointingHand : CursorShape.Arrow;
+        }
+    }
+
+    private bool _interactive = true;
+
     public MinimapView()
     {
         MouseFilter = MouseFilterEnum.Stop;
@@ -57,6 +71,12 @@ public partial class MinimapView : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (!Interactive)
+        {
+            if (e is InputEventMouseButton)
+                AcceptEvent();
+            return;
+        }
         if (e is InputEventMouseMotion mm && TileAtLocal(mm.Position) is TilePos h)
             Hover(h);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb
@@ -142,52 +162,28 @@ public partial class MinimapView : Control
 }
 
 /// <summary>
-/// The HUD's bottom-left corner: the whole level in its own frame (MapPanel).
-/// Without room beside the Here panel (NARROW) the map frame hides and a map button in its place opens the full map.
+/// The HUD's bottom-left corner: the whole level in its own frame, a view only (the full map, Ctrl-M or the
+/// Hub, is where the map is used). Hidden on a screen too narrow for it beside the vitals' status icons (FITS).
 /// </summary>
-public partial class Minimap : VBoxContainer
+public partial class Minimap : PanelContainer
 {
     public const float WIDTH = 342.0f; // the old pack column's width (two 156 tiles, TileGap, PanelPad each side)
-    /// <summary>A screen narrower than this shows the map button instead: the map fits PanelGap beside the centred Here panel.</summary>
-    public const float NARROW = 2 * (HudTheme.Edge + WIDTH + HudTheme.PanelGap) + HerePanel.Width;
+    /// <summary>The least screen width that shows the map: it fits PanelGap left of the vitals' status icons' room.</summary>
+    public const float FITS = 2 * (HudTheme.Edge + WIDTH + HudTheme.PanelGap + Vitals.LeftReach);
     public const float MAP_W = WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
-    public static readonly Vector2 BUTTON = new(HudTheme.IconButton, HudTheme.IconButton);
 
     public MinimapView View { get; }
-    /// <summary>The map's frame; hidden on a narrow screen.</summary>
-    public PanelContainer MapPanel { get; }
-    /// <summary>The row in the map's place: the map button, shown only on a narrow screen.</summary>
-    public HBoxContainer TopRow { get; }
-    /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
-    public Button MapButton { get; }
     public MinimapModel? Model => View.Model;
-
-    private bool _collapsed;
 
     public Minimap()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(WIDTH, 0);
-        AddThemeConstantOverride("separation", HudTheme.SpaceM);
-
-        TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Begin };
-        TopRow.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        AddChild(TopRow);
-        MapButton = HudButton.Icon("cmd_overview", "Map\nCtrl-M", BUTTON);
-        MapButton.Visible = false;
-        TopRow.AddChild(MapButton);
-
-        MapPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        HudTheme.ApplyDockedFrame(MapPanel);
-        AddChild(MapPanel);
-        View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Minimap\nClick to travel · Ctrl-M: full map" };
-        MapPanel.AddChild(View);
-
+        HudTheme.ApplyDockedFrame(this);
+        View = new MinimapView { Interactive = false, CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Minimap\nCtrl-M: full map" };
+        AddChild(View);
         SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
         GrowVertical = GrowDirection.Begin;
-        OffsetLeft = HudTheme.Edge;
-        OffsetBottom = -HudTheme.Edge;
     }
 
     public override void _Ready()
@@ -196,26 +192,16 @@ public partial class Minimap : VBoxContainer
         Fit();
     }
 
-    public bool IsCollapsed() => _collapsed;
-
-    /// <summary>Where the pad's Minimap area is: the map frame, or the map button when collapsed.</summary>
-    public Rect2 FocusRect() => _collapsed ? MapButton.GetGlobalRect() : MapPanel.GetGlobalRect();
-
-    /// <summary>A screen narrower than NARROW shows the map button instead of the map.</summary>
+    /// <summary>Shown only on a screen at least FITS wide; Edge in from the bottom-left corner.</summary>
     private void Fit()
     {
-        _collapsed = GetViewportRect().Size.X < NARROW;
-        MapPanel.Visible = !_collapsed;
-        MapButton.Visible = _collapsed;
-        CustomMinimumSize = new Vector2(_collapsed ? 0 : WIDTH, 0); // collapsed, only the button's width
-        TopRow.Visible = _collapsed; // empty otherwise: the map starts at the top edge
+        Visible = GetViewportRect().Size.X >= FITS;
         ResetSize();
-        OffsetTop = -HudTheme.Edge - GetCombinedMinimumSize().Y; // reset_size keeps the top edge; keep the bottom one
+        OffsetLeft = HudTheme.Edge;
+        OffsetRight = HudTheme.Edge + Size.X;
         OffsetBottom = -HudTheme.Edge;
+        OffsetTop = -HudTheme.Edge - Size.Y;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
-
-    public void SetHoverForTest(TilePos t) => View.Hover(t);
-    public void ClickForTest(TilePos t) => View.Click(t);
 }

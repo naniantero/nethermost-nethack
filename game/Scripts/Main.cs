@@ -156,13 +156,12 @@ public partial class Main : Node3D
         LevelInfo.Resized += PlaceCorners;
         GetViewport().SizeChanged += PlaceCorners;
         Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
-        Minimap.MapButton.Pressed += () => ToggleMap();
-        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Back", Minimap.BUTTON);
+        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Back", HudTheme.IconButtonSize);
         MenuButton.Name = "MenuButton";
         MenuButton.Pressed += () => OpenSettings();
         GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
-        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nTab · Start", Minimap.BUTTON);
+        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nTab · Start", HudTheme.IconButtonSize);
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
         GetNode("Hud").AddChild(HubButton);
@@ -175,7 +174,7 @@ public partial class Main : Node3D
         Here.Resized += LayoutBottom;
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
-        Getpos = new GetposView { Name = "Getpos", BottomTop = () => Vitals.ShownRect().Position.Y }; // the vitals are always over the Here panel
+        Getpos = new GetposView { Name = "Getpos", BottomTop = () => GetViewport().GetVisibleRect().Size.Y - _stackTop }; // over the bottom centre's stack
         AddChild(Getpos);
         Sheet = new CharacterSheetView { Name = "Sheet" };
         AddChild(Sheet);
@@ -204,7 +203,7 @@ public partial class Main : Node3D
         AddChild(Tabs);
         Tabs.Picked += t => OpenView(t);
         Tabs.Closed += CloseViews;
-        FavButton = HudButton.Icon("cmd_favourites", "Favourites\n~ · F1 · D-pad ↑", Minimap.BUTTON);
+        FavButton = HudButton.Icon("cmd_favourites", "Favourites\n~ · F1 · D-pad ↑", HudTheme.IconButtonSize);
         FavButton.Name = "FavButton";
         FavButton.Pressed += () => ToggleFavourites();
         GetNode("Hud").AddChild(FavButton);
@@ -232,7 +231,6 @@ public partial class Main : Node3D
         };
         Hints.NoMore += () => _hints.TurnOff();
         Hints.BannerChanged += LayoutBottom;
-        Minimap.Resized += LayoutBottom; // the map frame shows or collapses: the vitals' least height changes
         Settings = new SettingsView { Name = "Settings" };
         AddChild(Settings);
         Settings.ToggleHints += () =>
@@ -279,8 +277,6 @@ public partial class Main : Node3D
         };
         Getpos.Confirmed += ClickTile;
         Getpos.Cancelled += () => SendKey(27);
-        Minimap.View.TileClicked += ClickTile;
-        Minimap.View.TileHovered += OnMapHover;
         MapScreen.View.TileClicked += t =>
         {
             CloseMap();
@@ -1136,7 +1132,7 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// A click on a tile, from the 3D view, the minimap or getpos's button: the Core travels
+    /// A click on a tile, from the 3D view, the full map or getpos's button: the Core travels
     /// there (or moves, or attacks), or picks it while it waits in getpos.
     /// </summary>
     private void ClickTile(TilePos t)
@@ -1243,7 +1239,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The top corners: the Menu button with LevelInfo beside it and the ★ button under it (top left); the Hub
-    /// button, the messages right-aligned under it (top right). The buttons (and the bottom-left Map button) are as tall as LevelInfo.
+    /// button, the messages right-aligned under it (top right). The buttons are as tall as LevelInfo.
     /// </summary>
     private void PlaceCorners()
     {
@@ -1251,7 +1247,7 @@ public partial class Main : Node3D
             return; // the deferred first call places them
         float h = LevelInfo.Size.Y;
         float w = GetViewport().GetVisibleRect().Size.X;
-        foreach (var b in new[] { MenuButton, FavButton, HubButton, Minimap.MapButton })
+        foreach (var b in new[] { MenuButton, FavButton, HubButton })
         {
             b.CustomMinimumSize = new Vector2(h, h);
             b.Size = new Vector2(h, h);
@@ -1333,26 +1329,26 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>
-    /// The bottom centre's stack, PanelGap apart: the Here panel on the bottom line (it places itself), a hint
-    /// banner over it, then the vitals. The vitals never drop below a least-height Here panel or the minimap,
-    /// so they stay put while the panel comes and goes (developer's choice 2026-12-10) and their status icons
-    /// clear the minimap.
+    /// The bottom centre's stack, PanelGap apart: the vitals on the bottom line (they never move), the Here
+    /// panel over them (it places itself), a hint banner over that. The getpos bar and the Core's prompt line
+    /// sit PanelGap over the stack's top (developer's choice 2026-12-10).
     /// </summary>
     private void LayoutBottom()
     {
         if (Hints == null)
             return; // _Ready builds the hints last
-        float top = HudTheme.Edge; // the stack's top so far, from the screen's bottom
+        float top = HerePanel.FromBottom; // the stack's top so far, PanelGap included, from the screen's bottom
         if (Here.Visible)
             top += Here.Size.Y + HudTheme.PanelGap;
         Hints.BannerFromBottom = top;
         if (Hints.BannerHeight() > 0)
             top += Hints.BannerHeight() + HudTheme.PanelGap;
-        float least = HudTheme.Edge + Mathf.Max(HudTheme.BottomRow, Minimap.IsCollapsed() ? 0 : Minimap.MapPanel.Size.Y) + HudTheme.PanelGap;
-        float bottom = Mathf.Max(top, least);
-        Vitals.SetBottom(bottom);
-        Messages.SetPromptBottom(bottom + Vitals.HEIGHT + HudTheme.PanelGap); // the Core's prompt line, over the vitals
+        _stackTop = top - HudTheme.PanelGap;
+        Messages.SetPromptBottom(top);
     }
+
+    /// <summary>The bottom centre stack's top, pixels above the screen's bottom (LayoutBottom).</summary>
+    private float _stackTop = HudTheme.Edge + Vitals.HEIGHT;
 
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';

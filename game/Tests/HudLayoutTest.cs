@@ -8,8 +8,8 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: the corners (≡ and ★ top left,
-/// Hub and the messages top right, the minimap or its Map button bottom left); one bottom-centre layout at every
-/// width (the Here panel on the bottom line, the vitals PanelGap above it, always shown); a long pack scrolls in the Items view.
+/// Hub and the messages top right, the minimap bottom left where it fits); one bottom-centre layout at every
+/// width (the vitals on the bottom line, always shown, the Here panel PanelGap above them); a long pack scrolls in the Items view.
 /// </summary>
 public static class HudLayoutTest
 {
@@ -36,7 +36,7 @@ public static class HudLayoutTest
             return;
         }
 
-        foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900) })
+        foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
         ctx.Root.Size = new Vector2I(1600, 900);
         await Settle(ctx);
@@ -108,10 +108,10 @@ public static class HudLayoutTest
     }
 
     /// <summary>
-    /// The corners, and one bottom-centre layout at every width: with nothing here the vitals sit on the bottom
-    /// line; with things here the Here panel is centred on the bottom line, as wide as the vitals, the vitals
-    /// PanelGap above it, the minimap PanelGap clear of it. Up to seven Other… Rows go in
-    /// columns, so the panel and the vitals stay below the screen's middle (the Hero).
+    /// The corners, and one bottom-centre layout at every width: the vitals on the bottom line whatever is
+    /// here; with things here the Here panel centred PanelGap above them, as wide; the minimap bottom left,
+    /// clear of the vitals' status icons, only where it fits. Up to seven Other… Rows go in columns, so the
+    /// panel stays below the screen's middle (the Hero).
     /// </summary>
     private static async Task Bottom(TestContext ctx, Main main, Vector2I size)
     {
@@ -122,11 +122,8 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 vit = main.Vitals.GetGlobalRect();
         Rect2 star = main.FavButton.GetGlobalRect();
-        float least = HudTheme.Edge + Mathf.Max(HudTheme.BottomRow, main.Minimap.IsCollapsed() ? 0 : main.Minimap.MapPanel.Size.Y) + HudTheme.PanelGap;
-        ctx.Check($"layout {at}: nothing here, the vitals stay centred over a least-height Here panel (or the minimap, if taller)",
-            main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - (size.Y - least)) < 1, $"vitals {vit}");
-        ctx.Check($"layout {at}: the status icons' room clears the minimap",
-            main.Minimap.IsCollapsed() || vit.End.Y <= main.Minimap.GetGlobalRect().Position.Y - HudTheme.PanelGap + 1, $"vitals {vit} minimap {main.Minimap.GetGlobalRect()}");
+        ctx.Check($"layout {at}: the vitals sit centred on the bottom line",
+            main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
         Rect2 menu = main.MenuButton.GetGlobalRect();
         ctx.Check($"layout {at}: the ★ button sits SpaceM under the Menu button, the same size",
             Mathf.Abs(star.Position.X - menu.Position.X) < 1 && Mathf.Abs(star.Position.Y - menu.End.Y - HudTheme.SpaceM) < 1
@@ -137,12 +134,12 @@ public static class HudLayoutTest
         Rect2 log = main.Messages.LinesRect();
         ctx.Check($"layout {at}: the messages are right-aligned under the Hub button",
             Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(log.Position.Y - hub.End.Y - HudTheme.SpaceL) < 1, $"log {log} hub {hub}");
-        bool narrow = size.X < Minimap.NARROW;
-        Control mapThing = narrow ? main.Minimap.MapButton : main.Minimap.MapPanel;
-        Rect2 map = mapThing.GetGlobalRect();
-        ctx.Check($"layout {at}: bottom left, the {(narrow ? "Map button" : "minimap")}",
-            mapThing.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1
-                && (!narrow || map.Size.IsEqualApprox(menu.Size)), $"map {map} menu {menu}");
+        bool fits = size.X >= Minimap.FITS;
+        Rect2 map = main.Minimap.GetGlobalRect();
+        ctx.Check($"layout {at}: the minimap {(fits ? "sits bottom left, clear of the vitals' status icons" : "hides: no room")}",
+            fits ? main.Minimap.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1
+                    && size.X / 2.0f - Vitals.LeftReach - map.End.X >= HudTheme.PanelGap - 1
+                 : !main.Minimap.IsVisibleInTree(), $"map {map}");
         await Shot(ctx, $"bottom_none_{at}");
 
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
@@ -150,13 +147,13 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 here = main.Here.GetGlobalRect();
         vit = main.Vitals.GetGlobalRect();
-        ctx.Check($"layout {at}: the Here panel is centred on the bottom line, as wide as the vitals",
-            Mathf.Abs(here.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(here.End.Y - bottom) < 1 && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1,
-            $"here {here}");
-        ctx.Check($"layout {at}: the vitals sit PanelGap above the Here panel",
-            main.Vitals.Visible && Mathf.Abs(here.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1, $"vitals {vit} here {here}");
+        ctx.Check($"layout {at}: the Here panel is centred PanelGap above the vitals, as wide",
+            Mathf.Abs(here.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.Position.Y - here.End.Y - HudTheme.PanelGap) < 1
+                && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1, $"here {here} vitals {vit}");
+        ctx.Check($"layout {at}: the vitals stay on the bottom line", Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
         ctx.Check($"layout {at}: the minimap keeps PanelGap from the Here panel",
-            here.Position.X - main.Minimap.GetGlobalRect().End.X >= HudTheme.PanelGap - 1, $"minimap {main.Minimap.GetGlobalRect()} here {here}");
+            !main.Minimap.IsVisibleInTree() || here.Position.X - main.Minimap.GetGlobalRect().End.X >= HudTheme.PanelGap - 1,
+            $"minimap {main.Minimap.GetGlobalRect()} here {here}");
         await Shot(ctx, $"bottom_one_{at}");
 
         var dagger = scroll with { Name = "2 uncursed daggers" };
@@ -165,16 +162,16 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 three = main.Here.GetGlobalRect();
         vit = main.Vitals.GetGlobalRect();
-        ctx.Check($"layout {at}: several things grow the Here panel upward, the vitals with it",
-            three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - bottom) < 1 && Mathf.Abs(three.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
+        ctx.Check($"layout {at}: several things grow the Here panel upward, the vitals stay put",
+            three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - here.End.Y) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1,
             $"here {three} vitals {vit}");
         await Shot(ctx, $"bottom_three_{at}");
         main.Messages.Apply(new Dictionary { ["prompt"] = "In what direction?" });
         await Settle(ctx);
         Rect2 prompt = main.Messages.PromptRect();
-        ctx.Check($"layout {at}: the Core's prompt line sits PanelGap above the vitals",
-            prompt.HasArea() && Mathf.Abs(main.Vitals.ShownRect().Position.Y - prompt.End.Y - HudTheme.PanelGap) < 1,
-            $"prompt {prompt} vitals {main.Vitals.ShownRect()}");
+        ctx.Check($"layout {at}: the Core's prompt line sits PanelGap above the Here panel",
+            prompt.HasArea() && Mathf.Abs(three.Position.Y - prompt.End.Y - HudTheme.PanelGap) < 1,
+            $"prompt {prompt} here {three}");
         main.Messages.Apply(new Dictionary { ["prompt"] = "" });
 
         var cmds = new List<Dictionary>();
@@ -182,11 +179,11 @@ public static class HudLayoutTest
             cmds.Add(new Dictionary { ["label"] = l });
         main.Here.OpenOther(cmds, false);
         await Settle(ctx);
-        vit = main.Vitals.GetGlobalRect();
+        Rect2 other = main.Here.GetGlobalRect();
         ctx.Check($"layout {at}: Other… leaves Back the only button",
             main.Here.ButtonTexts().Count == 1 && main.Here.ButtonTexts()[0].StartsWith("Back"), string.Join("|", main.Here.ButtonTexts()));
-        ctx.Check($"layout {at}: seven Other… Rows keep the panel and the vitals below the screen's middle",
-            vit.Position.Y > size.Y / 2.0f, $"vitals {vit} here {main.Here.GetGlobalRect()}");
+        ctx.Check($"layout {at}: seven Other… Rows keep the panel below the screen's middle",
+            other.Position.Y > size.Y / 2.0f, $"here {other}");
         await Shot(ctx, $"bottom_other_{at}");
         main.Here.CloseOther();
         main.Here.Hide();

@@ -7,7 +7,7 @@ namespace NetHack3D;
 /// <summary>
 /// The cursor while the Core waits in getpos: a bronze frame on the tile in the 3D view and an
 /// info line at the bottom centre with what is there, a confirm button and Cancel. Main moves
-/// the cursor (mouse, stick, minimap) and sends the click or ESC the buttons ask for.
+/// the cursor (mouse, stick, the full map) and sends the click or ESC the buttons ask for.
 /// </summary>
 public partial class GetposView : CanvasLayer
 {
