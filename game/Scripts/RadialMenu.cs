@@ -15,7 +15,8 @@ namespace NetHack3D;
 /// Resting on a "more" entry while holding opens its ring; picking it does
 /// too. Esc in a sub-ring goes back one ring. A ring may have a `center`
 /// entry, picked in the middle instead of closing. Any other key closes the
-/// ring and goes on to the game: the keyboard always works.
+/// ring and goes on to the game: the keyboard always works. 1…9 (the top row, not the keypad's
+/// moves) pick the entries in order, each shown with its number.
 /// Entries are TileCommands' or PromptAnswers'.
 /// </summary>
 [GlobalClass]
@@ -63,6 +64,8 @@ public partial class RadialMenu : CanvasLayer
         ["Attack"] = "cmd_wield",
         ["Climb up"] = "cmd_pickup",
         ["Climb down"] = "cmd_drop",
+        ["Unlock"] = "cmd_apply",
+        ["Check for traps"] = "cmd_search",
     };
 
     public Vector2 _center { get; private set; } = Vector2.Zero;
@@ -80,6 +83,8 @@ public partial class RadialMenu : CanvasLayer
     private float _dwell;
     private Vector2 _pressedAt = Vector2.Zero; // near the screen edge the ring opens away from it
     private Dictionary _centerEntry = new();
+    private bool _numbers = true;
+    private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
 
     public override void _Ready()
     {
@@ -118,17 +123,25 @@ public partial class RadialMenu : CanvasLayer
         };
         _labelsLayer.Draw += Paint;
         _ringRoot.AddChild(_labelsLayer);
+        HudButton.PadKeysChanged += RedrawLabels;
 
         _canvas.Hide();
         SetProcess(false);
     }
 
+    public override void _ExitTree() => HudButton.PadKeysChanged -= RedrawLabels;
+
+    private void RedrawLabels() => _labelsLayer.QueueRedraw();
+
     public bool IsOpen() => _canvas.Visible;
     public bool is_open() => IsOpen();
 
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
-    public void Open(Vector2 at, Godot.Collections.Array entries, string title = "", bool held = true, Dictionary? center = null)
+    /// <param name="numbers">1…9 pick the entries (a Command ring); false on a prompt's ring, whose answers keep their own keys.</param>
+    public void Open(Vector2 at, Godot.Collections.Array entries, string title = "", bool held = true, Dictionary? center = null,
+        bool numbers = true)
     {
+        _numbers = numbers;
         Vector2 size = _canvas.GetViewportRect().Size;
         _center = new Vector2(
             Mathf.Clamp(at.X, OUTER + 12.0f, Mathf.Max(OUTER + 12.0f, size.X - OUTER - 12.0f)),
@@ -138,6 +151,7 @@ public partial class RadialMenu : CanvasLayer
         _held = held;
         _pressedAt = at;
         _centerEntry = center ?? new Dictionary();
+        _stickFree = held || (PadInput.Stick(false) == Vector2.Zero && PadInput.Move() == Vector2.Zero);
         _canvas.Show();
         ShowRing(entries, title);
         SetProcess(_held);
@@ -230,6 +244,20 @@ public partial class RadialMenu : CanvasLayer
         {
             if (!key.Pressed)
                 return;
+            if (key.Echo)
+            {
+                GetViewport().SetInputAsHandled(); // a move key held into a locked door: let go first, as the stick
+                return;
+            }
+            var code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode; // AZERTY's top row too
+            int n = (int)(code - Key.Key0); // the top row only: the keypad's digits are moves
+            if (_numbers && n is >= 1 and <= 9 && !key.ShiftPressed && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
+            {
+                GetViewport().SetInputAsHandled();
+                if (n <= _entries.Count)
+                    Pick(n - 1);
+                return;
+            }
             if (key.Keycode != Key.Escape)
             {
                 Close(); // not handled: the key goes on to the game
@@ -342,6 +370,11 @@ public partial class RadialMenu : CanvasLayer
         Vector2 v = PadInput.Stick(false);
         if (v == Vector2.Zero)
             v = PadInput.Move();
+        if (!_stickFree)
+        {
+            _stickFree = v == Vector2.Zero; // let go once before it aims
+            return;
+        }
         if (v != Vector2.Zero)
             Aim(_center + v.Normalized() * ((INNER + OUTER) / 2.0f));
     }
@@ -428,21 +461,24 @@ public partial class RadialMenu : CanvasLayer
 
             var icon = IconFor(label);
             const float w = 104.0f;
-            var (shown, fontSize) = Fit(label, w);
+            string? cap = CapOf(k);
+            float capRoom = cap == null ? 0 : HudButton.KeycapWidth(cap) + HudTheme.SpaceS;
+            var (shown, fontSize) = Fit(label, w - capRoom);
+            float textW = HudButton.SerifFont.GetStringSize(shown, HorizontalAlignment.Left, -1, fontSize).X;
+            float left = at.X - (capRoom + textW) * 0.5f; // the cap and the words centred as one label
             if (icon != null)
             {
                 const float iconSz = 18.0f;
                 var iconRect = new Rect2(at.X - iconSz * 0.5f, at.Y - 17.0f, iconSz, iconSz);
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
-                Vector2 textPos = new(at.X - w * 0.5f, at.Y + 15.0f);
-                _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, 4, outline);
-                _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, fg);
             }
-            else
+            Vector2 textPos = new(left + capRoom, at.Y + (icon != null ? 15.0f : 5.0f));
+            _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, 4, outline);
+            _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, fg);
+            if (cap != null)
             {
-                Vector2 textPos = new(at.X - w * 0.5f, at.Y + 5.0f);
-                _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, 4, outline);
-                _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Center, w, fontSize, fg);
+                float top = HudButton.CapsMid(textPos.Y, fontSize) - HudButton.KeycapHeight * 0.5f;
+                HudButton.DrawKeycap(_labelsLayer, new Vector2(left, top), cap, hov ? HudTheme.GoldAccent : HudTheme.BronzeMid);
             }
         }
 
@@ -456,6 +492,23 @@ public partial class RadialMenu : CanvasLayer
             _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, 4, outline);
             _labelsLayer.DrawString(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, cCol);
         }
+    }
+
+    /// <summary>
+    /// The key in entry `k`'s keycap: its number (1…9) on a Command ring; on a prompt's ring the answer's
+    /// own key (y, n, a direction); none while the pad was used last (its buttons type neither).
+    /// </summary>
+    private string? CapOf(int k)
+    {
+        if (HudButton.PadKeys())
+            return null;
+        if (_numbers)
+            return k < 9 ? (k + 1).ToString() : null;
+        var e = _entries[k].AsGodotDictionary();
+        if (!e.TryGetValue("keys", out var kv) || kv.AsGodotArray().Count != 1)
+            return null;
+        int key = kv.AsGodotArray()[0].AsInt32();
+        return key is > 32 and < 127 ? ((char)key).ToString() : null;
     }
 
     /// <summary>`text` at TextBody if it fits `width`, else TextSmall, else TextSmall cut short with "…".</summary>

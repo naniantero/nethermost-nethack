@@ -78,6 +78,15 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void Step_OfAMoveKey()
+    {
+        Assert.Equal(new TilePos(1, 0), TileCommands.Step('l'));
+        Assert.Equal(new TilePos(-1, -1), TileCommands.Step('y'));
+        Assert.Equal(new TilePos(0, 1), TileCommands.Step('J')); // running ends at the door too
+        Assert.Null(TileCommands.Step('s'));
+    }
+
+    [Fact]
     public void Object_AdjacentAndFarTravelAndHints()
     {
         var s = FloorRoom();

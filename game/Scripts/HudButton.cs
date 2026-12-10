@@ -445,6 +445,34 @@ public static class HudButton
         return cap;
     }
 
+    /// <summary>An inline keycap's width for `key` (3 px padding each side, 1 px lines), at least square.</summary>
+    public static float KeycapWidth(string key) =>
+        Mathf.Max(KeycapHeight, SerifFont.GetStringSize(key, HorizontalAlignment.Left, -1, HudTheme.TextKey).X + 8);
+
+    /// <summary>The middle of the capitals of text drawn at `baseline` in size `px`: keycaps line up there.</summary>
+    public static float CapsMid(float baseline, int px) => baseline - px * CapHeight * 0.5f;
+
+    private static readonly System.Collections.Generic.Dictionary<Color, StyleBoxFlat> DrawnCaps = new();
+
+    /// <summary>
+    /// An inline keycap drawn on a canvas (the Command ring's numbers), as <see cref="Keycap"/> with `inline`
+    /// draws it in a Control: the dark fill, a 1 px `line` frame with 2 px corners, the key at TextKey.
+    /// </summary>
+    public static void DrawKeycap(CanvasItem on, Vector2 topLeft, string key, Color line)
+    {
+        float w = KeycapWidth(key);
+        if (!DrawnCaps.TryGetValue(line, out var box))
+        {
+            box = new StyleBoxFlat { BgColor = KeycapFill, BorderColor = line };
+            box.SetBorderWidthAll(1);
+            box.SetCornerRadiusAll(2);
+            DrawnCaps[line] = box;
+        }
+        on.DrawStyleBox(box, new Rect2(topLeft, new Vector2(w, KeycapHeight)));
+        var at = new Vector2(topLeft.X, topLeft.Y + (KeycapHeight + HudTheme.TextKey * CapHeight) * 0.5f); // capitals centred
+        on.DrawString(SerifFont, at, key, HorizontalAlignment.Center, w, HudTheme.TextKey, HudTheme.ParchmentText);
+    }
+
     private const string KeyMeta = "hud_key";
     private const string KeyRoomMeta = "hud_key_room";
 
@@ -521,7 +549,7 @@ public static class HudButton
 
     /// <summary>The room a keycap of `key` takes before or after the words: its width (3 + 3 padding, 1 px lines) and SpaceS of air.</summary>
     public static float KeyRoomFor(string key) =>
-        Mathf.Max(KeycapHeight, SerifFont.GetStringSize(key, HorizontalAlignment.Left, -1, HudTheme.TextKey).X + 8) + HudTheme.SpaceS;
+        KeycapWidth(key) + HudTheme.SpaceS;
 
     private const string IndentMeta = "hud_indent";
 
@@ -549,7 +577,7 @@ public static class HudButton
         float top = sb.GetMargin(Side.Top), bottom = sb.GetMargin(Side.Bottom);
         float asc = font.GetAscent(px), desc = font.GetDescent(px);
         float baseline = top + (b.Size.Y - top - bottom - (asc + desc)) * 0.5f + asc;
-        float capsMid = baseline - px * CapHeight * 0.5f;
+        float capsMid = CapsMid(baseline, px);
         float x;
         if (KindOf(b) == ButtonKind.Row)
         {

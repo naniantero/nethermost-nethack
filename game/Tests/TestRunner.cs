@@ -6,7 +6,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// Headless C# test runner for Godot scene/rendering/integration tests.
-/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|pad|favs|hints|minimap|layout|restart|settings|hub|spells|menu]
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|pad|favs|hints|minimap|layout|restart|settings|hub|spells|menu|ring|door]
 /// </summary>
 public partial class TestRunner : SceneTree
 {
@@ -62,6 +62,10 @@ public partial class TestRunner : SceneTree
                 await MenuKeysTest.Run(ctx);
             if (suite is "all" or "spells")
                 await SpellsTest.Run(ctx);
+            if (suite is "all" or "ring")
+                await RingKeysTest.Run(ctx);
+            if (suite is "all" or "door")
+                await DoorTest.Run(ctx);
         }
         catch (Exception ex)
         {

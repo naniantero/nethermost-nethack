@@ -11,3 +11,5 @@ OPTIONS=runmode:walk
 # experience so the Core sends the progress to the next level (the XP bar).
 OPTIONS=showexp,time,statushilites:10
 OPTIONS=hilite_status:experience/<=100%/yellow
+# A locked door opens the Command ring (Kick, Unlock, …): no y/n for the key after the bump.
+OPTIONS=autounlock:none

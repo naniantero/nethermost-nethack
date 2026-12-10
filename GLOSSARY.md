@@ -69,7 +69,7 @@ _Avoid_: dialog, popup, window
 ### Presentation
 
 **Command ring**:
-A ring of Commands round the cursor (right button) or finger (long press), for the Tile under it first and every other Command one ring further; picked by direction.
+A ring of Commands round the cursor (right button) or finger (long press), for the Tile under it first and every other Command one ring further; picked by direction, or by its number key. It also opens by itself on a locked door the Hero walks into.
 _Avoid_: radial menu (in docs), pie menu, action wheel
 
 **Hub**:

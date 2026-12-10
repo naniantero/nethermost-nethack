@@ -55,6 +55,7 @@ constexpr int MAX_EVENTS = 64;
 constexpr int BL_FIELDS = 27; // include/botl.h MAXBLSTATS
 constexpr int BL_CONDITION = 22; // include/botl.h
 constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
+constexpr int ECM_IGNOREAC = 0x01;   // include/func_tab.h: match commands without AUTOCOMPLETE too
 constexpr int ECM_EXACTMATCH = 0x02; // include/func_tab.h
 constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
 // A text question the Core waits on (Snapshot "text_input").
@@ -590,7 +591,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         int idx = -1;
         int *m = nullptr;
         if (wait_text(INPUT_EXT_CMD, nullptr, text) && !text.empty()
-            && extcmds_match(text.c_str(), ECM_EXACTMATCH, &m) == 1)
+            && extcmds_match(text.c_str(), ECM_EXACTMATCH | ECM_IGNOREAC, &m) == 1) // any listed command, not only autocomplete ones
             idx = m[0];
         *(int *)ret = idx;
     } else if (!std::strcmp(name, "shim_get_color_string")) {

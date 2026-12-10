@@ -129,7 +129,7 @@ public partial class MapScreen : CanvasLayer
         _snap = s;
         View.Apply(MinimapModel.Build(s));
         _title.Text = "Dlvl " + s.Depth;
-        if (_tip != null && PadCursor is TilePos t && TileTipText(s, t) != _tipText)
+        if (_tip != null && PadCursor is TilePos t && TileTipText(s, t, Doors) != _tipText)
         {
             HideTip(); // the tile changed under a resting cursor: show it anew
             _rest = 0;
@@ -139,13 +139,16 @@ public partial class MapScreen : CanvasLayer
     /// <summary>How long the pad cursor rests on a tile before its tip shows.</summary>
     public const double TipDelay = 0.5;
 
+    /// <summary>Doors the Hero found locked: their tips say so.</summary>
+    public LockedDoors? Doors { get; set; }
+
     /// <summary>A map tile's name and hint line, as the map's Tile Tip says them ("" on a plain tile).</summary>
-    public static string TileTipText(Snapshot? s, TilePos tp)
+    public static string TileTipText(Snapshot? s, TilePos tp, LockedDoors? doors = null)
     {
         if (s == null || TileCommands.IsPlain(s, tp, NetHackBridgeClient.GlyphName))
             return "";
-        string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName);
-        var hint = TileCommands.Hint(s, tp);
+        string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName, doors);
+        var hint = TileCommands.Hint(s, tp, doors);
         if (hint.Count > 0)
             text += "\n" + string.Join(" · ", hint);
         return text;
@@ -160,7 +163,7 @@ public partial class MapScreen : CanvasLayer
         if (_rest > 0)
             return;
         _rest = double.MaxValue; // once per rest
-        string text = TileTipText(_snap, t);
+        string text = TileTipText(_snap, t, Doors);
         if (text == "" || HudTip.Panel(text) is not Control tip)
             return;
         tip.MouseFilter = Control.MouseFilterEnum.Ignore;

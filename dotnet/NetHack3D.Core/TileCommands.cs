@@ -1,5 +1,9 @@
 namespace NetHack3D.Core;
 
+/// <summary>A key for the Core's question whose prompt contains `Ask`; any other question ends the answers.</summary>
+public sealed record Answer(string Ask, int Key);
+
+/// <param name="Answers">After `Pick`, replies to the Core's next questions, each only to its own (Unlock: direction, "Unlock it?").</param>
 public sealed record CommandEntry(
     string Label,
     int[]? Keys = null,
@@ -8,7 +12,8 @@ public sealed record CommandEntry(
     IReadOnlyList<CommandEntry>? More = null,
     string? Pick = null,
     InventoryItem? Item = null,
-    SpellEntry? Spell = null);
+    SpellEntry? Spell = null,
+    IReadOnlyList<Answer>? Answers = null);
 
 /// <summary>
 /// What the Hero can do at a Tile, as Command ring entries.
@@ -41,6 +46,18 @@ public static class TileCommands
         "lit corridor",
     };
 
+    /// <summary>The Tile offset a move key (hjklyubn, or a run's capital) aims at; null for any other key.</summary>
+    public static TilePos? Step(int key)
+    {
+        string k = char.ToLowerInvariant((char)key).ToString();
+        foreach (var (d, name) in Dirs)
+        {
+            if (name == k)
+                return d;
+        }
+        return null;
+    }
+
     /// <summary>Ctrl-&lt;letter&gt;.</summary>
     public static int Ctrl(char c) => c - 96;
 
@@ -68,7 +85,7 @@ public static class TileCommands
     }
 
     /// <summary>The first ring for `tile`, from the Snapshot `s`.</summary>
-    public static List<CommandEntry> ForTile(Snapshot s, TilePos tile)
+    public static List<CommandEntry> ForTile(Snapshot s, TilePos tile, LockedDoors? locked = null)
     {
         var hero = s.Hero;
         int i = tile.Index;
@@ -92,7 +109,11 @@ public static class TileCommands
             var d = tile - hero;
             var g = (GlyphClass)s.GClass[i];
             bool monster = s.Monsters[i] >= 0 || g == GlyphClass.Monster;
-            if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1)
+            if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1 && !monster && locked?.IsLocked(s, tile) == true)
+            {
+                LockedDoorRing(s, Dirs[d], list);
+            }
+            else if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1)
             {
                 string dir = Dirs[d];
                 if (monster)
@@ -122,11 +143,32 @@ public static class TileCommands
         return list;
     }
 
+    /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>
+    private static void LockedDoorRing(Snapshot s, string dir, List<CommandEntry> list)
+    {
+        list.Add(KeysEntry("Kick", Ctrl('d'), dir));
+        if (UnlockingTool(s.Invent) is { } tool)
+            list.Add(KeysEntry("Unlock", "a") with { Pick = tool.Letter, Answers = new[] { new Answer("direction", dir[0]), new Answer("Unlock it?", 'y') } });
+        list.Add(KeysEntry("Check for traps", Meta('u'), dir));
+        if (s.Spells.Count > 0)
+            list.Add(KeysEntry("Cast", "Z"));
+    }
+
+    /// <summary>NetHack's own order (lock.c autokey): skeleton key ("key" unidentified), lock pick, credit card.</summary>
+    private static InventoryItem? UnlockingTool(IReadOnlyList<InventoryItem> pack)
+    {
+        static bool Named(InventoryItem it, string what) =>
+            it.ItemClass == "(" && System.Text.RegularExpressions.Regex.IsMatch(it.Name, $@"\b{what}s?\b");
+        return pack.FirstOrDefault(it => Named(it, "key"))
+            ?? pack.FirstOrDefault(it => Named(it, "lock pick"))
+            ?? pack.FirstOrDefault(it => Named(it, "credit card"));
+    }
+
     /// <summary>The Tip's hint: the first two Commands of the Tile's ring, not Travel or More…</summary>
-    public static List<string> Hint(Snapshot s, TilePos tile)
+    public static List<string> Hint(Snapshot s, TilePos tile, LockedDoors? locked = null)
     {
         var list = new List<string>(2);
-        foreach (var e in ForTile(s, tile))
+        foreach (var e in ForTile(s, tile, locked))
         {
             if (list.Count < 2 && e.Label is not ("Travel" or "More…"))
                 list.Add(e.Label);
@@ -183,10 +225,12 @@ public static class TileCommands
     /// The name of what the Tile holds, from its Glyph, for the middle of the ring.
     /// Empty for an unexplored Tile.
     /// </summary>
-    public static string Describe(Snapshot s, TilePos tile, Func<int, string> glyphName)
+    public static string Describe(Snapshot s, TilePos tile, Func<int, string> glyphName, LockedDoors? locked = null)
     {
         if (tile == s.Hero)
             return "You";
+        if (locked?.IsLocked(s, tile) == true)
+            return "locked door";
         int i = tile.Index;
         if ((GlyphClass)s.GClass[i] == GlyphClass.Unexplored)
             return string.Empty;

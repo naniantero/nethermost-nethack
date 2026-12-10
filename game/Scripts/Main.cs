@@ -83,6 +83,8 @@ public partial class Main : Node3D
     public string RuntimeDir { get; set; } = "user://nethack";
     /// <summary>In place of nethackrc's role, race, gender and align ("role:Wizard,race:elf…"); "" keeps them. Tests use it.</summary>
     public string Character { get; set; } = "";
+    /// <summary>The Core in debug (wizard) mode: wishes, #wizloaddes. Tests only.</summary>
+    public bool DebugMode { get; set; }
     /// <summary>Where the Newcomer hints keep what was seen and the off switch.</summary>
     public string HintsPath { get; set; } = HintsDefault;
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
@@ -126,6 +128,9 @@ public partial class Main : Node3D
     private Vector2? _hoverAt;
     private ulong _padNext;
     private string _pick = "";
+    private readonly Queue<Answer> _answers = new(); // a ring entry's replies to the Core's next questions (Unlock: dir, y)
+    private readonly LockedDoors _doors = new();
+    private TilePos? _aimed; // the Tile the last move aimed at (key, stick, click): which door said "locked"
     private (TilePos Tile, int[] Keys)? _then;
     private readonly Queue<QueuedStep> _stepQueue = new();
     private double _stepTimer;
@@ -273,7 +278,8 @@ public partial class Main : Node3D
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
         TextInput.Cancelled += () => SendKey(27);
-        Getpos.Describe = t => _snap == null ? "" : TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName);
+        Getpos.Describe = t => _snap == null ? "" : TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors);
+        MapScreen.Doors = _doors;
         Getpos.Moved += t =>
         {
             Minimap.View.Cursor = t;
@@ -372,6 +378,15 @@ public partial class Main : Node3D
             string rc = Godot.FileAccess.GetFileAsString(RuntimeDir + "/nethackrc");
             using var fa = Godot.FileAccess.Open(RuntimeDir + "/nethackrc", Godot.FileAccess.ModeFlags.Write);
             fa.StoreString(System.Text.RegularExpressions.Regex.Replace(rc, @"role:[^\n]*", Character));
+        }
+        if (DebugMode)
+        {
+            string rc = Godot.FileAccess.GetFileAsString(RuntimeDir + "/nethackrc");
+            string conf = Godot.FileAccess.GetFileAsString(RuntimeDir + "/sysconf");
+            using (var fa = Godot.FileAccess.Open(RuntimeDir + "/nethackrc", Godot.FileAccess.ModeFlags.Write))
+                fa.StoreString(rc + "\nOPTIONS=playmode:debug\n");
+            using (var fs = Godot.FileAccess.Open(RuntimeDir + "/sysconf", Godot.FileAccess.ModeFlags.Write))
+                fs.StoreString(System.Text.RegularExpressions.Regex.Replace(conf, @"(?m)^WIZARDS=.*$", "WIZARDS=*"));
         }
         PruneDeadLocks(ProjectSettings.GlobalizePath(RuntimeDir));
         foreach (var f in EmptyFiles)
@@ -491,10 +506,44 @@ public partial class Main : Node3D
                 break;
             }
         }
+        var lockedDoor = _doors.Note(snap, _aimed);
         if (heroDied)
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap, raw)));
         else
             ShowQuestions(snap, raw);
+        if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null)
+            OpenTileRing(door);
+    }
+
+    /// <summary>The Command ring on a Tile beside the Hero, opened by the game (a locked door said so).</summary>
+    private void OpenTileRing(TilePos t)
+    {
+        if (_snap == null)
+            return;
+        _promptRing = false;
+        Tip.HideTip();
+        Ring.Open(Cam.UnprojectPosition(new Vector3(t.X, 0, t.Y)),
+            ToEntryArray(TileCommands.ForTile(_snap, t, _doors)),
+            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
+            false);
+    }
+
+    /// <summary>
+    /// The next of a ring entry's answers, when the Core asks its question; any other question (a "Lock it?"
+    /// on a door unlocked some other way) or none ends them, and the player answers.
+    /// </summary>
+    private bool AnswerNext(Snapshot snap)
+    {
+        if (_answers.Count == 0 || snap.Menu != null)
+            return false;
+        if (snap.Prompt.Length == 0 || snap.TextInput != null || snap.Getpos != null
+            || !snap.Prompt.Contains(_answers.Peek().Ask, System.StringComparison.Ordinal))
+        {
+            _answers.Clear();
+            return false;
+        }
+        SendKey(_answers.Dequeue().Key);
+        return true;
     }
 
     public bool Staging() => Death.Staging();
@@ -532,7 +581,7 @@ public partial class Main : Node3D
         {
             Getpos.Close();
         }
-        if (PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
+        if (AnswerNext(snap) || PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
         {
             Items.EndAsk();
             Spells.EndAsk();
@@ -568,7 +617,8 @@ public partial class Main : Node3D
                 ToEntryArray(answers.Entries),
                 answers.Title,
                 false,
-                answers.Center != null ? ToEntryDict(answers.Center) : null);
+                answers.Center != null ? ToEntryDict(answers.Center) : null,
+                numbers: false); // its answers keep their own keys (y, n, a direction)
         }
         else if (_promptRing)
         {
@@ -925,8 +975,8 @@ public partial class Main : Node3D
             var tp = new TilePos(t.Value.X, t.Value.Y);
             if (!TileCommands.IsPlain(_snap, tp, NetHackBridgeClient.GlyphName))
             {
-                text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName);
-                var hint = TileCommands.Hint(_snap, tp);
+                text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors);
+                var hint = TileCommands.Hint(_snap, tp, _doors);
                 if (hint.Count > 0)
                     text += "\n🖱 right: " + string.Join(" · ", hint);
             }
@@ -1137,7 +1187,7 @@ public partial class Main : Node3D
         var t = _snap.Hero;
         Tip.HideTip();
         var entries = new List<Dictionary>();
-        foreach (var entry in TileCommands.ForTile(_snap, t))
+        foreach (var entry in TileCommands.ForTile(_snap, t, _doors))
             entries.Add(ToEntryDict(entry));
         Here.OpenOther(entries, pad);
     }
@@ -1151,8 +1201,8 @@ public partial class Main : Node3D
         _promptRing = false;
         Tip.HideTip();
         Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-            ToEntryArray(TileCommands.ForTile(_snap, t)),
-            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName),
+            ToEntryArray(TileCommands.ForTile(_snap, t, _doors)),
+            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);
     }
 
@@ -1287,6 +1337,7 @@ public partial class Main : Node3D
             return;
         _pointer = true;
         _awaiting = true;
+        _aimed = t;
         Bridge.SendClick(t.X, t.Y);
     }
 
@@ -1328,8 +1379,8 @@ public partial class Main : Node3D
         var tp = new TilePos(t.Value.X, t.Value.Y);
         _promptRing = false;
         Ring.Open(at,
-            ToEntryArray(TileCommands.ForTile(_snap, tp)),
-            TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName),
+            ToEntryArray(TileCommands.ForTile(_snap, tp, _doors)),
+            TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors),
             true);
         return true;
     }
@@ -1340,12 +1391,24 @@ public partial class Main : Node3D
             FlushSteps();
         _pointer = true;
         _promptRing = false;
+        if (entry.TryGetValue("pick", out var pickVar))
+            _pick = pickVar.AsString();
+        _answers.Clear();
+        if (entry.TryGetValue("answers", out var ansVar))
+        {
+            foreach (var a in ansVar.AsGodotArray())
+            {
+                var d = a.AsGodotDictionary();
+                _answers.Enqueue(new Answer(d["ask"].AsString(), d["key"].AsInt32()));
+            }
+        }
         if (entry.TryGetValue("travel", out var tv))
         {
             if (Staging() || Menu.IsOpen())
                 return;
             _awaiting = true;
             var target = tv.AsVector2I();
+            _aimed = new TilePos(target.X, target.Y);
             if (entry.TryGetValue("then", out var thenVal))
             {
                 var arr = thenVal.AsGodotArray();
@@ -1463,6 +1526,8 @@ public partial class Main : Node3D
         if (Staging())
             return;
         _awaiting = true;
+        if (_snap is { Menu: null } && (_snap.Prompt.Length == 0 || _snap.Prompt.Contains("direction")))
+            _aimed = TileCommands.Step(k) is { } step ? _snap.Hero + step : null;
         _lastKey = k;
         _sheetAsked = k == 24; // Ctrl-X
         Bridge.SendKey(k);
@@ -1697,6 +1762,13 @@ public partial class Main : Node3D
             d["more"] = ToEntryArray(e.More);
         if (e.Pick != null)
             d["pick"] = e.Pick;
+        if (e.Answers != null)
+        {
+            var answers = new Godot.Collections.Array();
+            foreach (var a in e.Answers)
+                answers.Add(new Dictionary { ["ask"] = a.Ask, ["key"] = a.Key });
+            d["answers"] = answers;
+        }
         return d;
     }
 }
