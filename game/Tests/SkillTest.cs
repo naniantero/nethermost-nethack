@@ -85,6 +85,8 @@ public static class SkillTest
             snap.Menu?.Prompt ?? "(none)");
         if (snap.Menu?.Prompt.StartsWith("Current skills:") == true)
             ctx.Check("skill: \"Current skills:\" (nothing to raise) takes the mark away", !main.Vitals.CanEnhance);
+        else if (snap.Menu?.Prompt.StartsWith("Pick a skill to advance:") == true)
+            ctx.Skip("skill: \"Current skills:\" (nothing to raise) takes the mark away", "the Core offers a skill to raise");
         main.SendKey(27);
         await Until(() => snap!.Menu == null);
 

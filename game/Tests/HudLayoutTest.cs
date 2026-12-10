@@ -101,6 +101,12 @@ public static class HudLayoutTest
             ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
             await ctx.WaitFrame();
         }
+        else
+        {
+            const string why = "no status icon to hover (see the check above)";
+            ctx.Skip("layout: the status icon stands in the bars' row, before the HP bar", why);
+            ctx.Skip("layout: a hovered status icon shows its tip", why);
+        }
 
         main.QueueFree();
         await ctx.WaitFrame();

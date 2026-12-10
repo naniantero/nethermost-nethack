@@ -140,19 +140,22 @@ public static class FavouritesTest
         {
             await Key(ctx, Godot.Key.Quoteleft, '~');
             await Key(ctx, Godot.Key.Down); // past the item, onto the first starred spell
-            sent = count;
+            int pw = main.Vitals.Pw;
             await Key(ctx, Godot.Key.Enter);
             await NextSnap();
-            bool asked = snap!.Prompt.Contains("direction") || snap.Messages.Any(m => m.Contains("energy") || m.Contains("cast"))
-                || count > sent;
-            ctx.Check("favs: a spell row casts and closes the popover", !main.Favs.IsOpen() && asked,
-                $"prompt '{snap.Prompt}', msgs '{string.Join(" / ", snap.Messages)}'");
+            // The second spell is random: a directional one asks, a non-directional one just spends Pw.
+            bool cast = snap!.Prompt.Contains("direction") || snap.Messages.Any(m => m.Contains("energy") || m.Contains("cast"))
+                || main.Vitals.Pw < pw;
+            ctx.Check("favs: a spell row casts and closes the popover", !main.Favs.IsOpen() && cast,
+                $"prompt '{snap.Prompt}', Pw {pw} → {main.Vitals.Pw}, msgs '{string.Join(" / ", snap.Messages)}'");
             if (snap.Prompt.Length > 0)
             {
                 await Key(ctx, Godot.Key.Escape);
                 await NextSnap();
             }
         }
+        else
+            ctx.Skip("favs: a spell row casts and closes the popover", $"{book.Count} spells known, needs 2");
 
         // ── the pad: D-pad ↑ opens, A on the item shows its verbs, B back, B closes ──
         await Pad(ctx, JoyButton.DpadUp);

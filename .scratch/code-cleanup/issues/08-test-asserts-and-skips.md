@@ -1,6 +1,6 @@
 # 08 — Tests: asserts that can't fail, checks that silently don't run
 
-Status: ready-for-agent
+Status: resolved
 Category: tests
 Risk: none (test code only; a tightened assert may go red and show a real gap: report it, don't loosen it back)
 Audit: tests-hygiene D9, D18, D19
@@ -17,3 +17,14 @@ Audit: tests-hygiene D9, D18, D19
 
 ## Proof
 Each live suite touched prints the same passes plus explicit skips: `-- hub`, `-- favs`, `-- smoke`, `-- pad`, `-- travel`, `-- spells`, `-- skill`, `-- layout`.
+
+## Comments
+- Done as listed. `TestContext.Skip` prints `⏭ name: reason`; the runner's last line adds `, K skipped`.
+- HubTest: `== 0` rows plus a new `SpellsView.EmptyLine()` query (for tests) that is non-empty only while the empty line shows.
+- FavouritesTest: dropping `count > sent` went red once: the starred spell is the Wizard's random second one, and detect
+  monsters casts with no prompt and no energy/cast message. Replaced the arm with `main.Vitals.Pw < pw` (only a cast spends Pw),
+  not with the vacuous count.
+- SmokeTest: `, picks up` runs only when the Drop ran, else a skip. Smoke now 24 checks (27 − `Hero on Level` − 2 light checks).
+- SkillTest skips only on "Pick a skill to advance:"; with no menu the check above has already failed.
+- Gate: Core 152; build 0 errors (3 old warnings); mesh 209, level 160, menu 16, ring 8; hub 69, favs 26, smoke 24, pad 23,
+  travel 13 (11 + 2 skipped seen once), spells 20, skill 9, layout 61. travel/favs flaked once each before green (known, ticket 51).

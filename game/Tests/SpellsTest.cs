@@ -82,6 +82,12 @@ public static class SpellsTest
             await Key(ctx, Godot.Key.Up);
             ctx.Check("spells: ↑ moves the row cursor", main.Spells.SelectedLetter() == "a", main.Spells.SelectedLetter());
         }
+        else
+        {
+            string why = $"{book.Count} spells known, needs 2";
+            ctx.Skip("spells: typing a letter selects its row", why);
+            ctx.Skip("spells: ↑ moves the row cursor", why);
+        }
         await Shot(ctx, "spells_1600");
         ctx.Root.Size = new Vector2I(1280, 800);
         await Shot(ctx, "spells_1280");

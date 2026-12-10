@@ -227,6 +227,9 @@ public partial class SpellsView : CanvasLayer
 
     public string Title() => _title.Text;
 
+    /// <summary>The line shown in place of the rows when the Hero knows no spells; "" while there are rows, for tests.</summary>
+    public string EmptyLine() => _empty.Visible ? _empty.Text : "";
+
     public Button CastButton => _cast;
 
     public Button StarButton => _star;

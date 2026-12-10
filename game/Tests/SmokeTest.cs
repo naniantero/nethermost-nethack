@@ -84,7 +84,6 @@ public static class SmokeTest
         }
 
         var start = snap.Hero;
-        ctx.Check("smoke: Hero on Level", start.X > 0, start.ToString());
         ctx.Check("smoke: HP bar shows", main.HudHp.Visible);
         ctx.Check("smoke: vitals show HP", main.Vitals.HpText() == $"{snap.Hp} / {snap.HpMax}", main.Vitals.HpText());
         ctx.Check("smoke: level info shows Dlvl 1", main.LevelInfo.Values()["dlvl"].AsString() == "Dlvl 1");
@@ -132,12 +131,6 @@ public static class SmokeTest
         }
         ctx.Check("smoke: click travels", snap.Hero != here, $"{here} -> {snap.Hero}");
 
-        int wantTorches = LightLayout.Torches(main.Level.KnownTerrain, snap.Flags).Count;
-        int visibleLights = main.Level.Lights.Count(l => l.Visible);
-        int casters = main.Level.Lights.Count(l => l.Visible && l.ShadowEnabled);
-        ctx.Check("smoke: lit area gets torches", visibleLights >= wantTorches);
-        ctx.Check("smoke: shadow casters bounded", casters <= snap.Lights.Count + LevelView.TorchShadows);
-
         var shown = main.Messages.Lines();
         ctx.Check("smoke: messages show in log", said.Count > 0 && shown.Count == Math.Min(said.Count, MessageLog.MAX_LINES));
 
@@ -175,6 +168,12 @@ public static class SmokeTest
             await Until(() => !snap.Invent.Any(it => it.Letter == dropLetter));
             ctx.Check("smoke: inventory Drop works", !snap.Invent.Any(it => it.Letter == dropLetter));
         }
+        else
+        {
+            const string why = "nothing loose in the start kit to drop";
+            ctx.Skip("smoke: a verb closes the Items view", why);
+            ctx.Skip("smoke: inventory Drop works", why);
+        }
 
         Verb("a", "Unwield");
         await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
@@ -201,10 +200,15 @@ public static class SmokeTest
         await Until(() => snap.Status.GetValueOrDefault("time", "") != turnBefore);
         ctx.Check("smoke: s searches", snap.Status.GetValueOrDefault("time", "") != turnBefore);
 
-        int hadCount = snap.Invent.Count;
-        main._UnhandledInput(MakeKey(',', Key.Comma));
-        await Until(() => snap.Invent.Count > hadCount);
-        ctx.Check("smoke: , picks up", snap.Invent.Count > hadCount);
+        if (loose != null)
+        {
+            int hadCount = snap.Invent.Count;
+            main._UnhandledInput(MakeKey(',', Key.Comma));
+            await Until(() => snap.Invent.Count > hadCount);
+            ctx.Check("smoke: , picks up", snap.Invent.Count > hadCount);
+        }
+        else
+            ctx.Skip("smoke: , picks up", "nothing was dropped to pick up");
 
         main.Bridge.SaveAndStop();
         var saves = DirAccess.GetFilesAt(Rt + "/save");

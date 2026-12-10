@@ -144,11 +144,12 @@ public static class PadTest
         }
         else
         {
-            GD.Print("skipped full map: A travels (no free floor beside the Hero)");
+            const string why = "no free floor beside the Hero";
+            ctx.Skip("full map: A closes it", why);
+            ctx.Skip("full map: A travels to the cursor", why);
             await Pad(JoyButton.B);
         }
         ctx.Check("pad: the full map is closed", !main.MapScreen.IsOpen());
-        ctx.Root.Size = new Vector2I(1600, 900);
 
         main.QueueFree();
         await ctx.WaitFrame();

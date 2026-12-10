@@ -166,7 +166,9 @@ public static class HubTest
         await Key(ctx, Godot.Key.Tab);
         ctx.Check("views: Tab moves on to Spells", main.Spells.IsOpen() && !main.Sheet.IsOpen() && main.Tabs.Selected() == HubTab.Spells);
         await Sideways("Spells", () => main.Spells.IsOpen());
-        ctx.Check("views: a hero without spells sees the empty Spells view", main.Spells.RowLetters().Length == snap!.Spells.Count);
+        ctx.Check("views: a hero without spells sees the empty Spells view",
+            main.Spells.RowLetters().Length == 0 && main.Spells.EmptyLine() != "",
+            $"{main.Spells.RowLetters().Length} rows, '{main.Spells.EmptyLine()}'");
         await Shot(ctx, "spells_empty_1600");
         await Pad(ctx, JoyButton.X);
         ctx.Check("views: pad X does nothing in a view", main.Spells.IsOpen() && main.Here.OtherOpen() == false);

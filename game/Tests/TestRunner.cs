@@ -92,9 +92,10 @@ public partial class TestRunner : SceneTree
             return;
         }
 
+        string skipped = ctx.Skips == 0 ? "" : $", {ctx.Skips} skipped";
         GD.Print(ctx.Fails == 0
-            ? $"ALL PASSED ({ctx.Passes} checks)"
-            : $"{ctx.Fails} FAILED ({ctx.Passes} passed)");
+            ? $"ALL PASSED ({ctx.Passes} checks{skipped})"
+            : $"{ctx.Fails} FAILED ({ctx.Passes} passed{skipped})");
         Quit(ctx.Fails == 0 ? 0 : 1);
     }
 }

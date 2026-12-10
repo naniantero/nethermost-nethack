@@ -12,6 +12,7 @@ public sealed class TestContext
     public Window Root => Tree.Root;
     public int Fails { get; private set; }
     public int Passes { get; private set; }
+    public int Skips { get; private set; }
 
     public TestContext(SceneTree tree)
     {
@@ -25,6 +26,13 @@ public sealed class TestContext
             Passes++;
         else
             Fails++;
+    }
+
+    /// <summary>A check this run could not reach (random map, Core state): printed and counted, so a smaller total says why.</summary>
+    public void Skip(string name, string reason)
+    {
+        GD.Print($"⏭ {name}: {reason}");
+        Skips++;
     }
 
     public async Task WaitFrame()

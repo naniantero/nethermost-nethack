@@ -73,7 +73,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 05 | Dead branches and parameters | dead | resolved |
 | 06 | Narrow visibility | dead | resolved |
 | 07 | Stale comments | dead | resolved |
-| 08 | Vacuous asserts, silent skips | tests | ready-for-agent |
+| 08 | Vacuous asserts, silent skips | tests | resolved |
 | 09 | Game test helpers | tests | ready-for-agent |
 | 10 | Core test fixtures | tests | ready-for-agent |
 | 11 | Tests off private structure, parser test | tests | ready-for-agent |

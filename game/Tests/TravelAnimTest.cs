@@ -116,6 +116,12 @@ public static class TravelAnimTest
             ctx.Check("travel: flush_steps moves level hero to final tile",
                 main.Level.HeroTile.X == snap.Hero.X && main.Level.HeroTile.Y == snap.Hero.Y);
         }
+        else
+        {
+            const string why = "the second travel finished before the flush";
+            ctx.Skip("travel: flush_steps stops stepping", why);
+            ctx.Skip("travel: flush_steps moves level hero to final tile", why);
+        }
 
         main.AnimateMovement = false;
         var target3 = FarthestFloor(snap, snap.Hero);
