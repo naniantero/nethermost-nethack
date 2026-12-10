@@ -6,16 +6,16 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
-/// arrow on that Tile, or a banner at the top centre when it is about nothing on the map. It names
+/// arrow on that Tile, or a banner in the bottom centre's stack (Main.LayoutBottom: over the Here panel, under
+/// the vitals) when it is about nothing on the map. It names
 /// the pad's buttons or the keys, after the device last used. "Got it" closes it; "No more hints"
 /// turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
 {
     private const float Width = 440;
-    private const float BannerWidth = 560;
+    private const float BannerWidth = HerePanel.Width; // in the Here panel's column
     private const float NoteWidth = 380;
-    private const float BannerTop = 70;
     private const float Gap = 60;
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -31,6 +31,25 @@ public partial class HintView : CanvasLayer
 
     /// <summary>The screen point of a Tile, or null when it is off screen.</summary>
     public Func<TilePos, Vector2?> ScreenOf { get; set; } = _ => null;
+
+    /// <summary>The banner's bottom, pixels above the screen's bottom (Main.LayoutBottom).</summary>
+    public float BannerFromBottom { get; set; } = HudTheme.Edge;
+
+    /// <summary>The banner came, went or changed height: Main.LayoutBottom restacks the bottom centre.</summary>
+    public event Action? BannerChanged;
+
+    /// <summary>The banner's height while it shows, else 0.</summary>
+    public float BannerHeight() => _bannerH;
+
+    private float _bannerH;
+
+    private void SetBannerHeight(float h)
+    {
+        if (Mathf.IsEqualApprox(h, _bannerH))
+            return;
+        _bannerH = h;
+        BannerChanged?.Invoke();
+    }
 
     public event Action? GotIt;
     public event Action? NoMore;
@@ -119,6 +138,7 @@ public partial class HintView : CanvasLayer
         _card = null;
         _note = false;
         _panel.Hide();
+        SetBannerHeight(0);
         _arrow.Hide();
         _dim.Hide();
         _noMore.Show();
@@ -173,6 +193,7 @@ public partial class HintView : CanvasLayer
         _panel.CustomMinimumSize = new Vector2(w, 0);
         _panel.Size = new Vector2(w, 0);
         var size = _panel.GetCombinedMinimumSize();
+        SetBannerHeight(!_note && at == null ? size.Y : 0);
         if (_note)
         {
             _arrow.Hide();
@@ -182,7 +203,7 @@ public partial class HintView : CanvasLayer
         if (at is not Vector2 p)
         {
             _arrow.Hide();
-            _panel.Position = new Vector2((view.X - size.X) / 2, BannerTop);
+            _panel.Position = new Vector2((view.X - size.X) / 2, view.Y - BannerFromBottom - size.Y);
             return;
         }
         // Beside the Tile, away from the middle of the screen (where the Hero is), a little below it.

@@ -231,6 +231,8 @@ public partial class Main : Node3D
             return Cam.IsPositionBehind(w) ? null : Cam.UnprojectPosition(w);
         };
         Hints.NoMore += () => _hints.TurnOff();
+        Hints.BannerChanged += LayoutBottom;
+        Minimap.Resized += LayoutBottom; // the map frame shows or collapses: the vitals' least height changes
         Settings = new SettingsView { Name = "Settings" };
         AddChild(Settings);
         Settings.ToggleHints += () =>
@@ -1330,10 +1332,24 @@ public partial class Main : Node3D
     public static bool IsHistoryKey(InputEventKey e) =>
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
-    /// <summary>The bottom centre (HerePanel places itself): the vitals PanelGap above the Here panel, or on the bottom line while it hides.</summary>
+    /// <summary>
+    /// The bottom centre's stack, PanelGap apart: the Here panel on the bottom line (it places itself), a hint
+    /// banner over it, then the vitals. The vitals never drop below a least-height Here panel or the minimap,
+    /// so they stay put while the panel comes and goes (developer's choice 2026-12-10) and their status icons
+    /// clear the minimap.
+    /// </summary>
     private void LayoutBottom()
     {
-        float bottom = Here.Visible ? HudTheme.Edge + Here.Size.Y + HudTheme.PanelGap : HudTheme.Edge;
+        if (Hints == null)
+            return; // _Ready builds the hints last
+        float top = HudTheme.Edge; // the stack's top so far, from the screen's bottom
+        if (Here.Visible)
+            top += Here.Size.Y + HudTheme.PanelGap;
+        Hints.BannerFromBottom = top;
+        if (Hints.BannerHeight() > 0)
+            top += Hints.BannerHeight() + HudTheme.PanelGap;
+        float least = HudTheme.Edge + Mathf.Max(HudTheme.BottomRow, Minimap.IsCollapsed() ? 0 : Minimap.MapPanel.Size.Y) + HudTheme.PanelGap;
+        float bottom = Mathf.Max(top, least);
         Vitals.SetBottom(bottom);
         Messages.SetPromptBottom(bottom + Vitals.HEIGHT + HudTheme.PanelGap); // the Core's prompt line, over the vitals
     }

@@ -32,9 +32,9 @@ Why: ADR 0008. Previous layout: ADR 0007 and `docs/superpowers/specs/2026-12-08-
 - Corners (developer's choice 2026-12-10, replacing the first sketch): ≡ with LevelInfo beside it and
   ★ under it top left; the Hub button top right with the messages right-aligned under it; the
   minimap bottom left (its Map button alone where it doesn't fit beside the Here panel).
-- Bottom centre: the Here panel where the Hotbar was, with the vitals right above it. Strip and
+- Bottom centre: the Here panel where the Hotbar was, a hint banner over it while one shows, the vitals above (never lower than over a least-height Here panel or the minimap, developer's choice 2026-12-10). Strip and
   docked modes go; there is one layout at every width. With nothing on the Hero's Tile the Here
-  panel hides and the vitals drop to the bottom row.
+  panel hides; the vitals stay where they were.
 
 ## The Hub
 - Opens with pad Start, key Tab, or a click/tap on the Hub button. Not while a Core Menu, getpos,

@@ -122,8 +122,11 @@ public static class HudLayoutTest
         await Settle(ctx);
         Rect2 vit = main.Vitals.GetGlobalRect();
         Rect2 star = main.FavButton.GetGlobalRect();
-        ctx.Check($"layout {at}: nothing here, the vitals sit centred on the bottom line",
-            main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
+        float least = HudTheme.Edge + Mathf.Max(HudTheme.BottomRow, main.Minimap.IsCollapsed() ? 0 : main.Minimap.MapPanel.Size.Y) + HudTheme.PanelGap;
+        ctx.Check($"layout {at}: nothing here, the vitals stay centred over a least-height Here panel (or the minimap, if taller)",
+            main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - (size.Y - least)) < 1, $"vitals {vit}");
+        ctx.Check($"layout {at}: the status icons' room clears the minimap",
+            main.Minimap.IsCollapsed() || vit.End.Y <= main.Minimap.GetGlobalRect().Position.Y - HudTheme.PanelGap + 1, $"vitals {vit} minimap {main.Minimap.GetGlobalRect()}");
         Rect2 menu = main.MenuButton.GetGlobalRect();
         ctx.Check($"layout {at}: the ★ button sits SpaceM under the Menu button, the same size",
             Mathf.Abs(star.Position.X - menu.Position.X) < 1 && Mathf.Abs(star.Position.Y - menu.End.Y - HudTheme.SpaceM) < 1

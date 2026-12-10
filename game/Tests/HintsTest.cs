@@ -21,9 +21,13 @@ public static class HintsTest
 
         var main = await Start(ctx);
         ctx.Check("hints: the start card shows on a fresh file", main.Hints.ShownId() == "start", main.Hints.ShownId());
-        ctx.Check("hints: the start card sits at the top centre (about nothing on the map)",
-            main.Hints.CardRect().Position.Y < 200 && Mathf.Abs(main.Hints.CardRect().GetCenter().X - 800) < 40,
-            main.Hints.CardRect().ToString());
+        for (int i = 0; i < 4; i++)
+            await ctx.WaitFrame();
+        Rect2 card = main.Hints.CardRect(), herePanel = main.Here.GetGlobalRect(), vit = main.Vitals.GetGlobalRect();
+        ctx.Check("hints: the start card (about nothing on the map) is a banner PanelGap over the Here panel, the vitals over it",
+            main.Here.Visible && Mathf.Abs(card.GetCenter().X - 800) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
+                && Mathf.Abs(card.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
+            $"card {card} here {herePanel} vitals {vit}");
 
         await Pad(ctx, JoyButton.A);
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
