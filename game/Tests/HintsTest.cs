@@ -52,8 +52,8 @@ public static class HintsTest
             here.Actions.Count > 0 && here.Actions[0].Label == "Go up"
             && here.ButtonTexts()[0].StartsWith("Go up") && here.ButtonTexts()[^1].StartsWith("Other…"),
             string.Join("|", here.ButtonTexts()));
-        ctx.Check("here: it sits bottom-left",
-            here.GetGlobalRect().Position.X < 40 && here.GetGlobalRect().End.Y > 900 - 40,
+        ctx.Check("here: it sits at the bottom centre",
+            Mathf.Abs(here.GetGlobalRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 1 && here.GetGlobalRect().End.Y > ctx.Root.Size.Y - 40,
             here.GetGlobalRect().ToString());
         main.QueueFree();
         await ctx.WaitFrame();

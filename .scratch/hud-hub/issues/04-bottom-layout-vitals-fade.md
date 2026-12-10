@@ -1,6 +1,6 @@
 # Bottom layout: Here panel centred, vitals fade
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03
 Spec: `.scratch/hud-hub/spec.md` (Screen layout afterwards, Vitals)
 

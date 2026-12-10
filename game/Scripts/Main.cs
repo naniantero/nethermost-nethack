@@ -174,10 +174,12 @@ public partial class Main : Node3D
         Here.Chosen += e => OnRingChosen(ItemText.ToEntryDict(e));
         Here.Other += () => OpenHereOther(false);
         Here.OtherChosen += OnRingChosen;
-        Here.VisibilityChanged += ShowVitals;
+        Here.VisibilityChanged += LayoutBottom;
+        Here.Resized += LayoutBottom;
+        Vitals.ShownChanged += LayoutBottom; // a status icon came or went: the ★ button keeps clear of it
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
-        Getpos = new GetposView { Name = "Getpos" };
+        Getpos = new GetposView { Name = "Getpos", BottomTop = () => Vitals.ShownRect().Position.Y }; // the vitals are always over the Here panel
         AddChild(Getpos);
         Sheet = new CharacterSheetView { Name = "Sheet" };
         AddChild(Sheet);
@@ -1320,29 +1322,21 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>
-    /// The bottom row: the Here panel docked bottom-left, PanelGap short of the vitals' left edge; the ★ button
-    /// at the bottom centre, under the vitals. Without room beside the vitals the Here panel is a strip over them.
-    /// (Interim until the Here panel moves to the centre, .scratch/hud-hub issue 04.)
+    /// The bottom centre (HerePanel places itself): the vitals PanelGap above the Here panel, or on the bottom
+    /// line while it hides; the ★ button PanelGap left of the Here panel (or of the vitals), on the bottom line.
     /// </summary>
     private void LayoutBottom()
     {
+        if (FavButton == null)
+            return; // Here's signals can come before _Ready has built the ★ button
         var view = GetViewport().GetVisibleRect().Size;
-        float gap = HudTheme.PanelGap;
-        float left = (view.X - Vitals.WIDTH) / 2.0f;
-        Vitals.ShiftX(0);
-        if (left - gap >= HudTheme.Edge + HerePanel.MinWidth)
-            Here.SetRight(left - gap);
-        else
-            Here.SetStrip(left, left + Vitals.WIDTH);
-        FavButton.Position = new Vector2((view.X - Minimap.BUTTON.X) / 2.0f, view.Y - HudTheme.Edge - Minimap.BUTTON.Y);
-        ShowVitals();
+        Vitals.SetBottom(Here.Visible ? HudTheme.Edge + Here.Size.Y + HudTheme.PanelGap : HudTheme.Edge);
+        float left = Here.Visible ? (view.X - HerePanel.Width) / 2.0f : Mathf.Min((view.X - Vitals.WIDTH) / 2.0f, Vitals.ShownRect().Position.X);
+        FavButton.Position = new Vector2(left - HudTheme.PanelGap - Minimap.BUTTON.X, view.Y - HudTheme.Edge - Minimap.BUTTON.Y);
     }
 
-    /// <summary>The Here strip covers the HP/Pw bars' row: the vitals hide while it shows (developer's choice, 2026-12-09).</summary>
-    private void ShowVitals() => Vitals.Visible = !(Here.Visible && Here.IsStrip());
-
-    /// <summary>What shows above the ★ button, for its tip and popover to clear: the vitals, or the Here strip over them.</summary>
-    private Rect2 AboveFavButton() => Vitals.Visible ? Vitals.ShownRect() : Here.GetGlobalRect();
+    /// <summary>What shows above or beside the ★ button, for its tip and popover to clear: the vitals and the Here panel.</summary>
+    private Rect2 AboveFavButton() => Here.Visible ? Vitals.ShownRect().Merge(Here.GetGlobalRect()) : Vitals.ShownRect();
 
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';

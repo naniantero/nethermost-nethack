@@ -6,33 +6,26 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The Here panel, bottom-left: what lies on the Hero's own Tile (its feature and objects, as ':'
+/// The Here panel, at the bottom centre under the vitals: what lies on the Hero's own Tile (its feature and objects, as ':'
 /// would show them) over its quick actions (HereActions) and "Other…". The buttons share the row's
 /// width, the Primary (the default action) first, Other… last. Other… swaps the things for the Tile's
 /// commands, as Rows under the title, and the buttons for Back. A button names its key, or its pad
 /// button (Ⓧ the first action, Ⓐ Other…, Ⓑ Back) while a pad is connected.
-/// Hidden when the Tile holds nothing worth it. Without room beside the vitals (SetStrip) it is a strip as
-/// wide as the vitals, over the HP/Pw bars (which hide meanwhile, Main.ShowVitals): the title and the buttons on one line, one thing's name in
-/// that line too, several things (or the Other… commands) under it.
+/// Hidden when the Tile holds nothing worth it. As wide as the vitals, at every screen width; it grows
+/// upward and Main.LayoutBottom keeps the vitals PanelGap above it.
 /// </summary>
 public partial class HerePanel : PanelContainer
 {
     public const int Rows = 4;
-    public const float MinWidth = 320;
-    private float _right = -1;
-    private bool _strip;
-    private float _stripLeft, _stripRight;
-    private const float OtherColumn = 160; // the strip lays the Other… Rows out in columns at least this wide
+    public const float Width = Vitals.WIDTH;
+    private const float OtherColumn = 160; // the Other… Rows go in columns at least this wide, so the panel stays low
 
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
-    private readonly Label _inline = HudText.Make(TextRole.ItemName); // the strip's one thing, after the title
-    private readonly HBoxContainer _header = new(); // the title; in the strip also the thing and the buttons
-    private readonly Control _divider = HudTheme.Divider();
     private readonly VBoxContainer _rows = new();
     private readonly Label _more = HudText.Make(TextRole.Hint);
     private readonly HBoxContainer _buttons = new();
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
-    private readonly GridContainer _other = new() { Columns = 1 }; // the Tile's commands, while Other… is open; in columns in the strip
+    private readonly GridContainer _other = new() { Columns = Math.Max(1, (int)((Width - 2 * HudTheme.PanelPad) / OtherColumn)) }; // the Tile's commands, while Other… is open
     private readonly MarginContainer _otherPad = new();
     private readonly List<Godot.Collections.Dictionary> _otherEntries = new();
 
@@ -49,19 +42,14 @@ public partial class HerePanel : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         HudTheme.ApplyDockedFrame(this);
-        CustomMinimumSize = new Vector2(MinWidth, HudTheme.BottomRow); // at least the bottom row's height
+        CustomMinimumSize = new Vector2(Width, HudTheme.BottomRow); // at least the bottom row's height
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
         _rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
         Clip(_title);
-        Clip(_inline);
-        _inline.Hide();
-        _header.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        _header.AddChild(_title);
-        _header.AddChild(_inline);
         var what = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; // grows, so the buttons keep to the bottom
         what.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
-        what.AddChild(_header);
+        what.AddChild(_title);
         what.AddChild(_rows);
         what.AddChild(_more);
         // The Rows' words line up with the title: their own inset goes into the panel's padding.
@@ -73,7 +61,7 @@ public partial class HerePanel : PanelContainer
         _otherPad.Hide();
         what.AddChild(_otherPad);
         v.AddChild(what);
-        v.AddChild(_divider);
+        v.AddChild(HudTheme.Divider());
         _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
         AddChild(v);
@@ -144,26 +132,25 @@ public partial class HerePanel : PanelContainer
     }
 
     private bool _hasRows, _hasMore;
-    private string _one = ""; // the one thing's name, when the Tile holds one thing and no feature
-    private string _titleText = "";
 
-    /// <summary>The things on the Tile show unless Other… is open; in the strip one thing goes in the title's line.</summary>
+    /// <summary>The things on the Tile show unless Other… is open.</summary>
     private void Things()
     {
-        bool inline = _strip && _one != "" && !OtherOpen();
-        _title.Text = inline ? "Here:" : _titleText;
-        _title.SizeFlagsHorizontal = inline ? SizeFlags.ShrinkBegin : SizeFlags.ExpandFill;
-        _title.ClipText = !inline; // "Here:" keeps its width; the thing's name gets the "…"
-        _title.TextOverrunBehavior = inline ? TextServer.OverrunBehavior.NoTrimming : TextServer.OverrunBehavior.TrimEllipsis;
-        _inline.Text = _one;
-        _inline.Visible = inline;
-        _rows.Visible = _hasRows && !OtherOpen() && !inline; // an empty list would still take its gap
+        _rows.Visible = _hasRows && !OtherOpen(); // an empty list would still take its gap
         _more.Visible = _hasMore && !OtherOpen();
     }
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += Buttons;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += Buttons;
+        GetViewport().SizeChanged += Place;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= Buttons;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= Buttons;
+        GetViewport().SizeChanged -= Place;
+    }
 
     /// <summary>The quick actions on show, the first being Ⓧ's.</summary>
     public IReadOnlyList<CommandEntry> Actions => Visible ? _actions : Array.Empty<CommandEntry>();
@@ -190,12 +177,14 @@ public partial class HerePanel : PanelContainer
         _actions = HereActions.For(s);
         int total = Math.Max(s.HereTotal, s.Here.Count);
         string things = total == 0 ? "" : total == 1 ? "1 thing" : $"{total} things";
-        _titleText = s.HereFeature != ""
+        _title.Text = s.HereFeature != ""
             ? char.ToUpperInvariant(s.HereFeature[0]) + s.HereFeature[1..] + (things != "" ? " · " + things : "")
             : "Here: " + things;
-        _one = s.HereFeature == "" && total == 1 && s.Here.Count == 1 ? Name(s.Here[0]) : "";
         foreach (var c in _rows.GetChildren())
+        {
+            _rows.RemoveChild(c); // out now, so the deferred Place doesn't measure them
             c.QueueFree();
+        }
         int shown = Math.Min(s.Here.Count, total > Rows ? Rows - 1 : Rows);
         for (int i = 0; i < shown; i++)
             _rows.AddChild(Row(s.Here[i]));
@@ -256,67 +245,16 @@ public partial class HerePanel : PanelContainer
         var b = HudButton.Make(kind, text, HudTheme.TextBody);
         HudButton.SetKey(b, key);
         b.FocusMode = FocusModeEnum.None;
-        b.SizeFlagsHorizontal = _strip ? SizeFlags.ShrinkEnd : SizeFlags.ExpandFill; // docked, the buttons share the row's whole width
+        b.SizeFlagsHorizontal = SizeFlags.ExpandFill; // the buttons share the row's whole width
         b.Pressed += pressed;
         _buttons.AddChild(b);
     }
 
-    /// <summary>Docked at the bottom left (Main.LayoutBottom): the panel's right edge.</summary>
-    public void SetRight(float x)
-    {
-        _right = x;
-        _other.Columns = 1;
-        SetStripMode(false);
-    }
-
-    /// <summary>
-    /// No room beside the vitals (Main.LayoutBottom): a strip from `left` to `right`, its right
-    /// edge or PanelGap short of the open pack. The Other… Rows go in as many columns as fit, so it stays low.
-    /// </summary>
-    public void SetStrip(float left, float right)
-    {
-        _stripLeft = left;
-        _stripRight = right;
-        _other.Columns = Math.Max(1, (int)((right - left - 2 * HudTheme.PanelPad) / OtherColumn));
-        SetStripMode(true);
-    }
-
-    public bool IsStrip() => _strip;
-
-    private void SetStripMode(bool strip)
-    {
-        if (strip != _strip)
-        {
-            _strip = strip;
-            _buttons.GetParent().RemoveChild(_buttons);
-            if (strip)
-                _header.AddChild(_buttons);
-            else
-                _divider.GetParent().AddChild(_buttons);
-            _divider.Visible = !strip;
-            CustomMinimumSize = new Vector2(strip ? 0 : MinWidth, strip ? 0 : HudTheme.BottomRow);
-            Things();
-            Buttons();
-        }
-        if (Visible)
-            Callable.From(Place).CallDeferred();
-    }
-
-    /// <summary>
-    /// Docked: bottom-left on the bottom line, reaching to SetRight's edge. Strip: from SetStrip's left
-    /// to its right, PanelGap above the bottom row, over the HP/Pw bars and Lvl diamond, growing upward.
-    /// </summary>
+    /// <summary>Centred at the bottom, on the bottom line, growing upward; Main.LayoutBottom follows its Resized.</summary>
     private void Place()
     {
-        Vector2 size = GetCombinedMinimumSize();
         var view = GetViewportRect().Size;
-        if (_strip)
-        {
-            Size = new Vector2(_stripRight - _stripLeft, size.Y);
-            Position = new Vector2(_stripLeft, view.Y - Size.Y - HudTheme.Edge - HudTheme.BottomRow - HudTheme.PanelGap); // over the vitals
-            return;
-        }
-        Size = new Vector2(Mathf.Max(size.X, _right - HudTheme.Edge), size.Y);
-        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - HudTheme.Edge);
+        Size = new Vector2(Width, GetCombinedMinimumSize().Y);
+        Position = new Vector2((view.X - Width) / 2.0f, view.Y - Size.Y - HudTheme.Edge);
     }
 }

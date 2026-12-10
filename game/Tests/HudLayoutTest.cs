@@ -7,9 +7,9 @@ using Array = Godot.Collections.Array;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The HUD on a Steam Deck-sized screen (1280×800) and a wide one: the ★ button at the bottom centre under
-/// the vitals, the Here panel PanelGap left of the vitals on the bottom line, the Hub button under the
-/// minimap; a long pack scrolls in the Items view. (The bottom row is interim until issue 04.)
+/// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: one bottom layout at every
+/// width (the Here panel centred on the bottom line, the vitals PanelGap above it, the ★ button PanelGap left
+/// of it); the vitals fade when the Hero is whole; the Hub button under the minimap; a long pack scrolls in the Items view.
 /// </summary>
 public static class HudLayoutTest
 {
@@ -36,23 +36,11 @@ public static class HudLayoutTest
             return;
         }
 
-        await Settle(ctx);
+        foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900) })
+            await Bottom(ctx, main, size);
+        await Fade(ctx, main);
         ctx.Root.Size = new Vector2I(1600, 900);
         await Settle(ctx);
-        Rect2 star = main.FavButton.GetGlobalRect();
-        Rect2 vit = main.Vitals.GetGlobalRect();
-        ctx.Check("layout: the ★ button sits at the bottom centre, under the vitals",
-            Mathf.Abs(star.GetCenter().X - ctx.Root.Size.X / 2.0f) < 1 && Mathf.Abs(star.End.Y - (ctx.Root.Size.Y - HudTheme.Edge)) < 1
-                && star.Position.Y > vit.End.Y, $"star {star} vitals {vit}");
-        var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
-        main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
-        await Settle(ctx);
-        Rect2 here = main.Here.GetGlobalRect();
-        ctx.Check("layout: the Here panel ends PanelGap left of the vitals, on the bottom line",
-            !main.Here.IsStrip() && Mathf.Abs(vit.Position.X - here.End.X - HudTheme.PanelGap) < 1
-                && Mathf.Abs(here.End.Y - (ctx.Root.Size.Y - HudTheme.Edge)) < 1,
-            $"here {here} vitals {vit}");
-        ctx.Check("layout: docked, the Here panel leaves the vitals showing", main.Here.Visible && main.Vitals.Visible);
         main.Here.Hide();
         Rect2 hubB = main.HubButton.GetGlobalRect();
         Rect2 mini = main.Minimap.GetGlobalRect();
@@ -122,63 +110,93 @@ public static class HudLayoutTest
             await ctx.WaitFrame();
         }
 
-        await NarrowHere(ctx, main);
-
         main.QueueFree();
         await ctx.WaitFrame();
     }
 
     /// <summary>
-    /// 1024 wide, no room beside the vitals: the Here panel is a strip as wide as the vitals, over them,
-    /// PanelGap above the bottom row; one thing in the title's line, several under it.
+    /// One bottom layout at every width: with nothing here the vitals sit on the bottom line and the ★ button
+    /// PanelGap left of them; with things here the Here panel is centred on the bottom line, as wide as the
+    /// vitals, the vitals PanelGap above it and the ★ button PanelGap left of it. Up to seven Other… Rows go in
+    /// columns, so the panel and the vitals stay below the screen's middle (the Hero).
     /// </summary>
-    private static async Task NarrowHere(TestContext ctx, Main main)
+    private static async Task Bottom(TestContext ctx, Main main, Vector2I size)
     {
-        ctx.Root.Size = new Vector2I(1024, 768);
+        ctx.Root.Size = size;
+        string at = $"{size.X}x{size.Y}";
+        float bottom = size.Y - HudTheme.Edge;
+        main.Here.Hide();
         await Settle(ctx);
+        Rect2 vit = main.Vitals.GetGlobalRect();
+        Rect2 star = main.FavButton.GetGlobalRect();
+        ctx.Check($"layout {at}: nothing here, the vitals sit centred on the bottom line",
+            main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
+        ctx.Check($"layout {at}: the ★ button sits PanelGap left of the vitals, on the bottom line",
+            Mathf.Abs(main.Vitals.ShownRect().Position.X - star.End.X - HudTheme.PanelGap) < 1 && Mathf.Abs(star.End.Y - bottom) < 1,
+            $"star {star} vitals {main.Vitals.ShownRect()}");
+        await Shot(ctx, $"bottom_none_{at}");
+
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
         await Settle(ctx);
-        float left = (ctx.Root.Size.X - Vitals.WIDTH) / 2.0f;
         Rect2 here = main.Here.GetGlobalRect();
-        float barTop = ctx.Root.Size.Y - HudTheme.Edge - HudTheme.BottomRow; // the strip covers the vitals: it ends PanelGap above the bottom row
-        ctx.Check("layout: at 1024 the Here panel is a strip over the vitals' columns",
-            main.Here.IsStrip() && Mathf.Abs(here.Position.X - left) < 1 && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1,
-            $"here {here} left {left}");
-        ctx.Check("layout: the strip ends PanelGap above the bottom row, over the vitals",
-            Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} row top {barTop}");
-        ctx.Check("layout: the vitals hide under the strip", !main.Vitals.Visible);
-        float oneLine = here.Size.Y;
-        ctx.Check("layout: with one thing the strip is one line, lower than the bottom row", oneLine < HudTheme.BottomRow,
-            $"height {oneLine}");
-        await Shot(ctx, "here_strip_one");
+        vit = main.Vitals.GetGlobalRect();
+        star = main.FavButton.GetGlobalRect();
+        ctx.Check($"layout {at}: the Here panel is centred on the bottom line, as wide as the vitals",
+            Mathf.Abs(here.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(here.End.Y - bottom) < 1 && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1,
+            $"here {here}");
+        ctx.Check($"layout {at}: the vitals sit PanelGap above the Here panel",
+            main.Vitals.Visible && Mathf.Abs(here.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1, $"vitals {vit} here {here}");
+        ctx.Check($"layout {at}: the ★ button sits PanelGap left of the Here panel, on the bottom line",
+            Mathf.Abs(here.Position.X - star.End.X - HudTheme.PanelGap) < 1 && Mathf.Abs(star.End.Y - bottom) < 1, $"star {star} here {here}");
+        await Shot(ctx, $"bottom_one_{at}");
 
         var dagger = scroll with { Name = "2 uncursed daggers" };
         var coins = scroll with { Name = "14 gold pieces" };
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll, dagger, coins }, HereTotal = 3 });
         await Settle(ctx);
-        here = main.Here.GetGlobalRect();
-        ctx.Check("layout: several things grow the strip upward, its bottom staying put",
-            here.Size.Y > oneLine && Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here}");
-        await Shot(ctx, "here_strip_three");
+        Rect2 three = main.Here.GetGlobalRect();
+        vit = main.Vitals.GetGlobalRect();
+        ctx.Check($"layout {at}: several things grow the Here panel upward, the vitals with it",
+            three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - bottom) < 1 && Mathf.Abs(three.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
+            $"here {three} vitals {vit}");
+        await Shot(ctx, $"bottom_three_{at}");
 
-        // The Hero's own Tile has up to 7 commands: in columns, the strip stays below the screen's middle (the Hero).
         var cmds = new List<Dictionary>();
         foreach (string l in new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" })
             cmds.Add(new Dictionary { ["label"] = l });
         main.Here.OpenOther(cmds, false);
         await Settle(ctx);
-        here = main.Here.GetGlobalRect();
-        ctx.Check("layout: Other… in the strip leaves Back the only button",
-            main.Here.ButtonTexts().Count == 1 && main.Here.ButtonTexts()[0].StartsWith("Back"),
-            string.Join("|", main.Here.ButtonTexts()));
-        ctx.Check("layout: seven Other… Rows keep the strip below the screen's middle",
-            here.Position.Y > ctx.Root.Size.Y / 2.0f, $"here {here}");
-        await Shot(ctx, "here_strip_other");
-
+        vit = main.Vitals.GetGlobalRect();
+        ctx.Check($"layout {at}: Other… leaves Back the only button",
+            main.Here.ButtonTexts().Count == 1 && main.Here.ButtonTexts()[0].StartsWith("Back"), string.Join("|", main.Here.ButtonTexts()));
+        ctx.Check($"layout {at}: seven Other… Rows keep the panel and the vitals below the screen's middle",
+            vit.Position.Y > size.Y / 2.0f, $"vitals {vit} here {main.Here.GetGlobalRect()}");
+        await Shot(ctx, $"bottom_other_{at}");
         main.Here.CloseOther();
         main.Here.Hide();
-        ctx.Check("layout: without the strip the vitals show again", main.Vitals.Visible);
+        await Settle(ctx);
+    }
+
+    /// <summary>The vitals fade VitalsFade.Delay after HP and Pw are full with no status icon, and come back when hurt.</summary>
+    private static async Task Fade(TestContext ctx, Main main)
+    {
+        Godot.Collections.Dictionary Status(string hp) => new()
+        {
+            ["status"] = new Godot.Collections.Dictionary { ["hp"] = hp, ["hpmax"] = "16", ["ene"] = "5", ["enemax"] = "5" },
+        };
+        main.Vitals.Apply(Status("12"));
+        main.Vitals.Apply(Status("16"));
+        await ctx.WaitSeconds(NetHack3D.Core.VitalsFade.Delay - 1);
+        ctx.Check("layout: whole, the vitals still show before the delay", !main.Vitals.Faded && main.Vitals.Modulate.A > 0.99f,
+            $"alpha {main.Vitals.Modulate.A}");
+        await ctx.WaitSeconds(2.0);
+        ctx.Check("layout: whole, the vitals fade out after the delay", main.Vitals.Faded && main.Vitals.Modulate.A < 0.01f,
+            $"alpha {main.Vitals.Modulate.A}");
+        main.Vitals.Apply(Status("11"));
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("layout: hurt, the vitals come back", !main.Vitals.Faded && main.Vitals.Modulate.A > 0.99f,
+            $"alpha {main.Vitals.Modulate.A}");
     }
 
     /// <summary>With HUD_SHOTS set to a folder (and a window, not --headless), saves the screen there.</summary>

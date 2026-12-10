@@ -91,6 +91,11 @@ public static class GetposTest
         ctx.Check("getpos: the cursor opens on the Hero with an info line",
             main.Getpos.IsOpen() && main.Getpos.Cursor?.At == hero && main.Getpos.InfoText().Length > 0,
             $"{main.Getpos.IsOpen()} {main.Getpos.Cursor?.At} '{main.Getpos.InfoText()}'");
+        Rect2 box = main.Getpos.BoxRect();
+        ctx.Check("getpos: the info line sits PanelGap above the vitals, clear of the Here panel",
+            Mathf.Abs(main.Vitals.ShownRect().Position.Y - box.End.Y - HudTheme.PanelGap) < 1
+                && !(main.Here.Visible && box.Intersects(main.Here.GetGlobalRect())),
+            $"box {box} vitals {main.Vitals.ShownRect()} here {main.Here.Visible} {main.Here.GetGlobalRect()}");
         var next = new TilePos(hero.X + 1, hero.Y);
         main.Minimap.SetHoverForTest(next);
         await ctx.WaitFrame();

@@ -22,6 +22,12 @@ public partial class GetposView : CanvasLayer
     /// <summary>What the info line says about a tile.</summary>
     public Func<TilePos, string> Describe { get; set; } = _ => "";
 
+    /// <summary>The info line's box on screen, for tests.</summary>
+    public Rect2 BoxRect() => _box.GetGlobalRect();
+
+    /// <summary>The top of what shows at the bottom centre (the vitals over the Here panel): the box sits PanelGap above it.</summary>
+    public Func<float> BottomTop { get; set; } = () => 0;
+
     /// <summary>The cursor moved (Main mirrors it on the minimap).</summary>
     public event Action<TilePos?>? Moved;
     public event Action<TilePos>? Confirmed;
@@ -134,7 +140,7 @@ public partial class GetposView : CanvasLayer
         _box.ResetSize();
         var vp = _frame.GetViewportRect().Size;
         var size = _box.GetCombinedMinimumSize();
-        _box.Position = new Vector2((vp.X - size.X) / 2, vp.Y - Vitals.ABOVE_BOTTOM - 70 - size.Y);
+        _box.Position = new Vector2((vp.X - size.X) / 2, BottomTop() - HudTheme.PanelGap - size.Y);
         Moved?.Invoke(Cursor.At);
     }
 

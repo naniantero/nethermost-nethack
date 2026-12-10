@@ -19,9 +19,11 @@ public partial class Vitals : Control
     private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' ends to their frames' edges
     public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars' frames, meeting under the diamond
     public const float ICON = 34.0f;
-    public const float ABOVE_BOTTOM = HudTheme.Edge + HudTheme.BottomRow + 28.0f; // pixels from the screen's bottom to the bars; the bottom row goes under
     private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
-    public const float TOP = ABOVE_BOTTOM + BarsY; // pixels from the screen's bottom to the top of the vitals (the diamond's tip)
+    public const float HEIGHT = BarsY + 20.0f + 20.0f; // the diamond's tip to just under the XP bar
+    private const float FadeOut = 0.6f, FadeIn = 0.15f; // seconds
+    private readonly NetHack3D.Core.VitalsFade _fade = new();
+    private Tween? _fadeTween;
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
@@ -158,12 +160,18 @@ public partial class Vitals : Control
         ["Parlyz"] = "cond_sleep",
     };
 
-    /// <summary>Moves the bars sideways from the bottom centre.</summary>
-    public void ShiftX(float dx)
+    /// <summary>Centred, its bottom `fromBottom` pixels above the screen's bottom: over the Here panel, or on the bottom row.</summary>
+    public void SetBottom(float fromBottom)
     {
-        OffsetLeft = -WIDTH / 2.0f + dx;
-        OffsetRight = WIDTH / 2.0f + dx;
+        OffsetTop = -fromBottom - HEIGHT;
+        OffsetBottom = -fromBottom;
     }
+
+    /// <summary>The status icons came or went: ShownRect changed (Main.LayoutBottom moves the ★ button).</summary>
+    public event System.Action? ShownChanged;
+
+    /// <summary>Faded out: the Hero is whole (HP and Pw full, no status icon) and has been for VitalsFade.Delay.</summary>
+    public bool Faded => !_fade.Shown;
 
     /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar.
     /// A tip or popover below them clears this.</summary>
@@ -191,8 +199,7 @@ public partial class Vitals : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         OffsetLeft = -WIDTH / 2.0f;
         OffsetRight = WIDTH / 2.0f;
-        OffsetTop = -TOP; // the diamond's tip, then the bars ABOVE_BOTTOM from the bottom
-        OffsetBottom = -ABOVE_BOTTOM + BAR.Y + 20.0f;
+        SetBottom(HudTheme.Edge);
 
         _iconRow = new HBoxContainer
         {
@@ -300,8 +307,23 @@ public partial class Vitals : Control
             _pwMat.SetShaderParameter("heal_flash", _pwHealFlash);
         }
 
+        if (_fade.Counting)
+        {
+            active = true;
+            _fade.Tick(dt);
+            if (!_fade.Shown)
+                FadeTo(0.0f, FadeOut);
+        }
+
         if (!active)
             SetProcess(false);
+    }
+
+    private void FadeTo(float alpha, float seconds)
+    {
+        _fadeTween?.Kill();
+        _fadeTween = CreateTween();
+        _fadeTween.TweenProperty(this, "modulate:a", alpha, seconds).SetTrans(Tween.TransitionType.Sine);
     }
 
     private static readonly Dictionary KindColorsDict = new()
@@ -414,6 +436,12 @@ public partial class Vitals : Control
             });
         }
         DrawValues();
+        bool was = _fade.Shown;
+        _fade.Status(_hp, _hpMax, _pw, _pwMax, _icons.Count);
+        if (_fade.Shown && !was)
+            FadeTo(1.0f, FadeIn);
+        if (_fade.Counting)
+            SetProcess(true);
     }
 
     public void apply(Dictionary s) => Apply(s);
@@ -469,10 +497,16 @@ public partial class Vitals : Control
         _xpMat.SetShaderParameter("fill_ratio", _xp);
         _xpMat.SetShaderParameter("lag_ratio", _xp);
 
+        int before = _iconRow.GetChildCount();
         foreach (Node c in _iconRow.GetChildren())
+        {
+            _iconRow.RemoveChild(c);
             c.QueueFree();
+        }
         foreach (Dictionary icon in _icons)
             _iconRow.AddChild(IconTile(icon));
+        if (_icons.Count != before)
+            ShownChanged?.Invoke();
     }
 
     /// <summary>
