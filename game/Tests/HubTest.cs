@@ -54,8 +54,8 @@ public static class HubTest
 
         // ── the Hub ──
         int sent = count;
-        await Key(ctx, Godot.Key.Tab);
-        ctx.Check("hub: Tab opens the Hub", main.Hub.IsOpen());
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("hub: Esc on the map opens the Hub", main.Hub.IsOpen() && !main.Settings.IsOpen());
         await Shot(ctx, "hub_1600");
         ctx.Root.Size = new Vector2I(1280, 800);
         await Shot(ctx, "hub_1280");

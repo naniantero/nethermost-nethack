@@ -331,6 +331,14 @@ public static class HudButton
     /// <summary>The device the player last used changed: surfaces set their keys again.</summary>
     public static event System.Action? PadKeysChanged;
 
+    private static bool _pointerLast;
+
+    /// <summary>Whether the mouse or a touch was used last (not keys or the pad): the keys' cursor hides until Tab.</summary>
+    public static bool PointerLast() => _pointerLast;
+
+    /// <summary>The player went from keys or pad to mouse or touch: open surfaces hide their keys' cursor.</summary>
+    public static event System.Action? PointerUsed;
+
     /// <summary>Notes the device behind an input (Main._Input sees them all); never takes the event.</summary>
     public static void NoteDevice(InputEvent e)
     {
@@ -341,6 +349,15 @@ public static class HudButton
             _padKeys = pad;
             PadKeysChanged?.Invoke();
         }
+        bool pointer = (e is InputEventMouseButton mb && mb.Pressed && mb.Device != InputEvent.DeviceIdEmulation)
+            || (e is InputEventScreenTouch t && t.Pressed);
+        if (pointer && !_pointerLast)
+        {
+            _pointerLast = true;
+            PointerUsed?.Invoke();
+        }
+        else if ((pad || (e is InputEventKey k && k.Pressed)) && _pointerLast)
+            _pointerLast = false;
     }
 
     /// <summary>

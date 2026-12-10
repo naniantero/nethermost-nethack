@@ -6,8 +6,8 @@ namespace NetHack3D;
 /// <summary>
 /// The Settings menu: a panel in the middle of a dimmed screen. Rows: Newcomer hints On/Off and
 /// Show seen hints again; then Resume and Save and quit (the Core saves, the app closes; the next start
-/// restores the game). While open it has the keys and the pad: up/down move between
-/// rows (gold frame), Enter/A presses, Esc/B/Start close.
+/// restores the game). While open it has the keys and the pad: Tab, the arrows and the D-pad walk the
+/// buttons (the keys' cursor, starting on Resume), Enter/Space/A press, Esc/F10/B/Start close.
 /// </summary>
 public partial class SettingsView : CanvasLayer
 {
@@ -20,8 +20,7 @@ public partial class SettingsView : CanvasLayer
     private readonly Button _resume = new() { Text = "Resume", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly Button _quit = new() { Text = "Save and quit", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly Label _seen = HudText.Make(TextRole.Hint);
-    private readonly Button[] _rows;
-    private int _row;
+    private readonly KeyCursor _cursor;
 
     /// <summary>"Newcomer hints" pressed: Main flips them and calls ShowHints.</summary>
     public event Action? ToggleHints;
@@ -57,7 +56,7 @@ public partial class SettingsView : CanvasLayer
         v.AddChild(buttons);
         _panel.AddChild(v);
         AddChild(_panel);
-        _rows = new[] { _hints, _forget, _resume, _quit };
+        _cursor = new KeyCursor(2, _hints, _forget, _resume, _quit);
         _hints.Pressed += () => ToggleHints?.Invoke();
         _forget.Pressed += () => ForgetHints?.Invoke();
         _resume.Pressed += Close;
@@ -70,10 +69,15 @@ public partial class SettingsView : CanvasLayer
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += Keys;
+        _cursor.Attach();
         Keys();
     }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= Keys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= Keys;
+        _cursor.Detach();
+    }
 
     private void Keys() => HudButton.SetKey(_resume, HudButton.PadKeys() ? "Ⓑ" : "Esc");
 
@@ -81,9 +85,8 @@ public partial class SettingsView : CanvasLayer
     {
         if (Visible)
             return;
-        _row = 0;
         Visible = true;
-        Frame();
+        _cursor.Open();
         CallDeferred(MethodName.Place);
     }
 
@@ -100,7 +103,7 @@ public partial class SettingsView : CanvasLayer
     {
         HudButton.SetToggle(_hints, on, on ? "On" : "Off");
         if (Visible)
-            Frame();
+            _cursor.Frame();
         _seen.Text = $"{seen} of {total} hints seen";
     }
 
@@ -109,16 +112,16 @@ public partial class SettingsView : CanvasLayer
     public void PressForget() => _forget.EmitSignal(BaseButton.SignalName.Pressed);
     public void PressQuit() => _quit.EmitSignal(BaseButton.SignalName.Pressed);
 
+    /// <summary>The words on the button under the keys' cursor.</summary>
+    public string CursorText() => _cursor.At?.Text ?? "";
+
     /// <summary>A key while open; always taken.</summary>
     public void HandleKey(InputEventKey k)
     {
-        switch (k.Keycode)
-        {
-            case Key.Escape: Close(); break;
-            case Key.Up or Key.Left: Move(-1); break;
-            case Key.Down or Key.Right: Move(1); break;
-            case Key.Enter or Key.KpEnter or Key.Space: Press(); break;
-        }
+        if (k.Keycode is Key.Escape or Key.F10)
+            Close();
+        else
+            _cursor.Key(k);
     }
 
     /// <summary>A pad button while open; always taken.</summary>
@@ -127,25 +130,10 @@ public partial class SettingsView : CanvasLayer
         switch (b)
         {
             case JoyButton.B or JoyButton.Start: Close(); break;
-            case JoyButton.DpadUp or JoyButton.DpadLeft: Move(-1); break;
-            case JoyButton.DpadDown or JoyButton.DpadRight: Move(1); break;
-            case JoyButton.A: Press(); break;
+            case JoyButton.DpadUp or JoyButton.DpadLeft: _cursor.Step(-1); break;
+            case JoyButton.DpadDown or JoyButton.DpadRight: _cursor.Step(1); break;
+            case JoyButton.A: _cursor.Press(); break;
         }
-    }
-
-    private void Press() => _rows[_row].EmitSignal(BaseButton.SignalName.Pressed);
-
-    private void Move(int d)
-    {
-        _row = Mathf.PosMod(_row + d, _rows.Length);
-        Frame();
-    }
-
-    /// <summary>The gold frame on the row the keys/pad are on.</summary>
-    private void Frame()
-    {
-        for (int i = 0; i < _rows.Length; i++)
-            HudButton.SetCursor(_rows[i], i == _row);
     }
 
     private void Place()

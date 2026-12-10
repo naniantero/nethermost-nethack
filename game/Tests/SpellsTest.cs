@@ -67,7 +67,7 @@ public static class SpellsTest
 
         // ── the view ──
         int sent = count;
-        await Key(ctx, Godot.Key.Tab);
+        await Key(ctx, Godot.Key.Escape);
         await Key(ctx, Godot.Key.Right);
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("spells: Hub → then Enter opens the Spells view", main.Spells.IsOpen() && !main.Hub.IsOpen() && main.Tabs.Selected() == HubTab.Spells);

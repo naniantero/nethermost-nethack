@@ -184,10 +184,10 @@ public static class SmokeTest
         await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
         ctx.Check("smoke: inventory Wield works", snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
 
-        main._UnhandledInput(MakeKey(9, Key.Tab));
-        ctx.Check("smoke: Tab opens the Hub", main.Hub.IsOpen());
-        main._UnhandledInput(MakeKey(9, Key.Tab));
-        ctx.Check("smoke: Tab again closes it", !main.Hub.IsOpen());
+        main._UnhandledInput(MakeKey(27, Key.Escape));
+        ctx.Check("smoke: Esc opens the Hub", main.Hub.IsOpen());
+        main._UnhandledInput(MakeKey(27, Key.Escape));
+        ctx.Check("smoke: Esc again closes it", !main.Hub.IsOpen());
 
         string turnBefore = snap.Status.GetValueOrDefault("time", "");
         main._UnhandledInput(MakeKey(0, Key.F1));

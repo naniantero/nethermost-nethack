@@ -5,7 +5,7 @@ using Godot;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The Settings menu: Esc on the map, pad Start and the ⚙ button open it; Esc or B closes it; an Esc
+/// The Settings menu: F10, pad Select and the ≡ button open it (Esc on the map is the Hub's); Esc or B closes it; an Esc
 /// that something else is waiting for (the Command ring) stays there. Its Newcomer hints rows turn
 /// the hints back on and show seen ones again, saved across a restart.
 /// </summary>
@@ -21,16 +21,28 @@ public static class SettingsTest
         ctx.Root.Size = new Vector2I(1280, 800);
 
         var main = await Start(ctx);
+        await Key(ctx, Godot.Key.F10);
+        ctx.Check("settings: F10 on the map opens Settings", main.Settings.IsOpen());
+        ctx.Check("settings: the cursor starts on Resume, the Primary", main.Settings.CursorText() == "Resume", main.Settings.CursorText());
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("settings: Tab moves it on to Save and quit", main.Settings.CursorText() == "Save and quit", main.Settings.CursorText());
+        await Key(ctx, Godot.Key.Tab, shift: true);
+        await Key(ctx, Godot.Key.Tab, shift: true);
+        ctx.Check("settings: Shift-Tab goes back past Resume", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
+        await Key(ctx, Godot.Key.F10);
+        ctx.Check("settings: F10 closes it", !main.Settings.IsOpen());
+        await Key(ctx, Godot.Key.F10);
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc on the map opens Settings", main.Settings.IsOpen());
-        await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc closes it", !main.Settings.IsOpen());
+        ctx.Check("settings: Esc closes it", !main.Settings.IsOpen() && !main.Hub.IsOpen());
+        await Key(ctx, Godot.Key.F10);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("settings: Enter with no Tab presses Resume", !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.A);
         ctx.Check("settings: (A opens the Other… commands)", main.Here.OtherOpen());
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc with the Other… commands open closes the list, not Settings",
-            !main.Here.OtherOpen() && !main.Settings.IsOpen());
+        ctx.Check("settings: Esc with the Other… commands open closes the list, opens nothing",
+            !main.Here.OtherOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
 
         await Pad(ctx, JoyButton.Back);
         ctx.Check("settings: Back on the map opens Settings", main.Settings.IsOpen());
@@ -52,11 +64,11 @@ public static class SettingsTest
         await ctx.WaitFrame();
 
         main = await Start(ctx);
-        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.F10);
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
-        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Up); // from Resume up to Reset
         await Key(ctx, Godot.Key.Enter);
         await Key(ctx, Godot.Key.Escape);
         await ctx.WaitFrame();
@@ -71,7 +83,7 @@ public static class SettingsTest
     {
         bool quit = false;
         main.QuitApp = () => quit = true;
-        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.F10);
         ctx.Check("settings: open for Save and quit", main.Settings.IsOpen());
         string save = ProjectSettings.GlobalizePath(Rt + "/save");
         ctx.Check("settings: (no save while the game runs: the Core took it on restore)",
@@ -102,11 +114,11 @@ public static class SettingsTest
         return main;
     }
 
-    private static async Task Key(TestContext ctx, Key k)
+    private static async Task Key(TestContext ctx, Key k, bool shift = false)
     {
-        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = k });
+        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = k, ShiftPressed = shift });
         await ctx.WaitFrame();
-        ctx.Root.PushInput(new InputEventKey { Pressed = false, Keycode = k });
+        ctx.Root.PushInput(new InputEventKey { Pressed = false, Keycode = k, ShiftPressed = shift });
         await ctx.WaitFrame();
     }
 
