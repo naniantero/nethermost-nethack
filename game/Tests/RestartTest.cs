@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -6,12 +7,15 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// A second game in the same process (a new game after the first one ends) must start.
 /// The Core sets its own umask at start; it must not leak into folders the game creates later.
+/// Lock files a killed game left behind (its process gone) don't stop the next one: after ten of them
+/// the Core used to say "Too many hacks running now" and take the process down.
 /// </summary>
 public static class RestartTest
 {
     private const string RtA = "user://test_restart_a";
     private const string RtB = "user://test_restart_b";
     private const string Probe = "user://test_restart_probe";
+    private const string RtC = "user://test_restart_locks";
 
     public static async Task Run(TestContext ctx)
     {
@@ -36,6 +40,31 @@ public static class RestartTest
         DirAccess.RemoveAbsolute(Probe);
 
         ctx.Check("restart: a second game in a fresh folder starts", await PlayAndStop(ctx, RtB));
+
+        // Ten lock sets of games long gone, and one of a running process (pid 1), as a killed game leaves them.
+        Repair(RtC);
+        TestContext.WipeDir(RtC);
+        DirAccess.MakeDirRecursiveAbsolute(RtC);
+        string abs = ProjectSettings.GlobalizePath(RtC);
+        foreach (char c in "abcdefghij")
+        {
+            WriteLock(System.IO.Path.Combine(abs, $"{c}lock.0"), 0x7FFFFFF0);
+            WriteLock(System.IO.Path.Combine(abs, $"{c}lock.1"), 0);
+        }
+        WriteLock(System.IO.Path.Combine(abs, "zlock.0"), 1);
+        ctx.Check("restart: a game starts over ten lock sets of dead games", await PlayAndStop(ctx, RtC));
+        ctx.Check("restart: the dead games' lock files are gone",
+            System.IO.Directory.GetFiles(abs, "?lock.*").Select(System.IO.Path.GetFileName).SequenceEqual(new[] { "zlock.0" }),
+            string.Join(",", System.IO.Directory.GetFiles(abs, "?lock.*").Select(System.IO.Path.GetFileName)));
+        System.IO.File.Delete(System.IO.Path.Combine(abs, "zlock.0"));
+    }
+
+    /// <summary>A lock file as the Core writes it: the owner's pid first, then level data.</summary>
+    private static void WriteLock(string path, int pid)
+    {
+        var bytes = new byte[64];
+        System.BitConverter.GetBytes(pid).CopyTo(bytes, 0);
+        System.IO.File.WriteAllBytes(path, bytes);
     }
 
     private static async Task<bool> PlayAndStop(TestContext ctx, string rt)

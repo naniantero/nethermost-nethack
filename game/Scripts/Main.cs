@@ -301,6 +301,57 @@ public partial class Main : Node3D
             GD.PushError("NetHack did not start");
     }
 
+    /// <summary>
+    /// Deletes the lock files of games whose process is gone (killed, Ctrl-C, a crash: closing the window saves
+    /// and cleans up). The Core keeps a set per game, `?lock.0` (the owner's pid first) to `?lock.N`, and
+    /// refuses to start after ten ("Too many hacks running now"), taking the process down. A running game's set stays.
+    /// </summary>
+    public static void PruneDeadLocks(string dir)
+    {
+        if (!System.IO.Directory.Exists(dir))
+            return;
+        foreach (string head in System.IO.Directory.GetFiles(dir, "?lock.0"))
+        {
+            int pid;
+            try
+            {
+                var bytes = System.IO.File.ReadAllBytes(head);
+                if (bytes.Length < 4)
+                    continue;
+                pid = System.BitConverter.ToInt32(bytes, 0);
+            }
+            catch (System.IO.IOException)
+            {
+                continue;
+            }
+            if (ProcessAlive(pid))
+                continue;
+            string letter = System.IO.Path.GetFileName(head)[..1];
+            foreach (string f in System.IO.Directory.GetFiles(dir, letter + "lock.*"))
+                System.IO.File.Delete(f);
+            GD.Print($"removed the lock files of a game that is no longer running ({letter}lock, pid {pid})");
+        }
+    }
+
+    private static bool ProcessAlive(int pid)
+    {
+        if (pid <= 0)
+            return false;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            return !p.HasExited;
+        }
+        catch (System.ArgumentException)
+        {
+            return false; // no such process
+        }
+        catch (System.InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private string PrepareRuntime()
     {
         DirAccess.MakeDirRecursiveAbsolute(RuntimeDir + "/save");
@@ -317,6 +368,7 @@ public partial class Main : Node3D
             using var fa = Godot.FileAccess.Open(RuntimeDir + "/nethackrc", Godot.FileAccess.ModeFlags.Write);
             fa.StoreString(System.Text.RegularExpressions.Regex.Replace(rc, @"role:[^\n]*", Character));
         }
+        PruneDeadLocks(ProjectSettings.GlobalizePath(RuntimeDir));
         foreach (var f in EmptyFiles)
         {
             string path = RuntimeDir + "/" + f;
