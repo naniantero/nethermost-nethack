@@ -29,14 +29,14 @@ public static class MenuKeysTest
         Press(menu, Godot.Key.Tab);
         ctx.Check("menu: Tab from OK goes on to Cancel", menu.CursorText() == "Cancel", menu.CursorText());
         Press(menu, Godot.Key.Tab);
-        ctx.Check("menu: Tab from the last button wraps to the first line", menu._cursor == 1, menu.CursorText());
+        ctx.Check("menu: Tab from the last button wraps to the first line", menu.CursorLine() == 1, menu.CursorText());
         Press(menu, Godot.Key.Space);
-        ctx.Check("menu: Space on a line marks it, the menu stays", menu._selected[1] && menu.IsOpen());
+        ctx.Check("menu: Space on a line marks it, the menu stays", menu.IsMarked(1) && menu.IsOpen());
         Press(menu, Godot.Key.Tab);
         Press(menu, Godot.Key.Tab, shift: true);
-        ctx.Check("menu: Shift-Tab goes back", menu._cursor == 1, menu.CursorText());
+        ctx.Check("menu: Shift-Tab goes back", menu.CursorLine() == 1, menu.CursorText());
         Press(menu, Godot.Key.Down);
-        ctx.Check("menu: ↓ walks the lines", menu._cursor == 2, menu.CursorText());
+        ctx.Check("menu: ↓ walks the lines", menu.CursorLine() == 2, menu.CursorText());
         Press(menu, Godot.Key.Enter);
         ctx.Check("menu: Enter on a line answers with the Primary (OK)", picked is { Length: 1 } && picked[0] == 1 && !menu.IsOpen());
 
@@ -73,7 +73,7 @@ public static class MenuKeysTest
         TestContext.UsePointer();
         ctx.Check("menu: a click hides the cursor", menu.CursorText() == "", menu.CursorText());
         Press(menu, Godot.Key.Tab);
-        ctx.Check("menu: Tab after the mouse starts at the first line", menu._cursor == 1, menu.CursorText());
+        ctx.Check("menu: Tab after the mouse starts at the first line", menu.CursorLine() == 1, menu.CursorText());
         menu.Cancel();
         TestContext.UseKeys();
         menu.Apply(Menu(MenuOverlay.PICK_ANY));

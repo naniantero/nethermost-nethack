@@ -17,9 +17,6 @@ public partial class MessageLog : CanvasLayer
     private const float HOLD = 6.0f; // seconds a message stays fully readable
     private const float FADE = 3.0f; // seconds it then takes to fade away
 
-    public static int max_lines() => MAX_LINES;
-
-
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
     private readonly List<(Label Label, float Age)> _entries = new();
@@ -119,8 +116,6 @@ public partial class MessageLog : CanvasLayer
         _prompt.Visible = prompt != "";
     }
 
-    public void apply(Dictionary s) => Apply(s);
-
     /// <summary>
     /// The texts now in the log, oldest first.
     /// </summary>
@@ -134,11 +129,6 @@ public partial class MessageLog : CanvasLayer
         }
         return result;
     }
-
-    public Godot.Collections.Array lines() => Lines();
-
-    public string PromptText() => _prompt.Visible ? _prompt.Text : "";
-    public string prompt_text() => PromptText();
 
     private void AddMessage(string text)
     {

@@ -137,7 +137,6 @@ public partial class Vitals : Control
         OffsetBottom = -fromBottom;
     }
 
-
     /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar; for tests.</summary>
     public Rect2 ShownRect()
     {
@@ -347,20 +346,6 @@ public partial class Vitals : Control
             SetProcess(false);
     }
 
-    private static readonly Dictionary KindColorsDict = new()
-    {
-        ["deadly"] = KindColors["deadly"],
-        ["bad"] = KindColors["bad"],
-        ["info"] = KindColors["info"],
-    };
-
-    public static Color frame_color() => HudTheme.BronzeMid;
-    public static Color text_color() => HudTheme.ParchmentText;
-    public static Dictionary kind_color() => KindColorsDict;
-    public static string icon_kind(string name) =>
-        IconDefs.TryGetValue(name, out var def) ? def.Kind : "info";
-
-
     /// <summary>
     /// A label in the HUD's serif face, outlined so it reads over the 3D view.
     /// </summary>
@@ -374,8 +359,6 @@ public partial class Vitals : Control
         l.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
         return l;
     }
-
-    public static Label text_label(int px, Color color) => TextLabel(px, color);
 
     private (ShaderMaterial Mat, Label Label) MakeBar(Vector2 pos, Color bg, Color top, Color bottom, bool mirrorX)
     {
@@ -450,8 +433,6 @@ public partial class Vitals : Control
         }
         DrawValues();
     }
-
-    public void apply(Dictionary s) => Apply(s);
 
     private void DrawValues()
     {
@@ -568,35 +549,19 @@ public partial class Vitals : Control
     }
 
     public float HpFraction() => Fraction(_hp, _hpMax);
-    public float hp_fraction() => HpFraction();
 
     public string HpText() => $"{_hp} / {_hpMax}";
-    public string hp_text() => HpText();
 
     /// <summary>The Hero's Pw now, from the last status.</summary>
     public int Pw => _pw;
 
     public float PwFraction() => Fraction(_pw, _pwMax);
-    public float pw_fraction() => PwFraction();
 
     public string PwText() => $"{_pw} / {_pwMax}";
-    public string pw_text() => PwText();
-
-    public int Level() => _level;
-    public int level() => Level();
-
-    public float XpFraction() => _xp;
-    public float xp_fraction() => XpFraction();
-
-    /// <summary>
-    /// The condition icons, most pressing first as the Core orders them: {name, kind, tip}.
-    /// </summary>
-    public Array<Dictionary> Icons() => _icons;
 
     /// <summary>Status icon i's tile, for tests; null past the row.</summary>
     public Control? IconTile(int i) =>
         i >= 0 && i < _iconRow.GetChildCount() ? _iconRow.GetChild<Control>(i) : null;
-    public Array<Dictionary> icons() => Icons();
 
     private static float Fraction(int n, int most) =>
         most > 0 ? Mathf.Clamp((float)n / most, 0.0f, 1.0f) : 0.0f;

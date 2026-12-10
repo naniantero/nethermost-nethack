@@ -16,8 +16,7 @@ public partial class HeroHpBar : Control
     private static readonly Color YELLOW = new(0.95f, 0.85f, 0.2f);
     private static readonly Color RED = new(0.9f, 0.2f, 0.15f);
 
-    private ColorRect Fill { get; set; }
-    public ColorRect fill => Fill;
+    private readonly ColorRect _fill;
 
     public HeroHpBar()
     {
@@ -31,13 +30,13 @@ public partial class HeroHpBar : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(back);
-        Fill = new ColorRect
+        _fill = new ColorRect
         {
             Size = new Vector2(WIDTH, HEIGHT),
             Color = GREEN,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        AddChild(Fill);
+        AddChild(_fill);
     }
 
     /// <summary>
@@ -49,17 +48,12 @@ public partial class HeroHpBar : Control
         return f < 0.5f ? RED.Lerp(YELLOW, f * 2.0f) : YELLOW.Lerp(GREEN, (f - 0.5f) * 2.0f);
     }
 
-    public static float width() => WIDTH;
-    public static Color hp_color(float frac) => HpColor(frac);
-
     public void SetHp(int hp, int hpMax)
     {
         float f = hpMax > 0 ? Mathf.Clamp((float)hp / hpMax, 0.0f, 1.0f) : 0.0f;
-        Fill.Size = new Vector2(WIDTH * f, Fill.Size.Y);
-        Fill.Color = HpColor(f);
+        _fill.Size = new Vector2(WIDTH * f, _fill.Size.Y);
+        _fill.Color = HpColor(f);
     }
-
-    public void set_hp(int hp, int hpMax) => SetHp(hp, hpMax);
 
     /// <summary>
     /// Centres the bar just above a screen point.
@@ -68,6 +62,4 @@ public partial class HeroHpBar : Control
     {
         Position = screenPos - new Vector2(WIDTH / 2.0f, HEIGHT + GAP);
     }
-
-    public void place(Vector2 screenPos) => Place(screenPos);
 }

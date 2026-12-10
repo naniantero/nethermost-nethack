@@ -13,7 +13,7 @@ public partial class TileTip : CanvasLayer
     private const float DELAY = 0.3f;
     private static readonly Vector2 OFFSET = new(16, 16); // right of and below the pointer
 
-    public PanelContainer _panel { get; private set; } = null!;
+    private PanelContainer _panel = null!;
     private Label _label = null!;
     private Vector2 _at = Vector2.Zero;
     private Variant _tile;
@@ -57,8 +57,6 @@ public partial class TileTip : CanvasLayer
         SetProcess(true);
     }
 
-    public void hover(Vector2 at, Variant tile, string text) => Hover(at, tile, text);
-
     public void HideTip()
     {
         _tile = default;
@@ -66,14 +64,6 @@ public partial class TileTip : CanvasLayer
         _panel.Hide();
         SetProcess(false);
     }
-
-    public void hide_tip() => HideTip();
-
-    /// <summary>
-    /// The text on show now, or "".
-    /// </summary>
-    public string Shown() => _panel.Visible ? _label.Text : "";
-    public string shown() => Shown();
 
     public override void _Process(double delta)
     {

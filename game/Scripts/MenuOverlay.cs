@@ -12,8 +12,8 @@ namespace NetHack3D;
 /// Letter keys or a click/tap pick an item (one-pick menus answer at once,
 /// many-pick menus toggle); Enter confirms, Esc cancels. The keys' and the pad's
 /// cursor starts on the Primary (OK, Close; nowhere in a one-pick menu); Tab / Shift-Tab walk the
-/// pickable lines then the footer, ↑↓ (a grid: the arrows) and the pad move it over the lines (move_cursor);
-/// Space and Ⓐ press what's under it (press_cursor; a line picks or toggles), Enter a footer button
+/// pickable lines then the footer, ↑↓ (a grid: the arrows) and the pad move it over the lines (MoveCursor);
+/// Space and Ⓐ press what's under it (PressCursor; a line picks or toggles), Enter a footer button
 /// or else the Primary (.scratch/keyboard-cursor/spec.md). The answer
 /// goes back through `chosen` (line indexes) or `cancelled`.
 /// </summary>
@@ -30,18 +30,14 @@ public partial class MenuOverlay : CanvasLayer
     public const int PICK_ONE = 1;
     public const int PICK_ANY = 2;
 
-    public static int pick_none() => PICK_NONE;
-    public static int pick_one() => PICK_ONE;
-    public static int pick_any() => PICK_ANY;
-
     public static readonly Vector2 TILE = new(232, ItemTile.Height);
     public const int TILE_GAP = HudTheme.TileGap;
 
-    public int _how { get; private set; } = -1; // PICK_*; -1 while closed
-    public Godot.Collections.Array _items { get; private set; } = new();
-    public Array<bool> _selected { get; } = new();
-    public Godot.Collections.Array _rows { get; } = new(); // per line: a Row button (pickable list line), a Label (heading, text), a tile (grid); null for skipped lines
-    public int _cursor { get; private set; } = -1; // the keys' or pad's line; -1 when the cursor is on the footer or nowhere
+    private int _how = -1; // PICK_*; -1 while closed
+    private Godot.Collections.Array _items = new();
+    private readonly Array<bool> _selected = new();
+    private readonly Godot.Collections.Array _rows = new(); // per line: a Row button (pickable list line), a Label (heading, text), a tile (grid); null for skipped lines
+    private int _cursor = -1; // the keys' or pad's line; -1 when the cursor is on the footer or nowhere
     private int _foot = -1; // the cursor on a footer button: 0 OK/Close, 1 Cancel; -1 on a line or nowhere
 
     private readonly List<Label?> _names = new(); // grid: each tile's name label; null elsewhere
@@ -235,8 +231,6 @@ public partial class MenuOverlay : CanvasLayer
         _root.Show();
     }
 
-    public void apply(Dictionary s) => Apply(s);
-
     /// <summary>
     /// A pickable line is a Row button (hover, the cursor frame, its letter in a keycap);
     /// a heading or a line to read is a Label, its text where a Row's starts.
@@ -410,36 +404,6 @@ public partial class MenuOverlay : CanvasLayer
         System.Text.RegularExpressions.Regex.Replace(name, "^(an? |the )", "");
 
     public bool IsOpen() => _how >= 0;
-    public bool is_open() => IsOpen();
-
-    /// <summary>True while an item Menu shows as tiles.</summary>
-    public bool IsGrid() => IsOpen() && _grid;
-    public bool is_grid() => IsGrid();
-
-    /// <summary>Tiles per grid row (1 for a list).</summary>
-    public int Columns() => _cols;
-    public int columns() => Columns();
-
-    /// <summary>The lines on screen, as shown (for tests).</summary>
-    public Godot.Collections.Array Lines()
-    {
-        var result = new Godot.Collections.Array();
-        for (int i = 0; i < _items.Count; i++)
-            result.Add(LineText(i));
-        return result;
-    }
-
-    public Godot.Collections.Array lines() => Lines();
-
-    private string LineText(int i)
-    {
-        var it = _items[i].AsGodotDictionary();
-        string text = it["text"].AsString();
-        if (!it["selectable"].AsBool())
-            return text;
-        string letter = it["letter"].AsString();
-        return $"{(letter != "" ? letter : " ")} {(_selected[i] ? "+" : "-")} {text}";
-    }
 
     /// <summary>A key while the menu is open; every key is the menu's while it shows.</summary>
     public void HandleKey(InputEventKey e)
@@ -515,8 +479,6 @@ public partial class MenuOverlay : CanvasLayer
         }
     }
 
-    public void handle_key(InputEventKey e) => HandleKey(e);
-
     /// <summary>
     /// Gamepad: the cursor one step in `dir` (each axis -1, 0 or 1). A list
     /// moves up and down only; a grid moves one tile sideways or one row.
@@ -546,8 +508,6 @@ public partial class MenuOverlay : CanvasLayer
             return;
         SetCursor(i);
     }
-
-    public void move_cursor(Vector2I dir) => MoveCursor(dir);
 
     private void SetCursor(int i)
     {
@@ -622,6 +582,12 @@ public partial class MenuOverlay : CanvasLayer
         _foot = -1;
         FrameFooter();
     }
+
+    /// <summary>The keys' or pad's line, -1 on the footer or nowhere (for tests).</summary>
+    public int CursorLine() => _cursor;
+
+    /// <summary>True when line i is marked (for tests).</summary>
+    public bool IsMarked(int i) => i >= 0 && i < _selected.Count && _selected[i];
 
     /// <summary>The words under the keys' cursor (a line's or a footer button's), or "".</summary>
     public string CursorText() =>
@@ -702,13 +668,9 @@ public partial class MenuOverlay : CanvasLayer
             Press(_cursor);
     }
 
-    public void press_cursor() => PressCursor();
-
     public void Confirm() => ConfirmInternal();
-    public void confirm() => ConfirmInternal();
 
     public void Cancel() => AnswerCancel();
-    public void cancel() => AnswerCancel();
 
     private void OnRowInput(InputEvent e, int i)
     {

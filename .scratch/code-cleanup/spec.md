@@ -69,7 +69,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 01 | TestRunner gate | tests | resolved |
 | 02 | Dead members | dead | resolved |
 | 03 | snake_case aliases, 3D world | dead | resolved |
-| 04 | snake_case aliases, HUD | dead | ready-for-agent |
+| 04 | snake_case aliases, HUD | dead | resolved |
 | 05 | Dead branches and parameters | dead | resolved |
 | 06 | Narrow visibility | dead | resolved |
 | 07 | Stale comments | dead | resolved |

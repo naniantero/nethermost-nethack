@@ -1,6 +1,6 @@
 # 04 — Delete the snake_case aliases in the older HUD nodes
 
-Status: ready-for-agent
+Status: resolved
 Category: dead
 Blocked by: 12 (T/_restyle_shot.gd reads `MenuOverlay._rows`; its fate is decided there)
 Risk: low
@@ -30,3 +30,15 @@ Vitals :381-392 (`KindColorsDict` feeds only `kind_color`), :409, :485, :602-620
 
 ## Proof
 Game build; `-- menu` 16, `-- ring` 8; `-- smoke`, `-- door`.
+
+## Comments
+- Deleted every snake_case alias in MenuOverlay, RadialMenu, MessageLog, TileTip, HeroHpBar, LevelInfo, Vitals, plus
+  `Vitals.KindColorsDict` and the five static aliases above it.
+- PascalCase members left without a user, deleted too: `MenuOverlay.IsGrid/Columns/Lines` (and `LineText`, used only by
+  `Lines`), `RadialMenu.Hovered`, `MessageLog.PromptText`, `TileTip.Shown`, `Vitals.Level/XpFraction/Icons`. Kept:
+  `LevelInfo.Values` (SmokeTest), `Vitals.HpText`, `RadialMenu.Labels/EntryPoint`, `MessageLog.Lines` (tests).
+- `MenuOverlay._how/_items/_rows/_selected/_cursor`, `RadialMenu._center`, `TileTip._panel` are private fields; MenuKeysTest
+  reads `CursorLine()` / `IsMarked(int)` ("for tests"). HeroHpBar's `Fill` property is the `_fill` field.
+- MenuOverlay.cs and RadialMenu.cs also hold the iOS session's uncommitted `HudButton.KeysShown` hunks: only this ticket's
+  hunks are committed; the committed tree was built on its own (0 errors).
+- `-- menu` 16, `-- ring` 8, `-- smoke` 24, `-- door` 10, `-- hub` 69: green.

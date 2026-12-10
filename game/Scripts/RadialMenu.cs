@@ -37,7 +37,6 @@ public partial class RadialMenu : CanvasLayer
     private const float RING_PAD = 24.0f;
     private const float RING_R = OUTER + RING_PAD;
 
-
     /// <summary>SVG icon name per Command (res://Assets/Icons/{name}.svg).</summary>
     private static readonly System.Collections.Generic.Dictionary<string, string> CommandIcons = new()
     {
@@ -68,7 +67,7 @@ public partial class RadialMenu : CanvasLayer
         ["Check for traps"] = "cmd_search",
     };
 
-    public Vector2 _center { get; private set; } = Vector2.Zero;
+    private Vector2 _center = Vector2.Zero;
 
     private Control _canvas = null!;
     private Control _ringRoot = null!;
@@ -134,7 +133,6 @@ public partial class RadialMenu : CanvasLayer
     private void RedrawLabels() => _labelsLayer.QueueRedraw();
 
     public bool IsOpen() => _canvas.Visible;
-    public bool is_open() => IsOpen();
 
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
     /// <param name="numbers">1…9 pick the entries (a Command ring); false on a prompt's ring, whose answers keep their own keys.</param>
@@ -157,9 +155,6 @@ public partial class RadialMenu : CanvasLayer
         SetProcess(_held);
     }
 
-    public void open(Vector2 at, Godot.Collections.Array entries, string title, bool held, Dictionary center) =>
-        Open(at, entries, title, held, center);
-
     public void Close()
     {
         _canvas.Hide();
@@ -167,8 +162,6 @@ public partial class RadialMenu : CanvasLayer
         _held = false;
         SetProcess(false);
     }
-
-    public void close() => Close();
 
     /// <summary>The labels of the ring now shown, in order from the top, clockwise.</summary>
     public Godot.Collections.Array Labels()
@@ -178,11 +171,6 @@ public partial class RadialMenu : CanvasLayer
             result.Add(_entries[i].AsGodotDictionary()["label"].AsString());
         return result;
     }
-
-    public Godot.Collections.Array labels() => Labels();
-
-    public string Hovered() => _hover >= 0 ? _entries[_hover].AsGodotDictionary()["label"].AsString() : "";
-    public string hovered() => Hovered();
 
     private void ShowRing(Godot.Collections.Array entries, string title)
     {
@@ -221,8 +209,6 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>Screen point in the middle of entry `k`: tests and gamepads aim there.</summary>
     public Vector2 EntryPoint(int k) =>
         _center + Vector2.FromAngle(AngleOf(k)) * ((INNER + OUTER) / 2.0f);
-
-    public Vector2 entry_point(int k) => EntryPoint(k);
 
     private float AngleOf(int k) => -Mathf.Pi / 2.0f + Mathf.Tau * k / _entries.Count;
 

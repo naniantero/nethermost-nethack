@@ -110,13 +110,10 @@ public partial class LevelInfo : PanelContainer
         _labels["ac"].Text = ac;
     }
 
-    public void apply(Dictionary s) => Apply(s);
-
     /// <summary>
     /// The shown values, without their icons: {dlvl, gold, turn, ac}.
     /// </summary>
     public Dictionary Values() => _values;
-    public Dictionary values() => Values();
 
     private static string GetString(Dictionary d, string key) =>
         d.TryGetValue(key, out var v) ? v.AsString() : "";
