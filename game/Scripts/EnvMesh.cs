@@ -41,6 +41,38 @@ public partial class EnvMesh : RefCounted
 
     public static ArrayMesh floor() => Floor();
 
+    public static ArrayMesh FloorFragment(int variant, bool slab)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var rng = new System.Random(9701 + variant);
+        int sides = slab ? 4 + variant % 2 : 5 + variant % 3;
+        var outline = new Vector2[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            float angle = Mathf.Tau * (i + rng.NextSingle() * 0.4f) / sides;
+            outline[i] = Vector2.FromAngle(angle) * (0.65f + 0.35f * rng.NextSingle());
+        }
+        var size = slab ? new Vector3(0.19f, 0.043f, 0.13f) : new Vector3(0.105f, 0.085f, 0.09f);
+        float topWidth = slab ? 0.94f : 0.46f;
+        var centre = Vector3.Zero;
+        // SurfFlat reads red as the material selector and green as cavity shading.
+        var stone = new Color(1, 0.90f, 0, 1);
+        var foot = new Color(1, 0.48f, 0, 1);
+        for (int i = 0; i < outline.Length; i++)
+        {
+            Vector3 Rim(Vector2 point) => new(point.X * size.X, 0, point.Y * size.Z);
+            var a = Rim(outline[i]);
+            var b = Rim(outline[(i + 1) % outline.Length]);
+            var crown = Vector3.Up * size.Y;
+            var topA = crown + a * topWidth + Vector3.Up * (a.X * 0.08f);
+            var topB = crown + b * topWidth + Vector3.Up * (b.X * 0.08f);
+            AddBevelCols(st, centre + a, centre + b, topB, topA, a + b, foot, foot, stone, stone);
+            AddTriCols(st, topA, topB, crown + Vector3.Up * (slab ? 0.001f : 0.018f), Vector3.Up, stone, stone, stone);
+        }
+        return st.Commit();
+    }
+
     /// <summary>
     /// 1xheightx0.15 wooden door: 4 bevelled vertical planks with V-grooves,
     /// `bands` raised iron strap bands wrapping both faces, and 3D iron rivets.
@@ -360,6 +392,18 @@ public partial class EnvMesh : RefCounted
                 (0.046f, 0.010f), (0.062f, 0.004f), (0.072f, 0.0f),
             }, 12, k / 3.0f);
         }
+        return st.Commit();
+    }
+
+    public static ArrayMesh TorchFlame()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddSheetLathe(st, Transform3D.Identity, new (float, float)[]
+        {
+            (0.00f, 0.012f), (0.04f, 0.054f), (0.08f, 0.073f), (0.12f, 0.059f),
+            (0.16f, 0.039f), (0.20f, 0.017f), (0.24f, 0.0f),
+        }, 12, 0f);
         return st.Commit();
     }
 

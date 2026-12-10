@@ -15,6 +15,7 @@ public static class LevelViewTests
         await RunBlockSurface(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
+        await RunPoolMist(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
@@ -184,12 +185,211 @@ public static class LevelViewTests
         for (int i = 0; i < view.Lights.Count; i++)
             if (view.Lights[i].Visible && view.GetLightUp(i) != 0.0f) startDark = false;
         ctx.Check("new torches start dark", startDark);
+        ctx.Check("new torch energy starts at zero before the first frame",
+            view.Lights.Where(l => l.Visible).All(l => l.LightEnergy == 0f));
+        view._Process(LevelView.LightFade / 2);
+        view.Apply(RoomSnap(new Vector2I(25, 10), depth: 2));
+        ctx.Check("rebuilding lights preserves discovery fade",
+            Enumerable.Range(0, view.Lights.Count).Where(i => view.Lights[i].Visible)
+                .All(i => Mathf.IsEqualApprox(view.GetLightUp(i), 0.5f))
+            && view.Torches.Where(t => t.Visible).All(t =>
+                t.GetNodeOrNull<MeshInstance3D>("Flame") is { } flame
+                && Mathf.IsEqualApprox(flame.GetInstanceShaderParameter("discovery_fade").AsSingle(), 0.5f)));
         view._Process(LevelView.LightFade);
         bool cameUp = true;
         for (int i = 0; i < view.Lights.Count; i++)
             if (view.Lights[i].Visible && !(view.GetLightUp(i) == 1.0f && view.Lights[i].LightEnergy > 1.0f)) cameUp = false;
         ctx.Check("new torches come up", cameUp);
+        ctx.Check("only two wall torches cast shadows", view.Lights.Count(l => l.Visible && l.ShadowEnabled) == 2);
 
+        var first = view.Torches[0].GetNodeOrNull<MeshInstance3D>("Flame");
+        var second = view.Torches[1].GetNodeOrNull<MeshInstance3D>("Flame");
+        ctx.Check("wall flames share a mesh and spatial material",
+            first?.Mesh is ArrayMesh && first.Mesh == second?.Mesh && first.MaterialOverride == second.MaterialOverride
+            && first.MaterialOverride is ShaderMaterial);
+        bool CheckTorchSlots(int sourceCount)
+        {
+            if (first == null || second == null)
+                return false;
+            var dst = RoomSnap(new Vector2I(25, 10), depth: 2);
+            var terrain = dst["terrain"].AsByteArray();
+            terrain[10 * C + 25] = (byte)TerrainKind.Feature; // altar after the wall lights
+            dst["terrain"] = terrain;
+            var sources = new Godot.Collections.Array();
+            for (int i = 0; i < sourceCount; i++)
+                sources.Add(new Vector3(30 + i, 12, 1));
+            dst["lights"] = sources;
+            view.Apply(dst);
+            view._Process(0.13);
+            float Motion(MeshInstance3D flame) => flame.GetInstanceShaderParameter("flicker_motion").AsSingle();
+            float Energy(float motion) => LevelView.TorchEnergy * (1f + 0.4f * LightLayout.FlickerAmplitude * motion);
+            return !Mathf.IsEqualApprox(Motion(first), Motion(second))
+                && Mathf.IsEqualApprox(view.Lights[sourceCount].LightEnergy, Energy(Motion(first)))
+                && Mathf.IsEqualApprox(view.Lights[sourceCount + 1].LightEnergy, Energy(Motion(second)));
+        }
+        bool shifted = CheckTorchSlots(2);
+        bool restored = CheckTorchSlots(0);
+        ctx.Check("out-of-phase flames follow their wall lights as sources come and go", shifted && restored);
+
+        var fixture = RoomSnap(new Vector2I(25, 10));
+        var north = LightLayout.Torches(fixture["terrain"].AsByteArray(), fixture["flags"].AsByteArray())
+            .Where(p => p.Facing.Y == 1 && p.Tile.X >= 15).Take(2).ToArray();
+        int x0 = north[0].Tile.X;
+        int x1 = north[1].Tile.X;
+        int row = north[0].Tile.Y + 1;
+        Vector2I near = new(x0, row);
+        Vector2I far = new(x0, row + 6);
+        Dictionary FillSnap(Vector2I hero, int depth = 3, bool firstTorch = true, bool secondTorch = false,
+            TerrainKind? barrier = null, bool remembered = false)
+        {
+            var snap = RoomSnap(hero, depth);
+            var t = snap["terrain"].AsByteArray();
+            var f = snap["flags"].AsByteArray();
+            for (int i = 0; i < f.Length; i++)
+                f[i] &= unchecked((byte)~(byte)TileFlags.Lit);
+            if (firstTorch) f[row * C + x0] |= (byte)TileFlags.Lit;
+            if (secondTorch) f[row * C + x1] |= (byte)TileFlags.Lit;
+            if (remembered) f[row * C + x0] &= unchecked((byte)~(byte)TileFlags.CanSee);
+            if (barrier.HasValue) t[(row + 1) * C + x0] = (byte)barrier.Value;
+            snap["terrain"] = t;
+            snap["flags"] = f;
+            return snap;
+        }
+
+        var fill = view.Hero.GetChildren().OfType<OmniLight3D>().Single();
+        float Settle(Dictionary snap)
+        {
+            view.Apply(snap);
+            view._Process(2.0);
+            return fill.LightEnergy;
+        }
+        bool AtEnergy(float actual, float want) => Mathf.IsEqualApprox(actual, want);
+        ctx.Check("beyond torch range the hero keeps the dark fill", AtEnergy(Settle(FillSnap(far)), 0.8f));
+        ctx.Check("beside a lit torch the hero settles to the low fill", AtEnergy(Settle(FillSnap(near)), 0.25f));
+
+        view.Apply(FillSnap(near + Vector2I.Down));
+        view._Process(0.03);
+        ctx.Check("torch influence starts from the drawn hero position", AtEnergy(fill.LightEnergy, 0.25f));
+        await ctx.WaitSeconds(LevelView.HeroStep + 0.05);
+        view._Process(2.0);
+        ctx.Check("torch influence follows the hero as the step ends", fill.LightEnergy > 0.25f && fill.LightEnergy < 0.8f);
+
+        view.AnimateMovement = false;
+        Vector2I across = new(x0, row + 2);
+        ctx.Check("an open door admits torch influence", Settle(FillSnap(across, barrier: TerrainKind.DoorOpen)) < 0.8f);
+        ctx.Check("a closed door blocks torch influence",
+            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.DoorClosed)), 0.8f));
+        ctx.Check("a solid wall blocks torch influence",
+            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.Wall)), 0.8f));
+        ctx.Check("a remembered torch cannot lower the fill",
+            AtEnergy(Settle(FillSnap(near, remembered: true)), 0.8f) && view.Torches.Count(t => t.Visible) == 1);
+
+        Vector2I overlap = new((x0 + x1) / 2, row + 2);
+        float one = Settle(FillSnap(overlap));
+        float other = Settle(FillSnap(overlap, firstTorch: false, secondTorch: true));
+        float both = Settle(FillSnap(overlap, secondTorch: true));
+        ctx.Check("overlapping torches use the strongest influence", one < 0.8f && other < 0.8f
+            && AtEnergy(both, Mathf.Min(one, other)));
+
+        Settle(FillSnap(near));
+        var noTorch = FillSnap(near, firstTorch: false);
+        noTorch["lights"] = new Godot.Collections.Array { new Vector3(near.X, near.Y, 3) };
+        var noTorchTerrain = noTorch["terrain"].AsByteArray();
+        noTorchTerrain[row * C + x0 + 1] = (byte)TerrainKind.Feature; // default altar
+        noTorch["terrain"] = noTorchTerrain;
+        view.Apply(noTorch);
+        view._Process(0.12);
+        ctx.Check("removing the last torch eases toward the dark fill",
+            AtEnergy(fill.LightEnergy, Mathf.Lerp(0.25f, 0.8f, 1f - Mathf.Exp(-1f))));
+        ctx.Check("source lights and altars do not substitute for a wall torch",
+            AtEnergy(Settle(noTorch), 0.8f));
+        Settle(FillSnap(near));
+        view.Apply(FillSnap(far, depth: 4, firstTorch: false));
+        ctx.Check("a depth change immediately resets the hero fill", AtEnergy(fill.LightEnergy, 0.8f));
+
+        view.QueueFree();
+    }
+
+    public static async Task RunPoolMist(TestContext ctx)
+    {
+        var scene = GD.Load<PackedScene>("res://main.tscn").Instantiate();
+        ctx.Check("dungeon global fog density is 0.006",
+            Mathf.IsEqualApprox(scene.GetNode<WorldEnvironment>("Environment").Environment.VolumetricFogDensity, 0.006f));
+        scene.Free();
+
+        var view = new LevelView();
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        const int col = 20, row = 10;
+
+        Dictionary PoolSnap((int X, int Y)[] tiles, bool visible = true, int depth = 1, bool fountain = false,
+            TerrainKind waterTerrain = TerrainKind.Water)
+        {
+            var snap = TestContext.MakeSnap(depth: depth);
+            var terrain = snap["terrain"].AsByteArray();
+            var flags = snap["flags"].AsByteArray();
+            foreach (var (x, y) in tiles)
+            {
+                int i = (row + y) * MapConstants.Cols + col + x;
+                terrain[i] = (byte)waterTerrain;
+                flags[i] = (byte)(visible ? TileFlags.Seen | TileFlags.CanSee : TileFlags.Seen);
+            }
+            if (fountain)
+            {
+                int i = row * MapConstants.Cols + col - 1;
+                terrain[i] = (byte)TerrainKind.Feature;
+                var chars = snap["chars"].AsInt32Array();
+                chars[i] = '{';
+                snap["chars"] = chars;
+            }
+            snap["terrain"] = terrain;
+            snap["flags"] = flags;
+            return snap;
+        }
+
+        FogVolume[] Volumes() => view.FindChildren("*", "FogVolume", true, false).OfType<FogVolume>().ToArray();
+        FogVolume[] Active() => Volumes().Where(v => v.IsVisibleInTree()).ToArray();
+        bool Covers(FogVolume v, int x, int y) =>
+            Mathf.Abs(v.GlobalPosition.X - (col + x)) < v.Size.X / 2f
+            && Mathf.Abs(v.GlobalPosition.Z - (row + y)) < v.Size.Z / 2f;
+
+        view.Apply(PoolSnap(new[] { (0, 0) }));
+        var single = Active();
+        ctx.Check("one visible water tile has a shallow box of mist", single.Length == 1
+            && single[0].Shape == RenderingServer.FogVolumeShape.Box
+            && single[0].Size.IsEqualApprox(new Vector3(1, 0.3f, 1)) && Covers(single[0], 0, 0)
+            && Mathf.IsEqualApprox(single[0].GlobalPosition.Y - single[0].Size.Y / 2f, -0.125f));
+
+        var lShape = PoolSnap(new[] { (0, 0), (1, 0), (0, 1), (0, 2) });
+        view.Apply(lShape);
+        var lVolumes = Active();
+        ctx.Check("matching runs merge and the dry corner of an L-shaped pool stays clear",
+            lVolumes.Length == 2 && lVolumes.Any(v => v.Size.X == 1 && v.Size.Z == 2)
+            && lVolumes.Any(v => Covers(v, 1, 0)) && lVolumes.All(v => !Covers(v, 1, 1)));
+        ctx.Check("pool volumes share a compiled fog material",
+            lVolumes.Length == 2 && lVolumes[0].Material == lVolumes[1].Material
+            && lVolumes[0].Material is ShaderMaterial sm && sm.Shader.GetShaderUniformList().Count > 0);
+
+        view.Apply(lShape);
+        ctx.Check("repeated pool snapshots reuse the same volumes",
+            lVolumes.Length == 2 && lVolumes.SequenceEqual(Active()) && Volumes().Length == 2);
+
+        var ring = (from y in Enumerable.Range(0, 3) from x in Enumerable.Range(0, 3)
+                    where x != 1 || y != 1 select (x, y)).ToArray();
+        view.Apply(PoolSnap(ring));
+        var ringVolumes = Active();
+        ctx.Check("a pool with a dry center leaves the hole clear",
+            ringVolumes.Length == 4 && ringVolumes.All(v => !Covers(v, 1, 1))
+            && ring.All(p => ringVolumes.Count(v => Covers(v, p.x, p.y)) == 1));
+
+        view.Apply(PoolSnap(ring, visible: false, fountain: true, waterTerrain: TerrainKind.None));
+        ctx.Check("a fountain and remembered pool have no mist", Active().Length == 0
+            && view.KnownTerrain[row * MapConstants.Cols + col] == (byte)TerrainKind.Water);
+        view.Apply(lShape);
+        ctx.Check("returning to view reuses the pool volume nodes",
+            Active().Length == 2 && Volumes().SequenceEqual(ringVolumes));
+        view.Apply(PoolSnap(System.Array.Empty<(int, int)>(), depth: 2));
+        ctx.Check("changing to a dry depth hides all previous mist", Active().Length == 0);
         view.QueueFree();
     }
 

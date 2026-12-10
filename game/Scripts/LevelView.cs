@@ -20,6 +20,8 @@ public partial class LevelView : Node3D
     public const float WallH = 1.6f;
     public const int WallCourses = 5;
     public const float FrontWallH = 0.25f;
+    private const float WaterCenterY = -0.15f;
+    private const float WaterThickness = 0.05f;
 
     public static readonly Color RockColor = new(0.24f, 0.22f, 0.2f);
     public static readonly Color TorchColor = new(1.0f, 0.62f, 0.3f);
@@ -34,11 +36,14 @@ public partial class LevelView : Node3D
     public const int TorchShadows = 2;
     public const float TorchShadowBlur = 1.5f;
     public const float TorchVolumetricEnergy = 2.4f;
-    public const float TorchFlameEmission = 3.2f;
-    public const float FlickerAmp = LightLayout.FlickerAmplitude;
+    private const float TorchEnergyFlicker = 0.4f;
+    private static readonly StringName TorchMotionParameter = "flicker_motion";
+    private static readonly StringName TorchFadeParameter = "discovery_fade";
 
     public static readonly Color HeroLightColor = new(1.0f, 0.85f, 0.7f);
     public const float HeroLightEnergy = 0.8f;
+    private const float HeroLightNearTorch = 0.25f;
+    private const float HeroLightResponse = 0.12f;
     public const float HeroLightRange = 2.0f;
     public const float HeroLightVolumetricEnergy = 0.35f;
     public const float HeroLightY = 1.4f;
@@ -93,6 +98,7 @@ public partial class LevelView : Node3D
 shader_type spatial;
 uniform vec3 base : source_color;
 uniform float glow_in_view;
+uniform float unlit_glow_scale = 1.0;
 uniform float glow_remembered;
 uniform float remembered_shade;
 uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
@@ -206,6 +212,8 @@ vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cel
 	float f = mix(mortar_shade, stone_shade, vc.r);
 	f *= 1.0 - 0.55 * crack;
 	float h = 0.008 * grain - 0.016 * crack;
+	// Broad, shallow relief with a different noise phase on each slab.
+	h += 0.005 * (noise(wp.xz * 2.8 + vec2(cell_h * 13.0, cell_h * 19.0)) - 0.5) * vc.r;
 	// Wear: about one stone in ten is gone, packed dirt shows in its place.
 	float missing = step(0.9, hash(vec2(cell_h * 91.7, 3.3))) * vc.r;
 	f = mix(f, 0.42 * (0.8 + 0.35 * noise(wp.xz * 3.0)), missing);
@@ -230,8 +238,8 @@ vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out 
 	return vec3(f, h, grain);
 }
 
-// Corridor ground: continuous packed earth with uneven, gravelly rock margins.
-vec2 surf_corridor(vec2 wp_xz, float wall_d) {
+// Corridor ground: continuous packed earth with exposed stone (shade, height, stone mask).
+vec3 surf_corridor(vec2 wp_xz, float wall_d, float pixel_size) {
 	float broad = noise(wp_xz * 1.4 + vec2(2.3, 5.1));
 	float mid = noise(wp_xz * 4.5 + vec2(7.7, 1.9));
 	float grain = noise(wp_xz * 14.0 + vec2(3.1, 8.4));
@@ -240,19 +248,40 @@ vec2 surf_corridor(vec2 wp_xz, float wall_d) {
 		+ (noise(wp_xz * 8.5 + vec2(1.7, 6.2)) - 0.5) * 0.08;
 	float edge = 1.0 - smoothstep(0.0, 0.34, wall_d + edge_n);
 	f *= mix(1.0, 0.74 + 0.12 * mid, edge);
+	float exposure = mix(mid, broad, 0.30) + 0.19 * edge;
+	float stone = smoothstep(0.57, 0.72, exposure);
 	vec2 g = wp_xz * 20.0;
+	float footprint = pixel_size * 20.0;
 	vec2 cell = floor(g);
 	float peb_h = hash(cell);
 	float thresh = mix(0.94, 0.80, edge);
-	float peb = 0.0;
-	if (peb_h > thresh) { // a round pebble, off-centre in its cell
+	float presence = smoothstep(thresh, thresh + 0.03, peb_h);
+	float peb_height = 0.0;
+	if (presence > 0.0) {
 		vec2 at = vec2(hash(cell + 3.7), hash(cell + 9.1)) * 0.4 + 0.3;
 		float r = mix(0.16, 0.24, hash(cell + 13.3));
-		peb = 1.0 - smoothstep(r * 0.65, r, length(fract(g) - at));
-		f *= mix(1.0, mix(1.18, 1.48, hash(cell + 5.1)), peb);
+		float peb = 1.0 - smoothstep(r * 0.4, r, length(fract(g) - at));
+		peb *= 1.0 - smoothstep(r * 0.65, r * 2.0, footprint);
+		float contrast = mix(0.18, 0.36, hash(cell + 5.1));
+		float peb_shade = contrast * peb;
+		peb_height = 0.012 * peb;
+		if (peb_h > 0.95 && edge > 0.35) {
+			// A skewed diamond, with room for its softened edges inside the cell.
+			vec2 q = fract(g) - mix(vec2(0.5), at, 0.15);
+			q.x += q.y * (at.x - 0.5) * 2.0;
+			float dist = abs(q.x) + 1.25 * abs(q.y);
+			float chip_r = 1.75 * r;
+			float chip = 1.0 - smoothstep(chip_r * 0.4, chip_r, dist);
+			chip *= 1.0 - smoothstep(chip_r * 0.65, chip_r * 2.0, footprint);
+			float at_margin = smoothstep(0.35, 0.65, edge);
+			peb_shade = mix(peb_shade, 0.19 * chip, at_margin);
+			peb_height = mix(peb_height, 0.007 * chip, at_margin);
+		}
+		f *= 1.0 + peb_shade * presence;
 	}
-	float h = 0.006 * mid + 0.004 * grain + 0.012 * peb - 0.008 * edge * (1.0 - mid);
-	return vec2(f, h);
+	float h = 0.006 * mid + 0.004 * grain + peb_height * presence - 0.008 * edge * (1.0 - mid);
+	h += 0.008 * stone;
+	return vec3(f, h, stone);
 }
 
 // 3D planked door: vc.r = plank, vc.g = cavity AO, vc.b = iron band/rivet.
@@ -608,6 +637,7 @@ void vertex() {
 }
 
 void fragment() {
+	float pixel_size = surface == 3 ? max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))) : 0.0;
 	if (is_hidden(wpos, wnrm, local_y)) {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(0.0);
@@ -633,7 +663,7 @@ void fragment() {
 		float water_fine = 0.5;
 		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
 		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
-		else if (surface == 3) fhg = vec3(surf_corridor(wpos.xz, rock_wall_dist(wpos.xz)), 0.5);
+		else if (surface == 3) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
 		else if (surface == 4) {
 			fhg = surf_door(uv, wpos, COLOR, mold);
 			iron = COLOR.b;
@@ -685,6 +715,10 @@ void fragment() {
 			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
 			vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
+			if (surface == 3) {
+				vec3 stone = dot(base, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.05, 1.08, 1.13);
+				tint = mix(tint, stone, fhg.z);
+			}
 			int role = surface == 0 ? (COLOR.r < 0.12 ? 1 : (COLOR.r < 0.5 ? 2 : 0)) : 0;
 			if (role == 1) tint = accent;
 			else if (role == 2) tint = accent2;
@@ -719,6 +753,7 @@ void fragment() {
 			if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
 			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
+			EMISSION *= mix(unlit_glow_scale, 1.0, lit);
 		}
 		float fade = cutaway_fade(wpos);
 		ALBEDO *= fade;
@@ -929,13 +964,36 @@ void fragment() {
 }
 """;
 
+    private const string TorchFlameShaderCode = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+
+instance uniform float flicker_motion = 0.0;
+instance uniform float discovery_fade = 0.0;
+
+void vertex() {
+	float h = COLOR.g;
+	VERTEX.x += h * h * 0.03 * flicker_motion;
+	VERTEX.y *= 1.0 + 0.15 * flicker_motion;
+}
+
+void fragment() {
+	float h = COLOR.g;
+	float facing = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
+	float core = pow(facing, 1.5) * (1.0 - smoothstep(0.25, 0.76, h));
+	ALBEDO = mix(vec3(1.0, 0.34, 0.045), vec3(1.0, 0.9, 0.55), core) * 1.75;
+	ALPHA = clamp(facing * 1.5, 0.0, 1.0) * (1.0 - 0.55 * smoothstep(0.6, 1.0, h)) * discovery_fade;
+}
+""";
+
     private struct LightState
     {
         public Color BaseColor;
         public float BaseEnergy;
         public float Phase;
         public float Up;
-        public bool Flicker;
+        public MeshInstance3D? Flame;
+        public bool AffectsHero;
     }
 
     private readonly record struct ItemSpot(int X, int Y, int ColorIdx, bool Seen);
@@ -995,17 +1053,20 @@ void fragment() {
     private ImageTexture? _softDotTex;
     private ParticleProcessMaterial? _emberProcessMat;
     private QuadMesh? _emberMesh;
+    private ArrayMesh? _torchFlameMesh;
+    private ShaderMaterial? _torchFlameMaterial;
     private readonly List<GpuParticles3D> _torchEmbers = new();
     private readonly List<LightState> _lightStates = new();
     private double _time;
     private Node3D _hero = null!;
+    private OmniLight3D _heroLight = null!;
+    private PoolMist _poolMist = null!;
     private Node3D _heroBody = null!;
     private PackedScene? _heroScene;
     private AnimationPlayer? _heroAnim;
     private Vector2I _heroTile = new(-1, -1);
     private Tween? _heroTween;
-    private HashSet<Vector3> _litSpots = new();
-    private HashSet<Vector3> _nowLit = new();
+    private readonly Dictionary<Vector3, float> _previousLightFade = new();
     private ImageTexture? _fogNow;
     private ImageTexture? _fogWas;
     private Image? _fogImg;
@@ -1031,6 +1092,7 @@ void fragment() {
 
     public override void _Ready()
     {
+        _poolMist = new PoolMist(this);
         Fx = new CombatFx { Name = "CombatFx" };
         AddChild(Fx);
 
@@ -1038,6 +1100,14 @@ void fragment() {
         AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), new Color(0.55f, 0.52f, 0.48f), FrontWallH / 2.0f, SurfWall);
         ((ShaderMaterial)Blocks["front_wall"].MaterialOverride).SetShaderParameter("wall_height", FrontWallH);
         AddBlock("floor", EnvMesh.Floor(), new Color(0.42f, 0.4f, 0.37f), -0.05f, SurfFloor);
+        for (int i = 0; i < DebrisMeshes.Length; i++)
+        {
+            bool slab = i >= StoneVariants;
+            var tint = slab ? new Color(0.47f, 0.44f, 0.39f) : new Color(0.35f, 0.33f, 0.30f);
+            AddBlock(DebrisMeshes[i], EnvMesh.FloorFragment(i, slab), tint, 0);
+            var material = (ShaderMaterial)Blocks[DebrisMeshes[i]].MaterialOverride;
+            material.SetShaderParameter("unlit_glow_scale", 0.65f);
+        }
         AddBlock("corridor", MakeBox(new Vector3(1, 0.08f, 1)), new Color(0.3f, 0.27f, 0.22f), -0.04f, SurfCorridor);
         AddBlock("rock", MakeBox(new Vector3(1, WallH, 1), new Vector3I(5, 2, 5)), RockColor, WallH / 2.0f, SurfRock);
         AddBlock("front_rock", MakeBox(new Vector3(1, FrontWallH, 1), new Vector3I(5, 1, 5)), RockColor, FrontWallH / 2.0f, SurfRock);
@@ -1075,7 +1145,8 @@ void fragment() {
         }
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
-        AddBlock("water", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.1f, 0.25f, 0.6f), -0.15f, SurfWater);
+        AddBlock("water", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)),
+            new Color(0.1f, 0.25f, 0.6f), WaterCenterY, SurfWater);
         AddBlock("lava", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.9f, 0.3f, 0.05f), -0.15f, SurfLava);
 
         foreach (var kv in FlatFinish)
@@ -1109,7 +1180,7 @@ void fragment() {
         CombatFx.ApplyRim(_heroBody, isHero: true);
         _hero.AddChild(_heroBody);
 
-        var hl = new OmniLight3D
+        _heroLight = new OmniLight3D
         {
             LightColor = HeroLightColor,
             LightEnergy = HeroLightEnergy,
@@ -1119,7 +1190,7 @@ void fragment() {
             ShadowEnabled = false,
             Position = new Vector3(0, HeroLightY, HeroLightTowardCamera),
         };
-        _hero.AddChild(hl);
+        _hero.AddChild(_heroLight);
 
         AmbientDust = BuildAmbientDust();
         _hero.AddChild(AmbientDust);
@@ -1162,6 +1233,7 @@ void fragment() {
         if (changed)
         {
             ForgetEffects();
+            _poolMist.Clear();
         }
         else
         {
@@ -1178,11 +1250,14 @@ void fragment() {
 
         RememberFeatures(s, changed);
         BuildBlocks(_known, flags);
+        _poolMist.Rebuild(_known, flags, WaterCenterY + WaterThickness / 2f);
         ApplyFog(_known, flags, changed);
         BuildCards(s, events);
         var lights = s.TryGetValue("lights", out var ltVal) ? ltVal.AsGodotArray() : new Godot.Collections.Array();
         BuildLights(_known, flags, lights);
         PlaceHero(changed, stepTime);
+        if (changed)
+            _heroLight.LightEnergy = HeroLightEnergy;
 
         if (_sameLevel && s.TryGetValue("vanishes", out var vanVal))
             PlayVanishes(vanVal.AsGodotArray());
@@ -1398,6 +1473,84 @@ void fragment() {
             AmbientDust.Restart();
     }
 
+    private const int StoneVariants = 3;
+    private static readonly string[] DebrisMeshes = { "loose_stones", "stone_chip", "stone_chunk", "fallen_tile", "slab_shard" };
+
+    private void PlaceFloorDebris(byte[] terrain, int x, int y, long hash)
+    {
+        var wall = Vector2.Zero;
+        foreach (var direction in WallDirections)
+        {
+            if (MapConstants.TerrainAt(terrain, x + direction.X, y + direction.Y) == TerrainKind.Wall)
+                wall += new Vector2(direction.X, direction.Y);
+        }
+        if ((hash >> 6) % 100 >= (wall == Vector2.Zero ? 6 : 25))
+            return;
+
+        var rng = new System.Random(unchecked((int)(hash ^ (hash >> 32))));
+        var edge = wall == Vector2.Zero ? Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) : wall.Normalized();
+        var anchor = edge * (0.18f + rng.NextSingle() * 0.13f);
+        bool collapse = rng.Next(4) == 0;
+        int count = collapse ? rng.Next(3, 8) : rng.Next(1, 4);
+        for (int i = 0; i < count; i++)
+        {
+            bool slab = collapse && (i == 0 || rng.Next(4) == 0);
+            int variant = slab ? rng.Next(StoneVariants, DebrisMeshes.Length) : rng.Next(StoneVariants);
+            float scale = i == 0 ? 0.78f + rng.NextSingle() * 0.4f : 0.32f + rng.NextSingle() * 0.44f;
+            var offset = anchor + Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) * (i == 0 ? 0 : 0.09f + rng.NextSingle() * 0.15f);
+            AddDebrisPiece(DebrisMeshes[variant], x, y, offset, Vector3.One * scale, slab ? 0.19f : 0.105f, rng);
+        }
+    }
+
+    private void AddDebrisPiece(string mesh, int x, int y, Vector2 offset, Vector3 scale,
+        float radius, System.Random rng)
+    {
+        float limit = 0.49f - radius * Mathf.Max(scale.X, scale.Z);
+        offset = offset.Clamp(Vector2.One * -limit, Vector2.One * limit);
+        var basis = new Basis(Vector3.Up, rng.NextSingle() * Mathf.Tau) * Basis.FromScale(scale);
+        _blockTransforms[mesh].Add(new Transform3D(basis, new Vector3(x + offset.X, 0, y + offset.Y)));
+    }
+
+    private void PlaceCorridorDebris(byte[] terrain, int x, int y, long hash)
+    {
+        var rng = new System.Random(unchecked((int)(hash ^ (hash >> 32))));
+        if (rng.Next(10) == 0)
+            return;
+
+        // A straight can have rock on both sides. Pick a bank instead of averaging them.
+        var bank = WallDirections[rng.Next(WallDirections.Length)];
+        int banks = 0;
+        foreach (var direction in WallDirections)
+        {
+            var neighbour = MapConstants.TerrainAt(terrain, x + direction.X, y + direction.Y);
+            if (neighbour is TerrainKind.Stone or TerrainKind.None or TerrainKind.Wall && rng.Next(++banks) == 0)
+                bank = direction;
+        }
+
+        Vector2 normal = bank;
+        var along = normal.Orthogonal();
+        bool rockfall = rng.Next(4) == 0;
+        int count = rockfall ? rng.Next(9, 17) : rng.Next(3, 9);
+        float centre = rng.NextSingle() * 0.5f - 0.25f;
+        for (int i = 0; i < count; i++)
+        {
+            bool large = rockfall && i < 2;
+            bool slab = large || rng.Next(5) == 0;
+            int variant = slab ? rng.Next(StoneVariants, DebrisMeshes.Length) : rng.Next(StoneVariants);
+            float length = large ? 0.8f + rng.NextSingle() * 0.4f : 0.25f + rng.NextSingle() * 0.53f;
+            // Gravel, narrow splinters and flat flakes have different silhouettes in torchlight.
+            var scale = length * new Vector3(1f, 0.45f + rng.NextSingle() * 0.8f, 0.38f + rng.NextSingle() * 0.68f);
+            float across = 0.13f + rng.NextSingle() * 0.31f;
+            if (!rockfall && rng.Next(3) == 0)
+                across = -across;
+            float drift = rockfall ? centre + (rng.NextSingle() - 0.5f) * 0.50f : rng.NextSingle() - 0.5f;
+            AddDebrisPiece(DebrisMeshes[variant], x, y, normal * across + along * drift, scale,
+                slab ? 0.19f : 0.105f, rng);
+        }
+    }
+
+    private static readonly Vector2I[] WallDirections = { Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down };
+
     private void BuildBlocks(byte[] terrain, byte[] flags)
     {
         foreach (var list in _blockTransforms.Values)
@@ -1419,11 +1572,14 @@ void fragment() {
                         _blockTransforms[IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
                         break;
                     case TerrainKind.Floor:
+                        PlaceFloorDebris(terrain, x, y, h);
+                        goto case TerrainKind.Doorway;
                     case TerrainKind.Doorway:
                         _blockTransforms["floor"].Add(rotated);
                         break;
                     case TerrainKind.Corridor:
                         _blockTransforms["corridor"].Add(rotated);
+                        PlaceCorridorDebris(terrain, x, y, h);
                         break;
                     case TerrainKind.DoorOpen:
                     case TerrainKind.DoorClosed:
@@ -1503,12 +1659,14 @@ void fragment() {
     public void Reset()
     {
         ForgetEffects();
+        _poolMist.Clear();
         _lastHp = -1;
         var rot = _heroBody.Rotation;
         rot.Z = 0.0f;
         _heroBody.Rotation = rot;
         _level = new Vector2I(-1, -1);
         _knownField = Array.Empty<byte>();
+        _heroLight.LightEnergy = HeroLightEnergy;
         _knownByLevel.Clear();
         _featureCharsByLevel.Clear();
         _featureChars = new Dictionary<int, int>();
@@ -1970,9 +2128,11 @@ void fragment() {
 
     private void BuildLights(byte[] terrain, byte[] flags, Godot.Collections.Array sources)
     {
-        if (!_sameLevel)
-            _litSpots.Clear();
-        _nowLit.Clear();
+        _previousLightFade.Clear();
+        if (_sameLevel)
+            for (int i = 0; i < Lights.Count; i++)
+                if (Lights[i].Visible)
+                    _previousLightFade[Lights[i].Position] = _lightStates[i].Up;
 
         int used = 0;
         foreach (var srcVal in sources)
@@ -2013,8 +2173,10 @@ void fragment() {
             _torchEmbers[k].Emitting = true;
             int idx = used++;
             EnsureLight(idx);
+            bool litSideVisible = (flags[(w + d).Index] & (byte)TileFlags.CanSee) != 0;
             SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
-                TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy);
+                TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
+                t.GetNode<MeshInstance3D>("Flame"), litSideVisible);
         }
 
         for (int j = torches.Count; j < Torches.Count; j++)
@@ -2032,18 +2194,19 @@ void fragment() {
             EnsureLight(idx);
             SetLight(idx, new Vector3(i % Cols, CandleLightY, i / Cols - 0.1f), CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
         }
-        for (int j = 0; j < Lights.Count; j++)
-            Lights[j].Visible = j < used;
-
-        (_litSpots, _nowLit) = (_nowLit, _litSpots);
+        for (int j = used; j < Lights.Count; j++)
+        {
+            Lights[j].Visible = false;
+            _lightStates[j] = default;
+        }
     }
 
-    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation, bool shadows, float volumetricEnergy = TorchVolumetricEnergy)
+    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation,
+        bool shadows, float volumetricEnergy, MeshInstance3D? flame = null, bool affectsHero = false)
     {
         var l = Lights[idx];
         l.Position = at;
-        l.LightColor = color;
-        l.LightEnergy = energy;
+        l.Visible = true;
         l.LightVolumetricFogEnergy = volumetricEnergy;
         l.OmniRange = reach;
         l.OmniAttenuation = attenuation;
@@ -2056,10 +2219,27 @@ void fragment() {
             BaseColor = color,
             BaseEnergy = energy,
             Phase = Mathf.PosMod(at.X * 12.9898f + at.Z * 78.233f, Mathf.Tau),
-            Up = _litSpots.Contains(at) ? 1.0f : 0.0f,
-            Flicker = true,
+            Up = _previousLightFade.GetValueOrDefault(at),
+            Flame = flame,
+            AffectsHero = affectsHero,
         };
-        _nowLit.Add(at);
+        UpdateLight(l, _lightStates[idx], (float)_time);
+    }
+
+    private static void UpdateLight(OmniLight3D light, LightState state, float time)
+    {
+        float m = LightLayout.Flicker(time, state.Phase);
+        float fade = Mathf.SmoothStep(0.0f, 1.0f, state.Up);
+        float variation = 1.0f + TorchEnergyFlicker * (m - 1.0f);
+        if (state.Flame is { } flame)
+        {
+            flame.SetInstanceShaderParameter(TorchMotionParameter, (m - 1.0f) / LightLayout.FlickerAmplitude);
+            flame.SetInstanceShaderParameter(TorchFadeParameter, fade);
+        }
+        light.LightEnergy = state.BaseEnergy * fade * (state.Flame != null ? variation : m);
+        var color = state.BaseColor;
+        color.G *= variation;
+        light.LightColor = color;
     }
 
     public static float EaseFog(float t) => Mathf.SmoothStep(0.0f, 1.0f, t);
@@ -2082,17 +2262,64 @@ void fragment() {
             if (!l.Visible)
                 continue;
             var st = _lightStates[i];
-            if (!st.Flicker)
-                continue;
             st.Up = Mathf.Min(1.0f, st.Up + dt / LightFade);
             _lightStates[i] = st;
-            float m = Flicker(timeF, st.Phase);
-            l.LightEnergy = st.BaseEnergy * m * Mathf.SmoothStep(0.0f, 1.0f, st.Up);
-            var c = st.BaseColor;
-            c.G *= 1.0f + (m - 1.0f) * 0.4f;
-            l.LightColor = c;
+            UpdateLight(l, st, timeF);
         }
+        float target = HeroLightTarget();
+        _heroLight.LightEnergy = Mathf.Lerp(_heroLight.LightEnergy, target, 1.0f - Mathf.Exp(-dt / HeroLightResponse));
     }
+
+    private float HeroLightTarget()
+    {
+        if (_known.Length == 0)
+            return HeroLightEnergy;
+
+        var drawn = _hero.Position;
+        var hero = new Vector2(drawn.X, drawn.Z);
+        float strongest = 0.0f;
+        for (int i = 0; i < Lights.Count; i++)
+        {
+            var state = _lightStates[i];
+            if (!state.AffectsHero || state.Up <= 0.0f)
+                continue;
+
+            var origin = Lights[i].Position;
+            var torch = new Vector2(origin.X, origin.Z);
+            float distance = hero.DistanceTo(torch);
+            float falloff = 1.0f - Mathf.SmoothStep(1.0f, TorchRange, distance);
+            float influence = falloff * Mathf.SmoothStep(0.0f, 1.0f, state.Up);
+            if (influence > strongest && HasTorchSight(hero, torch))
+                strongest = influence;
+        }
+        return Mathf.Lerp(HeroLightEnergy, HeroLightNearTorch, strongest);
+    }
+
+    // Tiles are centered on integers. Walk the grid boundaries crossed by the light ray.
+    private bool HasTorchSight(Vector2 from, Vector2 to)
+    {
+        int x = Mathf.FloorToInt(from.X + 0.5f), z = Mathf.FloorToInt(from.Y + 0.5f);
+        int endX = Mathf.FloorToInt(to.X + 0.5f), endZ = Mathf.FloorToInt(to.Y + 0.5f);
+        int stepX = Math.Sign(endX - x), stepZ = Math.Sign(endZ - z);
+        var ray = to - from;
+        while (x != endX || z != endZ)
+        {
+            float crossX = x == endX ? float.PositiveInfinity : (x + 0.5f * stepX - from.X) / ray.X;
+            float crossZ = z == endZ ? float.PositiveInfinity : (z + 0.5f * stepZ - from.Y) / ray.Y;
+            if (crossX == crossZ && (BlocksTorch(x + stepX, z) || BlocksTorch(x, z + stepZ)))
+                return false;
+            if (crossX <= crossZ)
+                x += stepX;
+            if (crossZ <= crossX)
+                z += stepZ;
+            if (BlocksTorch(x, z))
+                return false;
+        }
+        return true;
+    }
+
+    private bool BlocksTorch(int x, int z) => MapConstants.TerrainAt(_known, x, z) is
+        TerrainKind.None or TerrainKind.Stone or TerrainKind.Wall or TerrainKind.DoorClosed or TerrainKind.Tree;
 
     private void EnsureLight(int i)
     {
@@ -2118,21 +2345,15 @@ void fragment() {
             };
             t.AddChild(bracket);
 
-            var cone = MakeCylinder(0.07f, 0.2f);
-            cone.TopRadius = 0.0f;
-            var fm = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = TorchColor,
-                EmissionEnabled = true,
-                Emission = TorchColor,
-                EmissionEnergyMultiplier = TorchFlameEmission,
-            };
+            _torchFlameMesh ??= EnvMesh.TorchFlame();
+            _torchFlameMaterial ??= new ShaderMaterial { Shader = new Shader { Code = TorchFlameShaderCode } };
             var flame = new MeshInstance3D
             {
-                Mesh = cone,
-                Position = new Vector3(0, 0.1f, 0.1f),
-                MaterialOverride = fm,
+                Name = "Flame",
+                Mesh = _torchFlameMesh,
+                Position = new Vector3(0, 0.02f, 0.1f),
+                MaterialOverride = _torchFlameMaterial,
+                ExtraCullMargin = 0.04f,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
             t.AddChild(flame);
