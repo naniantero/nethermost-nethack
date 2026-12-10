@@ -35,6 +35,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | HUD phase 6 (spec 2026-12-08): minimap top-right (whole level, LevelInfo row under it, click travels), full-screen map (Ctrl-M / pad Back), getpos cursor (frame on the tile, info line with Travel here/Select and Cancel; mouse, stick, minimap move it); the Bridge publishes `getpos` | done, verified by `GetposTest` + `MinimapModelTests` / `GetposCursorTests` + screenshot |
 | HUD phase 7 (spec 2026-12-08): Character sheet on Ctrl-X (pad B closes): paper doll laid out like a body, weapons row below, empty slots faded; Str..Cha, AC, Lvl, XP, alignment, hunger, conditions; the Core's attributes text, its window answered at once | done, verified by `CharacterSheetTest` + `CharacterSheetTests` + screenshot |
 | Locked door (spec `.scratch/locked-door/spec.md`, 2026-12-10): walking into one opens the Command ring on it (Kick, Unlock with a key, Check for traps, Cast); the door is remembered as locked; ring entries take 1…9; `autounlock:none` | done, verified by `LockedDoorsTests` + `TestRunner -- ring` + `-- door` (real Core, debug mode) |
+| Skill can rise (2026-12-10): after "You feel more confident…" Enhance is first among the Hero's commands (ring, Other…, pad Ⓐ) and the level diamond turns gold with a ▲ mark, a click runs #enhance, until a raise or "Current skills:"; a Newcomer hint says it once | done, verified by `SkillAdvanceTests` + `TestRunner -- skill` (real Core, debug mode) + screenshot |
 | Fog of war, animation from diffs | not started |
 
 ## Plan

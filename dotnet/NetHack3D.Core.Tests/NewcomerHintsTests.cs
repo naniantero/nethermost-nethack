@@ -117,6 +117,19 @@ public class NewcomerHintsTests
     }
 
     [Fact]
+    public void ASkillThatCanRise_GivesTheEnhanceHint_Once()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(Room(), Name));
+        var card = h.Next(Room(), Name, canEnhance: true);
+        Assert.Equal("enhance", card?.Id);
+        Assert.Null(card!.Target);
+        Assert.Contains("Ⓐ", card.PadText);
+        Assert.Contains("Enhance", card.KeysText);
+        Assert.Null(h.Next(Room(), Name, canEnhance: true));
+    }
+
+    [Fact]
     public void Hunger_GivesTheEatHint()
     {
         var h = PastStart();
@@ -196,7 +209,7 @@ public class NewcomerHintsTests
         var h = PastStart(path);
         Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
         Assert.Equal(2, h.SeenCount);
-        Assert.Equal(8, NewcomerHints.Total);
+        Assert.Equal(9, NewcomerHints.Total);
 
         h.ForgetSeen();
         Assert.Equal(0, h.SeenCount);

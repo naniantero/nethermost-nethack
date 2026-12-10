@@ -187,6 +187,49 @@ public partial class Vitals : Control
     private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap (and 3) before the HP bar
     private const float IconY = BarsY + 10.0f - ICON / 2.0f; // centred on the bars
 
+    private const float MarkSize = 18.0f;
+    private readonly TipPanel _diamond;
+    private readonly Panel _enhanceMark;
+    private Tween? _markPulse;
+    private bool _canEnhance;
+
+    /// <summary>The level diamond was clicked while a skill can rise: Main runs #enhance.</summary>
+    public event System.Action? EnhancePressed;
+
+    /// <summary>True while the diamond shows that a skill can rise.</summary>
+    public bool CanEnhance => _canEnhance;
+
+    /// <summary>
+    /// A skill can rise (SkillAdvance.Ready): the diamond's frame turns gold with a ▲ mark, its tip
+    /// says so and a click runs #enhance; off, it is the plain level diamond again.
+    /// </summary>
+    public void SetCanEnhance(bool on)
+    {
+        if (on == _canEnhance)
+            return;
+        _canEnhance = on;
+        DiamondFrame(on);
+        _diamond.MouseFilter = on ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+        _diamond.MouseDefaultCursorShape = on ? CursorShape.PointingHand : CursorShape.Arrow;
+        _diamond.TooltipText = on ? "A skill can rise\nClick: Enhance" : "";
+        _enhanceMark.Visible = on;
+        _markPulse?.Kill();
+        _markPulse = null;
+        _enhanceMark.Modulate = Colors.White;
+        if (on && _enhanceMark.IsInsideTree())
+        {
+            _markPulse = _enhanceMark.CreateTween().SetLoops();
+            _markPulse.TweenProperty(_enhanceMark, "modulate", new Color(1, 1, 1, 0.55f), 0.8)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            _markPulse.TweenProperty(_enhanceMark, "modulate", Colors.White, 0.8)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        }
+    }
+
+    private void DiamondFrame(bool gold) =>
+        HudTheme.ApplyPanelShader(_diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0,
+            frameMid: gold ? HudTheme.GoldAccent : null, frameBright: gold ? HudTheme.HoverGold : null);
+
     public Vitals()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -211,7 +254,7 @@ public partial class Vitals : Control
         (_pwMat, _pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),
             new Color(0.32f, 0.56f, 0.98f), new Color(0.07f, 0.15f, 0.48f), mirrorX: true);
 
-        var diamond = new Panel
+        _diamond = new TipPanel
         {
             Size = new Vector2(Diamond, Diamond),
             PivotOffset = new Vector2(Diamond / 2.0f, Diamond / 2.0f),
@@ -220,8 +263,38 @@ public partial class Vitals : Control
             MouseFilter = MouseFilterEnum.Ignore,
             ZIndex = 1, // over the bars' inner ends
         };
-        HudTheme.ApplyPanelShader(diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
-        AddChild(diamond);
+        DiamondFrame(false);
+        _diamond.GuiInput += e =>
+        {
+            if (_canEnhance && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                _diamond.AcceptEvent();
+                EnhancePressed?.Invoke();
+            }
+        };
+        AddChild(_diamond);
+
+        // The mark of a skill that can rise: a gold disc with a dark ▲, on the diamond's upper right.
+        _enhanceMark = new Panel
+        {
+            Size = new Vector2(MarkSize, MarkSize),
+            Position = new Vector2(WIDTH / 2.0f + 9.0f, y + 8.0f - 25.5f - 2.0f),
+            MouseFilter = MouseFilterEnum.Ignore,
+            ZIndex = 2,
+            Visible = false,
+        };
+        _enhanceMark.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = HudTheme.GoldAccent,
+            CornerRadiusTopLeft = (int)(MarkSize / 2), CornerRadiusTopRight = (int)(MarkSize / 2),
+            CornerRadiusBottomLeft = (int)(MarkSize / 2), CornerRadiusBottomRight = (int)(MarkSize / 2),
+        });
+        _enhanceMark.AddChild(new Polygon2D
+        {
+            Color = HudTheme.ObsidianDeep,
+            Polygon = new[] { new Vector2(MarkSize / 2, 4.5f), new Vector2(MarkSize - 4.5f, MarkSize - 5.5f), new Vector2(4.5f, MarkSize - 5.5f) },
+        });
+        AddChild(_enhanceMark);
 
         _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;

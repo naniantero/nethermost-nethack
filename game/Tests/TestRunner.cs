@@ -48,6 +48,8 @@ public partial class TestRunner : SceneTree
                 await FavouritesTest.Run(ctx);
             if (suite is "all" or "hints")
                 await HintsTest.Run(ctx);
+            if (suite is "all" or "skill")
+                await SkillTest.Run(ctx);
             if (suite is "all" or "minimap")
                 await MinimapTest.Run(ctx);
             if (suite is "all" or "layout")

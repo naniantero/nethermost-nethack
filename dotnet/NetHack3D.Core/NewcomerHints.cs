@@ -23,11 +23,12 @@ public sealed class NewcomerHints
     }
 
     /// <summary>The card to show now, or null; a card returned here is seen (and saved) and never comes again.</summary>
-    public NewcomerHint? Next(Snapshot s, Func<int, string> glyphName)
+    /// <param name="canEnhance">A skill can be raised (SkillAdvance.Ready).</param>
+    public NewcomerHint? Next(Snapshot s, Func<int, string> glyphName, bool canEnhance = false)
     {
         if (!On)
             return null;
-        foreach (var card in Candidates(s, glyphName))
+        foreach (var card in Candidates(s, glyphName, canEnhance))
         {
             if (_seen.Add(card.Id))
             {
@@ -47,7 +48,7 @@ public sealed class NewcomerHints
             return shown;
         if (shown.Target == s.Hero)
             return null;
-        return Candidates(s, glyphName).FirstOrDefault(c => c.Id == shown.Id);
+        return Candidates(s, glyphName, false).FirstOrDefault(c => c.Id == shown.Id);
     }
 
     public void TurnOff()
@@ -58,7 +59,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { "start", "low_hp", "monster", "hungry", "stairs", "altar", "fountain", "door" };
+        { "start", "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -110,7 +111,7 @@ public sealed class NewcomerHints
         File.WriteAllText(_path, $"[hints]\non={(On ? "true" : "false")}\nseen=\"{string.Join(",", ids)}\"\n");
     }
 
-    private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName)
+    private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName, bool canEnhance)
     {
         yield return new NewcomerHint("start", "Welcome to the dungeon",
             "Move with the left stick or the D-pad. A opens the Command ring; LB/RB step to the hotbar and inventory.",
@@ -139,6 +140,14 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("hungry", "You are hungry",
                 "Eat something soon: pick a food item in the inventory (RB to it, A, Eat). Starving kills.",
                 "Eat something soon: e, then pick a food item, or click it in the inventory. Starving kills.",
+                null);
+        }
+
+        if (canEnhance)
+        {
+            yield return new NewcomerHint("enhance", "You can raise a skill",
+                "Skills never rise by themselves. Press Ⓐ and pick Enhance: it comes first while a skill can rise.",
+                "Skills never rise by themselves. Right-click yourself and pick Enhance (it comes first while a skill can rise), or type #enhance.",
                 null);
         }
 

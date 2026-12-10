@@ -55,6 +55,21 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void OwnTile_EnhanceFirst_OnlyWhileASkillCanRise()
+    {
+        var s = FloorRoom();
+        s.Terrain[5 * W + 10] = (byte)TerrainKind.StairsDown;
+        Assert.DoesNotContain("Enhance", Labels(TileCommands.ForTile(s, s.Hero)));
+
+        var me = TileCommands.ForTile(s, s.Hero, canEnhance: true);
+        Assert.Equal("Enhance", me[0].Label);
+        Assert.Equal(((char)0xE5).ToString(), KeysOf(me, "Enhance")); // M-e
+        Assert.Equal("Go down", me[1].Label);
+
+        Assert.DoesNotContain("Enhance", Labels(TileCommands.ForTile(s, new TilePos(11, 5), canEnhance: true)));
+    }
+
+    [Fact]
     public void AdjacentMonster_AttackAndNoPlainStep()
     {
         var s = FloorRoom();

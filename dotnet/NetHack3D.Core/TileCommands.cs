@@ -84,8 +84,9 @@ public static class TileCommands
         return new CommandEntry(label, Keys: arr);
     }
 
-    /// <summary>The first ring for `tile`, from the Snapshot `s`.</summary>
-    public static List<CommandEntry> ForTile(Snapshot s, TilePos tile, LockedDoors? locked = null)
+    /// <summary>The first ring for `tile`, from the Snapshot `s`; on the Hero's own Tile Enhance comes
+    /// first while `canEnhance` (SkillAdvance.Ready).</summary>
+    public static List<CommandEntry> ForTile(Snapshot s, TilePos tile, LockedDoors? locked = null, bool canEnhance = false)
     {
         var hero = s.Hero;
         int i = tile.Index;
@@ -94,6 +95,8 @@ public static class TileCommands
 
         if (tile == hero)
         {
+            if (canEnhance)
+                list.Add(KeysEntry("Enhance", Meta('e')));
             if (terrain == TerrainKind.StairsDown)
                 list.Add(KeysEntry("Go down", ">"));
             else if (terrain == TerrainKind.StairsUp)
@@ -165,10 +168,10 @@ public static class TileCommands
     }
 
     /// <summary>The Tip's hint: the first two Commands of the Tile's ring, not Travel or More…</summary>
-    public static List<string> Hint(Snapshot s, TilePos tile, LockedDoors? locked = null)
+    public static List<string> Hint(Snapshot s, TilePos tile, LockedDoors? locked = null, bool canEnhance = false)
     {
         var list = new List<string>(2);
-        foreach (var e in ForTile(s, tile, locked))
+        foreach (var e in ForTile(s, tile, locked, canEnhance))
         {
             if (list.Count < 2 && e.Label is not ("Travel" or "More…"))
                 list.Add(e.Label);

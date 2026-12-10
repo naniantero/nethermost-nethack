@@ -111,6 +111,9 @@ public partial class Main : Node3D
     }
 
     public Snapshot? CurrentSnapshot => _snap;
+
+    /// <summary>Whether a skill can rise; tests feed it the Core's messages no quick fight earns.</summary>
+    public SkillAdvance Skills => _skills;
     public Dictionary CurrentRawSnapshot => _rawSnap;
     public bool HasHover => _hoverAt.HasValue;
     public void SetHoverForTest(Vector2? at) => _hoverAt = at;
@@ -130,6 +133,7 @@ public partial class Main : Node3D
     private string _pick = "";
     private readonly Queue<Answer> _answers = new(); // a ring entry's replies to the Core's next questions (Unlock: dir, y)
     private readonly LockedDoors _doors = new();
+    private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
     private TilePos? _aimed; // the Tile the last move aimed at (key, stick, click): which door said "locked"
     private (TilePos Tile, int[] Keys)? _then;
     private readonly Queue<QueuedStep> _stepQueue = new();
@@ -150,6 +154,7 @@ public partial class Main : Node3D
         Tip = GetNode<TileTip>("Tip");
         HudHp = GetNode<HeroHpBar>("Hud/HpBar");
         Vitals = GetNode<Vitals>("Hud/Vitals");
+        Vitals.EnhancePressed += RunEnhance;
         LevelInfo = GetNode<LevelInfo>("Hud/LevelInfo");
         Fade = GetNode<ColorRect>("Fade/Black");
         Death = GetNode<DeathStage>("Death");
@@ -492,6 +497,8 @@ public partial class Main : Node3D
         }
         if (raw.ContainsKey("invent") || raw.ContainsKey("spells"))
             Favs.Apply(_pack, _spells);
+        _skills.Note(snap); // before the Step's return: its messages count too
+        Vitals.SetCanEnhance(_skills.Ready);
         Here.Apply(snap);
         if (snap.Step)
         {
@@ -526,7 +533,7 @@ public partial class Main : Node3D
         _promptRing = false;
         Tip.HideTip();
         Ring.Open(Cam.UnprojectPosition(new Vector3(t.X, 0, t.Y)),
-            ToEntryArray(TileCommands.ForTile(_snap, t, _doors)),
+            ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);
     }
@@ -677,6 +684,8 @@ public partial class Main : Node3D
         History.Close();
         TextInput.Close();
         _doors.Clear();
+        _skills.Clear();
+        Vitals.SetCanEnhance(false);
     }
 
     public override void _Notification(int what)
@@ -980,7 +989,7 @@ public partial class Main : Node3D
             if (!TileCommands.IsPlain(_snap, tp, NetHackBridgeClient.GlyphName))
             {
                 text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors);
-                var hint = TileCommands.Hint(_snap, tp, _doors);
+                var hint = TileCommands.Hint(_snap, tp, _doors, _skills.Ready);
                 if (hint.Count > 0)
                     text += "\n🖱 right: " + string.Join(" · ", hint);
             }
@@ -1058,7 +1067,7 @@ public partial class Main : Node3D
         if (Hints.IsOpen() || Settings.IsOpen() || MainMenu.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
             || Hub.IsOpen() || Items.IsOpen() || Spells.IsOpen() || Favs.IsOpen())
             return;
-        if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
+        if (_hints.Next(snap, NetHackBridgeClient.GlyphName, _skills.Ready) is NewcomerHint card)
             Hints.Show(card);
     }
 
@@ -1213,7 +1222,7 @@ public partial class Main : Node3D
         var t = _snap.Hero;
         Tip.HideTip();
         var entries = new List<Dictionary>();
-        foreach (var entry in TileCommands.ForTile(_snap, t, _doors))
+        foreach (var entry in TileCommands.ForTile(_snap, t, _doors, _skills.Ready))
             entries.Add(ToEntryDict(entry));
         Here.OpenOther(entries, pad);
     }
@@ -1227,7 +1236,7 @@ public partial class Main : Node3D
         _promptRing = false;
         Tip.HideTip();
         Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-            ToEntryArray(TileCommands.ForTile(_snap, t, _doors)),
+            ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);
     }
@@ -1405,7 +1414,7 @@ public partial class Main : Node3D
         var tp = new TilePos(t.Value.X, t.Value.Y);
         _promptRing = false;
         Ring.Open(at,
-            ToEntryArray(TileCommands.ForTile(_snap, tp, _doors)),
+            ToEntryArray(TileCommands.ForTile(_snap, tp, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors),
             true);
         return true;
@@ -1532,6 +1541,14 @@ public partial class Main : Node3D
             return;
         _awaiting = true;
         Bridge.SendMenu(picks);
+    }
+
+    /// <summary>The level diamond's click while a skill can rise: #enhance (M-e), as the ring's Enhance.</summary>
+    private void RunEnhance()
+    {
+        if (_snap is not { Menu: null, TextInput: null } || _snap.Prompt.Length > 0)
+            return;
+        OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Enhance", TileCommands.Meta('e'))));
     }
 
     public void SendKey(int k)
