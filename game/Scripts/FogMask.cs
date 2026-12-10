@@ -5,7 +5,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The fog-of-war mask the block shader samples by world position: R in view
-/// (F_CANSEE), G lit (F_LIT and F_SEEN), B and A reserved. Blurred so the values
+/// (TileFlags.CanSee), G lit (TileFlags.Lit and Seen), B and A reserved. Blurred so the values
 /// blend roundly across Tile edges instead of switching per Tile.
 /// </summary>
 public static class FogMask

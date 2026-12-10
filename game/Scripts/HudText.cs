@@ -5,7 +5,7 @@ namespace NetHack3D;
 /// <summary>What a piece of HUD text is. Each role has one size and colour; see docs/design-system.md, "Text roles".</summary>
 public enum TextRole
 {
-    /// <summary>A dialog or popover title.</summary>
+    /// <summary>A dialog's or Hub view's title, the Main menu's question.</summary>
     Title,
     /// <summary>A popover's or docked panel's title (tips, the Here panel).</summary>
     Subtitle,
@@ -17,11 +17,11 @@ public enum TextRole
     Row,
     /// <summary>A footer hint: which keys do what.</summary>
     Hint,
-    /// <summary>An item's name on an item tile (pack, pick-up menu).</summary>
+    /// <summary>An item's name on an item tile (an item Menu, such as pick-up).</summary>
     ItemName,
     /// <summary>An item's name under its icon in a slot (the Character sheet).</summary>
     SlotLabel,
-    /// <summary>A key, an item letter, an F-key: small and quiet.</summary>
+    /// <summary>Small, quiet text: a LevelInfo tile's name, a BUC word, the Spells view's column headers, an ability's name.</summary>
     Caption,
     /// <summary>A single big number or an on-screen key: Title's size and colour, in the body serif (Cinzel's 1 reads as I).</summary>
     Figure,

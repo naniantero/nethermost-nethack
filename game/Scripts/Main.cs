@@ -12,7 +12,7 @@ namespace NetHack3D;
 /// The right button, or a long press, opens the Command ring for the Tile
 /// under the pointer; a tap moves like a left click. A prompt the Core asks
 /// after a pointer Command gets a ring of its answers (PromptAnswers); after
-/// a key, the keyboard answers it. Gamepad buttons and sticks: see PadInput.
+/// a key, the keyboard answers it. Gamepad: PadButton (buttons) and PadStep (held directions).
 /// </summary>
 [GlobalClass]
 public partial class Main : Node3D
@@ -56,7 +56,7 @@ public partial class Main : Node3D
     /// <summary>The Hub's ← view: the pack as rows, and the Core's one-item questions (prompt mode).</summary>
     public ItemsView Items { get; private set; } = null!;
     public SpellsView Spells { get; private set; } = null!;
-    /// <summary>The Hub: a compass of the four views (pad Start, Tab, the Hub button).</summary>
+    /// <summary>The Hub: a compass of the four views (pad Start, Esc, the Hub button).</summary>
     public HubView Hub { get; private set; } = null!;
     /// <summary>The views' title bar of tabs.</summary>
     public ViewTabs Tabs { get; private set; } = null!;
@@ -993,7 +993,7 @@ public partial class Main : Node3D
     /// <summary>Closes the app; a test swaps it out to stay alive.</summary>
     public System.Action? QuitApp;
 
-    /// <summary>The game menu's Save and quit: the Core saves between turns (as closing the window does), then the app closes.</summary>
+    /// <summary>The Main menu's Save and quit: the Core saves between turns (as closing the window does), then the app closes.</summary>
     private void SaveAndQuit()
     {
         MainMenu.HideForSettings();
@@ -1596,7 +1596,7 @@ public partial class Main : Node3D
     /// <summary>The bottom centre stack's top, pixels above the screen's bottom (LayoutBottom).</summary>
     private float _stackTop = HudTheme.Edge + Vitals.HEIGHT;
 
-    /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
+    /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are bound to nothing else.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';
 
     /// <summary>Favourites, under the ★ button. Like the Hub: not while the Core waits on something.</summary>
@@ -1644,7 +1644,7 @@ public partial class Main : Node3D
             OpenHub();
     }
 
-    /// <summary>The Hub, over the dimmed world: costs no turn, sends nothing to the Core.</summary>
+    /// <summary>The Hub, over the blurred world: costs no turn, sends nothing to the Core.</summary>
     public void OpenHub()
     {
         if (!CanOpenHub())

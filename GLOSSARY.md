@@ -73,7 +73,7 @@ A ring of Commands round the cursor (right button) or finger (long press), for t
 _Avoid_: radial menu (in docs), pie menu, action wheel
 
 **Hub**:
-The 4-way choice that one input (Esc on the map, pad Start) opens over the dimmed 3D world: ← Items, → Spells, ↑ Character, ↓ Map, and Main menu under the rose (↓ again); it leads to a Hub view and costs no turn.
+The 4-way choice that one input (Esc on the map, pad Start) opens over the blurred 3D world: ← Items, → Spells, ↑ Character, ↓ Map, and Main menu under the rose (↓ again); it leads to a Hub view and costs no turn.
 _Avoid_: pause menu, inventory screen, wheel
 
 **Hub view**:
@@ -120,7 +120,7 @@ The bottom-centre panel naming what lies on the Hero's own Tile (its feature and
 _Avoid_: tile info, floor panel
 
 **Main menu**:
-The game's own menu over the blurred world, opened from the Hub (Main menu under the rose: Esc ↓ ↓ Enter from the map), pad Back (Select) or the button ≡ at the top left; its choices one under another, like the Hub's names: Resume, Settings, "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
+The game's own menu over the blurred world, opened from the Hub (Main menu under the rose: Esc ↓ ↓ Enter from the map), or pad Back (Select); its choices one under another, like the Hub's names: Resume, New game (asks first, then throws this game away and starts another), Settings, "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
 _Avoid_: pause menu, game menu
 
 **Settings menu**:

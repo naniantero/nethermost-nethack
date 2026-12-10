@@ -3,6 +3,10 @@ using NetHack3D.Core;
 
 namespace NetHack3D;
 
+/// <summary>
+/// The first gamepad's sticks and D-pad read as directions (dead zone applied), for Main.PadStep and the Command ring.
+/// Buttons are Main.PadButton's.
+/// </summary>
 public static class PadInput
 {
     public const double RepeatSeconds = PadDirection.RepeatSeconds;

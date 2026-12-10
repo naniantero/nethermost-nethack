@@ -5,7 +5,7 @@ public sealed record ItemQuestionExtra(int Index, string Letter, string Text);
 
 /// <summary>
 /// A Core item Menu that asks for one item of the pack ("What do you want to wield?", force_invmenu):
-/// answered in the pack column instead of a dialog. Only a pick-one Menu whose every object line
+/// answered in the Items view (prompt mode) instead of a dialog. Only a pick-one Menu whose every object line
 /// names a pack item (same letter, same name) counts; anything else stays a dialog.
 /// </summary>
 public sealed class ItemQuestion
@@ -60,8 +60,8 @@ public sealed class ItemQuestion
                 continue;
             if (!line.IsObject)
             {
-                // "* (list everything)" / "? (list likely candidates)" only change which tiles are
-                // lit: every tile answers (Answer), so neither is a button.
+                // "* (list everything)" / "? (list likely candidates)" only change which rows are
+                // lit: every row answers (Answer), so neither is a button.
                 if (line.Letter == "*")
                     everything = i;
                 else if (line.Letter != "?")

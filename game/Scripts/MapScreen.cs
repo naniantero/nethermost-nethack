@@ -5,7 +5,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The full-screen map (Ctrl-M, or the Hub's ↓ view): the minimap's drawing, large, over the dimmed
+/// The full-screen map (Ctrl-M, or the Hub's ↓ view): the minimap's drawing, large, over the blurred
 /// world under the views' tabs, with a legend. A click travels there (or picks it in getpos).
 /// </summary>
 public partial class MapScreen : CanvasLayer

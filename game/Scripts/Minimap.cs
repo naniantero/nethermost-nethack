@@ -167,7 +167,7 @@ public partial class MinimapView : Control
 /// </summary>
 public partial class Minimap : PanelContainer
 {
-    public const float WIDTH = 342.0f; // the old pack column's width (two 156 tiles, TileGap, PanelPad each side)
+    public const float WIDTH = 342.0f; // two 156 px columns, TileGap between, PanelPad each side (the width of the removed pack column, ADR 0008)
     /// <summary>The least screen width that shows the map: it fits PanelGap left of the vitals' status icons' room.</summary>
     public const float FITS = 2 * (HudTheme.Edge + WIDTH + HudTheme.PanelGap + Vitals.LeftReach);
     public const float MAP_W = WIDTH - 2 * HudTheme.PanelPad;

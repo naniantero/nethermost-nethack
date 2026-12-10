@@ -1,6 +1,8 @@
 /* C API the Godot GDExtension (or any host) uses to read NetHack's own light and
- * vision state. Call only from the NetHack thread (e.g. from the
- * shim_cliparound / shim_display_nhwindow callback), never concurrently. */
+ * vision state. Core thread only (e.g. from the shim_cliparound /
+ * shim_display_nhwindow callback), never concurrently, unless a function says
+ * otherwise: nhb_mon_name, nhb_glyph_name, nhb_corpse_mon, nhb_buc_name and
+ * nhb_condition_names read only tables and are safe from another thread. */
 #ifndef NHBRIDGE_H
 #define NHBRIDGE_H
 #ifdef __cplusplus
@@ -64,7 +66,7 @@ typedef struct {
 } nhb_glyph;
 
 /* Monster species name for a mon index, or "" if out of range. Valid once
- * the Core has started (mons[] is filled by monst_globals_init). */
+ * the Core has started (mons[] is filled by monst_globals_init). Any thread. */
 const char *nhb_mon_name(int mon);
 
 /* Name of what a glyph shows ("tame little dog", "staircase up", "dagger"),
@@ -115,7 +117,7 @@ int nhb_drain_vanishes(nhb_vanish *out, int max);
 void nhb_reset_vanishes(void);
 /* Hero hit points as the status line shows them (u.mh while polymorphed). */
 void nhb_hp(int *hp, int *hpmax);
-/* Species id of a corpse glyph, -1 for any other glyph. */
+/* Species id of a corpse glyph, -1 for any other glyph. Any thread. */
 int nhb_corpse_mon(int glyph);
 /* Text of a status_update field: for BL_CONDITION the names of the set
  * condition bits of *(long *)ptr, space-separated; else the field's string
@@ -145,7 +147,7 @@ int nhb_inventory(nhb_item *out, int max);
  * into feature, "" for none. Nothing while Blind, Underwater or engulfed.
  * Calls doname(): Core thread only. */
 int nhb_here(nhb_item *out, int max, int *total, char *feature, int flen);
-/* Name of a BUC value: "", "blessed", "uncursed", "cursed". */
+/* Name of a BUC value: "", "blessed", "uncursed", "cursed". Any thread. */
 const char *nhb_buc_name(int buc);
 
 /* Spells the Hero knows, as the spell menu (+) lists them. */
@@ -169,7 +171,8 @@ int nhb_ext_commands(nhb_ext_cmd *out, int max);
  * (NO_COLOR or out of range). The attribute byte is dropped. */
 int nhb_status_color(int raw);
 /* Names of the set condition bits as the status line shows them ("Blind",
- * "Stun", ...), in the Core's order. Up to max into out; returns count. */
+ * "Stun", ...), in the Core's order. Up to max into out; returns count.
+ * Any thread. */
 int nhb_condition_names(long bits, const char **out, int max);
 
 /* The Core waits in getpos() for a key or click: 1 with its cursor in x, y;

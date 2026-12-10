@@ -328,7 +328,7 @@ public static class HudButton
             b.AddThemeColorOverride(s, icon);
     }
 
-    /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack); no icon when `icon` is null.</summary>
+    /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (the ★ Favourites button; the Hub button through Compass); no icon when `icon` is null.</summary>
     public static Button Icon(string? icon, string tip, Vector2 size)
     {
         var b = new TipButton
@@ -757,10 +757,10 @@ public static class HudButton
         b.AddThemeColorOverride("font_hover_pressed_color", hover);
     }
 
-    /// <summary>A box padded for `kind`; framed (1 px, rounded) when `border` is given.</summary>
     /// <summary>A Row's frame to its words: a list's heading lines up with them by it.</summary>
     public const int RowInset = HudTheme.SpaceM;
 
+    /// <summary>A box padded for `kind`; framed (1 px, rounded) when `border` is given.</summary>
     private static StyleBoxFlat Box(ButtonKind kind, Color fill, Color? border)
     {
         var sb = new StyleBoxFlat { BgColor = fill };

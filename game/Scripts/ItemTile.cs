@@ -4,8 +4,8 @@ namespace NetHack3D;
 
 /// <summary>
 /// The one item tile: a well on the left (a gold icon, or the glyph where none fits), the name
-/// on up to two lines (a stack's count leading it), the item letter in a keycap at the right, centred. The pack and
-/// the pick-up menu both draw items with it; only their width differs. The caller makes the frame
+/// on up to two lines (a stack's count leading it), the item letter in a keycap at the right, centred. An item Menu
+/// (pick-up and the like) draws its items with it. The caller makes the frame
 /// (HudTheme.ApplySlotShader) and handles input.
 /// </summary>
 public static class ItemTile

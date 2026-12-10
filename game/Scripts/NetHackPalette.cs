@@ -3,7 +3,7 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// NetHack's 16-colour glyph palette, matching LevelView.PALETTE.
+/// NetHack's 16-colour glyph palette, for glyphs on the HUD and colours in the 3D view.
 /// </summary>
 public static class NetHackPalette
 {

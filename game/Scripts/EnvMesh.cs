@@ -11,7 +11,7 @@ namespace NetHack3D;
 public static class EnvMesh
 {
     /// <summary>
-    /// 1x0.1x1 dungeon floor tile: dark mortar bed topped with 2x2 irregular,
+    /// 1x1 dungeon floor tile, y -0.05 to about 0.06: dark mortar bed topped with 2x2 irregular,
     /// bevelled, chiseled flagstones (with occasional chipped corners).
     /// </summary>
     public static ArrayMesh Floor()
@@ -306,16 +306,12 @@ public static class EnvMesh
         return st.Commit();
     }
 
-    /// <summary>
-    /// Stone altar: stepped plinth, a carved block with a recessed front panel, an overhanging
-    /// top slab under a cloth (accent), and three wax candles (accent2) whose flames are
-    /// <see cref="AltarFlames"/> (0.76x0.56x0.6; base at y = -0.27, where LevelView places features).
-    /// </summary>
+    /// <summary>The altar under the generic name the mesh tests check (MeshAndFogTests).</summary>
     public static ArrayMesh Feature() => Altar();
 
     private const float FeatureBase = -0.27f;
 
-    // Feature vertex roles in COLOR.r (SURF_FLAT blocks): 1 the block's base material,
+    // Feature vertex roles in COLOR.r (SurfFlat blocks): 1 the block's base material,
     // 0 its accent, 0.25 its second accent. COLOR.g is the shade, as everywhere.
     private static Color Base(float shade) => new(1.0f, shade, 1.0f, 1.0f);
     private static Color Accent(float shade) => new(0.0f, shade, 1.0f, 1.0f);
@@ -329,6 +325,11 @@ public static class EnvMesh
         new(-0.15f, FeatureBase + 0.53f + 0.08f, -0.05f),
     };
 
+    /// <summary>
+    /// Stone altar: stepped plinth, a carved block with a recessed front panel, an overhanging
+    /// top slab under a cloth (accent), and three wax candles (accent2) whose flames are
+    /// <see cref="AltarFlames"/> (0.76x0.56x0.6; base at y = -0.27, where LevelView places features).
+    /// </summary>
     public static ArrayMesh Altar()
     {
         var st = new SurfaceTool();

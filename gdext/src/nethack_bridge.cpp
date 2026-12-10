@@ -572,7 +572,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     } else if (!std::strcmp(name, "shim_select_menu")) {
         *(int *)ret = run_menu(iv[0], iv[1], (void **)pv[0]);
     } else if (!std::strcmp(name, "shim_player_selection_or_tty")) {
-        *(unsigned char *)ret = 1; // role/race come from NETHACKOPTIONS
+        *(unsigned char *)ret = 1; // role/race come from nethackrc (NETHACKOPTIONS names it, start_game)
     } else if (!std::strcmp(name, "shim_getlin")) {
         char *buf = (char *)pv[1];
         std::string text;

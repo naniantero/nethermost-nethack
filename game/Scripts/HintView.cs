@@ -169,10 +169,9 @@ public partial class HintView : CanvasLayer
         HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
     }
 
-    /// <summary>Notes the device last used; the card's words follow it. Never takes the event.</summary>
+    /// <summary>The Off note's keys: Enter, Space or Esc closes it and takes the event; anything else goes on.</summary>
     public override void _Input(InputEvent e)
     {
-        // The Off note is modal: Enter, Space or Esc closes it and goes no further.
         if (_note && e is InputEventKey { Pressed: true } k
             && k.Keycode is Key.Enter or Key.KpEnter or Key.Space or Key.Escape)
         {

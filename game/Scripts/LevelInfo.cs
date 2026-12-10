@@ -4,7 +4,7 @@ using Godot.Collections;
 namespace NetHack3D;
 
 /// <summary>
-/// How the Hero stands, a panel of three tiles in the top-left corner beside the Menu button:
+/// How the Hero stands, a panel of three tiles in the top-left corner beside the Hub button:
 /// Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
 /// in the heading face's capitals over a large number, both centred (developer's choice 2026-12-10). The depth shows over the bottom HUD (Vitals), not here.
 /// </summary>

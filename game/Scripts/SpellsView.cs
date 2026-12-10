@@ -231,12 +231,12 @@ public partial class SpellsView : CanvasLayer
 
     public Button StarButton => _star;
 
-    /// <summary>Whether a row shows its star.</summary>
     /// <summary>The FAIL header's and a row's fail figure's screen rects, for tests: the header keeps over its column.</summary>
     public (Rect2 Header, Rect2 Row) FailColumns(string letter) =>
         (_header.FindChild("FAIL", true, false) is Control h ? h.GetGlobalRect() : new Rect2(),
          Row(letter)?.FindChild("Fail", true, false) is Control r ? r.GetGlobalRect() : new Rect2());
 
+    /// <summary>Whether a row shows its star.</summary>
     public bool RowStarred(string letter) => Row(letter)?.FindChild("Star", true, false) is CanvasItem s && s.Modulate.A > 0;
 
     public Button? Row(string letter)

@@ -6,7 +6,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Context list: an item's short name over the ItemVerbs that fit its class, opened beside
-/// the tile or slot it belongs to. A pick closes it and goes out through `chosen` as keys.
+/// the Paper doll slot it belongs to. A pick closes it and goes out through `chosen` as keys.
 /// The Character sheet holds one.
 /// </summary>
 public partial class ContextList : PanelContainer

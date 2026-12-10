@@ -9,7 +9,7 @@ namespace NetHack3D;
 /// The Hero's vitals at the bottom centre, above the bottom row: HP bar on the left, Pw bar on the
 /// right, their inner ends tucked under the Lvl diamond with a thin XP bar under it, and the
 /// condition icons in the bars' row, before the HP bar, each with a tooltip. The numbers come from the Core's status fields ("HP:9", "(16)"); this only
-/// draws them. The look: bronze frames, gradient fills, a serif face.
+/// draws them. The look: glass-tube bars (HudTheme.MakeGlassBarMaterial), bronze-framed condition icons, a serif face.
 /// </summary>
 [GlobalClass]
 public partial class Vitals : Control

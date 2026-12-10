@@ -98,26 +98,26 @@ uniform float glow_in_view;
 uniform float unlit_glow_scale = 1.0;
 uniform float glow_remembered;
 uniform float remembered_shade;
-uniform vec3 cold_fill; // LevelView.COLD_FILL * COLD_FILL_STRENGTH
-uniform int surface = 0; // LevelView.SURF_*
-uniform float wall_height = 1.6; // LevelView.WALL_H
+uniform vec3 cold_fill; // LevelView.ColdFill * ColdFillStrength
+uniform int surface = 0; // LevelView.Surf*
+uniform float wall_height = 1.6; // LevelView.WallH
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = 1.6; // rock: the box height; the top wobble fades to 0 at y = 0
 uniform float rock_round_max = 0.7; // rock: furthest a corner moves onto the rounded contour
 uniform float rock_blur = 0.7; // rock: Gaussian blur of open ground, in Tiles; wider rounds bolder
 uniform float rock_level = 0.4; // rock: its face sits where the blurred ground falls to this
-uniform float flat_roughness = 0.78; // SURF_FLAT blocks: stairs, features, bars, water...
+uniform float flat_roughness = 0.78; // SurfFlat blocks: stairs, features, bars, water...
 uniform float flat_specular = 0.35;
 uniform float flat_metal = 0.0;
-// SURF_FLAT features: vertex COLOR.r 0 marks accent material, 0.25 the second accent (EnvMesh).
+// SurfFlat features: vertex COLOR.r 0 marks accent material, 0.25 the second accent (EnvMesh).
 uniform vec3 accent : source_color = vec3(1.0);
 uniform float accent_metal = 0.0;
 uniform float accent_rough = 0.8;
 uniform vec3 accent2 : source_color = vec3(1.0);
 uniform float accent2_metal = 0.0;
 uniform float accent2_rough = 0.8;
-// SURF_WATER: rings spreading from where falling water lands (strength 0: none).
+// SurfWater: rings spreading from where falling water lands (strength 0: none).
 uniform float ring_strength = 0.0;
 uniform vec2 ring_origin = vec2(0.0); // from the Tile centre
 uniform float ring_radius = 0.0; // a ring of impact (the fountain's falling sheet), 0 a point

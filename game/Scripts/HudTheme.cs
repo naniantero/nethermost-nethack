@@ -51,17 +51,17 @@ public static class HudTheme
     public const int SpaceXxl = 24;
 
     public const int Edge = SpaceL;        // screen edge to a docked panel
-    public const int PanelPad = SpaceL;    // docked panel's frame to its content (Minimap, pack)
-    public const int PopoverPad = SpaceM;  // lists, tips, menus
+    public const int PanelPad = SpaceL;    // docked panel's frame to its content (Minimap, Here panel, getpos bar)
+    public const int PopoverPad = SpaceM;  // tips, context lists
     public const int TilePad = 6;          // slot/tile frame to its content (the frame itself is ~2 px)
     public const int TileGap = 6;          // between tiles and slots
     public const int SectionGap = SpaceL;  // between groups in a panel
     public const int HeadingGap = SpaceM;  // section heading to its content
-    public const int GroupGap = SpaceXl;   // between sections of a list (pack groups): twice HeadingGap
+    public const int GroupGap = SpaceXl;   // between sections of a list (an item Menu's groups): twice HeadingGap
     public const int PanelGap = SpaceXl;   // between two docked panels
     public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
-    public const int IconButton = 40;      // an Icon button's side: game menu, Hub, Favourites
+    public const int IconButton = 40;      // an Icon button's side (Hub, Favourites) until PlaceCorners gives them LevelInfo's height
     public static readonly Godot.Vector2 IconButtonSize = new(IconButton, IconButton);
     public const float BottomRow = 64 + 2 * PanelPad; // the bottom row's height under the vitals: the Here panel's least height
 
@@ -74,28 +74,28 @@ public static class HudTheme
 
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.
     public const int GlyphRow = 16;     // a glyph at the start of a text row (Vitals)
-    public const int GlyphTile = 19;    // pack tiles
+    public const int GlyphTile = 19;    // item tiles (an item Menu)
     public const int GlyphDoll = 28;    // Character sheet doll slots
 
     public const float TipGap = SpaceL; // a tip's distance from the thing it describes
 
     // Slot / tile frames (ApplySlotShader): one width, a strong one for a state that matters, a faint one for empty.
     public const float SlotBorder = 1.5f;
-    public const float SlotBorderStrong = 2.0f; // blessed/cursed pack tile, filled doll slot
+    public const float SlotBorderStrong = 2.0f; // filled doll slot
     public const float SlotBorderFaint = 1.0f;  // empty doll slot
     public const float SlotRadius = 2.5f;
 
-    // Button heights (Primary, Secondary, Toggle) by text size; Rows size to their text, Icon is IconButton.
-    public const int ButtonSmall = 24;  // pack answers
+    // Button heights (Primary, Secondary, Toggle) by text size; Rows size to their text.
+    public const int ButtonSmall = 24;  // TextSmall buttons (none today)
     public const int ButtonBody = 28;   // docked panels, popovers (Here panel, hints, getpos)
     public const int ButtonLarge = 32;  // dialogs (menus, settings)
     public static int ButtonHeight(int textPx) => textPx <= TextSmall ? ButtonSmall : textPx <= TextBody ? ButtonBody : ButtonLarge;
 
     // The dark wash over the 3D view behind a modal surface (developer's choice, 2026-12-09).
     public const float DimPopover = 0.45f; // hints
-    public const float DimDialog = 0.55f;  // menus, settings, text prompt
+    public const float DimDialog = 0.55f;  // menus, text prompt
     public const int OverViewOutline = 4;  // the outline of text standing on the 3D view (Vitals, the Hub's names)
-    public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);    // full-screen views: the Hub and its views
+    public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);
     public const float FadedAlpha = 0.4f;  // a row that can't be the answer now (Items view prompt mode)
 
     /// <summary>A modal surface's dim: a full-rect wash of `alpha` that takes the clicks (`stop`) or lets them through.</summary>
@@ -154,7 +154,7 @@ public static class HudTheme
         f.CustomMinimumSize = new Vector2(f.CustomMinimumSize.X, ButtonLarge);
     }
 
-    /// <summary>A modal dialog's frame: menus, Character sheet, settings, text prompt, map, message history.</summary>
+    /// <summary>A modal dialog's frame: menus, settings, text prompt, message history.</summary>
     public static ShaderMaterial ApplyDialogFrame(Control target) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
 

@@ -34,7 +34,7 @@ public partial class MenuOverlay : CanvasLayer
     public static int pick_one() => PICK_ONE;
     public static int pick_any() => PICK_ANY;
 
-    public static readonly Vector2 TILE = new(232, ItemTile.Height); // the pack's ItemTile, wider
+    public static readonly Vector2 TILE = new(232, ItemTile.Height);
     public const int TILE_GAP = HudTheme.TileGap;
 
     public int _how { get; private set; } = -1; // PICK_*; -1 while closed
@@ -405,7 +405,7 @@ public partial class MenuOverlay : CanvasLayer
         return t;
     }
 
-    /// <summary>"a sky blue potion" -> "sky blue potion", as on the pack's tiles; counts and BUC stay.</summary>
+    /// <summary>"a sky blue potion" -> "sky blue potion", for the item tiles and the Here panel's rows; counts and BUC stay.</summary>
     internal static string NoArticle(string name) =>
         System.Text.RegularExpressions.Regex.Replace(name, "^(an? |the )", "");
 

@@ -68,7 +68,7 @@ public partial class ViewTabs : CanvasLayer
 
     public ViewTabs()
     {
-        Layer = 6; // with the views, added after them: drawn over their dim
+        Layer = 6; // with the views, added after them: drawn over their blurred backdrop
         Visible = false;
         _row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         _row.AddThemeConstantOverride("separation", HudTheme.SpaceS);

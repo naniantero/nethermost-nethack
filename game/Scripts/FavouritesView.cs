@@ -131,12 +131,12 @@ public partial class FavouritesView : CanvasLayer
 
     // ── state, for Main and tests ────────────────────────────────────────────
 
-    /// <summary>The list's rows as "item a" / "spell b", top to bottom ([] while the verbs show).</summary>
     /// <summary>A spell row's Pw cost and fail % as shown ("5 Pw", "12% fail"), for tests; empty for an item row.</summary>
     public (string Pw, string Fail) SpellFigures(int row) =>
         row < _buttons.Count && _buttons[row].FindChild("Pw", true, false) is Label pw && _buttons[row].FindChild("Fail", true, false) is Label fail
             ? (pw.Text, fail.Text) : ("", "");
 
+    /// <summary>The list's rows as "item a" / "spell b", top to bottom ([] while the verbs show).</summary>
     public string[] RowKeys() => _item != null ? System.Array.Empty<string>()
         : _rows.Select(r => (r.Item != null ? "item " : "spell ") + r.Letter).ToArray();
 

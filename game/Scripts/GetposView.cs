@@ -5,7 +5,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The cursor while the Core waits in getpos: a bronze frame on the tile in the 3D view and an
+/// The cursor while the Core waits in getpos: a gold frame (CursorGold) on the tile in the 3D view and an
 /// info line at the bottom centre with what is there, a confirm button and Cancel. Main moves
 /// the cursor (mouse, stick, the full map) and sends the click or ESC the buttons ask for.
 /// </summary>
@@ -142,7 +142,7 @@ public partial class GetposView : CanvasLayer
         Moved?.Invoke(Cursor.At);
     }
 
-    /// <summary>The bronze frame on the cursor's tile, drawn over the 3D view.</summary>
+    /// <summary>The gold frame on the cursor's tile, drawn over the 3D view.</summary>
     private partial class TileFrame : Control
     {
         public Camera3D? Cam;

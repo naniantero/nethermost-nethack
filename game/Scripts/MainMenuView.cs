@@ -174,7 +174,7 @@ public partial class MainMenuView : CanvasLayer
         Highlight(Array.FindIndex(Choices, x => x.Choice == Choice.NewGame), force: true);
     }
 
-    /// <summary>Hides it on the way to Settings (or a new game): Closed isn't sent.</summary>
+    /// <summary>Hides it without sending Closed: on the way to Settings, a new game, or Save and quit.</summary>
     public void HideForSettings()
     {
         Visible = false;

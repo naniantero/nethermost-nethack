@@ -6,7 +6,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The Character sheet (Ctrl-X, or the Hub's ↑ view): full screen over the dimmed world, under the views' tabs. On the left the paper
+/// The Character sheet (Ctrl-X, or the Hub's ↑ view): full screen over the blurred world, under the views' tabs. On the left the paper
 /// doll, slots laid out like a body with the weapons in a row below, empty slots faded; on the
 /// right Str..Cha, AC, level, XP, alignment, hunger and conditions over the Core's attributes text.
 /// </summary>
@@ -66,7 +66,7 @@ public partial class CharacterSheetView : CanvasLayer
 
     public CharacterSheetView()
     {
-        Layer = 6; // with the full-screen map, under getpos, text input and history
+        Layer = 6; // with the full-screen views, under getpos, text input and history
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
