@@ -17,7 +17,7 @@ public enum ButtonKind
 
 /// <summary>
 /// The HUD's buttons. Every clickable text in the HUD is one of the <see cref="ButtonKind"/>s;
-/// an icon command is <see cref="Icon"/>. Slots and tiles (pack, Hotbar, doll) are their own kind,
+/// an icon command is <see cref="Icon"/>. Slots and tiles (the doll) are their own kind,
 /// built with HudTheme.ApplySlotShader.
 /// </summary>
 public static class HudButton
@@ -412,7 +412,7 @@ public static class HudButton
         cap.OffsetTop = cap.OffsetBottom = inset;
     }
 
-    /// <summary>Sets the content margins of the button's boxes (a tight Row such as the Hotbar's page arrows or tabs); `x` defaults to `px`.</summary>
+    /// <summary>Sets the content margins of the button's boxes (a tight Row); `x` defaults to `px`.</summary>
     public static void SetPadding(Button b, int px, int? x = null)
     {
         foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })

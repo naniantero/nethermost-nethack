@@ -8,7 +8,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// How an inventory item reads in the HUD: names, BUC colours, worn badges and the item tip,
-/// shared by the Items view, the Here panel, the pick-up menu, the Hotbar and the Character sheet.
+/// shared by the Items view, the Here panel, the pick-up menu, Favourites and the Character sheet.
 /// </summary>
 public static class ItemText
 {
@@ -85,10 +85,6 @@ public static class ItemText
         };
         if (!string.IsNullOrEmpty(entry.Pick))
             d["pick"] = entry.Pick;
-        if (entry.Pinned)
-            d["pinned"] = true;
-        if (entry.Faded)
-            d["faded"] = true;
         return d;
     }
 

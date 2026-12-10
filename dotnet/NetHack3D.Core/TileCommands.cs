@@ -8,9 +8,7 @@ public sealed record CommandEntry(
     IReadOnlyList<CommandEntry>? More = null,
     string? Pick = null,
     InventoryItem? Item = null,
-    SpellEntry? Spell = null,
-    bool Pinned = false,
-    bool Faded = false);
+    SpellEntry? Spell = null);
 
 /// <summary>
 /// What the Hero can do at a Tile, as Command ring entries.

@@ -64,10 +64,11 @@ public static class HudTheme
     public const int PanelGap = SpaceXl;   // between two docked panels
     public const int DialogPad = SpaceXl;  // a modal dialog's frame to its content (menus, sheet, settings)
     public const int RowGap = SpaceXs;     // between rows of a list (rows carry their own padding)
-    public const int IconButton = 40;      // an Icon button's side: game menu, map, collapsed pack
+    public const int IconButton = 40;      // an Icon button's side: game menu, map, Hub, Favourites
+    public const float BottomRow = 64 + 2 * PanelPad; // the bottom row's height under the vitals: the Here panel's least height
 
     // Type scale (serif). Use it through HudText roles; Vitals.TextLabel only for text over the 3D view
-    public const int TextSmall = 12;    // letters, counts, F-keys, slot names, Hotbar tabs, pack answers
+    public const int TextSmall = 12;    // letters, counts, keycaps, slot names
     public const int TextBody = 14;     // info rows, list rows, section headings
     public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
     public const int TextKey = 10;      // the key in a keycap (HudButton.Keycap): the one size under the scale
@@ -76,7 +77,7 @@ public static class HudTheme
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.
     public const int GlyphRow = 16;     // a glyph at the start of a text row (Vitals)
     public const int GlyphTile = 19;    // pack tiles
-    public const int GlyphSlot = 24;    // Hotbar slots, the dragged item
+    public const int GlyphSlot = 24;    // the Character sheet's slots
     public const int GlyphDoll = 28;    // Character sheet doll slots
 
     public const float TipGap = SpaceL; // a tip's distance from the thing it describes
@@ -87,7 +88,7 @@ public static class HudTheme
     public const float SlotBorderFaint = 1.0f;  // empty doll slot
     public const float SlotRadius = 2.5f;
 
-    // Button heights (Primary, Secondary, Toggle) by text size; Rows size to their text, Icon is IconButton, Hotbar tabs Hotbar.TAB_H.
+    // Button heights (Primary, Secondary, Toggle) by text size; Rows size to their text, Icon is IconButton.
     public const int ButtonSmall = 24;  // pack answers
     public const int ButtonBody = 28;   // docked panels, popovers (Here panel, hints, getpos)
     public const int ButtonLarge = 32;  // dialogs (menus, settings)
@@ -146,12 +147,21 @@ public static class HudTheme
     public static ShaderMaterial ApplyDialogFrame(Control target) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
 
-    /// <summary>A popover's frame: tips, context lists, the Hotbar menu; `PanelPad` inside when it has buttons (hints).</summary>
+    /// <summary>The keys'/pad's gold glow frame round `item`, drawn on `on` (whose origin is the screen's).</summary>
+    public static void DrawGlow(CanvasItem on, Rect2 item)
+    {
+        for (int i = 4; i >= 1; i--)
+            on.DrawRect(item.Grow(2 + i * 2), new Color(CursorGold, 0.10f), false, 3);
+        on.DrawRect(item.Grow(2), CursorGold, false, 3);
+        on.DrawRect(item, new Color(CursorGold, 0.12f));
+    }
+
+    /// <summary>A popover's frame: tips, context lists, Favourites; `PanelPad` inside when it has buttons (hints).</summary>
     public static ShaderMaterial ApplyPopoverFrame(Control target, bool hasButtons = false) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f,
             margin: hasButtons ? PanelPad : PopoverPad);
 
-    /// <summary>A docked panel's frame: Minimap, LevelInfo, pack, Hotbar, Here panel. `margin` 0 for hand-placed content.</summary>
+    /// <summary>A docked panel's frame: Minimap, LevelInfo, Here panel. `margin` 0 for hand-placed content.</summary>
     public static ShaderMaterial ApplyDockedFrame(Control target, int margin = PanelPad) =>
         ApplyPanelShader(target, ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: margin);
 

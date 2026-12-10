@@ -19,7 +19,7 @@ public enum TextRole
     Hint,
     /// <summary>An item's name on an item tile (pack, pick-up menu).</summary>
     ItemName,
-    /// <summary>A command's or item's name under its icon in a Hotbar slot.</summary>
+    /// <summary>An item's name under its icon in a slot (the Character sheet).</summary>
     SlotLabel,
     /// <summary>A key, an item letter, an F-key: small and quiet.</summary>
     Caption,

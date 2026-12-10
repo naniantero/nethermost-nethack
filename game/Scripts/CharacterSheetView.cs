@@ -128,7 +128,7 @@ public partial class CharacterSheetView : CanvasLayer
         _glow.Draw += () =>
         {
             if (_padUsed && _slots.TryGetValue(FocusedSlot(), out var t))
-                PadFocus.DrawGlow(_glow, t.GetGlobalRect());
+                HudTheme.DrawGlow(_glow, t.GetGlobalRect());
         };
         _root.AddChild(_glow);
         _verbs = new ContextList();

@@ -37,6 +37,23 @@ public partial class RadialMenu : CanvasLayer
     private const float RING_R = OUTER + RING_PAD;
 
 
+    /// <summary>SVG icon name per Command (res://Assets/Icons/{name}.svg).</summary>
+    public static readonly System.Collections.Generic.Dictionary<string, string> CommandIcons = new()
+    {
+        ["Search"] = "cmd_search", ["Pray"] = "cmd_pray", ["Kick"] = "cmd_kick",
+        ["Force"] = "cmd_force", ["Loot"] = "cmd_loot", ["Enhance"] = "cmd_enhance",
+        ["Look here"] = "cmd_look", ["Pick up"] = "cmd_pickup", ["Rest"] = "cmd_rest",
+        ["Travel"] = "cmd_travel", ["Cast"] = "cmd_cast", ["Fire"] = "cmd_fire",
+        ["Chat"] = "cmd_chat", ["Offer"] = "cmd_offer", ["Sit"] = "cmd_sit",
+        ["Eat"] = "cmd_eat", ["Quaff"] = "cmd_quaff", ["Read"] = "cmd_read",
+        ["Apply"] = "cmd_apply", ["Wield"] = "cmd_wield", ["Throw"] = "cmd_throw",
+        ["Drop"] = "cmd_drop", ["Drop many"] = "cmd_drop", ["Wear"] = "cmd_wear",
+        ["Take off"] = "cmd_takeoff", ["Put on"] = "cmd_ring", ["Remove"] = "cmd_ring",
+        ["Quiver"] = "cmd_fire", ["Swap weapons"] = "cmd_swap",
+        ["Discoveries"] = "cmd_discoveries", ["Messages"] = "cmd_messages",
+        ["Attributes"] = "cmd_attributes", ["Overview"] = "cmd_overview", ["Help"] = "cmd_help",
+    };
+
     private static readonly System.Collections.Generic.Dictionary<string, string> ExtraIcons = new()
     {
         ["More…"] = "cmd_overview",
@@ -384,7 +401,7 @@ public partial class RadialMenu : CanvasLayer
 
     private static Texture2D? IconFor(string label)
     {
-        if (Hotbar.CommandIconNames.TryGetValue(label, out var k))
+        if (CommandIcons.TryGetValue(label, out var k))
             return HudTheme.LoadIcon(k);
         if (ExtraIcons.TryGetValue(label, out var ek))
             return HudTheme.LoadIcon(ek);

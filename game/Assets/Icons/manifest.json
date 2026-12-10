@@ -1,20 +1,10 @@
 {
   "art_direction": "Forged Bronze & Obsidian HUD — 24x24 monochrome white vector icons (1.85px rounded stroke + subtle 14-25% fill tint) modulated at runtime by Godot Control.Modulate.",
-  "count": 54,
+  "count": 55,
   "assets": [
     {
       "id": "badge_eyewear",
       "path": "game/Assets/Icons/badge_eyewear.svg",
-      "format": "svg",
-      "viewBox": "0 0 24 24",
-      "strokeWidth": 1.85,
-      "source": "project-original-svg",
-      "license": "project-internal",
-      "technical_checks_passed": true
-    },
-    {
-      "id": "badge_pin",
-      "path": "game/Assets/Icons/badge_pin.svg",
       "format": "svg",
       "viewBox": "0 0 24 24",
       "strokeWidth": 1.85,
@@ -535,6 +525,26 @@
     {
       "id": "cmd_inventory",
       "path": "game/Assets/Icons/cmd_inventory.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "cmd_favourites",
+      "path": "game/Assets/Icons/cmd_favourites.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "badge_star",
+      "path": "game/Assets/Icons/badge_star.svg",
       "format": "svg",
       "viewBox": "0 0 24 24",
       "strokeWidth": 1.85,

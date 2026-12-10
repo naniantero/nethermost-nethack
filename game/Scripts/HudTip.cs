@@ -29,7 +29,7 @@ public static class HudTip
     /// <summary>
     /// Puts `tip` (in a full-screen canvas) `TipGap` from `thing`, toward the middle of the screen:
     /// left or right when `sideways`, else above or below, centred. Going up it also clears `under`
-    /// (the Vitals over the Hotbar) where the two overlap side to side. Kept on screen.
+    /// (the Vitals over the bottom row) where the two overlap side to side. Kept on screen.
     /// </summary>
     public static void Place(Control tip, Rect2 thing, Vector2 view, bool sideways, Rect2 under = default)
     {
@@ -58,7 +58,7 @@ public static class HudTip
 
 /// <summary>
 /// The mouse's hover tip. Godot's own tooltip places itself by the pointer and covers the thing it
-/// describes (and the HP numbers over the Hotbar); this one rests `Delay`, then sits beside the
+/// describes (and the HP numbers); this one rests `Delay`, then sits beside the
 /// hovered control like a pad tip (`HudTip.Place`). Godot's tooltips are off in project.godot
 /// (a delay no one waits out), so a control's `TooltipText` and `_MakeCustomTooltip` are only read here.
 /// </summary>
@@ -87,7 +87,7 @@ public partial class HoverTip : CanvasLayer
     public string Shown() => _tip != null ? _text : "";
     public Rect2 ShownRect() => _tip != null ? new Rect2(_tip.Position, _tip.Size) : new Rect2();
 
-    /// <summary>True while a popover is open that a tip would land on (the pack's verbs, the Hotbar edit list).</summary>
+    /// <summary>True while a popover is open that a tip would land on (the Here panel's Other… list, Favourites).</summary>
     public System.Func<bool> Blocked { get; set; } = () => false;
 
     // Armed by a real mouse motion, like Godot's tooltip: a click, a key, a pad button or a touch

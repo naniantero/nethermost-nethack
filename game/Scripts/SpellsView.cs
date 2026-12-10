@@ -13,6 +13,9 @@ namespace NetHack3D;
 ///
 /// Prompt mode (Ask): the Core's own `Z` Menu. The title is its question; a pick or a typed letter
 /// answers at once; Esc / B cancels. No info pane, no view tabs.
+///
+/// Star (pad Y, `*`, the info pane's Star button): every learned spell starts in Favourites; this takes
+/// it out (it stays out) or puts it back.
 /// </summary>
 public partial class SpellsView : CanvasLayer
 {
@@ -31,6 +34,9 @@ public partial class SpellsView : CanvasLayer
     /// <summary>Esc / B / Cancel in prompt mode.</summary>
     public event System.Action? AskCancelled;
 
+    /// <summary>The Favourites stars; Main sets it per game.</summary>
+    public Favourites? Stars { get; set; }
+
     private readonly Control _root;
     private readonly PanelContainer _panel;
     private readonly Label _title;
@@ -45,6 +51,7 @@ public partial class SpellsView : CanvasLayer
     private readonly Label _infoFail;
     private readonly Label _infoRetention;
     private readonly Button _cast;
+    private readonly Button _star;
     private readonly Label _empty;
     private readonly Label _hint;
     private readonly Button _cancel;
@@ -121,6 +128,8 @@ public partial class SpellsView : CanvasLayer
         _infoPane.AddChild(_infoFail);
         _infoRetention = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoRetention);
+        _star = ItemsView.StarButton(ToggleStar);
+        _infoPane.AddChild(_star);
         _infoPane.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.SpaceS) });
         _infoPane.AddChild(HudTheme.Divider());
         _cast = HudButton.Make(ButtonKind.Primary, "Cast", HudTheme.TextLarge);
@@ -207,6 +216,11 @@ public partial class SpellsView : CanvasLayer
 
     public Button CastButton => _cast;
 
+    public Button StarButton => _star;
+
+    /// <summary>Whether a row shows its star.</summary>
+    public bool RowStarred(string letter) => Row(letter)?.FindChild("Star", true, false) is CanvasItem s && s.Modulate.A > 0;
+
     public Button? Row(string letter)
     {
         int i = _lines.FindIndex(l => l.Letter == letter);
@@ -248,6 +262,15 @@ public partial class SpellsView : CanvasLayer
         CastChosen?.Invoke(SpellsList.Cast(_lines[_cursor]));
     }
 
+    /// <summary>Pad Y, `*`, the Star button: the selected spell out of Favourites, or back in.</summary>
+    public void ToggleStar()
+    {
+        if (_ask != null || Stars == null || _cursor >= _lines.Count)
+            return;
+        Stars.Toggle(_lines[_cursor]);
+        Build(keep: true);
+    }
+
     /// <summary>The D-pad, stick or arrows: up and down the rows.</summary>
     public void Move(int dy)
     {
@@ -285,6 +308,11 @@ public partial class SpellsView : CanvasLayer
             case Godot.Key.Enter or Godot.Key.KpEnter: Accept(); return;
             case Godot.Key.Escape: Back(); return;
         }
+        if (k.Unicode == '*')
+        {
+            ToggleStar();
+            return;
+        }
         if (k.Unicode <= 32 || k.Unicode >= 127)
             return;
         string letter = ((char)k.Unicode).ToString();
@@ -301,6 +329,7 @@ public partial class SpellsView : CanvasLayer
         {
             case JoyButton.A: Accept(); break;
             case JoyButton.B: Back(); break;
+            case JoyButton.Y: ToggleStar(); break;
         }
     }
 
@@ -314,6 +343,7 @@ public partial class SpellsView : CanvasLayer
         _header.AddChild(Column("LEVEL", LevelWidth, HorizontalAlignment.Center));
         _header.AddChild(Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left));
         _header.AddChild(Column("FAIL", FailWidth, HorizontalAlignment.Right));
+        _header.AddChild(new Control { CustomMinimumSize = new Vector2(ItemsView.BadgeSize, 0) }); // the rows' star column
         _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM, 0) });
     }
 
@@ -397,6 +427,7 @@ public partial class SpellsView : CanvasLayer
         var fail = Column($"{sp.Fail}%", FailWidth, HorizontalAlignment.Right, role: TextRole.Row);
         fail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
         h.AddChild(fail);
+        h.AddChild(ItemsView.StarMark(_ask == null && Stars?.IsStarred(sp) == true, RowHeight));
         return b;
     }
 
@@ -444,6 +475,7 @@ public partial class SpellsView : CanvasLayer
         _infoFail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
         _infoRetention.Text = sp.Retention is { Length: > 0 } r ? $"Remembered: {r}" : "";
         _infoRetention.Visible = _infoRetention.Text != "";
+        ItemsView.ShowStar(_star, Stars?.IsStarred(sp) == true);
     }
 
     private void ShowKeys()
@@ -451,14 +483,16 @@ public partial class SpellsView : CanvasLayer
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
         HudButton.SetKey(_cast, pad ? "Ⓐ" : "Enter");
+        if (_ask == null && _cursor < _lines.Count)
+            ItemsView.ShowStar(_star, Stars?.IsStarred(_lines[_cursor]) == true);
         if (_ask != null)
             _hint.Text = pad ? "Ⓐ casts  ·  Ⓑ cancels" : "A letter or Enter casts  ·  Esc cancels";
         else if (_lines.Count == 0)
             _hint.Text = pad ? "LB/RB: view  ·  Ⓑ back to the game" : "Tab: next view  ·  Esc: back to the game";
         else
             _hint.Text = pad
-                ? "Ⓐ casts  ·  LB/RB: view  ·  Ⓑ back to the game"
-                : "Type a letter or ↑↓ to select  ·  Enter casts  ·  Tab: next view  ·  Esc: back to the game";
+                ? "Ⓐ casts  ·  Ⓨ star  ·  LB/RB: view  ·  Ⓑ back to the game"
+                : "Type a letter or ↑↓ to select  ·  Enter casts  ·  *: star  ·  Tab: next view  ·  Esc: back to the game";
     }
 
     private void Layout()

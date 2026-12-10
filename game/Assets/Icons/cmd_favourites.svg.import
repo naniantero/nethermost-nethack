@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq68hu0ly5k7l"
-path="res://.godot/imported/badge_pin.svg-08a982eb511cdf3daf559db00f8b8622.ctex"
+uid="uid://cn5xq0xeuuwve"
+path="res://.godot/imported/cmd_favourites.svg-73b11fdeaff6ecb456ec6f97917285db.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Icons/badge_pin.svg"
-dest_files=["res://.godot/imported/badge_pin.svg-08a982eb511cdf3daf559db00f8b8622.ctex"]
+source_file="res://Assets/Icons/cmd_favourites.svg"
+dest_files=["res://.godot/imported/cmd_favourites.svg-73b11fdeaff6ecb456ec6f97917285db.ctex"]
 
 [params]
 

@@ -15,6 +15,8 @@ namespace NetHack3D;
 /// Prompt mode (Ask): the Core asks for one pack item. The title is its question, the offered items
 /// are lit and listed first, the rest dimmed but pickable; extra answers (bare hands…) are rows at
 /// the top. A pick or a typed letter answers at once; Esc / B cancels. No verbs pane.
+///
+/// Star (pad Y, `*`, the info pane's Star button) adds the selected item to Favourites or takes it out.
 /// </summary>
 public partial class ItemsView : CanvasLayer
 {
@@ -35,6 +37,9 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Esc / B / Cancel in prompt mode.</summary>
     public event System.Action? AskCancelled;
 
+    /// <summary>The Favourites stars; Main sets it per game.</summary>
+    public Favourites? Stars { get; set; }
+
     /// <summary>One line of the middle list: an extra answer (prompt mode) or a pack item.</summary>
     private sealed record Line(string Letter, InventoryItem? Item, ItemQuestionExtra? Extra, bool Lit);
 
@@ -50,6 +55,7 @@ public partial class ItemsView : CanvasLayer
     private readonly Label _infoBuc;
     private readonly Label _infoWorn;
     private readonly VBoxContainer _verbBox;
+    private readonly Button _star;
     private readonly Label _empty;
     private readonly Label _hint;
     private readonly Button _cancel;
@@ -105,7 +111,7 @@ public partial class ItemsView : CanvasLayer
         _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _scroll.AddChild(_list);
-        _empty = HudText.Make(TextRole.Hint, "Nothing here.");
+        _empty = HudText.Make(TextRole.Body, "Nothing here.");
         _empty.Visible = false;
         middle.AddChild(_empty);
         _cancel = HudButton.Make(ButtonKind.Secondary, "Cancel", HudTheme.TextLarge);
@@ -127,6 +133,8 @@ public partial class ItemsView : CanvasLayer
         _infoPane.AddChild(_infoBuc);
         _infoWorn = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoWorn);
+        _star = StarButton(ToggleStar);
+        _infoPane.AddChild(_star);
         _infoPane.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.SpaceS) });
         _infoPane.AddChild(HudTheme.Divider());
         _verbBox = new VBoxContainer();
@@ -218,6 +226,11 @@ public partial class ItemsView : CanvasLayer
 
     public bool VerbsFocused() => _verb >= 0;
 
+    public Button StarButton() => _star;
+
+    /// <summary>Whether a row shows its star.</summary>
+    public bool RowStarred(string letter) => Row(letter)?.FindChild("Star", true, false) is CanvasItem s && s.Modulate.A > 0;
+
     public Button? Row(string letter)
     {
         int i = _lines.FindIndex(l => l.Letter == letter);
@@ -281,6 +294,15 @@ public partial class ItemsView : CanvasLayer
         if (i < 0 || i >= _verbEntries.Count)
             return;
         VerbChosen?.Invoke(_verbEntries[i]);
+    }
+
+    /// <summary>Pad Y, `*`, the Star button: the selected item into Favourites, or out.</summary>
+    public void ToggleStar()
+    {
+        if (_ask != null || Stars == null || (_cursor < _lines.Count ? _lines[_cursor].Item : null) is not { } it)
+            return;
+        Stars.Toggle(it);
+        Build(keep: true);
     }
 
     /// <summary>LT/RT, `[` / `]`: the previous or next class tab, wrapping.</summary>
@@ -357,6 +379,11 @@ public partial class ItemsView : CanvasLayer
             StepClass(k.Unicode == '[' ? -1 : 1);
             return;
         }
+        if (k.Unicode == '*')
+        {
+            ToggleStar();
+            return;
+        }
         if (k.Unicode <= 32 || k.Unicode >= 127)
             return;
         string letter = ((char)k.Unicode).ToString();
@@ -378,6 +405,7 @@ public partial class ItemsView : CanvasLayer
         {
             case JoyButton.A: Accept(); break;
             case JoyButton.B: Back(); break;
+            case JoyButton.Y: ToggleStar(); break;
         }
     }
 
@@ -422,12 +450,14 @@ public partial class ItemsView : CanvasLayer
             _list.AddChild(row);
             _rows.Add(row);
         }
-        _empty.Visible = _lines.Count == 0;
+        bool empty = _lines.Count == 0;
+        _empty.Visible = empty;
+        _scroll.Visible = !empty; // the empty line sits where the rows start, not down by the footer
 
         _title.Text = _ask?.Title ?? (_class == ItemClassTab.All ? "Items" : ClassName(_class));
         _cancel.Visible = _ask != null;
-        _infoPane.Visible = _ask == null;
-        _infoDivider.Visible = _ask == null;
+        _infoPane.Visible = _ask == null && !empty;
+        _infoDivider.Visible = _infoPane.Visible;
 
         int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
         if (at < 0 && !keep && _ask != null)
@@ -489,6 +519,7 @@ public partial class ItemsView : CanvasLayer
                 worn.AddChild(icon);
             }
             h.AddChild(worn);
+            h.AddChild(StarMark(Stars?.IsStarred(it) == true, RowHeight));
         }
         if (!line.Lit)
         {
@@ -561,6 +592,7 @@ public partial class ItemsView : CanvasLayer
         string worn = ItemsList.WornAs(it);
         _infoWorn.Text = worn;
         _infoWorn.Visible = worn != "";
+        ShowStar(_star, Stars?.IsStarred(it) == true);
         foreach (var entry in ItemVerbs.ForItem(it))
         {
             var d = ItemText.ToEntryDict(entry);
@@ -602,10 +634,42 @@ public partial class ItemsView : CanvasLayer
             HudButton.SetCursor(_verbs[i], i == _verb);
     }
 
+    /// <summary>The info pane's Star button: Star, or Unstar when the row is in Favourites.</summary>
+    public static Button StarButton(System.Action toggle)
+    {
+        var b = HudButton.Make(ButtonKind.Secondary, "Star", HudTheme.TextLarge);
+        b.Name = "Star";
+        b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        b.FocusMode = Control.FocusModeEnum.None;
+        b.Pressed += toggle;
+        return b;
+    }
+
+    public static void ShowStar(Button b, bool starred)
+    {
+        b.Text = starred ? "Unstar" : "Star";
+        HudButton.SetKey(b, HudButton.PadKeys() ? "Ⓨ" : "*");
+    }
+
+    /// <summary>A row's star column: the gold star when it is in Favourites, empty room otherwise.</summary>
+    public static Control StarMark(bool starred, float rowHeight)
+    {
+        var box = new Control { Name = "Star", CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        if (HudTheme.MakeIconRect("badge_star", new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
+        {
+            icon.Position = new Vector2(0, (rowHeight - BadgeSize) / 2);
+            box.AddChild(icon);
+        }
+        box.Modulate = starred ? Colors.White : Colors.Transparent; // keeps its room: the columns stay lined up
+        return box;
+    }
+
     private void ShowKeys()
     {
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
+        if (_ask == null && _cursor < _lines.Count && _lines[_cursor].Item is { } starIt)
+            ShowStar(_star, Stars?.IsStarred(starIt) == true);
         if (_ask != null)
             _hint.Text = pad
                 ? "Ⓐ answers  ·  LT/RT: class  ·  Ⓑ cancels"
@@ -614,8 +678,8 @@ public partial class ItemsView : CanvasLayer
             _hint.Text = pad ? "Ⓐ does it  ·  Ⓑ back to the items" : "Enter does it  ·  ← or Esc: back to the items";
         else
             _hint.Text = pad
-                ? "Ⓐ verbs  ·  LT/RT: class  ·  LB/RB: view  ·  Ⓑ back to the game"
-                : "Type a letter or ↑↓ to select  ·  Enter: verbs  ·  [ ]: class  ·  Tab: next view  ·  Esc: back to the game";
+                ? "Ⓐ verbs  ·  Ⓨ star  ·  LT/RT: class  ·  LB/RB: view  ·  Ⓑ back to the game"
+                : "Type a letter or ↑↓ to select  ·  Enter: verbs  ·  *: star  ·  [ ]: class  ·  Tab: next view  ·  Esc: back to the game";
     }
 
     private void Layout()

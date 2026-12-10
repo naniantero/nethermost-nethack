@@ -7,6 +7,8 @@ public static class PadInput
 {
     public const float DeadZone = PadDirection.DeadZone;
     public const double RepeatSeconds = PadDirection.RepeatSeconds;
+    /// <summary>How far a trigger goes down before it counts as held.</summary>
+    public const float TriggerHeldAt = 0.5f;
 
     public static int Device()
     {

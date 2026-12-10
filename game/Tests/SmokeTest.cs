@@ -189,21 +189,22 @@ public static class SmokeTest
         main._UnhandledInput(MakeKey(9, Key.Tab));
         ctx.Check("smoke: Tab again closes it", !main.Hub.IsOpen());
 
-        var hb = main.Hotbar;
-        hb.SetTab("common");
         string turnBefore = snap.Status.GetValueOrDefault("time", "");
         main._UnhandledInput(MakeKey(0, Key.F1));
-        await Until(() => snap.Status.GetValueOrDefault("time", "") != turnBefore);
-        ctx.Check("smoke: Hotbar F1 searches", snap.Status.GetValueOrDefault("time", "") != turnBefore);
+        ctx.Check("smoke: F1 opens Favourites", main.Favs.IsOpen());
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("smoke: opening Favourites takes no turn", snap.Status.GetValueOrDefault("time", "") == turnBefore);
+        main._UnhandledInput(MakeKey(0, Key.F1));
+        ctx.Check("smoke: F1 again closes it", !main.Favs.IsOpen());
 
-        int pickupIdx = -1;
-        var slots = hb.Slots();
-        for (int i = 0; i < slots.Count; i++)
-            if (slots[i].AsGodotDictionary().GetValueOrDefault("label", "").AsString() == "Pick up") { pickupIdx = i; break; }
+        main._UnhandledInput(MakeKey('s', Key.S));
+        await Until(() => snap.Status.GetValueOrDefault("time", "") != turnBefore);
+        ctx.Check("smoke: s searches", snap.Status.GetValueOrDefault("time", "") != turnBefore);
+
         int hadCount = snap.Invent.Count;
-        main._UnhandledInput(MakeKey(0, (Key)((int)Key.F1 + pickupIdx)));
+        main._UnhandledInput(MakeKey(',', Key.Comma));
         await Until(() => snap.Invent.Count > hadCount);
-        ctx.Check("smoke: Hotbar Pick up works", snap.Invent.Count > hadCount);
+        ctx.Check("smoke: , picks up", snap.Invent.Count > hadCount);
 
         main.Bridge.SaveAndStop();
         var saves = DirAccess.GetFilesAt(Rt + "/save");

@@ -63,7 +63,12 @@ public partial class Main : Node3D
     public ViewTabs Tabs { get; private set; } = null!;
     /// <summary>Top right, under the minimap: opens the Hub.</summary>
     public Button HubButton { get; private set; } = null!;
-    public Hotbar Hotbar { get; private set; } = null!;
+    /// <summary>Starred items and spells: a popover above the ★ button (D-pad ↑, `~`, F1).</summary>
+    public FavouritesView Favs { get; private set; } = null!;
+    /// <summary>Bottom centre: opens Favourites.</summary>
+    public Button FavButton { get; private set; } = null!;
+    /// <summary>This game's stars, beside its save; a new game starts with none.</summary>
+    public Favourites Stars { get; private set; } = null!;
     public ColorRect Fade { get; private set; } = null!;
     public DeathStage Death { get; private set; } = null!;
     public MessageHistoryWindow History { get; private set; } = null!;
@@ -74,7 +79,6 @@ public partial class Main : Node3D
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
-    public PadFocus Focus { get; private set; } = null!;
     public HoverTip HoverTip { get; private set; } = null!;
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
@@ -114,6 +118,7 @@ public partial class Main : Node3D
     private bool _awaiting;
     private Snapshot? _snap;
     private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>(); // the last spell list a Snapshot carried
+    private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>(); // the last pack a Snapshot carried
     private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
     private Dictionary _rawSnap = new();
     private bool _pointer;
@@ -140,7 +145,6 @@ public partial class Main : Node3D
         HudHp = GetNode<HeroHpBar>("Hud/HpBar");
         Vitals = GetNode<Vitals>("Hud/Vitals");
         LevelInfo = GetNode<LevelInfo>("Hud/LevelInfo");
-        Hotbar = GetNode<Hotbar>("Hud/Hotbar");
         Fade = GetNode<ColorRect>("Fade/Black");
         Death = GetNode<DeathStage>("Death");
         History = new MessageHistoryWindow { Name = "History" };
@@ -167,7 +171,6 @@ public partial class Main : Node3D
         Callable.From(PlaceHubButton).CallDeferred();
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
-        GetNode("Hud").MoveChild(Here, Hotbar.GetIndex()); // under the Hotbar: its Change to… grid opens over the strip
         Here.Chosen += e => OnRingChosen(ItemText.ToEntryDict(e));
         Here.Other += () => OpenHereOther(false);
         Here.OtherChosen += OnRingChosen;
@@ -203,16 +206,22 @@ public partial class Main : Node3D
         AddChild(Tabs);
         Tabs.Picked += t => OpenView(t);
         Tabs.Closed += CloseViews;
-        Focus = new PadFocus { Name = "PadFocus" };
-        AddChild(Focus);
-        Focus.Attach(this);
-        Hotbar.Above = AboveHotbar;
+        FavButton = HudButton.Icon("cmd_favourites", "Favourites\n~ · F1 · D-pad ↑", Minimap.BUTTON);
+        FavButton.Name = "FavButton";
+        FavButton.Pressed += () => ToggleFavourites();
+        GetNode("Hud").AddChild(FavButton);
+        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect(), Above = AboveFavButton };
+        AddChild(Favs);
+        Favs.Chosen += e =>
+        {
+            Favs.Close(); // the player sees what the pick does
+            OnItemVerb(e);
+        };
         HoverTip = new HoverTip
         {
             Name = "HoverTip",
-            // Over the Hotbar a tip also clears the HP/Pw bars.
-            Blocked = () => Hotbar.EditOpen() || Here.OtherOpen(),
-            Rule = c => (false, Hotbar.IsAncestorOf(c) ? AboveHotbar() : new Rect2()),
+            Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
+            Rule = c => (false, c == FavButton ? AboveFavButton() : new Rect2()), // the ★ tip clears the bars (or the Here strip)
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -256,7 +265,6 @@ public partial class Main : Node3D
         Ring.cancelled += OnRingCancelled;
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
-        Hotbar.chosen += OnItemVerb;
         Sheet.chosen += OnItemVerb;
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
@@ -284,7 +292,15 @@ public partial class Main : Node3D
 
     private void StartGame()
     {
-        if (!Bridge.StartGame(PrepareRuntime()))
+        string dir = PrepareRuntime();
+        // Stars belong to one game: kept when the Core restores a save, cleared for a new game.
+        bool restoring = System.IO.Directory.EnumerateFiles(System.IO.Path.Combine(dir, "save")).Any();
+        Stars = new Favourites(System.IO.Path.Combine(dir, "favourites.cfg"));
+        if (!restoring)
+            Stars.Clear();
+        Items.Stars = Stars;
+        Spells.Stars = Stars;
+        if (!Bridge.StartGame(dir))
             GD.PushError("NetHack did not start");
     }
 
@@ -391,15 +407,20 @@ public partial class Main : Node3D
         if (Sheet.IsOpen())
             Sheet.Apply(snap);
         if (raw.ContainsKey("invent"))
-            Items.Apply(snap.Invent);
+        {
+            _pack = snap.Invent;
+            Stars.SyncPack(_pack);
+            Items.Apply(_pack);
+        }
         if (raw.ContainsKey("spells"))
         {
             _spells = snap.Spells;
+            Stars.SyncSpells(_spells);
             Spells.Apply(_spells);
         }
-        Hotbar.Apply(raw);
+        if (raw.ContainsKey("invent") || raw.ContainsKey("spells"))
+            Favs.Apply(_pack, _spells);
         Here.Apply(snap);
-        Focus.Refit();
         if (snap.Step)
         {
             Messages.Apply(raw);
@@ -564,13 +585,8 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventJoypadMotion jm)
-        {
-            if (Items.IsOpen())
-                ItemsTrigger(jm);
-            else if (!Spells.IsOpen())
-                Focus.Trigger(jm);
-        }
+        if (e is InputEventJoypadMotion jm && Items.IsOpen())
+            ItemsTrigger(jm);
         if (e is InputEventMouseMotion mm)
         {
             if (mm.Device != InputEvent.DeviceIdEmulation)
@@ -601,6 +617,13 @@ public partial class Main : Node3D
                 Settings.HandleKey(sk);
             else if (e is InputEventJoypadButton sb && sb.Pressed)
                 Settings.PadButton(sb.ButtonIndex);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (Favs.IsOpen() && e is InputEventKey fk)
+        {
+            // Favourites has the keys.
+            if (fk.Pressed && !fk.Echo)
+                Favs.Key(fk);
             GetViewport().SetInputAsHandled();
         }
         else if (Hub.IsOpen() && e is InputEventKey hk)
@@ -692,17 +715,9 @@ public partial class Main : Node3D
             ToggleHub();
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keyHbEdit && keyHbEdit.Pressed && Hotbar.EditOpen())
+        else if (e is InputEventKey keyFav && keyFav.Pressed && !keyFav.Echo && IsFavouritesKey(keyFav))
         {
-            Hotbar.CloseEdit();
-            if (keyHbEdit.Keycode == Key.Escape)
-                GetViewport().SetInputAsHandled();
-            else
-                _UnhandledInput(e);
-        }
-        else if (e is InputEventKey keyHb && Hotbar.HandleKey(keyHb))
-        {
-            _pointer = false;
+            OpenFavourites();
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyInv && keyInv.Pressed && Here.OtherOpen())
@@ -749,10 +764,7 @@ public partial class Main : Node3D
             _hoverAt = null;
             Tip.HideTip();
             if (mb.Pressed)
-            {
                 Here.CloseOther();
-                Hotbar.CloseEdit();
-            }
             if (mb.Pressed && mb.ButtonIndex == MouseButton.Left)
             {
                 if (Click(mb.Position))
@@ -831,7 +843,7 @@ public partial class Main : Node3D
                 Hints.Show(now);
         }
         if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
-            || Hub.IsOpen() || Items.IsOpen() || Spells.IsOpen())
+            || Hub.IsOpen() || Items.IsOpen() || Spells.IsOpen() || Favs.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
             Hints.Show(card);
@@ -875,6 +887,15 @@ public partial class Main : Node3D
         if (Hub.IsOpen())
         {
             Hub.PadButton(b);
+            return;
+        }
+        if (Favs.IsOpen())
+        {
+            // The D-pad comes through PadStep, with repeat.
+            if (b == JoyButton.Start)
+                OpenHub();
+            else
+                Favs.PadButton(b);
             return;
         }
         if (Menu.IsOpen())
@@ -929,8 +950,6 @@ public partial class Main : Node3D
                 OpenHub();
             return;
         }
-        if (Focus.Chord(b))
-            return;
         if (Here.OtherOpen())
         {
             // The list's buttons have the D-pad; A takes the focused line (ui_accept has no pad button), B closes.
@@ -940,7 +959,7 @@ public partial class Main : Node3D
                 Here.CloseOther();
             return;
         }
-        if (Hints.IsOpen() && Focus.Area == HudArea.Map && b is JoyButton.A or JoyButton.X)
+        if (Hints.IsOpen() && b is JoyButton.A or JoyButton.X)
         {
             if (b == JoyButton.A)
                 Hints.PressGotIt();
@@ -948,11 +967,10 @@ public partial class Main : Node3D
                 Hints.PressNoMore();
             return;
         }
-        if (Focus.HandleButton(b))
-            return;
         _pointer = true;
         switch (b)
         {
+            case JoyButton.DpadUp: OpenFavourites(); break; // the D-pad walks no more: the left stick does
             case JoyButton.A: OpenHereOther(true); break;
             case JoyButton.B: SendKey(27); break;
             case JoyButton.X:
@@ -1018,15 +1036,15 @@ public partial class Main : Node3D
             _padNext = 0;
             return;
         }
-        // In a focused HUD area the D-pad moves there; the left stick still walks.
         if (Here.OtherOpen())
         {
             _padNext = 0;
             return; // the Other… list's buttons have the D-pad
         }
-        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && !Items.IsOpen() && !Spells.IsOpen() && Focus.Poll();
-        // A held trigger keeps the D-pad for Hotbar Chords (page turns).
-        var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();
+        // On the map only the left stick walks: the D-pad's ↑ opens Favourites (PadButton).
+        bool onMap = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen()
+            && !Items.IsOpen() && !Spells.IsOpen() && !Favs.IsOpen();
+        var v = onMap ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
         {
             _padNext = 0;
@@ -1035,7 +1053,12 @@ public partial class Main : Node3D
         ulong now = Time.GetTicksMsec();
         if (_padNext != 0 && now < _padNext)
             return;
-        if (Items.IsOpen())
+        if (Favs.IsOpen())
+        {
+            if (Mathf.Abs(v.Y) >= Mathf.Abs(v.X))
+                Favs.Move(Mathf.Sign(v.Y));
+        }
+        else if (Items.IsOpen())
         {
             if (Mathf.Abs(v.X) > Mathf.Abs(v.Y))
                 Items.Move(Mathf.Sign(v.X), 0);
@@ -1133,18 +1156,8 @@ public partial class Main : Node3D
             Getpos.Point(t);
     }
 
-    /// <summary>Where the full map's pad cursor starts: the minimap's focus cursor, else the Hero.</summary>
-    private TilePos? PadMapStart()
-    {
-        if (Getpos.IsOpen())
-            return null; // getpos has its own cursor on the map
-        if (Focus.Area == HudArea.Minimap && !Minimap.IsCollapsed())
-            return Focus.Model.Cursor;
-        return _snap?.Hero;
-    }
-
-    /// <summary>The pad opens the full map (or closes it), its cursor where PadMapStart says.</summary>
-    public void OpenMapFromPad() => ToggleMap(PadMapStart());
+    /// <summary>The pad opens the full map (or closes it), its cursor on the Hero (getpos has its own).</summary>
+    public void OpenMapFromPad() => ToggleMap(Getpos.IsOpen() ? null : _snap?.Hero);
 
     private void ToggleMap(TilePos? padAt = null)
     {
@@ -1281,14 +1294,14 @@ public partial class Main : Node3D
 
     public void SendKey(int k)
     {
-        if (k == 16) // Ctrl-P from the ring or the hotbar: our history window
+        if (k == 16) // Ctrl-P from the ring: our history window
         {
             History.Toggle(Messages.History);
             return;
         }
         if (k == 'i' && _snap is { Menu: null } && _snap.Prompt.Length == 0)
         {
-            // The Items view is the inventory: i (key, ring or hotbar) opens it, the Core's i menu never opens.
+            // The Items view is the inventory: i (key or ring) opens it, the Core's i menu never opens.
             OpenView(HubTab.Items);
             return;
         }
@@ -1307,28 +1320,52 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>
-    /// The bottom row: Here panel | Hotbar, the Hotbar centred, both ending on its bottom line with
-    /// PanelGap between them. Without room beside the Hotbar (Deck) the Here panel is a strip over it.
+    /// The bottom row: the Here panel docked bottom-left, PanelGap short of the vitals' left edge; the ★ button
+    /// at the bottom centre, under the vitals. Without room beside the vitals the Here panel is a strip over them.
+    /// (Interim until the Here panel moves to the centre, .scratch/hud-hub issue 04.)
     /// </summary>
     private void LayoutBottom()
     {
-        float view = GetViewport().GetVisibleRect().Size.X;
+        var view = GetViewport().GetVisibleRect().Size;
         float gap = HudTheme.PanelGap;
-        float left = (view - Hotbar.WIDTH) / 2.0f;
-        Hotbar.ShiftX(0);
+        float left = (view.X - Vitals.WIDTH) / 2.0f;
         Vitals.ShiftX(0);
         if (left - gap >= HudTheme.Edge + HerePanel.MinWidth)
             Here.SetRight(left - gap);
         else
-            Here.SetStrip(left, left + Hotbar.WIDTH);
+            Here.SetStrip(left, left + Vitals.WIDTH);
+        FavButton.Position = new Vector2((view.X - Minimap.BUTTON.X) / 2.0f, view.Y - HudTheme.Edge - Minimap.BUTTON.Y);
         ShowVitals();
     }
 
     /// <summary>The Here strip covers the HP/Pw bars' row: the vitals hide while it shows (developer's choice, 2026-12-09).</summary>
     private void ShowVitals() => Vitals.Visible = !(Here.Visible && Here.IsStrip());
 
-    /// <summary>What shows right above the Hotbar, for its tips to keep clear of: the vitals, or the Here strip over them.</summary>
-    private Rect2 AboveHotbar() => Vitals.Visible ? Vitals.ShownRect() : Here.GetGlobalRect();
+    /// <summary>What shows above the ★ button, for its tip and popover to clear: the vitals, or the Here strip over them.</summary>
+    private Rect2 AboveFavButton() => Vitals.Visible ? Vitals.ShownRect() : Here.GetGlobalRect();
+
+    /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
+    public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';
+
+    /// <summary>Favourites, above the ★ button. Like the Hub: not while the Core waits on something.</summary>
+    public void OpenFavourites()
+    {
+        if (!CanOpenHub() || Hub.IsOpen() || OpenViewTab() != null)
+            return;
+        Here.CloseOther();
+        if (_promptRing || Ring.IsOpen())
+            Ring.Close();
+        Tip.HideTip();
+        Favs.Open(Stars, _pack, _spells);
+    }
+
+    public void ToggleFavourites()
+    {
+        if (Favs.IsOpen())
+            Favs.Close();
+        else
+            OpenFavourites();
+    }
 
     /// <summary>Ctrl-M: the full-screen map. Not Cmd-M (macOS minimises), not M (a NetHack command).</summary>
     public static bool IsMapKey(InputEventKey e) => e.Keycode == Key.M && e.CtrlPressed;
@@ -1362,7 +1399,7 @@ public partial class Main : Node3D
             return;
         CloseViews();
         Here.CloseOther();
-        Hotbar.CloseEdit();
+        Favs.Close();
         if (_promptRing || Ring.IsOpen())
             Ring.Close();
         Tip.HideTip();
@@ -1425,7 +1462,7 @@ public partial class Main : Node3D
     {
         if (m.Axis is not (JoyAxis.TriggerLeft or JoyAxis.TriggerRight))
             return;
-        bool held = m.AxisValue >= PadFocus.TriggerHeldAt;
+        bool held = m.AxisValue >= PadInput.TriggerHeldAt;
         ref bool was = ref (m.Axis == JoyAxis.TriggerLeft ? ref _lt : ref _rt);
         if (held && !was)
             Items.StepClass(m.Axis == JoyAxis.TriggerLeft ? -1 : 1);

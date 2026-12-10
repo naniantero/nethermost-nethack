@@ -7,9 +7,9 @@ using Array = Godot.Collections.Array;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The HUD on a Steam Deck-sized screen (1280×800) and a wide one: the Hotbar centred, the Here panel
-/// PanelGap beside it on its bottom line, the Hub button under the minimap; a long pack scrolls in the
-/// Items view.
+/// The HUD on a Steam Deck-sized screen (1280×800) and a wide one: the ★ button at the bottom centre under
+/// the vitals, the Here panel PanelGap left of the vitals on the bottom line, the Hub button under the
+/// minimap; a long pack scrolls in the Items view. (The bottom row is interim until issue 04.)
 /// </summary>
 public static class HudLayoutTest
 {
@@ -37,27 +37,22 @@ public static class HudLayoutTest
         }
 
         await Settle(ctx);
-        foreach (string t in Hotbar.TABS)
-        {
-            Rect2 tab = main.Hotbar.TabNode(t).GetGlobalRect();
-            ctx.Check($"layout: the {t} tab is TAB_H tall, not grown past its neighbour", Mathf.Abs(tab.Size.Y - Hotbar.TAB_H) < 0.5f,
-                $"tab {tab}");
-        }
-
         ctx.Root.Size = new Vector2I(1600, 900);
         await Settle(ctx);
-        Rect2 bar = main.Hotbar.GetGlobalRect();
-        ctx.Check("layout: on a wide screen the Hotbar is centred",
-            Mathf.Abs(bar.GetCenter().X - ctx.Root.Size.X / 2.0f) < 1, $"hotbar {bar}");
-        main.Here.Show();
-        main.Here.SetRight(bar.Position.X - HudTheme.PanelGap);
+        Rect2 star = main.FavButton.GetGlobalRect();
+        Rect2 vit = main.Vitals.GetGlobalRect();
+        ctx.Check("layout: the ★ button sits at the bottom centre, under the vitals",
+            Mathf.Abs(star.GetCenter().X - ctx.Root.Size.X / 2.0f) < 1 && Mathf.Abs(star.End.Y - (ctx.Root.Size.Y - HudTheme.Edge)) < 1
+                && star.Position.Y > vit.End.Y, $"star {star} vitals {vit}");
+        var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
+        main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
         await Settle(ctx);
         Rect2 here = main.Here.GetGlobalRect();
-        ctx.Check("layout: the Here panel ends PanelGap from the hotbar, on its bottom line",
-            Mathf.Abs(bar.Position.X - here.End.X - HudTheme.PanelGap) < 1 && Mathf.Abs(here.End.Y - bar.End.Y) < 1,
-            $"here {here} hotbar {bar}");
-        ctx.Check("layout: docked beside the Hotbar, the Here panel leaves the vitals showing",
-            main.Here.Visible && main.Vitals.Visible);
+        ctx.Check("layout: the Here panel ends PanelGap left of the vitals, on the bottom line",
+            !main.Here.IsStrip() && Mathf.Abs(vit.Position.X - here.End.X - HudTheme.PanelGap) < 1
+                && Mathf.Abs(here.End.Y - (ctx.Root.Size.Y - HudTheme.Edge)) < 1,
+            $"here {here} vitals {vit}");
+        ctx.Check("layout: docked, the Here panel leaves the vitals showing", main.Here.Visible && main.Vitals.Visible);
         main.Here.Hide();
         Rect2 hubB = main.HubButton.GetGlobalRect();
         Rect2 mini = main.Minimap.GetGlobalRect();
@@ -85,18 +80,18 @@ public static class HudLayoutTest
         main.CloseViews();
         await Settle(ctx);
 
-        // The mouse's hover tip sits beside what it describes, never on it, and over the Hotbar clears the bars.
-        var slot = main.Hotbar.SlotNode(1);
-        Vector2 at = slot.GetGlobalRect().GetCenter();
+        // The mouse's hover tip sits beside what it describes, never on it, and under the vitals clears the bars.
+        var fav = main.FavButton;
+        Vector2 at = fav.GetGlobalRect().GetCenter();
         ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         await ctx.WaitSeconds(HoverTip.Delay + 0.3);
         Rect2 tipR = main.HoverTip.ShownRect();
         Rect2 bars = main.Vitals.ShownRect();
-        ctx.Check("layout: a hovered Hotbar slot shows its tip", main.HoverTip.Shown() == slot.TooltipText,
-            $"'{main.HoverTip.Shown()}' vs '{slot.TooltipText}'");
-        ctx.Check("layout: the hover tip covers neither its slot nor the HP/Pw bars",
-            !tipR.Intersects(slot.GetGlobalRect()) && !tipR.Intersects(bars) && tipR.End.Y <= bars.Position.Y,
-            $"tip {tipR} slot {slot.GetGlobalRect()} bars {bars}");
+        ctx.Check("layout: a hovered ★ button shows its tip", main.HoverTip.Shown() == fav.TooltipText,
+            $"'{main.HoverTip.Shown()}' vs '{fav.TooltipText}'");
+        ctx.Check("layout: the hover tip covers neither its button nor the HP/Pw bars",
+            !tipR.Intersects(fav.GetGlobalRect()) && !tipR.Intersects(bars),
+            $"tip {tipR} button {fav.GetGlobalRect()} bars {bars}");
         ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
         await ctx.WaitFrame();
         await ctx.WaitFrame();
@@ -127,13 +122,6 @@ public static class HudLayoutTest
             await ctx.WaitFrame();
         }
 
-        main.Hotbar.OpenEdit(2);
-        await Settle(ctx);
-        Rect2 edit = main.Hotbar.EditRect();
-        ctx.Check("layout: the Hotbar edit list opens above the HP/Pw bars",
-            edit.HasArea() && edit.End.Y <= bars.Position.Y, $"edit {edit} bars {bars}");
-        main.Hotbar.CloseEdit();
-
         await NarrowHere(ctx, main);
 
         main.QueueFree();
@@ -141,8 +129,8 @@ public static class HudLayoutTest
     }
 
     /// <summary>
-    /// 1024 wide, no room beside the Hotbar: the Here panel is a strip as wide as the Hotbar, over its columns,
-    /// PanelGap above the Hotbar over the vitals; one thing in the title's line, several under it.
+    /// 1024 wide, no room beside the vitals: the Here panel is a strip as wide as the vitals, over them,
+    /// PanelGap above the bottom row; one thing in the title's line, several under it.
     /// </summary>
     private static async Task NarrowHere(TestContext ctx, Main main)
     {
@@ -151,17 +139,17 @@ public static class HudLayoutTest
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
         await Settle(ctx);
-        Rect2 bar = main.Hotbar.GetGlobalRect();
+        float left = (ctx.Root.Size.X - Vitals.WIDTH) / 2.0f;
         Rect2 here = main.Here.GetGlobalRect();
-        float barTop = ctx.Root.Size.Y - Hotbar.BELOW - Hotbar.HEIGHT; // the strip covers the vitals: it ends PanelGap above the Hotbar
-        ctx.Check("layout: at 1024 the Here panel is a strip over the Hotbar's columns",
-            main.Here.IsStrip() && Mathf.Abs(here.Position.X - bar.Position.X) < 1 && Mathf.Abs(here.Size.X - bar.Size.X) < 1,
-            $"here {here} hotbar {bar}");
-        ctx.Check("layout: the strip ends PanelGap above the Hotbar, over the vitals",
-            Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} hotbar top {barTop}");
+        float barTop = ctx.Root.Size.Y - HudTheme.Edge - HudTheme.BottomRow; // the strip covers the vitals: it ends PanelGap above the bottom row
+        ctx.Check("layout: at 1024 the Here panel is a strip over the vitals' columns",
+            main.Here.IsStrip() && Mathf.Abs(here.Position.X - left) < 1 && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1,
+            $"here {here} left {left}");
+        ctx.Check("layout: the strip ends PanelGap above the bottom row, over the vitals",
+            Mathf.Abs(barTop - here.End.Y - HudTheme.PanelGap) < 1, $"here {here} row top {barTop}");
         ctx.Check("layout: the vitals hide under the strip", !main.Vitals.Visible);
         float oneLine = here.Size.Y;
-        ctx.Check("layout: with one thing the strip is one line, lower than the Hotbar", oneLine < Hotbar.HEIGHT,
+        ctx.Check("layout: with one thing the strip is one line, lower than the bottom row", oneLine < HudTheme.BottomRow,
             $"height {oneLine}");
         await Shot(ctx, "here_strip_one");
 
@@ -191,8 +179,6 @@ public static class HudLayoutTest
         main.Here.CloseOther();
         main.Here.Hide();
         ctx.Check("layout: without the strip the vitals show again", main.Vitals.Visible);
-        ctx.Check("layout: the Hotbar draws over the Here panel (its Change to… grid)",
-            main.Hotbar.GetIndex() > main.Here.GetIndex());
     }
 
     /// <summary>With HUD_SHOTS set to a folder (and a window, not --headless), saves the screen there.</summary>

@@ -11,8 +11,8 @@ namespace NetHack3D;
 /// width, the Primary (the default action) first, Other… last. Other… swaps the things for the Tile's
 /// commands, as Rows under the title, and the buttons for Back. A button names its key, or its pad
 /// button (Ⓧ the first action, Ⓐ Other…, Ⓑ Back) while a pad is connected.
-/// Hidden when the Tile holds nothing worth it. Without room beside the Hotbar (SetStrip) it is a strip as
-/// wide as the Hotbar, over the HP/Pw bars (which hide meanwhile, Main.ShowVitals): the title and the buttons on one line, one thing's name in
+/// Hidden when the Tile holds nothing worth it. Without room beside the vitals (SetStrip) it is a strip as
+/// wide as the vitals, over the HP/Pw bars (which hide meanwhile, Main.ShowVitals): the title and the buttons on one line, one thing's name in
 /// that line too, several things (or the Other… commands) under it.
 /// </summary>
 public partial class HerePanel : PanelContainer
@@ -49,7 +49,7 @@ public partial class HerePanel : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         HudTheme.ApplyDockedFrame(this);
-        CustomMinimumSize = new Vector2(MinWidth, Hotbar.HEIGHT); // at least as tall as the Hotbar beside it: the tops line up
+        CustomMinimumSize = new Vector2(MinWidth, HudTheme.BottomRow); // at least the bottom row's height
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
         _rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
@@ -220,7 +220,7 @@ public partial class HerePanel : PanelContainer
 
     private static string Name(InventoryItem it) => ItemText.Capitalise(MenuOverlay.NoArticle(it.Name));
 
-    /// <summary>A long name ends in "…" instead of widening the panel over the Hotbar.</summary>
+    /// <summary>A long name ends in "…" instead of widening the panel over the bottom centre.</summary>
     private static void Clip(Label l)
     {
         l.ClipText = true;
@@ -261,7 +261,7 @@ public partial class HerePanel : PanelContainer
         _buttons.AddChild(b);
     }
 
-    /// <summary>Docked beside the Hotbar (Main.LayoutBottom): the panel's right edge.</summary>
+    /// <summary>Docked at the bottom left (Main.LayoutBottom): the panel's right edge.</summary>
     public void SetRight(float x)
     {
         _right = x;
@@ -270,14 +270,14 @@ public partial class HerePanel : PanelContainer
     }
 
     /// <summary>
-    /// No room beside the Hotbar (Main.LayoutBottom): a strip from the Hotbar's left edge to `right`, its right
+    /// No room beside the vitals (Main.LayoutBottom): a strip from `left` to `right`, its right
     /// edge or PanelGap short of the open pack. The Other… Rows go in as many columns as fit, so it stays low.
     /// </summary>
-    public void SetStrip(float hotbarLeft, float right)
+    public void SetStrip(float left, float right)
     {
-        _stripLeft = hotbarLeft;
+        _stripLeft = left;
         _stripRight = right;
-        _other.Columns = Math.Max(1, (int)((right - hotbarLeft - 2 * HudTheme.PanelPad) / OtherColumn));
+        _other.Columns = Math.Max(1, (int)((right - left - 2 * HudTheme.PanelPad) / OtherColumn));
         SetStripMode(true);
     }
 
@@ -294,7 +294,7 @@ public partial class HerePanel : PanelContainer
             else
                 _divider.GetParent().AddChild(_buttons);
             _divider.Visible = !strip;
-            CustomMinimumSize = new Vector2(strip ? 0 : MinWidth, strip ? 0 : Hotbar.HEIGHT);
+            CustomMinimumSize = new Vector2(strip ? 0 : MinWidth, strip ? 0 : HudTheme.BottomRow);
             Things();
             Buttons();
         }
@@ -303,8 +303,8 @@ public partial class HerePanel : PanelContainer
     }
 
     /// <summary>
-    /// Docked: bottom-left on the hotbar's bottom line, reaching to SetRight's edge. Strip: from the Hotbar's left
-    /// edge to SetStrip's right, PanelGap above the Hotbar, over the HP/Pw bars and Lvl diamond, growing upward.
+    /// Docked: bottom-left on the bottom line, reaching to SetRight's edge. Strip: from SetStrip's left
+    /// to its right, PanelGap above the bottom row, over the HP/Pw bars and Lvl diamond, growing upward.
     /// </summary>
     private void Place()
     {
@@ -313,10 +313,10 @@ public partial class HerePanel : PanelContainer
         if (_strip)
         {
             Size = new Vector2(_stripRight - _stripLeft, size.Y);
-            Position = new Vector2(_stripLeft, view.Y - Size.Y - Hotbar.BELOW - Hotbar.HEIGHT - HudTheme.PanelGap); // over the vitals
+            Position = new Vector2(_stripLeft, view.Y - Size.Y - HudTheme.Edge - HudTheme.BottomRow - HudTheme.PanelGap); // over the vitals
             return;
         }
         Size = new Vector2(Mathf.Max(size.X, _right - HudTheme.Edge), size.Y);
-        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - Hotbar.BELOW);
+        Position = new Vector2(HudTheme.Edge, view.Y - Size.Y - HudTheme.Edge);
     }
 }

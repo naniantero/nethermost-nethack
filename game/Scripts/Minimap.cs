@@ -135,7 +135,7 @@ public partial class MinimapView : Control
             }
         }
         if (Cursor is TilePos cg && CursorGlow)
-            PadFocus.DrawGlow(this, new Rect2(cg.X * px, cg.Y * py, px, py));
+            HudTheme.DrawGlow(this, new Rect2(cg.X * px, cg.Y * py, px, py));
         else if (Cursor is TilePos cur)
             DrawRect(new Rect2(cur.X * px - 2, cur.Y * py - 2, px + 4, py + 4), CursorColor, false, 2);
     }

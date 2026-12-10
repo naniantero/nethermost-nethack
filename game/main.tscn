@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Main.cs" id="1"]
 [ext_resource type="Script" path="res://Scripts/LevelView.cs" id="2"]
@@ -11,7 +11,6 @@
 [ext_resource type="Script" path="res://Scripts/Vitals.cs" id="9"]
 [ext_resource type="Script" path="res://Scripts/LevelInfo.cs" id="11"]
 [ext_resource type="Script" path="res://Scripts/DeathStage.cs" id="10"]
-[ext_resource type="Script" path="res://Scripts/Hotbar.cs" id="13"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -83,9 +82,6 @@ script = ExtResource("9")
 
 [node name="LevelInfo" type="PanelContainer" parent="Hud"]
 script = ExtResource("11")
-
-[node name="Hotbar" type="Control" parent="Hud"]
-script = ExtResource("13")
 
 [node name="Fade" type="CanvasLayer" parent="."]
 

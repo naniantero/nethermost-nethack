@@ -67,15 +67,14 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
                                  # gamepad: see game/Scripts/PadInput.cs
-                                 # inventory column: click/tap an item for its verbs, Tab hides it
-                                 # hotbar: F1–F12 or click/tap a slot, PgUp/PgDn pages; right click
-                                 # (long press) a slot to pin it or change a Common Command
+                                 # Hub (Tab, pad Start, top-right button): Items, Spells, Character, Map
+                                 # Favourites (~ or F1, pad D-pad ↑, the ★ button); star with * / pad Y
                                  # Ctrl-P / Cmd-P: message history; # opens the command list
-                                 # minimap: click travels; Ctrl-M (pad Back) opens the full map
+                                 # minimap: click travels; Ctrl-M opens the full map
                                  # `;` / `_`: a cursor on the map, confirm with . / Enter / A or the button
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
 godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text|getpos|sheet
-dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, hotbar, history, # matching, minimap, getpos cursor, character sheet
+dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, favourites, history, # matching, minimap, getpos cursor, character sheet
 OUT=/abs/dir godot-mono --path game -s res://Tests/ItemShowcase.cs   # renders every floor item, both stairs and an altar to PNGs
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`

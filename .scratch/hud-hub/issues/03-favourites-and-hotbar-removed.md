@@ -1,6 +1,6 @@
 # Favourites; Hotbar removed
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02
 Spec: `.scratch/hud-hub/spec.md` (Favourites, Removed: step 4)
 

@@ -81,36 +81,20 @@ One of the Hub's four full-screen pages (Items view, Spells view, Character shee
 _Avoid_: tab, screen, panel
 
 **Favourites**:
-The short list of starred items and spells that opens with one input from the map; every learned spell is starred on its own, items by hand.
+The short list of starred items and spells that opens with one input from the map (pad D-pad ↑, the ★ button, `~` or F1); every learned spell is starred on its own, items by hand (Items view: pad Y, `*`). A star goes when its letter empties or holds another kind of item; stars are kept per game.
 _Avoid_: quick slots, hotbar, pins
 
 **Items view**:
 The Hub view of the Hero's pack: class tabs on the left, the items as rows (letter, glyph, name, BUC, worn mark) in the middle, the selected item's info and Context list on the right; `i` opens it too. When the Core asks for one pack item it opens in prompt mode, the question as its title and the offered items lit.
 _Avoid_: inventory panel, bag, backpack screen, pack column
 
-**Gamepad focus**:
-The HUD area the gamepad works in (map, Hotbar or minimap), stepped through with LB/RB; the D-pad moves inside it and A acts on what is focused.
-_Avoid_: selection, cursor (that is getpos)
-
 **Context list**:
 The verbs that fit one inventory item (wear, quaff, drop…), beside its row in the Items view or opened from its filled Paper doll slot; a pick sends the Core's key and picks the item in the Menu it opens.
 _Avoid_: action menu, item menu (that is the Core's Menu)
 
-**Hotbar**:
-The bar of 12 slots under the vitals, F1–F12, with the tabs Common (the player's Commands), Items (filled from the usable items) and Spells (filled from the spell list); a slot sends the Core's keys. Unlike the Command ring it is tied to no Tile.
-_Avoid_: action bar, quickbar, skill bar
-
-**Hotbar Chord**:
-A held gamepad trigger and a face button using a Hotbar slot on the page shown: LT reaches F1–F4, RT F5–F8, both F9–F12, with A, B, X, Y left to right; trigger + D-pad turns the page.
-_Avoid_: combo, shortcut
-
 **Pad keyboard**:
 The on-screen keyboard in the text prompt (getlin and the `#` list) that the gamepad types with; it shows at the first pad input there. Core model: `PadKeyboard`.
 _Avoid_: virtual keyboard, OSK
-
-**Pin**:
-A Hotbar slot held for one item or spell letter, so auto-fill fills around it; it shows faded while the letter is gone.
-_Avoid_: lock, favourite
 
 **Character sheet**:
 The window Ctrl-X opens: the Paper doll, the Hero's stats and the Core's attributes text. A fixed UI name; elsewhere say Hero.

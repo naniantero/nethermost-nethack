@@ -1,4 +1,5 @@
 using Godot;
+using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -112,7 +113,7 @@ public partial class MapScreen : CanvasLayer
         if (PadCursor != t)
         {
             HideTip();
-            _rest = PadFocus.TipDelay;
+            _rest = TipDelay;
         }
         PadCursor = t;
         View.Cursor = t;
@@ -125,14 +126,29 @@ public partial class MapScreen : CanvasLayer
         _snap = s;
         View.Apply(MinimapModel.Build(s));
         _title.Text = "Dlvl " + s.Depth;
-        if (_tip != null && PadCursor is TilePos t && PadFocus.TileTipText(s, t) != _tipText)
+        if (_tip != null && PadCursor is TilePos t && TileTipText(s, t) != _tipText)
         {
             HideTip(); // the tile changed under a resting cursor: show it anew
             _rest = 0;
         }
     }
 
-    /// <summary>Like the minimap's pad focus: a cursor at rest for TipDelay shows its tile's tip.</summary>
+    /// <summary>How long the pad cursor rests on a tile before its tip shows.</summary>
+    public const double TipDelay = 0.5;
+
+    /// <summary>A map tile's name and hint line, as the map's Tile Tip says them ("" on a plain tile).</summary>
+    public static string TileTipText(Snapshot? s, TilePos tp)
+    {
+        if (s == null || TileCommands.IsPlain(s, tp, NetHackBridgeClient.GlyphName))
+            return "";
+        string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName);
+        var hint = TileCommands.Hint(s, tp);
+        if (hint.Count > 0)
+            text += "\n" + string.Join(" · ", hint);
+        return text;
+    }
+
+    /// <summary>A cursor at rest for TipDelay shows its tile's tip.</summary>
     public override void _Process(double delta)
     {
         if (!Visible || PadCursor is not TilePos t || _tip != null)
@@ -141,8 +157,8 @@ public partial class MapScreen : CanvasLayer
         if (_rest > 0)
             return;
         _rest = double.MaxValue; // once per rest
-        string text = PadFocus.TileTipText(_snap, t);
-        if (text == "" || PadFocus.TextPanel(text) is not Control tip)
+        string text = TileTipText(_snap, t);
+        if (text == "" || HudTip.Panel(text) is not Control tip)
             return;
         tip.MouseFilter = Control.MouseFilterEnum.Ignore;
         _tip = tip;

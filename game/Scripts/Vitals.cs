@@ -6,7 +6,7 @@ using Godot.Collections;
 namespace NetHack3D;
 
 /// <summary>
-/// The Hero's vitals at the bottom centre, above the hotbar: HP bar on the left, Pw bar on the
+/// The Hero's vitals at the bottom centre, above the bottom row: HP bar on the left, Pw bar on the
 /// right, their inner ends tucked under the Lvl diamond with a thin XP bar under it, and the
 /// condition icons in the bars' row, before the HP bar, each with a tooltip. The numbers come from the Core's status fields ("HP:9", "(16)"); this only
 /// draws them. The look: bronze frames, gradient fills, a serif face.
@@ -19,7 +19,7 @@ public partial class Vitals : Control
     private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' ends to their frames' edges
     public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars' frames, meeting under the diamond
     public const float ICON = 34.0f;
-    public const float ABOVE_BOTTOM = Hotbar.BELOW + Hotbar.HEIGHT + 28.0f; // pixels from the screen's bottom to the bars; the hotbar goes under
+    public const float ABOVE_BOTTOM = HudTheme.Edge + HudTheme.BottomRow + 28.0f; // pixels from the screen's bottom to the bars; the bottom row goes under
     private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
     public const float TOP = ABOVE_BOTTOM + BarsY; // pixels from the screen's bottom to the top of the vitals (the diamond's tip)
 
@@ -158,7 +158,7 @@ public partial class Vitals : Control
         ["Parlyz"] = "cond_sleep",
     };
 
-    /// <summary>Keeps the bars centred over the hotbar when it moves sideways (Hotbar.ShiftX).</summary>
+    /// <summary>Moves the bars sideways from the bottom centre.</summary>
     public void ShiftX(float dx)
     {
         OffsetLeft = -WIDTH / 2.0f + dx;
@@ -166,7 +166,7 @@ public partial class Vitals : Control
     }
 
     /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar.
-    /// A tip or popover over the Hotbar clears this.</summary>
+    /// A tip or popover below them clears this.</summary>
     public Rect2 ShownRect()
     {
         var r = GetGlobalRect();
@@ -217,7 +217,7 @@ public partial class Vitals : Control
             Rotation = Mathf.Pi / 4.0f,
             Position = new Vector2((WIDTH - Diamond) / 2.0f, y + 8.0f - Diamond / 2.0f),
             MouseFilter = MouseFilterEnum.Ignore,
-            ZIndex = 1, // its bottom tip sits on the Hotbar's top frame
+            ZIndex = 1, // over the bars' inner ends
         };
         HudTheme.ApplyPanelShader(diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
         AddChild(diamond);
