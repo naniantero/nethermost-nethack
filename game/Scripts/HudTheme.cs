@@ -174,6 +174,11 @@ public static class HudTheme
 
     public static Shader PanelShader => _panelShader ??= GD.Load<Shader>("res://Shaders/hud_panel.gdshader");
     public static Shader BarShader => _barShader ??= GD.Load<Shader>("res://Shaders/hud_bar.gdshader");
+    private static Shader? _glassBarShader;
+    public static Shader GlassBarShader => _glassBarShader ??= GD.Load<Shader>("res://Shaders/hud_glass_bar.gdshader");
+
+    /// <summary>The glass tube's margin round the bar, on every side: its rect is the bar grown by this.</summary>
+    public const float GlassBarMargin = 4.0f;
     public static Shader SlotShader => _slotShader ??= GD.Load<Shader>("res://Shaders/hud_slot.gdshader");
 
     /// <summary>1x1 white texture so StyleBoxTexture always supplies exact [0,1] UVs to shaders.</summary>
@@ -256,6 +261,34 @@ public static class HudTheme
         mat.SetShaderParameter("fill_top", fillTop);
         mat.SetShaderParameter("fill_bottom", fillBottom);
         mat.SetShaderParameter("trough_color", trough);
+        mat.SetShaderParameter("pulse_strength", 0.0f);
+        mat.SetShaderParameter("heal_flash", 0.0f);
+        return mat;
+    }
+
+    /// <summary>
+    /// The HP and Pw bars: a pill-shaped glass tube holding the liquid, the view behind showing through its
+    /// empty part, bent and blurred (developer's choice 2026-12-10, "G2"). Draw it on a rect GlassBarMargin
+    /// larger than `size` on every side.
+    /// </summary>
+    public static ShaderMaterial MakeGlassBarMaterial(Vector2 size, Color fillTop, Color fillBottom, Color trough, bool mirrorX = false)
+    {
+        var mat = new ShaderMaterial { Shader = GlassBarShader };
+        mat.SetShaderParameter("size_px", size);
+        mat.SetShaderParameter("margin_px", GlassBarMargin);
+        mat.SetShaderParameter("fill_ratio", 1.0f);
+        mat.SetShaderParameter("lag_ratio", 1.0f);
+        mat.SetShaderParameter("mirror_x", mirrorX ? 1.0f : 0.0f);
+        mat.SetShaderParameter("fill_top", fillTop);
+        mat.SetShaderParameter("fill_bottom", fillBottom);
+        mat.SetShaderParameter("trough_color", trough);
+        mat.SetShaderParameter("wall_px", 2.5f);
+        mat.SetShaderParameter("refract", 0.85f);
+        mat.SetShaderParameter("blur", 1.5f);
+        mat.SetShaderParameter("cylinder", 0.6f);
+        mat.SetShaderParameter("spec_strength", 1.0f);
+        mat.SetShaderParameter("rim_strength", 0.6f);
+        mat.SetShaderParameter("gloss", 0.0f);
         mat.SetShaderParameter("pulse_strength", 0.0f);
         mat.SetShaderParameter("heal_flash", 0.0f);
         return mat;

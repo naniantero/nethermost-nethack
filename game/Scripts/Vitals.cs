@@ -15,9 +15,9 @@ namespace NetHack3D;
 public partial class Vitals : Control
 {
     public static readonly Vector2 BAR = new(250, 20);
-    private const float Tuck = 8.0f; // a bar's frame ends this far from the diamond's centre: wholly under the diamond
-    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' ends to their frames' edges
-    public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars' frames, meeting under the diamond
+    private const float Tuck = 8.0f; // a bar's inner end is Tuck + 3 from the diamond's centre: wholly under the diamond
+    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' rounded inner ends
+    public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars, meeting under the diamond (3: where their old frames were)
     public const float ICON = 34.0f;
     private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
     public const float HEIGHT = BarsY + 20.0f + 20.0f; // the diamond's tip to just under the XP bar
@@ -184,7 +184,7 @@ public partial class Vitals : Control
     private const float IconRowWidth = 6 * ICON + 5 * HudTheme.TileGap; // room for six icons, right-aligned
     /// <summary>How far the vitals reach left of the screen's centre: half the bars and the six status icons' room.</summary>
     public const float LeftReach = WIDTH / 2.0f - IconRowRight + IconRowWidth;
-    private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap before the HP bar's frame
+    private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap (and 3) before the HP bar
     private const float IconY = BarsY + 10.0f - ICON / 2.0f; // centred on the bars
 
     public Vitals()
@@ -337,20 +337,12 @@ public partial class Vitals : Control
 
     private (ShaderMaterial Mat, Label Label) MakeBar(Vector2 pos, Color bg, Color top, Color bottom, bool mirrorX)
     {
-        var frame = new Panel
-        {
-            Position = pos - new Vector2(3, 3),
-            Size = BAR + new Vector2(6, 6),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        HudTheme.ApplyPanelShader(frame, bg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f, margin: 0);
-        AddChild(frame);
-
-        var mat = HudTheme.MakeBarMaterial(BAR, top, bottom, bg, mirrorX);
+        var mat = HudTheme.MakeGlassBarMaterial(BAR, top, bottom, bg, mirrorX);
+        var m = new Vector2(HudTheme.GlassBarMargin, HudTheme.GlassBarMargin);
         var fill = new ColorRect
         {
-            Position = pos,
-            Size = BAR,
+            Position = pos - m,
+            Size = BAR + 2 * m,
             Material = mat,
             MouseFilter = MouseFilterEnum.Ignore,
         };
