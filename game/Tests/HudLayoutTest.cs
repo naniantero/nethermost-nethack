@@ -18,6 +18,10 @@ public static class HudLayoutTest
 
     public static async Task Run(TestContext ctx)
     {
+        ctx.Check("window fit: 1280×800 is scale 1", WindowFit.Factor(new Vector2I(1280, 800)) == 1f);
+        ctx.Check("window fit: a small window never shrinks the HUD", WindowFit.Factor(new Vector2I(900, 600)) == 1f);
+        ctx.Check("window fit: a Retina window doubles it", WindowFit.Factor(new Vector2I(2560, 1600)) == 2f);
+        ctx.Check("window fit: the shorter side decides (wide window)", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(3840, 1200)), 1.5f));
         TestContext.WipeDir(Rt);
         ctx.Root.Size = new Vector2I(1280, 800);
         var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();

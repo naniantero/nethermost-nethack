@@ -138,6 +138,8 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        if (GetTree().CurrentScene == this) // the real game, not a test or preview that adds Main itself
+            WindowFit.Apply(GetWindow());
         BridgeNode = GetNode("Bridge");
         Bridge = new NetHackBridgeClient(BridgeNode);
         Level = GetNode<LevelView>("Level");
