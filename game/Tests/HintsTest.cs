@@ -28,6 +28,12 @@ public static class HintsTest
             main.Here.Visible && Mathf.Abs(card.GetCenter().X - 800) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
                 && Mathf.Abs(card.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
             $"card {card} here {herePanel} vitals {vit}");
+        string shots = OS.GetEnvironment("HUD_SHOTS");
+        if (shots != "")
+        {
+            await ctx.WaitSeconds(0.3);
+            ctx.Root.GetTexture().GetImage().SavePng($"{shots}/hint_banner_1600.png");
+        }
 
         await Pad(ctx, JoyButton.A);
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
