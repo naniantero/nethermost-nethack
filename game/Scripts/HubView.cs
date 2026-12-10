@@ -5,12 +5,12 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The Hub (pad Start, Tab, the Hub button): a compass rose over the blurred world, Items west, Spells
-/// east, Character north, Map south, each an icon over its name at the rose's point, no frame. A
-/// direction (stick, D-pad, arrows) or the pointer over a point or name only moves the highlight: the
-/// point lights and reaches out, a glow wakes behind the name. A or Enter opens the highlighted view; a
-/// click or tap on a point or name opens it at once; a click elsewhere, Esc, B or Tab closes. Opening it
-/// sends nothing to the Core.
+/// The Hub (Esc on the map, pad Start, the Hub button): a compass rose over the blurred world, Items west, Spells
+/// east, Character north, Map south, each an icon over its name at the rose's point, no frame; a Settings
+/// button under the rose, reached by ↓ from Map. A direction (stick, D-pad, arrows) or the pointer over a
+/// point or name only moves the highlight: the point lights and reaches out, a glow wakes behind the name.
+/// A or Enter opens the highlighted view; a click or tap on a point or name opens it at once; a click
+/// elsewhere, Esc or B closes. Opening it sends nothing to the Core.
 /// </summary>
 public partial class HubView : CanvasLayer
 {
@@ -52,6 +52,14 @@ public partial class HubView : CanvasLayer
     private Vector4 _lit;
     private Tween? _openTween;
     private Tween? _litTween;
+
+    /// <summary>Settings was picked in the Hub: Main closes it and opens Settings.</summary>
+    public event System.Action? SettingsPicked;
+
+    private readonly Button _settings = HudButton.Make(ButtonKind.Secondary, "Settings");
+    private bool _onSettings; // the highlight is on Settings, under the rose, not on a view
+    private Vector2I _stick; // the stick's direction last frame: it steps once per push
+    private bool _moved; // a direction moved the highlight since the Hub opened: ↓ on Map goes on to Settings only then
 
     public HubView()
     {
@@ -96,6 +104,12 @@ public partial class HubView : CanvasLayer
         foreach (var t in Looks.Keys)
             _stage.AddChild(Choice(t));
 
+        // Settings under the rose (developer's choice 2026-12-10): ↓ from Map reaches it, ↑ goes back.
+        _settings.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        _settings.FocusMode = Control.FocusModeEnum.None;
+        _settings.Pressed += () => SettingsPicked?.Invoke();
+        _settings.MouseEntered += () => LightSettings(true);
+        col.AddChild(_settings);
         _hint = HudText.KeyHint();
         col.AddChild(_hint);
         _root.Resized += Layout;
@@ -203,6 +217,11 @@ public partial class HubView : CanvasLayer
 
     public HubTab Highlighted() => _hi;
 
+    /// <summary>Whether the highlight is on Settings, under the rose.</summary>
+    public bool SettingsLit() => _onSettings;
+
+    public Button SettingsButton => _settings;
+
     public Button ChoiceButton(HubTab t) => _choices[t];
 
     public void Open()
@@ -210,6 +229,8 @@ public partial class HubView : CanvasLayer
         Visible = true;
         Layout();
         _lit = Vector4.Zero;
+        _stick = Vector2I.Zero;
+        _moved = false;
         Highlight(_hi);
         ShowHint();
         // The world blurs in, the rose turns into place.
@@ -226,15 +247,57 @@ public partial class HubView : CanvasLayer
 
     public void Close() => Visible = false;
 
-    /// <summary>A stick, D-pad or arrow direction: highlights the view that way (screen y down).</summary>
+    /// <summary>
+    /// A D-pad or arrow direction: highlights the view that way (screen y down); ↓ from Map goes on to
+    /// Settings under the rose (once a direction lit Map, so ↓ alone is always Map), ↑ from Settings back to Map.
+    /// </summary>
     public void Point(float x, float y)
     {
-        if (HubNav.At(x, y) is HubTab t)
+        if (HubNav.At(x, y) is not HubTab t)
+            return;
+        if (t == HubTab.Map && (_onSettings || (_hi == HubTab.Map && _moved)))
+            LightSettings(true);
+        else if (_onSettings && t == HubTab.Character)
+            Highlight(HubTab.Map);
+        else
             Highlight(t);
+        _moved = true; // so ↓ ↓ is Settings, whatever the Hub last had lit
     }
 
-    /// <summary>A or Enter: opens the highlighted view.</summary>
-    public void Confirm() => Pick(_hi);
+    /// <summary>The stick, every frame: one step per push, so a held stick on Map doesn't run on to Settings.</summary>
+    public void Stick(Vector2 v)
+    {
+        var d = v == Vector2.Zero ? Vector2I.Zero
+            : Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? new Vector2I(Mathf.Sign(v.X), 0) : new Vector2I(0, Mathf.Sign(v.Y));
+        if (d != _stick && d != Vector2I.Zero)
+            Point(d.X, d.Y);
+        _stick = d;
+    }
+
+    /// <summary>A or Enter: opens the highlighted view, or Settings.</summary>
+    public void Confirm()
+    {
+        if (_onSettings)
+            SettingsPicked?.Invoke();
+        else
+            Pick(_hi);
+    }
+
+    /// <summary>The highlight on Settings (the cursor frame) and off the views, or back off it.</summary>
+    private void LightSettings(bool on)
+    {
+        if (on == _onSettings)
+            return;
+        _onSettings = on;
+        HudButton.SetCursor(_settings, on);
+        if (!on)
+            return;
+        foreach (var b in _choices.Values)
+            HudButton.SetBareLit(b, false);
+        _litTween?.Kill();
+        _litTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+        _litTween.TweenMethod(Callable.From<Vector4>(SetLit), _lit, Vector4.Zero, LightTime);
+    }
 
     private void Pick(HubTab t)
     {
@@ -244,6 +307,7 @@ public partial class HubView : CanvasLayer
 
     private void Highlight(HubTab t)
     {
+        LightSettings(false);
         _hi = t;
         foreach (var (k, b) in _choices)
             HudButton.SetBareLit(b, k == t);
@@ -260,7 +324,7 @@ public partial class HubView : CanvasLayer
         _rose.SetShaderParameter("lit", v);
     }
 
-    /// <summary>A key while the Hub is open: arrows highlight, Enter opens, Esc or Tab closes.</summary>
+    /// <summary>A key while the Hub is open: arrows highlight, Enter/Space open, Esc closes.</summary>
     public void Key(InputEventKey k)
     {
         switch (k.Keycode)
@@ -270,7 +334,7 @@ public partial class HubView : CanvasLayer
             case Godot.Key.Up: Point(0, -1); break;
             case Godot.Key.Down: Point(0, 1); break;
             case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space: Confirm(); break;
-            case Godot.Key.Escape or Godot.Key.Tab: Close(); break;
+            case Godot.Key.Escape: Close(); break;
         }
     }
 
@@ -290,5 +354,5 @@ public partial class HubView : CanvasLayer
 
     private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
         ? "{Stick} or {D-pad}: choose  ·  {Ⓐ} open  ·  {Ⓑ} back to the game"
-        : "{Arrows}: choose  ·  {Enter}, {click} or {tap}: open  ·  {Esc} or {Tab}: back to the game");
+        : "{Arrows}: choose  ·  {Enter}, {click} or {tap}: open  ·  {Esc} back to the game");
 }

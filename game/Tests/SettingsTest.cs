@@ -1,11 +1,12 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The Settings menu: F10, pad Select and the ≡ button open it (Esc on the map is the Hub's); Esc or B closes it; an Esc
+/// The Settings menu: the Hub's Settings (Esc, ↓ ↓, Enter), pad Select and the ≡ button open it; Esc or B closes it; an Esc
 /// that something else is waiting for (the Command ring) stays there. Its Newcomer hints rows turn
 /// the hints back on and show seen ones again, saved across a restart.
 /// </summary>
@@ -21,20 +22,25 @@ public static class SettingsTest
         ctx.Root.Size = new Vector2I(1280, 800);
 
         var main = await Start(ctx);
-        await Key(ctx, Godot.Key.F10);
-        ctx.Check("settings: F10 on the map opens Settings", main.Settings.IsOpen());
+        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("settings: ↓ in the Hub lights Map", main.Hub.Highlighted() == HubTab.Map && !main.Hub.SettingsLit());
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("settings: ↓ again lights Settings under the rose", main.Hub.SettingsLit());
+        await Key(ctx, Godot.Key.Up);
+        ctx.Check("settings: ↑ goes back to Map", !main.Hub.SettingsLit() && main.Hub.Highlighted() == HubTab.Map);
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("settings: Enter on it opens Settings, the Hub closes", main.Settings.IsOpen() && !main.Hub.IsOpen());
         ctx.Check("settings: the cursor starts on Resume, the Primary", main.Settings.CursorText() == "Resume", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Tab);
         ctx.Check("settings: Tab moves it on to Save and quit", main.Settings.CursorText() == "Save and quit", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Tab, shift: true);
         await Key(ctx, Godot.Key.Tab, shift: true);
         ctx.Check("settings: Shift-Tab goes back past Resume", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
-        await Key(ctx, Godot.Key.F10);
-        ctx.Check("settings: F10 closes it", !main.Settings.IsOpen());
-        await Key(ctx, Godot.Key.F10);
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc closes it", !main.Settings.IsOpen() && !main.Hub.IsOpen());
-        await Key(ctx, Godot.Key.F10);
+        ctx.Check("settings: Esc closes it, back to the game", !main.Settings.IsOpen() && !main.Hub.IsOpen());
+        await Open(ctx);
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("settings: Enter with no Tab presses Resume", !main.Settings.IsOpen());
 
@@ -91,7 +97,7 @@ public static class SettingsTest
         await ctx.WaitFrame();
 
         main = await Start(ctx);
-        await Key(ctx, Godot.Key.F10);
+        await Open(ctx);
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
@@ -110,7 +116,7 @@ public static class SettingsTest
     {
         bool quit = false;
         main.QuitApp = () => quit = true;
-        await Key(ctx, Godot.Key.F10);
+        await Open(ctx);
         ctx.Check("settings: open for Save and quit", main.Settings.IsOpen());
         string save = ProjectSettings.GlobalizePath(Rt + "/save");
         ctx.Check("settings: (no save while the game runs: the Core took it on restore)",
@@ -123,6 +129,15 @@ public static class SettingsTest
         ctx.Check("settings: Save and quit stops the Core", !main.Bridge.IsRunning());
         main.QueueFree();
         await ctx.WaitFrame();
+    }
+
+    /// <summary>Settings from the map by keys: Esc (the Hub), ↓ ↓ (Map, then Settings under the rose), Enter.</summary>
+    private static async Task Open(TestContext ctx)
+    {
+        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Enter);
     }
 
     private static async Task<Main> Start(TestContext ctx)

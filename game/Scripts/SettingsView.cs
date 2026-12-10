@@ -7,7 +7,7 @@ namespace NetHack3D;
 /// The Settings menu: a panel in the middle of a dimmed screen. Rows: Newcomer hints On/Off and
 /// Show seen hints again; then Resume and Save and quit (the Core saves, the app closes; the next start
 /// restores the game). While open it has the keys and the pad: Tab, the arrows and the D-pad walk the
-/// buttons (the keys' cursor, starting on Resume), Enter/Space/A press, Esc/F10/B/Start close.
+/// buttons (the keys' cursor, starting on Resume), Enter/Space/A press, Esc/B/Start close.
 /// </summary>
 public partial class SettingsView : CanvasLayer
 {
@@ -118,7 +118,7 @@ public partial class SettingsView : CanvasLayer
     /// <summary>A key while open; always taken.</summary>
     public void HandleKey(InputEventKey k)
     {
-        if (k.Keycode is Key.Escape or Key.F10)
+        if (k.Keycode == Key.Escape)
             Close();
         else
             _cursor.Key(k);

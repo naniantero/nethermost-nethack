@@ -64,6 +64,12 @@ public static class HubTest
         ctx.Check("hub: Esc closes it", !main.Hub.IsOpen() && !main.Settings.IsOpen());
         await Pad(ctx, JoyButton.Start);
         ctx.Check("hub: pad Start opens it", main.Hub.IsOpen());
+        await Pad(ctx, JoyButton.DpadDown);
+        await Pad(ctx, JoyButton.DpadDown);
+        ctx.Check("hub: D-pad ↓ ↓ reaches Settings under the rose", main.Hub.SettingsLit());
+        await Shot(ctx, "hub_settings_1600");
+        await Pad(ctx, JoyButton.DpadLeft);
+        ctx.Check("hub: ← from Settings lights Items", !main.Hub.SettingsLit() && main.Hub.Highlighted() == HubTab.Items);
         await Pad(ctx, JoyButton.B);
         ctx.Check("hub: B closes it", !main.Hub.IsOpen());
         HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });

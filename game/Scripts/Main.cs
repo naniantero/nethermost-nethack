@@ -259,6 +259,11 @@ public partial class Main : Node3D
         Level.Fx.Camera = Cam;
         Bridge.SnapshotReceived += OnSnapshot;
         Bridge.GameEnded += OnGameEnded;
+        Hub.SettingsPicked += () =>
+        {
+            Hub.Close();
+            OpenSettings();
+        };
         Menu.chosen += SendMenu;
         Menu.cancelled += OnMenuCancelled;
         Ring.chosen += OnRingChosen;
@@ -678,13 +683,8 @@ public partial class Main : Node3D
         }
         else if (Hub.IsOpen() && e is InputEventKey hk)
         {
-            // The Hub has the keys; F10 goes on to Settings.
-            if (hk.Pressed && !hk.Echo && hk.Keycode == Key.F10)
-            {
-                Hub.Close();
-                OpenSettings();
-            }
-            else if (hk.Pressed && !hk.Echo)
+            // The Hub has the keys.
+            if (hk.Pressed && !hk.Echo)
                 Hub.Key(hk);
             GetViewport().SetInputAsHandled();
         }
@@ -798,12 +798,6 @@ public partial class Main : Node3D
             Here.KeysStart();
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keyF10 && keyF10.Pressed && !keyF10.Echo && keyF10.Keycode == Key.F10)
-        {
-            CloseViews();
-            OpenSettings();
-            GetViewport().SetInputAsHandled();
-        }
         else if (e is InputEventKey keyFav && keyFav.Pressed && !keyFav.Echo && IsFavouritesKey(keyFav))
         {
             OpenFavourites();
@@ -820,7 +814,7 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
         {
             // Nothing else waits for this Esc (NetHack ignores it on the map): the Hub, as pad Start
-            // (developer's choice 2026-12-10; Settings is F10, pad Select, the ≡ button and the Hub).
+            // (developer's choice 2026-12-10; Settings is in the Hub, under the rose, and pad Select and the ≡ button).
             ToggleHub();
             GetViewport().SetInputAsHandled();
         }
@@ -1131,9 +1125,7 @@ public partial class Main : Node3D
         if (Hub.IsOpen())
         {
             // The stick or D-pad only moves the Hub's highlight; A opens.
-            var hv = PadInput.Move();
-            if (hv != Vector2.Zero)
-                Hub.Point(hv.X, hv.Y);
+            Hub.Stick(PadInput.Stick(true)); // the D-pad steps through PadButton
             _padNext = 0;
             return;
         }
