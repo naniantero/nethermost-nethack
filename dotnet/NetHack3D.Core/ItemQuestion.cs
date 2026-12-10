@@ -29,9 +29,6 @@ public sealed class ItemQuestion
         Extras = extras;
     }
 
-    /// <summary>The pack letters the Core offers.</summary>
-    public IEnumerable<string> Letters => _index.Keys;
-
     /// <summary>The Menu line to answer with for a pack letter, or null if the Core does not offer it.</summary>
     public int? IndexOf(string letter) => _index.TryGetValue(letter, out int i) ? i : null;
 

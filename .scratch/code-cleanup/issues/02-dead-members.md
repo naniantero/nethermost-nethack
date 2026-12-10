@@ -1,6 +1,6 @@
 # 02 — Delete members nothing references
 
-Status: ready-for-agent
+Status: resolved
 Category: dead
 Risk: low (the compiler proves each deletion)
 Audit: handoff list; hud-views-a #2, #6-9; hud-views-b §1; main-bridge-core 1a; world3d 1.3, 1.5, 1.7
@@ -33,3 +33,9 @@ Re-grep by name before deleting (`grep -rnw NAME game dotnet gdext/src`, without
 
 ## Proof
 Core tests 154 → 152 or so (the removed asserts), game build 0 errors, fast suites, `-- layout`.
+
+## Comments
+- Also deleted, made dead by the list: `Main._rawSnap` (its one reader was `CurrentRawSnapshot`), `ItemText.GetString/GetInt/GetLong`.
+- HudLayoutTest builds its long pack from `snap.Invent` (`with { Letter }`); the old `Remove("worn")` dropped a key nothing reads.
+- Core 154 → 152 (`ItemVerbs_TipFormatting`, `A_letter_finds_its_row…`). Layout 61 checks.
+- README's HUD phase-3 row still says "item tips on hover": left as history.

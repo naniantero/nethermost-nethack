@@ -106,7 +106,6 @@ public partial class SettingsView : CanvasLayer
 
     public string HintsText() => _hints.Text;
     public void PressHints() => _hints.EmitSignal(BaseButton.SignalName.Pressed);
-    public void PressForget() => _forget.EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>The words on the button under the keys' cursor.</summary>
     public string CursorText() => _cursor.At?.Text ?? "";

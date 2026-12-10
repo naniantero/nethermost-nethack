@@ -2,7 +2,6 @@ using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
 using System.Collections.Generic;
-using Array = Godot.Collections.Array;
 
 namespace NetHack3D.Tests;
 
@@ -28,13 +27,13 @@ public static class HudLayoutTest
         main.RuntimeDir = Rt;
         ctx.Root.AddChild(main);
 
-        Dictionary? raw = null;
-        main.Bridge.SnapshotReceived += (s, d) => { if (s.Invent.Count > 0) raw = d; };
+        NetHack3D.Core.Snapshot? snap = null;
+        main.Bridge.SnapshotReceived += (s, _) => { if (s.Invent.Count > 0) snap = s; };
         ulong end = Time.GetTicksMsec() + 8000;
-        while (raw == null && Time.GetTicksMsec() < end)
+        while (snap == null && Time.GetTicksMsec() < end)
             await ctx.WaitFrame();
-        ctx.Check("layout: game starts with a pack", raw != null);
-        if (raw == null)
+        ctx.Check("layout: game starts with a pack", snap != null);
+        if (snap == null)
         {
             main.QueueFree();
             return;
@@ -49,11 +48,7 @@ public static class HudLayoutTest
         // A long pack in the Items view: the last row scrolls into view, the view fits the Deck's screen.
         ctx.Root.Size = new Vector2I(1280, 800);
         await Settle(ctx);
-        var pack = new List<NetHack3D.Core.InventoryItem>();
-        var invent = LongPack(raw["invent"].AsGodotArray());
-        foreach (var v in invent)
-            pack.Add(ItemText.ToInventoryItem(v.AsGodotDictionary()));
-        main.Items.Apply(pack);
+        main.Items.Apply(LongPack(snap.Invent));
         main.OpenView(NetHack3D.Core.HubTab.Items);
         await Settle(ctx);
         string last = Letters[^1].ToString();
@@ -216,17 +211,11 @@ public static class HudLayoutTest
     }
 
     /// <summary>36 copies of the start pack's items under distinct letters: more than a Deck's height of tiles.</summary>
-    private static Array LongPack(Array src)
+    private static List<NetHack3D.Core.InventoryItem> LongPack(IReadOnlyList<NetHack3D.Core.InventoryItem> src)
     {
-        var big = new Array();
+        var big = new List<NetHack3D.Core.InventoryItem>();
         for (int i = 0; i < Letters.Length; i++)
-        {
-            var e = src[i % src.Count].AsGodotDictionary().Duplicate();
-            e["letter"] = Letters[i].ToString();
-            if (i >= src.Count)
-                e.Remove("worn");
-            big.Add(e);
-        }
+            big.Add(src[i % src.Count] with { Letter = Letters[i].ToString() });
         return big;
     }
 

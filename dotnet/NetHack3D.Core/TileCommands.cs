@@ -11,8 +11,6 @@ public sealed record CommandEntry(
     int[]? Then = null,
     IReadOnlyList<CommandEntry>? More = null,
     string? Pick = null,
-    InventoryItem? Item = null,
-    SpellEntry? Spell = null,
     IReadOnlyList<Answer>? Answers = null);
 
 /// <summary>

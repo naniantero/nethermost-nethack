@@ -19,15 +19,12 @@ public static class HudTheme
     public static readonly Color ParchmentText = new(0.90f, 0.84f, 0.72f, 1.0f);
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
     public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer (framed buttons); a picked or selected Row
-    public static readonly Color ManaBlue = new(0.6f, 0.78f, 1.0f, 1.0f);    // Pw: a spell's cost
     public static readonly Color FieldWell = new(0.03f, 0.024f, 0.018f, 0.96f); // a text field's fill: darker than the dialog
     public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame
 
     // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
     public static readonly Color BucBlessed = new(0.38f, 0.76f, 0.96f, 1.0f);
-    public static readonly Color BucUncursed = new(0.38f, 0.32f, 0.24f, 1.0f);
     public static readonly Color BucCursed = new(0.92f, 0.28f, 0.22f, 1.0f);
-    public static readonly Color BucUnknown = new(0.26f, 0.22f, 0.17f, 1.0f);
     public static readonly Color WarnAmber = new(0.95f, 0.62f, 0.28f, 1.0f);  // a number that is chancy (a spell's failure %)
     public static readonly Color DangerRed = new(1.0f, 0.38f, 0.34f, 1.0f);   // a number that is bad (likely to fail, too little Pw)
 
@@ -36,7 +33,7 @@ public static class HudTheme
     {
         ["attack"] = new Color(1.0f, 0.45f, 0.3f),
         ["healing"] = new Color(0.4f, 1.0f, 0.5f),
-        ["divination"] = new Color(0.72f, 0.62f, 1.0f), // towards violet: clear of ManaBlue
+        ["divination"] = new Color(0.72f, 0.62f, 1.0f),
         ["enchantment"] = new Color(1.0f, 0.6f, 1.0f),
         ["clerical"] = new Color(1.0f, 0.95f, 0.6f),
         ["escape"] = new Color(0.6f, 1.0f, 1.0f),
@@ -78,7 +75,6 @@ public static class HudTheme
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.
     public const int GlyphRow = 16;     // a glyph at the start of a text row (Vitals)
     public const int GlyphTile = 19;    // pack tiles
-    public const int GlyphSlot = 24;    // the Character sheet's slots
     public const int GlyphDoll = 28;    // Character sheet doll slots
 
     public const float TipGap = SpaceL; // a tip's distance from the thing it describes
@@ -98,7 +94,6 @@ public static class HudTheme
     // The dark wash over the 3D view behind a modal surface (developer's choice, 2026-12-09).
     public const float DimPopover = 0.45f; // hints
     public const float DimDialog = 0.55f;  // menus, settings, text prompt
-    public const float DimFull = 0.72f;
     public const int OverViewOutline = 4;  // the outline of text standing on the 3D view (Vitals, the Hub's names)
     public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);    // full-screen views: the Hub and its views
     public const float FadedAlpha = 0.4f;  // a row that can't be the answer now (Items view prompt mode)

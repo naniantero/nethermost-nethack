@@ -220,8 +220,6 @@ public partial class HubView : CanvasLayer
     /// <summary>Whether the highlight is on Main menu, under the rose.</summary>
     public bool MenuLit() => _onMenu;
 
-    public Button MenuButton => _menu;
-
     public Button ChoiceButton(HubTab t) => _choices[t];
 
     public void Open()

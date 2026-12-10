@@ -5,7 +5,6 @@ namespace NetHack3D.Core.Tests;
 
 public class LockedDoorsTests
 {
-    private const int W = MapConstants.Cols;
     private const string Locked = "This door is locked.";
 
     private static Snapshot Room(TilePos hero, params string[] messages)

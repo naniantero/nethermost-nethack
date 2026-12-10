@@ -37,16 +37,6 @@ public class ItemVerbsAndPromptsTests
     }
 
     [Fact]
-    public void ItemVerbs_TipFormatting()
-    {
-        var sword = Item("a", ")", "weapon", "blessed", "a blessed +1 long sword (weapon in hand)");
-        Assert.Equal("a blessed +1 long sword (weapon in hand)\nBlessed\nUnwield · Quiver · Throw · Drop", ItemVerbs.Tip(sword));
-
-        var dagger = Item("b", ")", "", "", "a dagger");
-        Assert.Equal("a dagger\nBUC unknown\nWield · Quiver · Throw · Drop", ItemVerbs.Tip(dagger));
-    }
-
-    [Fact]
     public void PromptAnswers_YesNoAndCompassAndEmpty()
     {
         Assert.Null(PromptAnswers.ForPrompt("", ""));

@@ -747,16 +747,6 @@ public partial class EnvMesh : RefCounted
         return st.Commit();
     }
 
-    private static void AddDisc(SurfaceTool st, Vector3 c, float r, int sides, Color col)
-    {
-        for (int s = 0; s < sides; s++)
-        {
-            float a0 = Mathf.Tau * s / sides, a1 = Mathf.Tau * (s + 1) / sides;
-            AddTriCols(st, c, c + new Vector3(Mathf.Cos(a0) * r, 0, Mathf.Sin(a0) * r),
-                c + new Vector3(Mathf.Cos(a1) * r, 0, Mathf.Sin(a1) * r), Vector3.Up, col, col, col);
-        }
-    }
-
     /// <summary>A tube along `path` for the stream material: COLOR is (id, t along the path, 1, 1).</summary>
     private static void AddTube(SurfaceTool st, Vector3[] path, float[] radii, int sides, float id)
     {

@@ -65,14 +65,6 @@ public class ItemsListTests
     }
 
     [Fact]
-    public void A_letter_finds_its_row_and_an_unknown_letter_none()
-    {
-        var rows = ItemsList.Rows(Pack, ItemClassTab.All);
-        Assert.Equal(4, ItemsList.RowOf(rows, "e"));
-        Assert.Null(ItemsList.RowOf(rows, "z"));
-    }
-
-    [Fact]
     public void A_row_name_keeps_the_count_drops_the_article_BUC_and_worn_note_and_starts_with_a_capital()
     {
         // BUC has its own column: the name doesn't say it again.

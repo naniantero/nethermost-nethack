@@ -132,8 +132,6 @@ public partial class MainMenuView : CanvasLayer
     /// <summary>While asking: Yes is lit (else No).</summary>
     public bool YesLit() => _asking && _hi == AnswerYes;
 
-    public Button AnswerButton(bool yes) => _answers[yes ? AnswerYes : 0];
-
     private Button[] Current => _asking ? _answers : _buttons;
 
     /// <summary>

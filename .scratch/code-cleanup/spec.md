@@ -66,8 +66,8 @@ Baseline, 2026-12-10, commit 358f2ac:
 
 | # | Ticket | Kind | Status |
 |---|---|---|---|
-| 01 | TestRunner gate | tests | ready-for-agent |
-| 02 | Dead members | dead | ready-for-agent |
+| 01 | TestRunner gate | tests | resolved |
+| 02 | Dead members | dead | resolved |
 | 03 | snake_case aliases, 3D world | dead | ready-for-agent |
 | 04 | snake_case aliases, HUD | dead | ready-for-agent (after 12) |
 | 05 | Dead branches and parameters | dead | ready-for-agent |

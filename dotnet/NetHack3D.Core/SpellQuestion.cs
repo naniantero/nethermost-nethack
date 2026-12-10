@@ -47,7 +47,7 @@ public sealed class SpellQuestion
 public static class SpellsList
 {
     /// <summary>Cast: the Core's `Z`, then the spell's letter picked in its Menu (a direction prompt may follow).</summary>
-    public static CommandEntry Cast(SpellEntry sp) => TileCommands.KeysEntry("Cast", "Z") with { Pick = sp.Letter, Spell = sp };
+    public static CommandEntry Cast(SpellEntry sp) => TileCommands.KeysEntry("Cast", "Z") with { Pick = sp.Letter };
 
     /// <summary>"force bolt" → "Force bolt".</summary>
     public static string RowName(SpellEntry sp) => ItemsList.Capitalise(sp.Name);

@@ -55,8 +55,6 @@ public sealed class KeyCursor
         Frame();
     }
 
-    public bool Shown => _shown;
-
     /// <summary>The button under the cursor (the Primary while it hides), or null with no buttons.</summary>
     public Button? At => _buttons.Length > 0 ? _buttons[_at] : null;
 

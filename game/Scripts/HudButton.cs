@@ -161,7 +161,7 @@ public static class HudButton
     /// </summary>
     public static void SetSelected(Button b, bool selected, bool centred = false)
     {
-        var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a tight Row (SetPadding) keeps its padding
+        var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a Row with its own padding keeps it
         if (selected)
         {
             var sb = Box(ButtonKind.Row, Colors.Transparent, null);
@@ -732,21 +732,6 @@ public static class HudButton
         cap.GrowVertical = Control.GrowDirection.Both;
         cap.OffsetLeft = cap.OffsetRight = -inset;
         cap.OffsetTop = cap.OffsetBottom = 0;
-    }
-
-    /// <summary>Sets the content margins of the button's boxes (a tight Row); `x` defaults to `px`.</summary>
-    public static void SetPadding(Button b, int px, int? x = null)
-    {
-        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
-        {
-            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
-            {
-                var sb = (StyleBoxFlat)src.Duplicate();
-                sb.SetContentMarginAll(px);
-                sb.ContentMarginLeft = sb.ContentMarginRight = x ?? px;
-                b.AddThemeStyleboxOverride(k, sb);
-            }
-        }
     }
 
     public static ButtonKind KindOf(Button b) =>

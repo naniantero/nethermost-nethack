@@ -114,17 +114,12 @@ public partial class Main : Node3D
 
     /// <summary>Whether a skill can rise; tests feed it the Core's messages no quick fight earns.</summary>
     public SkillAdvance Skills => _skills;
-    public Dictionary CurrentRawSnapshot => _rawSnap;
-    public bool HasHover => _hoverAt.HasValue;
-    public void SetHoverForTest(Vector2? at) => _hoverAt = at;
-    public bool HasPendingThen => _then.HasValue;
 
     private bool _awaiting;
     private Snapshot? _snap;
     private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>(); // the last spell list a Snapshot carried
     private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>(); // the last pack a Snapshot carried
     private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
-    private Dictionary _rawSnap = new();
     private bool _pointer;
     private bool _promptRing;
     private TouchState _touch;
@@ -466,7 +461,6 @@ public partial class Main : Node3D
         if (!snap.Step)
             _awaiting = false;
         _snap = snap;
-        _rawSnap = raw;
 
         Level.Apply(raw, travelling ? TravelStep : LevelView.HeroStep);
         Cam.Follow(Level.HeroPosition());

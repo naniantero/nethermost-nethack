@@ -145,8 +145,6 @@ public partial class FavouritesView : CanvasLayer
 
     public string Title() => _title.Text;
 
-    public string EmptyText() => _empty.Visible ? _empty.Text : "";
-
     public Rect2 PanelRect() => _panel.GetGlobalRect();
 
     public Button? Button(int i) => i >= 0 && i < _buttons.Count ? _buttons[i] : null;

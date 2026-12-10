@@ -68,15 +68,6 @@ public static class ItemsList
         return ask == null ? rows : rows.Where(r => r.Lit).Concat(rows.Where(r => !r.Lit)).ToList();
     }
 
-    /// <summary>The row of a letter, or null.</summary>
-    public static int? RowOf(IReadOnlyList<ItemRow> rows, string letter)
-    {
-        for (int i = 0; i < rows.Count; i++)
-            if (rows[i].Item.Letter == letter)
-                return i;
-        return null;
-    }
-
     /// <summary>
     /// "3 uncursed daggers" → "3 Daggers": the count stays, as in the pick-up menu; the article, the worn
     /// note and the BUC word go (BUC has its own column, developer's choice 2026-12-10).

@@ -262,7 +262,6 @@ void fragment() {
         return ghost;
     }
 
-    private readonly List<Decal> _blood = new();
     private int _gen;
     private int _hitStopId;
 
@@ -313,7 +312,6 @@ void fragment() {
         Engine.TimeScale = 1.0;
         foreach (var child in GetChildren())
             child.QueueFree();
-        _blood.Clear();
     }
 
     public void clear() => Clear();
@@ -613,17 +611,12 @@ void fragment() {
         AddChild(d);
         d.GlobalPosition = at;
         d.Scale = new Vector3(0.3f, 1.0f, 0.3f);
-        _blood.Add(d);
         var tw = d.CreateTween().SetParallel();
         tw.TweenProperty(d, "scale", Vector3.One, BloodSpread)
             .SetEase(Tween.EaseType.Out)
             .SetTrans(Tween.TransitionType.Cubic);
         tw.TweenProperty(d, "modulate:a", 0.0f, BloodFade).SetEase(Tween.EaseType.In);
-        tw.Chain().TweenCallback(Callable.From(() =>
-        {
-            _blood.Remove(d);
-            d.QueueFree();
-        }));
+        tw.Chain().TweenCallback(Callable.From(d.QueueFree));
         return d;
     }
 

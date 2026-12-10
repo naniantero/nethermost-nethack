@@ -73,19 +73,6 @@ public static class ItemVerbs
         return list;
     }
 
-    /// <summary>The tooltip: full name, BUC state (or unknown), and verbs.</summary>
-    public static string Tip(InventoryItem it)
-    {
-        string buc = string.IsNullOrEmpty(it.Buc)
-            ? "BUC unknown"
-            : char.ToUpperInvariant(it.Buc[0]) + it.Buc[1..];
-        var verbs = ForItem(it);
-        var labels = new string[verbs.Count];
-        for (int i = 0; i < verbs.Count; i++)
-            labels[i] = verbs[i].Label;
-        return $"{it.Name}\n{buc}\n{string.Join(" · ", labels)}";
-    }
-
     private static CommandEntry Verb(string label, string key, string pickLetter) =>
         TileCommands.KeysEntry(label, key) with { Pick = pickLetter };
 }

@@ -34,7 +34,6 @@ public partial class MenuOverlay : CanvasLayer
     public static int pick_one() => PICK_ONE;
     public static int pick_any() => PICK_ANY;
 
-    public static readonly Color PICKED = HudTheme.HoverGold;
     public static readonly Vector2 TILE = new(232, ItemTile.Height); // the pack's ItemTile, wider
     public const int TILE_GAP = HudTheme.TileGap;
 

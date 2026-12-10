@@ -7,7 +7,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// How an inventory item reads in the HUD: names, BUC colours, worn badges and the item tip,
+/// How an inventory item reads in the HUD: names, BUC colours and worn badges,
 /// shared by the Items view, the Here panel, the pick-up menu, Favourites and the Character sheet.
 /// </summary>
 public static class ItemText
@@ -86,17 +86,6 @@ public static class ItemText
     /// <summary>"gold pieces" -> "Gold pieces", "+1 spear" -> "+1 Spear": the first letter up.</summary>
     public static string Capitalise(string n) => ItemsList.Capitalise(n);
 
-    public static InventoryItem ToInventoryItem(Dictionary it) => new(
-        GetString(it, "letter"),
-        GetString(it, "class"),
-        GetInt(it, "glyph", -1),
-        GetString(it, "glyph_ch"),
-        GetInt(it, "glyph_color", 7),
-        GetLong(it, "quantity", 1L),
-        GetString(it, "buc"),
-        GetString(it, "slot"),
-        GetString(it, "name"));
-
     /// <summary>A Context list or Here panel entry as the dictionary Main.OnRingChosen takes.</summary>
     public static Dictionary ToEntryDict(CommandEntry entry)
     {
@@ -111,35 +100,4 @@ public static class ItemText
             d["pick"] = entry.Pick;
         return d;
     }
-
-    /// <summary>The item tip's look: the full name in gold, the BUC line in its colour, the verbs.</summary>
-    public static Control TipPanel(Dictionary it) => TipPanel(ToInventoryItem(it));
-
-    public static Control TipPanel(InventoryItem coreItem)
-    {
-        var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        HudTheme.ApplyPopoverFrame(p);
-        var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        p.AddChild(v);
-
-        string[] lines = ItemVerbs.Tip(coreItem).Split('\n');
-        Color[] colors = { HudTheme.GoldAccent, BucTextColor(coreItem.Buc), HudTheme.ParchmentText };
-        for (int i = 0; i < lines.Length; i++)
-        {
-            var l = HudText.Make(i == 0 ? TextRole.Subtitle : TextRole.Body, color: colors[Mathf.Min(i, 2)]);
-            l.Text = lines[i];
-            v.AddChild(l);
-        }
-        return p;
-    }
-
-    private static string GetString(Dictionary d, string key) =>
-        d.TryGetValue(key, out var v) ? v.AsString() : "";
-
-    private static int GetInt(Dictionary d, string key, int fallback) =>
-        d.TryGetValue(key, out var v) ? v.AsInt32() : fallback;
-
-    private static long GetLong(Dictionary d, string key, long fallback) =>
-        d.TryGetValue(key, out var v) ? v.AsInt64() : fallback;
 }

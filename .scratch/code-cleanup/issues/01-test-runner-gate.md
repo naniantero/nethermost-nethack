@@ -1,6 +1,6 @@
 # 01 — TestRunner: an unknown suite fails, one suite's crash doesn't hide the rest
 
-Status: ready-for-agent
+Status: resolved
 Category: tests (do this first: every later ticket leans on this gate)
 Risk: none (test code only)
 Audit: tests-hygiene D5, D18 (last bullet), B1
@@ -19,3 +19,9 @@ Audit: tests-hygiene D5, D18 (last bullet), B1
 
 ## Proof
 - `-- skills` exits 1 and prints the names. `-- mesh`, `-- level`, `-- menu`, `-- ring` print the same check counts as before (209, 160, 16, 8).
+
+## Comments
+- Commit 9f6ab17. Per the conventions-reviewer: after a suite throws, the runner frees the nodes it left under Root
+  (checked with a throwaway `boom` suite, not committed); `"all"` is a const.
+- The game build has 3 warnings on a full rebuild (HerePanel.Name hides Node.Name; CA1416 ×2 in RestartTest.cs:96-97):
+  the baseline's "0 warnings" came from an incremental build. Not this ticket's.

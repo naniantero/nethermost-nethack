@@ -23,8 +23,6 @@ public enum TextRole
     SlotLabel,
     /// <summary>A key, an item letter, an F-key: small and quiet.</summary>
     Caption,
-    /// <summary>A count on a tile (×3).</summary>
-    Count,
     /// <summary>A single big number or an on-screen key: Title's size and colour, in the body serif (Cinzel's 1 reads as I).</summary>
     Figure,
 }
@@ -46,7 +44,6 @@ public static class HudText
         TextRole.ItemName => HudTheme.TextBody,
         TextRole.SlotLabel => HudTheme.TextSmall,
         TextRole.Caption => HudTheme.TextSmall,
-        TextRole.Count => HudTheme.TextSmall,
         _ => HudTheme.TextBody,
     };
 
