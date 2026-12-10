@@ -30,12 +30,4 @@ public class HubNavTests
         Assert.Equal(HubTab.Items, HubNav.Step(HubTab.Map, 1));
         Assert.Equal(HubTab.Map, HubNav.Step(HubTab.Items, -1));
     }
-
-    [Fact]
-    public void A_view_that_is_not_there_yet_is_stepped_over()
-    {
-        bool NoSpells(HubTab t) => t != HubTab.Spells;
-        Assert.Equal(HubTab.Map, HubNav.Step(HubTab.Character, 1, NoSpells));
-        Assert.Equal(HubTab.Character, HubNav.Step(HubTab.Map, -1, NoSpells));
-    }
 }

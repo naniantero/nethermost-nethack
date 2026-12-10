@@ -30,9 +30,6 @@ public partial class ViewTabs : CanvasLayer
     /// <summary>The open view, or null (the bar hides).</summary>
     public System.Func<HubTab?> Current { get; set; } = () => null;
 
-    /// <summary>Whether a view can be opened yet (Spells waits for its step).</summary>
-    public System.Func<HubTab, bool> Available { get; set; } = _ => true;
-
     public event System.Action<HubTab>? Picked;
 
     /// <summary>The bar's Close: back to the game (a touch screen has no Esc or Ⓑ).</summary>
@@ -99,10 +96,7 @@ public partial class ViewTabs : CanvasLayer
         SetCap(_next, _pad ? "RB" : "Tab");
         HudButton.SetKey(_close, _pad ? "Ⓑ" : "Esc");
         foreach (var (t, b) in _tabs)
-        {
-            b.Disabled = !Available(t);
             HudButton.SetSelected(b, t == now);
-        }
     }
 
     /// <summary>The tab of a view (for tests and input).</summary>

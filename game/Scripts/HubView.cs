@@ -25,9 +25,6 @@ public partial class HubView : CanvasLayer
     /// <summary>A view picked: Main opens it and closes the Hub.</summary>
     public event System.Action<HubTab>? Picked;
 
-    /// <summary>Whether a view can be opened yet (Spells waits for its step).</summary>
-    public System.Func<HubTab, bool> Available { get; set; } = _ => true;
-
     private readonly Control _root;
     private readonly System.Collections.Generic.Dictionary<HubTab, Button> _choices = new();
     private readonly Label _hint;
@@ -93,7 +90,6 @@ public partial class HubView : CanvasLayer
         b.AddThemeConstantOverride("icon_max_width", 40);
         foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
             b.AddThemeColorOverride(state, HudTheme.GoldAccent);
-        b.AddThemeColorOverride("icon_disabled_color", new Color(HudTheme.MutedSepia, 0.5f));
         b.FocusMode = Control.FocusModeEnum.None; // the stick and arrows move the highlight
         b.Pressed += () => Pick(t);
         b.Name = ViewTabs.Names[t];
@@ -113,13 +109,6 @@ public partial class HubView : CanvasLayer
 
     public void Open()
     {
-        foreach (var (t, b) in _choices)
-        {
-            b.Disabled = !Available(t);
-            b.Text = $"{Looks[t].Arrow}  {ViewTabs.Names[t]}" + (Available(t) ? "" : "\n(soon)");
-        }
-        if (!Available(_hi))
-            _hi = HubTab.Items;
         Visible = true;
         Highlight(_hi);
         ShowHint();
@@ -130,7 +119,7 @@ public partial class HubView : CanvasLayer
     /// <summary>A stick, D-pad or arrow direction: highlights the view that way (screen y down).</summary>
     public void Point(float x, float y)
     {
-        if (HubNav.At(x, y) is HubTab t && Available(t))
+        if (HubNav.At(x, y) is HubTab t)
             Highlight(t);
     }
 
@@ -139,8 +128,6 @@ public partial class HubView : CanvasLayer
 
     private void Pick(HubTab t)
     {
-        if (!Available(t))
-            return;
         _hi = t;
         Picked?.Invoke(t);
     }

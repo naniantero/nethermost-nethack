@@ -56,6 +56,7 @@ public partial class Main : Node3D
     public LevelInfo LevelInfo { get; private set; } = null!;
     /// <summary>The Hub's ← view: the pack as rows, and the Core's one-item questions (prompt mode).</summary>
     public ItemsView Items { get; private set; } = null!;
+    public SpellsView Spells { get; private set; } = null!;
     /// <summary>The Hub: a compass of the four views (pad Start, Tab, the Hub button).</summary>
     public HubView Hub { get; private set; } = null!;
     /// <summary>The views' title bar of tabs.</summary>
@@ -78,6 +79,8 @@ public partial class Main : Node3D
 
     /// <summary>Where the Core keeps its files and saves. Tests point it elsewhere.</summary>
     public string RuntimeDir { get; set; } = "user://nethack";
+    /// <summary>In place of nethackrc's role, race, gender and align ("role:Wizard,race:elf…"); "" keeps them. Tests use it.</summary>
+    public string Character { get; set; } = "";
     /// <summary>Where the Newcomer hints keep what was seen and the off switch.</summary>
     public string HintsPath { get; set; } = HintsDefault;
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
@@ -110,6 +113,7 @@ public partial class Main : Node3D
 
     private bool _awaiting;
     private Snapshot? _snap;
+    private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>(); // the last spell list a Snapshot carried
     private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
     private Dictionary _rawSnap = new();
     private bool _pointer;
@@ -154,7 +158,7 @@ public partial class Main : Node3D
         MenuButton.Pressed += () => OpenSettings();
         GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
-        HubButton = HudButton.Icon("cmd_inventory", "Hub: items, character, map\nTab · Start", Minimap.BUTTON);
+        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nTab · Start", Minimap.BUTTON);
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
         GetNode("Hud").AddChild(HubButton);
@@ -183,10 +187,19 @@ public partial class Main : Node3D
             CloseViews(); // the player sees what the verb does
             OnItemVerb(e);
         };
-        Hub = new HubView { Name = "Hub", Available = ViewAvailable };
+        Spells = new SpellsView { Name = "Spells" };
+        AddChild(Spells);
+        Spells.Answered += AnswerSpell;
+        Spells.AskCancelled += CancelSpell;
+        Spells.CastChosen += e =>
+        {
+            CloseViews(); // the player sees the spell go off (or the direction prompt)
+            OnItemVerb(ToEntryDict(e));
+        };
+        Hub = new HubView { Name = "Hub" };
         AddChild(Hub);
         Hub.Picked += t => OpenView(t);
-        Tabs = new ViewTabs { Name = "Tabs", Available = ViewAvailable, Current = () => Getpos.IsOpen() ? null : OpenViewTab() }; // getpos's map is no Hub view
+        Tabs = new ViewTabs { Name = "Tabs", Current = () => Getpos.IsOpen() ? null : OpenViewTab() }; // getpos's map is no Hub view
         AddChild(Tabs);
         Tabs.Picked += t => OpenView(t);
         Tabs.Closed += CloseViews;
@@ -285,6 +298,12 @@ public partial class Main : Node3D
                 GD.PushError($"copy {f} failed: {err} (run gdext/build.sh)");
         }
         DirAccess.CopyAbsolute("res://nethackrc", RuntimeDir + "/nethackrc");
+        if (Character != "")
+        {
+            string rc = Godot.FileAccess.GetFileAsString(RuntimeDir + "/nethackrc");
+            using var fa = Godot.FileAccess.Open(RuntimeDir + "/nethackrc", Godot.FileAccess.ModeFlags.Write);
+            fa.StoreString(System.Text.RegularExpressions.Regex.Replace(rc, @"role:[^\n]*", Character));
+        }
         foreach (var f in EmptyFiles)
         {
             string path = RuntimeDir + "/" + f;
@@ -364,6 +383,7 @@ public partial class Main : Node3D
             HudHp.Visible = true;
         }
         Vitals.Apply(raw);
+        Spells.SetPw(Vitals.Pw);
         LevelInfo.Apply(raw);
         Minimap.Apply(snap);
         if (MapScreen.IsOpen())
@@ -372,6 +392,11 @@ public partial class Main : Node3D
             Sheet.Apply(snap);
         if (raw.ContainsKey("invent"))
             Items.Apply(snap.Invent);
+        if (raw.ContainsKey("spells"))
+        {
+            _spells = snap.Spells;
+            Spells.Apply(_spells);
+        }
         Hotbar.Apply(raw);
         Here.Apply(snap);
         Focus.Refit();
@@ -435,18 +460,30 @@ public partial class Main : Node3D
         if (PickItem(snap) || AfterTravel(snap) || OpenSheet(snap))
         {
             Items.EndAsk();
+            Spells.EndAsk();
             return;
         }
         if (snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } ask)
         {
             // One item of the pack: asked in the Items view's prompt mode, not a dialog.
             Menu.Apply(new Dictionary()); // no "menu": closes a dialog left open
+            Spells.EndAsk();
             if (!Items.Asking())
                 CloseViews();
             Items.Ask(ask, snap.Invent);
             return;
         }
         Items.EndAsk();
+        if (snap.Menu != null && SpellQuestion.From(snap.Menu, _spells) is { } spellAsk)
+        {
+            // The Core's own Z Menu: asked in the Spells view's prompt mode.
+            Menu.Apply(new Dictionary());
+            if (!Spells.Asking())
+                CloseViews();
+            Spells.Ask(spellAsk, _spells);
+            return;
+        }
+        Spells.EndAsk();
         Menu.Apply(raw);
         var answers = PromptAnswers.ForPrompt(snap);
         if (_pointer && answers != null)
@@ -531,7 +568,7 @@ public partial class Main : Node3D
         {
             if (Items.IsOpen())
                 ItemsTrigger(jm);
-            else
+            else if (!Spells.IsOpen())
                 Focus.Trigger(jm);
         }
         if (e is InputEventMouseMotion mm)
@@ -573,20 +610,23 @@ public partial class Main : Node3D
                 Hub.Key(hk);
             GetViewport().SetInputAsHandled();
         }
-        else if (Items.IsOpen() && e is InputEventKey ik)
+        else if ((Items.IsOpen() || Spells.IsOpen()) && e is InputEventKey ik)
         {
-            // The Items view has the keys; Tab changes views, except while the Core asks.
+            // The Items or Spells view has the keys; Tab changes views, except while the Core asks.
+            bool asking = Items.Asking() || Spells.Asking();
             if (ik.Pressed && ik.Keycode == Key.Tab && !ik.Echo)
             {
-                if (!Items.Asking())
+                if (!asking)
                     CycleView(ik.ShiftPressed ? -1 : 1);
             }
-            else if (ik.Pressed && IsMapKey(ik) && !Items.Asking())
+            else if (ik.Pressed && IsMapKey(ik) && !asking)
                 OpenView(HubTab.Map);
-            else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == 24 && !Items.Asking())
+            else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == 24 && !asking)
                 OpenView(HubTab.Character); // Ctrl-X still opens the Character sheet
-            else if (ik.Pressed)
+            else if (ik.Pressed && Items.IsOpen())
                 Items.Key(ik);
+            else if (ik.Pressed)
+                Spells.Key(ik);
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyView && keyView.Pressed && !keyView.Echo && keyView.Keycode == Key.Tab
@@ -791,7 +831,7 @@ public partial class Main : Node3D
                 Hints.Show(now);
         }
         if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
-            || Hub.IsOpen() || Items.IsOpen())
+            || Hub.IsOpen() || Items.IsOpen() || Spells.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
             Hints.Show(card);
@@ -814,6 +854,22 @@ public partial class Main : Node3D
             }
             else
                 Items.PadButton(b);
+            return;
+        }
+        if (Spells.IsOpen())
+        {
+            if (b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
+            {
+                if (!Spells.Asking())
+                    CycleView(b == JoyButton.RightShoulder ? 1 : -1);
+            }
+            else if (b == JoyButton.Start)
+            {
+                if (!Spells.Asking())
+                    OpenHub();
+            }
+            else
+                Spells.PadButton(b);
             return;
         }
         if (Hub.IsOpen())
@@ -839,8 +895,8 @@ public partial class Main : Node3D
         }
         if (Sheet.IsOpen())
         {
-            if (Sheet.PadButton(b))
-                return;
+            if (Sheet.PadButton(b) || b is JoyButton.X or JoyButton.Y)
+                return; // X/Y do nothing in a view (developer's choice, 2026-12-10)
             Sheet.Close(); // any other button closes it and goes on
         }
         if (b == JoyButton.Back)
@@ -968,7 +1024,7 @@ public partial class Main : Node3D
             _padNext = 0;
             return; // the Other… list's buttons have the D-pad
         }
-        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && !Items.IsOpen() && Focus.Poll();
+        bool hudDpad = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen() && !Items.IsOpen() && !Spells.IsOpen() && Focus.Poll();
         // A held trigger keeps the D-pad for Hotbar Chords (page turns).
         var v = hudDpad || Focus.TriggerHeld() ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
@@ -985,6 +1041,11 @@ public partial class Main : Node3D
                 Items.Move(Mathf.Sign(v.X), 0);
             else
                 Items.Move(0, Mathf.Sign(v.Y));
+        }
+        else if (Spells.IsOpen())
+        {
+            if (Mathf.Abs(v.Y) >= Mathf.Abs(v.X))
+                Spells.Move(Mathf.Sign(v.Y));
         }
         else if (Menu.IsOpen())
         {
@@ -1193,6 +1254,21 @@ public partial class Main : Node3D
         SendKey(27);
     }
 
+    /// <summary>Answers the Core's Z Menu from the Spells view's prompt mode.</summary>
+    private void AnswerSpell(int line)
+    {
+        if (!Spells.Asking() || _awaiting)
+            return;
+        SendMenu(new[] { line });
+    }
+
+    private void CancelSpell()
+    {
+        if (!Spells.Asking() || _awaiting)
+            return;
+        SendKey(27);
+    }
+
     public void SendMenu(int[] picks)
     {
         if (IsStepping())
@@ -1259,19 +1335,17 @@ public partial class Main : Node3D
 
     // ── the Hub and its views ────────────────────────────────────────────────
 
-    /// <summary>Spells is issue 02's: until then the compass shows it, greyed.</summary>
-    public static bool ViewAvailable(HubTab t) => t != HubTab.Spells;
-
-    /// <summary>The Hub view open now (not the Items view while the Core asks), or null.</summary>
+    /// <summary>The Hub view open now (not the Items or Spells view while the Core asks), or null.</summary>
     public HubTab? OpenViewTab() =>
         Items.IsOpen() && !Items.Asking() ? HubTab.Items
+        : Spells.IsOpen() && !Spells.Asking() ? HubTab.Spells
         : Sheet.IsOpen() ? HubTab.Character
         : MapScreen.IsOpen() ? HubTab.Map
         : null;
 
-    /// <summary>Not while the Core waits on a Menu, getpos, text or an item, nor with the Settings menu open.</summary>
+    /// <summary>Not while the Core waits on a Menu, getpos, text, an item or a spell, nor with the Settings menu open.</summary>
     public bool CanOpenHub() =>
-        !Menu.IsOpen() && !Getpos.IsOpen() && !TextInput.IsOpen() && !Settings.IsOpen() && !Items.Asking() && !Staging();
+        !Menu.IsOpen() && !Getpos.IsOpen() && !TextInput.IsOpen() && !Settings.IsOpen() && !Items.Asking() && !Spells.Asking() && !Staging();
 
     public void ToggleHub()
     {
@@ -1298,7 +1372,7 @@ public partial class Main : Node3D
     /// <summary>Opens a Hub view in place of whatever view or Hub is open. Character asks the Core for its Ctrl-X text.</summary>
     public void OpenView(HubTab t)
     {
-        if (!CanOpenHub() || !ViewAvailable(t))
+        if (!CanOpenHub())
             return;
         Hub.Close();
         if (OpenViewTab() == t)
@@ -1310,6 +1384,9 @@ public partial class Main : Node3D
             case HubTab.Items:
                 Items.Open();
                 break;
+            case HubTab.Spells:
+                Spells.Open();
+                break;
             case HubTab.Character:
                 SendKey(24); // Ctrl-X: the sheet opens with the Core's answer, no turn taken
                 break;
@@ -1319,12 +1396,14 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>Closes the Hub and any open view (not the Items view while the Core asks).</summary>
+    /// <summary>Closes the Hub and any open view (not the Items or Spells view while the Core asks).</summary>
     public void CloseViews()
     {
         Hub.Close();
         if (Items.IsOpen() && !Items.Asking())
             Items.Close();
+        if (Spells.IsOpen() && !Spells.Asking())
+            Spells.Close();
         if (Sheet.IsOpen())
             Sheet.Close();
         if (MapScreen.IsOpen())
@@ -1335,7 +1414,7 @@ public partial class Main : Node3D
     public void CycleView(int step)
     {
         if (OpenViewTab() is HubTab now)
-            OpenView(HubNav.Step(now, step, ViewAvailable));
+            OpenView(HubNav.Step(now, step));
     }
 
     private bool _lt;

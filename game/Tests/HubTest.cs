@@ -10,6 +10,7 @@ namespace NetHack3D.Tests;
 /// direction only highlights, A/Enter opens; the views step with Tab / LB/RB; the Items view lists the
 /// pack, a letter selects, a verb sends the Core's keys and closes the view. Prompt mode: "What do you
 /// want to wield?" opens the Items view lit and dimmed, a letter or a pick answers, Esc cancels.
+/// The Spells view with a caster: SpellsTest.
 /// With HUB_SHOTS set to a folder (and a window), saves screenshots at 1280×800 and 1600×900.
 /// </summary>
 public static class HubTest
@@ -71,7 +72,7 @@ public static class HubTest
         ctx.Check("hub: the Hub button opens it", main.Hub.IsOpen());
         await ctx.WaitSeconds(0.3);
         ctx.Check("hub: opening the Hub sent the Core nothing", count == sent, $"{count - sent} Snapshots");
-        ctx.Check("hub: Spells is greyed until its step", main.Hub.ChoiceButton(HubTab.Spells).Disabled);
+        ctx.Check("hub: every choice can be picked", !main.Hub.ChoiceButton(HubTab.Spells).Disabled);
 
         await Key(ctx, Godot.Key.Down);
         ctx.Check("hub: a direction only highlights", main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Map && !main.MapScreen.IsOpen());
@@ -100,13 +101,23 @@ public static class HubTest
         await Shot(ctx, "items_1280");
         ctx.Root.Size = new Vector2I(1600, 900);
 
-        // ── views step with Tab and LB/RB, Spells left out ──
+        // ── views step with Tab and LB/RB ──
         await Key(ctx, Godot.Key.Tab);
         await NextSnap();
         ctx.Check("views: Tab moves on to Character", main.Sheet.IsOpen() && !main.Items.IsOpen() && main.Tabs.Selected() == HubTab.Character);
         await Shot(ctx, "character_1600");
+        int beforeY = count;
+        await Pad(ctx, JoyButton.Y);
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("views: pad Y does nothing in the Character view (no search)", main.Sheet.IsOpen() && count == beforeY, $"{count - beforeY} Snapshots");
         await Key(ctx, Godot.Key.Tab);
-        ctx.Check("views: Tab steps over Spells to the Map", main.MapScreen.IsOpen() && !main.Sheet.IsOpen() && main.Tabs.Selected() == HubTab.Map);
+        ctx.Check("views: Tab moves on to Spells", main.Spells.IsOpen() && !main.Sheet.IsOpen() && main.Tabs.Selected() == HubTab.Spells);
+        ctx.Check("views: a hero without spells sees the empty Spells view", main.Spells.RowLetters().Length == snap!.Spells.Count);
+        await Shot(ctx, "spells_empty_1600");
+        await Pad(ctx, JoyButton.X);
+        ctx.Check("views: pad X does nothing in a view", main.Spells.IsOpen() && main.Here.OtherOpen() == false);
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("views: Tab moves on to the Map", main.MapScreen.IsOpen() && !main.Spells.IsOpen() && main.Tabs.Selected() == HubTab.Map);
         await Shot(ctx, "map_1600");
         await Pad(ctx, JoyButton.RightShoulder);
         ctx.Check("views: RB wraps round to Items", main.Items.IsOpen() && !main.MapScreen.IsOpen());

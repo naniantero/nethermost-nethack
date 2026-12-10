@@ -73,11 +73,16 @@ public class ItemsListTests
     }
 
     [Fact]
-    public void A_row_name_keeps_the_count_and_BUC_drops_the_article_and_the_worn_note_and_starts_with_a_capital()
+    public void A_row_name_keeps_the_count_drops_the_article_BUC_and_worn_note_and_starts_with_a_capital()
     {
-        Assert.Equal("3 Uncursed daggers", ItemsList.RowName(Pack[2]));
+        // BUC has its own column: the name doesn't say it again.
+        Assert.Equal("3 Daggers", ItemsList.RowName(Pack[2]));
         Assert.Equal("+1 Long sword", ItemsList.RowName(Pack[1]));
-        Assert.Equal("Uncursed +0 ring mail", ItemsList.RowName(Pack[3]));
+        Assert.Equal("+0 Ring mail", ItemsList.RowName(Pack[3]));
+        Assert.Equal("+2 Elven mithril-coat", ItemsList.RowName(Item("f", "[", "a cursed +2 elven mithril-coat", "cursed")));
+        // Only the word the BUC column shows goes.
+        Assert.Equal("Blessed scroll of remove curse", ItemsList.RowName(Item("g", "?", "a blessed scroll of remove curse")));
+        Assert.Equal("2 Potions of holy water", ItemsList.RowName(Item("h", "!", "2 potions of holy water", "blessed")));
     }
 
     [Fact]

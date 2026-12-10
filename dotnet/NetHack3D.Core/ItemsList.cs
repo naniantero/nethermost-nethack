@@ -31,6 +31,7 @@ public sealed record ItemRow(InventoryItem Item, bool Lit);
 public static class ItemsList
 {
     private static readonly Regex Article = new(@"^(an? |the )", RegexOptions.Compiled);
+    private static readonly Regex Buc = new(@"^(\d+ )?(blessed|uncursed|cursed) ", RegexOptions.Compiled);
 
     public static ItemClassTab ClassOf(string itemClass) => itemClass switch
     {
@@ -76,14 +77,20 @@ public static class ItemsList
         return null;
     }
 
-    /// <summary>"3 uncursed daggers" → "3 Uncursed daggers": as in the pick-up menu, without the worn note.</summary>
+    /// <summary>
+    /// "3 uncursed daggers" → "3 Daggers": the count stays, as in the pick-up menu; the article, the worn
+    /// note and the BUC word go (BUC has its own column, developer's choice 2026-12-10).
+    /// </summary>
     public static string RowName(InventoryItem it)
     {
         string n = it.Name;
         int p = n.IndexOf(" (", StringComparison.Ordinal);
         if (p > 0)
             n = n[..p];
-        return Capitalise(Article.Replace(n, ""));
+        n = Article.Replace(n, "");
+        if (Buc.Match(n) is { Success: true } m && m.Groups[2].Value == it.Buc)
+            n = m.Groups[1].Value + n[m.Length..]; // only what the BUC column shows: never hides a word
+        return Capitalise(n);
     }
 
     /// <summary>"(weapon in hand)" → "Weapon in hand"; "" for an item not worn or wielded.</summary>

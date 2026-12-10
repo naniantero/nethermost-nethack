@@ -11,8 +11,7 @@ public enum HubTab
 
 /// <summary>
 /// Moving round the Hub: a direction picks a view on the compass (← Items, → Spells, ↑ Character,
-/// ↓ Map); LB/RB, Tab/Shift-Tab step between the views in tab order, wrapping, past any view that
-/// isn't there.
+/// ↓ Map); LB/RB, Tab/Shift-Tab step between the views in tab order, wrapping.
 /// </summary>
 public static class HubNav
 {
@@ -26,17 +25,10 @@ public static class HubNav
         return y < 0 ? HubTab.Character : HubTab.Map;
     }
 
-    /// <summary>The next (+1) or previous (-1) view that `available` allows.</summary>
-    public static HubTab Step(HubTab from, int step, Func<HubTab, bool>? available = null)
+    /// <summary>The next (+1) or previous (-1) view, wrapping.</summary>
+    public static HubTab Step(HubTab from, int step)
     {
         var all = Enum.GetValues<HubTab>();
-        int at = Array.IndexOf(all, from);
-        for (int i = 1; i <= all.Length; i++)
-        {
-            var t = all[MapConstants.PosMod(at + Math.Sign(step) * i, all.Length)];
-            if (available == null || available(t))
-                return t;
-        }
-        return from;
+        return all[MapConstants.PosMod(Array.IndexOf(all, from) + Math.Sign(step), all.Length)];
     }
 }

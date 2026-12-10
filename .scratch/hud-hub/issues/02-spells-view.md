@@ -1,6 +1,6 @@
 # Spells view
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: `.scratch/hud-hub/spec.md` (Spells)
 

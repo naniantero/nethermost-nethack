@@ -62,7 +62,8 @@ SkyUI's layout, not vanilla Skyrim's.
   Armour, Rings, Amulets, Tools, Food, Potions, Scrolls, Spellbooks, Wands, Gems, Other). Pad: LT/RT
   steps the class (LB/RB is taken by the views). Keys: `[` and `]`.
 - Middle: items as rows with columns: letter (keycap), glyph, name, BUC, worn/wielded mark.
-  Count is part of the name ("3 Uncursed daggers"), as in the pick-up menu. The D-pad or stick
+  Count is part of the name ("3 Daggers"), as in the pick-up menu; the BUC word goes, the BUC column
+  shows it (developer's choice, 2026-12-10). The D-pad or stick
   moves the row cursor; the mouse wheel and a touch drag scroll.
 - Right: the selected row's info (full name, weight if the Core says it, what it's worn as) and its
   verbs, the Context list as it is today (wear, quaff, drop…). A pick sends the Core's key and
@@ -90,8 +91,12 @@ opens on its own, in prompt mode. This replaces the pack column's question mode 
 - Same row layout: letter (keycap), name, level, school, failure %. The info pane on the right has
   the spell's description, if the Core gives one, and one Primary: Cast. Cast sends `Z` and picks
   the spell in the Core's Menu; a direction prompt follows as usual.
+  The Core gives no description: the pane shows level, school, Pw cost, failure % and retention.
+  Enter / A on a row casts at once (one verb, nothing to move into).
 - Typing a letter selects that spell's row.
-- Star toggle, as in Items.
+- Star toggle, as in Items (step 4, with Favourites).
+- Prompt mode: the Core's own `Z` Menu opens the view (Answered question 4); a pick or a typed
+  letter answers, Esc / B cancels, no view tabs.
 - Data: the spell list the Bridge already sends for the Hotbar's Spells tab.
 
 ### ↑ Character (step 2, reframe only)

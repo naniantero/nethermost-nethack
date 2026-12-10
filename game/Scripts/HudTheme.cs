@@ -28,6 +28,22 @@ public static class HudTheme
     public static readonly Color BucUncursed = new(0.38f, 0.32f, 0.24f, 1.0f);
     public static readonly Color BucCursed = new(0.92f, 0.28f, 0.22f, 1.0f);
     public static readonly Color BucUnknown = new(0.26f, 0.22f, 0.17f, 1.0f);
+    public static readonly Color WarnAmber = new(0.95f, 0.62f, 0.28f, 1.0f);  // a number that is chancy (a spell's failure %)
+    public static readonly Color DangerRed = new(1.0f, 0.38f, 0.34f, 1.0f);   // a number that is bad (likely to fail, too little Pw)
+
+    /// <summary>A spell school's colour: its star in the Spells view and its spell slots.</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, Color> SchoolColors = new()
+    {
+        ["attack"] = new Color(1.0f, 0.45f, 0.3f),
+        ["healing"] = new Color(0.4f, 1.0f, 0.5f),
+        ["divination"] = new Color(0.72f, 0.62f, 1.0f), // towards violet: clear of ManaBlue
+        ["enchantment"] = new Color(1.0f, 0.6f, 1.0f),
+        ["clerical"] = new Color(1.0f, 0.95f, 0.6f),
+        ["escape"] = new Color(0.6f, 1.0f, 1.0f),
+        ["matter"] = new Color(0.9f, 0.7f, 0.4f),
+    };
+
+    public static Color SchoolColor(string school) => SchoolColors.TryGetValue(school, out var c) ? c : ParchmentText;
 
     // Spacing: a 4-px grid. See docs/design-system.md for which goes where.
     public const int SpaceXs = 2;

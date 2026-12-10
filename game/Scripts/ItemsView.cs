@@ -23,6 +23,8 @@ public partial class ItemsView : CanvasLayer
     public const float RowHeight = HudTheme.ButtonLarge;
     public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
     public const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
+    public const float CapColumn = HudButton.KeycapHeight + 6; // a row's letter keycap, centred (Items and Spells)
+    public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<Dictionary>? VerbChosen;
@@ -452,14 +454,14 @@ public partial class ItemsView : CanvasLayer
 
         var cap = HudButton.Keycap(line.Letter, HudTheme.BronzeMid, 1, inline: true);
         cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(HudButton.KeycapHeight + 6, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         capBox.AddChild(cap);
         h.AddChild(capBox);
 
         var it = line.Item;
         var glyph = HudText.Glyph(it?.GlyphCh ?? "", HudTheme.GlyphRow, it != null ? NetHackPalette.At(it.GlyphColor) : HudTheme.ParchmentText);
         glyph.Name = "Glyph";
-        glyph.CustomMinimumSize = new Vector2(HudTheme.GlyphRow + 4, 0);
+        glyph.CustomMinimumSize = new Vector2(GlyphColumn, 0);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         h.AddChild(glyph);

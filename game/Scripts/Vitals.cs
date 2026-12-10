@@ -535,6 +535,9 @@ public partial class Vitals : Control
     public string HpText() => $"{_hp} / {_hpMax}";
     public string hp_text() => HpText();
 
+    /// <summary>The Hero's Pw now, from the last status.</summary>
+    public int Pw => _pw;
+
     public float PwFraction() => Fraction(_pw, _pwMax);
     public float pw_fraction() => PwFraction();
 

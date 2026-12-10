@@ -45,17 +45,6 @@ public partial class Hotbar : Control
 
     public static float long_press() => LONG_PRESS;
 
-    public static readonly System.Collections.Generic.Dictionary<string, Color> SchoolColors = new()
-    {
-        ["attack"] = new Color(1.0f, 0.45f, 0.3f),
-        ["healing"] = new Color(0.4f, 1.0f, 0.5f),
-        ["divination"] = new Color(0.6f, 0.7f, 1.0f),
-        ["enchantment"] = new Color(1.0f, 0.6f, 1.0f),
-        ["clerical"] = new Color(1.0f, 0.95f, 0.6f),
-        ["escape"] = new Color(0.6f, 1.0f, 1.0f),
-        ["matter"] = new Color(0.9f, 0.7f, 0.4f),
-    };
-
     /// <summary>A symbol per Common Command; others show their first letter.</summary>
     public static readonly System.Collections.Generic.Dictionary<string, string> Icons = new()
     {
@@ -588,7 +577,7 @@ public partial class Hotbar : Control
             var sp = spellVar.AsGodotDictionary();
             letter = sp["letter"].AsString();
             glyph = "✦";
-            color = SchoolColors.TryGetValue(sp["school"].AsString(), out var sc) ? sc : HudTheme.ParchmentText;
+            color = HudTheme.SchoolColor(sp["school"].AsString());
         }
         else
         {
@@ -841,7 +830,7 @@ public partial class Hotbar : Control
             string school = sp["school"].AsString();
             int pw = sp["pw"].AsInt32();
             string letter = sp["letter"].AsString();
-            Color schoolColor = SchoolColors.TryGetValue(school, out var sc) ? sc : HudTheme.ParchmentText;
+            Color schoolColor = HudTheme.SchoolColor(school);
 
             var svg = HudTheme.MakeIconRect("cmd_cast", new Vector2(ICON, ICON), schoolColor);
             if (svg != null)
