@@ -20,7 +20,7 @@ public static class MenuKeysTest
         bool cancelled = false;
         menu.chosen += p => picked = p;
         menu.cancelled += () => cancelled = true;
-        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+        TestContext.UseKeys();
 
         // Pick-any: OK is the Primary.
         menu.Apply(Menu(MenuOverlay.PICK_ANY));
@@ -70,12 +70,12 @@ public static class MenuKeysTest
 
         // The mouse hides the cursor; Tab brings it back.
         menu.Apply(Menu(MenuOverlay.PICK_ANY));
-        HudButton.NoteDevice(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });
+        TestContext.UsePointer();
         ctx.Check("menu: a click hides the cursor", menu.CursorText() == "", menu.CursorText());
         Press(menu, Godot.Key.Tab);
         ctx.Check("menu: Tab after the mouse starts at the first line", menu._cursor == 1, menu.CursorText());
         menu.Cancel();
-        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+        TestContext.UseKeys();
         menu.Apply(Menu(MenuOverlay.PICK_ANY));
         ctx.Check("menu: opened after a key, the cursor shows again", menu.CursorText() == "OK", menu.CursorText());
         menu.Cancel();
@@ -99,9 +99,7 @@ public static class MenuKeysTest
 
     private static void Press(MenuOverlay m, Godot.Key k, bool shift = false)
     {
-        var e = new InputEventKey { Pressed = true, Keycode = k, ShiftPressed = shift };
-        if (k is >= Godot.Key.A and <= Godot.Key.Z)
-            e.Unicode = (int)'a' + (int)(k - Godot.Key.A);
+        var e = TestContext.KeyEvent(k, shift: shift);
         HudButton.NoteDevice(e);
         m.HandleKey(e);
     }

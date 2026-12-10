@@ -12,7 +12,6 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class HudLayoutTest
 {
-    private const string Rt = "user://test_runtime_layout";
     private const string Letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJ";
 
     public static async Task Run(TestContext ctx)
@@ -21,50 +20,44 @@ public static class HudLayoutTest
         ctx.Check("window fit: a small window never shrinks the HUD", WindowFit.Factor(new Vector2I(900, 600)) == 1f);
         ctx.Check("window fit: a Retina window doubles it", WindowFit.Factor(new Vector2I(2560, 1600)) == 2f);
         ctx.Check("window fit: the shorter side decides (wide window)", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(3840, 1200)), 1.5f));
-        TestContext.WipeDir(Rt);
-        ctx.Root.Size = new Vector2I(1280, 800);
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        ctx.Root.AddChild(main);
-
-        NetHack3D.Core.Snapshot? snap = null;
-        main.Bridge.SnapshotReceived += (s, _) => { if (s.Invent.Count > 0) snap = s; };
-        ulong end = Time.GetTicksMsec() + 8000;
-        while (snap == null && Time.GetTicksMsec() < end)
-            await ctx.WaitFrame();
-        ctx.Check("layout: game starts with a pack", snap != null);
-        if (snap == null)
+        var g = await ctx.StartGame("layout", ctx.Rt("test_runtime_layout"), TestContext.DefaultSize);
+        if (g == null)
+            return;
+        var main = g.Main;
+        bool packed = await g.Until(() => g.Snap.Invent.Count > 0);
+        ctx.Check("layout: game starts with a pack", packed);
+        if (!packed)
         {
-            main.QueueFree();
+            await g.End();
             return;
         }
 
         foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
         ctx.Root.Size = new Vector2I(1600, 900);
-        await Settle(ctx);
+        await ctx.Settle();
         main.Here.Hide();
 
         // A long pack in the Items view: the last row scrolls into view, the view fits the Deck's screen.
         ctx.Root.Size = new Vector2I(1280, 800);
-        await Settle(ctx);
-        main.Items.Apply(LongPack(snap.Invent));
+        await ctx.Settle();
+        main.Items.Apply(LongPack(g.Snap.Invent));
         main.OpenView(NetHack3D.Core.HubTab.Items);
-        await Settle(ctx);
+        await ctx.Settle();
         string last = Letters[^1].ToString();
         main.Items.SelectLetter(last);
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 row = main.Items.Row(last)!.GetGlobalRect();
         ctx.Check("layout: selecting the last row scrolls it into view, above the screen's bottom",
             row.End.Y <= ctx.Root.Size.Y - HudTheme.Edge && row.Position.Y >= ViewTabs.ViewRect(ctx.Root.Size).Position.Y,
             $"row {row}");
         main.CloseViews();
-        await Settle(ctx);
+        await ctx.Settle();
 
         // The mouse's hover tip sits beside what it describes, never on it, and under the vitals clears the bars.
         var fav = main.FavButton;
         Vector2 at = fav.GetGlobalRect().GetCenter();
-        ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        ctx.Hover(at);
         await ctx.WaitSeconds(HoverTip.Delay + 0.3);
         Rect2 tipR = main.HoverTip.ShownRect();
         ctx.Check("layout: a hovered ★ button shows its tip", main.HoverTip.Shown() == fav.TooltipText,
@@ -72,7 +65,7 @@ public static class HudLayoutTest
         ctx.Check("layout: the ★ button's hover tip sits beside it, right of the button",
             !tipR.Intersects(fav.GetGlobalRect()) && tipR.Position.X >= fav.GetGlobalRect().End.X,
             $"tip {tipR} button {fav.GetGlobalRect()}");
-        ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
+        ctx.Hover(Vector2.Zero);
         await ctx.WaitFrame();
         await ctx.WaitFrame();
         ctx.Check("layout: moving off hides the hover tip", main.HoverTip.Shown() == "", main.HoverTip.Shown());
@@ -89,7 +82,7 @@ public static class HudLayoutTest
         if (icon != null)
         {
             at = icon.GetGlobalRect().GetCenter();
-            ctx.Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            ctx.Hover(at);
             await ctx.WaitSeconds(HoverTip.Delay + 0.3);
             Rect2 hp = main.Vitals.GetGlobalRect();
             ctx.Check("layout: the status icon stands in the bars' row, before the HP bar",
@@ -98,7 +91,7 @@ public static class HudLayoutTest
                 $"icon {icon.GetGlobalRect()} vitals {hp} shown {main.Vitals.ShownRect()}");
             ctx.Check("layout: a hovered status icon shows its tip", main.HoverTip.Shown().Contains("Hungry"),
                 $"'{main.HoverTip.Shown()}' hovered {main.GetViewport().GuiGetHoveredControl()?.GetPath()} icon {icon.GetGlobalRect()}");
-            ctx.Root.PushInput(new InputEventMouseMotion { Position = Vector2.Zero, GlobalPosition = Vector2.Zero });
+            ctx.Hover(Vector2.Zero);
             await ctx.WaitFrame();
         }
         else
@@ -108,8 +101,7 @@ public static class HudLayoutTest
             ctx.Skip("layout: a hovered status icon shows its tip", why);
         }
 
-        main.QueueFree();
-        await ctx.WaitFrame();
+        await g.End();
     }
 
     /// <summary>
@@ -124,7 +116,7 @@ public static class HudLayoutTest
         string at = $"{size.X}x{size.Y}";
         float bottom = size.Y - HudTheme.Edge;
         main.Here.Hide();
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 vit = main.Vitals.GetGlobalRect();
         Rect2 star = main.FavButton.GetGlobalRect();
         ctx.Check($"layout {at}: the vitals sit centred on the bottom line",
@@ -142,13 +134,13 @@ public static class HudLayoutTest
         {
             string longLine = "You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs at a pile of rotting corpses.";
             main.Messages.Apply(new Dictionary { ["messages"] = new string[] { longLine } });
-            await Settle(ctx);
+            await ctx.Settle();
             Rect2 info = main.LevelInfo.GetGlobalRect();
             log = main.Messages.LinesRect();
             ctx.Check($"layout {at}: a long message wraps, clear of the top-left column, still right-aligned",
                 log.Position.X >= info.End.X + HudTheme.PanelGap - 1 && Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1,
                 $"log {log} levelinfo {info} len {longLine.Length}");
-            await Shot(ctx, $"long_message_{at}");
+            await ctx.Shot($"long_message_{at}");
         }
         bool fits = size.X >= Minimap.FITS;
         Rect2 map = main.Minimap.GetGlobalRect();
@@ -156,11 +148,11 @@ public static class HudLayoutTest
             fits ? main.Minimap.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1
                     && size.X / 2.0f - Vitals.LeftReach - map.End.X >= HudTheme.PanelGap - 1
                  : !main.Minimap.IsVisibleInTree(), $"map {map}");
-        await Shot(ctx, $"bottom_none_{at}");
+        await ctx.Shot($"bottom_none_{at}");
 
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 here = main.Here.GetGlobalRect();
         vit = main.Vitals.GetGlobalRect();
         ctx.Check($"layout {at}: the Here panel is centred PanelGap above the vitals, as wide",
@@ -170,20 +162,20 @@ public static class HudLayoutTest
         ctx.Check($"layout {at}: the minimap keeps PanelGap from the Here panel",
             !main.Minimap.IsVisibleInTree() || here.Position.X - main.Minimap.GetGlobalRect().End.X >= HudTheme.PanelGap - 1,
             $"minimap {main.Minimap.GetGlobalRect()} here {here}");
-        await Shot(ctx, $"bottom_one_{at}");
+        await ctx.Shot($"bottom_one_{at}");
 
         var dagger = scroll with { Name = "2 uncursed daggers" };
         var coins = scroll with { Name = "14 gold pieces" };
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll, dagger, coins }, HereTotal = 3 });
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 three = main.Here.GetGlobalRect();
         vit = main.Vitals.GetGlobalRect();
         ctx.Check($"layout {at}: several things grow the Here panel upward, the vitals stay put",
             three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - here.End.Y) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1,
             $"here {three} vitals {vit}");
-        await Shot(ctx, $"bottom_three_{at}");
+        await ctx.Shot($"bottom_three_{at}");
         main.Messages.Apply(new Dictionary { ["prompt"] = "In what direction?" });
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 prompt = main.Messages.PromptRect();
         ctx.Check($"layout {at}: the Core's prompt line sits PanelGap above the Here panel",
             prompt.HasArea() && Mathf.Abs(three.Position.Y - prompt.End.Y - HudTheme.PanelGap) < 1,
@@ -194,26 +186,16 @@ public static class HudLayoutTest
         foreach (string l in new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" })
             cmds.Add(new Dictionary { ["label"] = l });
         main.Here.OpenOther(cmds, false);
-        await Settle(ctx);
+        await ctx.Settle();
         Rect2 other = main.Here.GetGlobalRect();
         ctx.Check($"layout {at}: Other… leaves Back the only button",
             main.Here.ButtonTexts().Count == 1 && main.Here.ButtonTexts()[0].StartsWith("Back"), string.Join("|", main.Here.ButtonTexts()));
         ctx.Check($"layout {at}: seven Other… Rows keep the panel below the screen's middle",
             other.Position.Y > size.Y / 2.0f, $"here {other}");
-        await Shot(ctx, $"bottom_other_{at}");
+        await ctx.Shot($"bottom_other_{at}");
         main.Here.CloseOther();
         main.Here.Hide();
-        await Settle(ctx);
-    }
-
-    /// <summary>With HUD_SHOTS set to a folder (and a window, not --headless), saves the screen there.</summary>
-    private static async Task Shot(TestContext ctx, string name)
-    {
-        string dir = OS.GetEnvironment("HUD_SHOTS");
-        if (dir == "")
-            return;
-        await ctx.WaitSeconds(0.3);
-        ctx.Root.GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+        await ctx.Settle();
     }
 
     /// <summary>36 copies of the start pack's items under distinct letters: more than a Deck's height of tiles.</summary>
@@ -223,11 +205,5 @@ public static class HudLayoutTest
         for (int i = 0; i < Letters.Length; i++)
             big.Add(src[i % src.Count] with { Letter = Letters[i].ToString() });
         return big;
-    }
-
-    private static async Task Settle(TestContext ctx)
-    {
-        for (int i = 0; i < 4; i++)
-            await ctx.WaitFrame();
     }
 }

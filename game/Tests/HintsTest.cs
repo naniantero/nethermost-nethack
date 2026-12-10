@@ -10,44 +10,36 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class HintsTest
 {
-    private const string Rt = "user://test_runtime_hints";
-    private const string HintsFile = "user://test_hints.cfg";
 
     public static async Task Run(TestContext ctx)
     {
-        TestContext.WipeDir(Rt);
-        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(HintsFile));
-        ctx.Root.Size = new Vector2I(1600, 900);
+        string rt = ctx.Rt("test_runtime_hints"), hints = ctx.RunFile("test_hints");
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(hints));
 
-        var main = await Start(ctx);
+        var g = await ctx.StartGame("hints", rt, TestContext.WideSize, m => m.HintsPath = hints);
+        if (g == null)
+            return;
+        var main = g.Main;
         ctx.Check("hints: the start card shows on a fresh file", main.Hints.ShownId() == "start", main.Hints.ShownId());
-        for (int i = 0; i < 4; i++)
-            await ctx.WaitFrame();
+        await ctx.Settle();
         Rect2 card = main.Hints.CardRect(), herePanel = main.Here.GetGlobalRect(), vit = main.Vitals.GetGlobalRect();
         ctx.Check("hints: the start card (about nothing on the map) is a banner PanelGap over the Here panel, the vitals under it",
             main.Here.Visible && Mathf.Abs(card.GetCenter().X - 800) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
                 && Mathf.Abs(vit.Position.Y - herePanel.End.Y - HudTheme.PanelGap) < 1,
             $"card {card} here {herePanel} vitals {vit}");
-        string shots = OS.GetEnvironment("HUD_SHOTS");
-        if (shots != "")
-        {
-            await ctx.WaitSeconds(0.3);
-            ctx.Root.GetTexture().GetImage().SavePng($"{shots}/hint_banner_1600.png");
-        }
+        await ctx.Shot("hint_banner_1600");
 
         main.Here.OpenOther(new[] { new Godot.Collections.Dictionary { ["label"] = "Search" } }, false);
-        for (int i = 0; i < 4; i++)
-            await ctx.WaitFrame();
+        await ctx.Settle();
         ctx.Check("hints: the banner gives way while Other… is open, the card still waiting",
             main.Hints.CardRect() == new Rect2() && main.Hints.BannerHeight() == 0 && main.Hints.ShownId() == "start");
         main.Here.CloseOther();
-        for (int i = 0; i < 4; i++)
-            await ctx.WaitFrame();
+        await ctx.Settle();
         ctx.Check("hints: closing Other… brings the banner back over the Here panel",
             main.Hints.CardRect().HasArea() && Mathf.Abs(main.Here.GetGlobalRect().Position.Y - main.Hints.CardRect().End.Y - HudTheme.PanelGap) < 1,
             $"card {main.Hints.CardRect()} here {main.Here.GetGlobalRect()}");
 
-        await Pad(ctx, JoyButton.A);
+        await ctx.Pad(JoyButton.A);
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
         ctx.Check("hints: A on the card does not open the Command ring", !main.Ring.IsOpen());
 
@@ -64,7 +56,7 @@ public static class HintsTest
             main.Hints.NoteOpen() && Mathf.Abs(main.Hints.CardRect().GetCenter().X - 800) < 40
                 && Mathf.Abs(main.Hints.CardRect().GetCenter().Y - 450) < 60,
             main.Hints.CardRect().ToString());
-        await Pad(ctx, JoyButton.A);
+        await ctx.Pad(JoyButton.A);
         ctx.Check("hints: A closes the Off note", !main.Hints.IsOpen() && !main.Ring.IsOpen());
 
         // The Hero starts on the up staircase: the Here panel names it, bottom centre.
@@ -78,39 +70,13 @@ public static class HintsTest
             Mathf.Abs(here.GetGlobalRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 1
                 && Mathf.Abs(here.GetGlobalRect().End.Y - (ctx.Root.Size.Y - HerePanel.FromBottom)) < 1,
             here.GetGlobalRect().ToString());
-        main.QueueFree();
-        await ctx.WaitFrame();
+        await g.End();
 
-        main = await Start(ctx);
+        g = await ctx.StartGame("hints", rt, TestContext.WideSize, m => m.HintsPath = hints, fresh: false);
+        if (g == null)
+            return;
         await ctx.WaitSeconds(0.5);
-        ctx.Check("hints: a restart reads No more hints from the file", main.Hints.ShownId() == "", main.Hints.ShownId());
-        main.QueueFree();
-        await ctx.WaitFrame();
-    }
-
-    private static async Task<Main> Start(TestContext ctx)
-    {
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        main.HintsPath = HintsFile;
-        ctx.Root.AddChild(main);
-        int count = 0;
-        main.Bridge.SnapshotReceived += (s, _) => count++;
-        ulong end = Time.GetTicksMsec() + 5000;
-        while (count == 0 && Time.GetTicksMsec() < end)
-            await ctx.WaitFrame();
-        await ctx.WaitSeconds(0.3);
-        ctx.Check("hints: Core starts", count > 0);
-        return main;
-    }
-
-    private static async Task Pad(TestContext ctx, JoyButton b)
-    {
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
+        ctx.Check("hints: a restart reads No more hints from the file", g.Main.Hints.ShownId() == "", g.Main.Hints.ShownId());
+        await g.End();
     }
 }

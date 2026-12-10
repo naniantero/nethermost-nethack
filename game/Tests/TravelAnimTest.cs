@@ -8,33 +8,17 @@ namespace NetHack3D.Tests;
 
 public static class TravelAnimTest
 {
-    private const string Rt = "user://test_travel_anim";
-
     public static async Task Run(TestContext ctx)
     {
-        TestContext.WipeDir(Rt);
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        ctx.Root.AddChild(main);
-
-        Snapshot? snap = null;
+        var g = await ctx.StartGame("travel", ctx.Rt("test_travel_anim"), TestContext.DefaultSize);
+        if (g == null)
+            return;
+        var main = g.Main;
         var batch = new List<Snapshot>();
-        int count = 0;
-        main.Bridge.SnapshotReceived += (s, _) =>
-        {
-            snap = s;
-            batch.Add(s);
-            count++;
-        };
+        main.Bridge.SnapshotReceived += (s, _) => batch.Add(s);
 
-        async Task<bool> NextFinal(double timeout = 5.0)
-        {
-            int before = count;
-            ulong end = Time.GetTicksMsec() + (ulong)(timeout * 1000.0);
-            while ((count == before || (snap != null && snap.Step)) && Time.GetTicksMsec() < end)
-                await ctx.WaitFrame();
-            return count != before && snap != null && !snap.Step;
-        }
+        // The final Snapshot of a travel, not waiting for Main to play its steps back: the checks below watch that.
+        Task<bool> NextFinal() => g.NextSnap(waitSteps: false, extraFrames: 0);
 
         TilePos FarthestFloor(Snapshot s, TilePos from)
         {
@@ -55,16 +39,8 @@ public static class TravelAnimTest
             return target;
         }
 
-        bool ok = await NextFinal();
-        ctx.Check("travel: Core starts", ok);
-        if (!ok || snap == null)
-        {
-            main.QueueFree();
-            return;
-        }
-
-        var start = snap.Hero;
-        var target = FarthestFloor(snap, start);
+        var start = g.Snap.Hero;
+        var target = FarthestFloor(g.Snap, start);
         ctx.Check("travel: found distant floor tile", target.X >= 0 && Math.Max(Math.Abs(target.X - start.X), Math.Abs(target.Y - start.Y)) >= 2, $"{start} -> {target}");
 
         batch.Clear();
@@ -72,8 +48,8 @@ public static class TravelAnimTest
         await NextFinal();
         if (batch.Count < 2)
         {
-            start = snap.Hero;
-            target = FarthestFloor(snap, start);
+            start = g.Snap.Hero;
+            target = FarthestFloor(g.Snap, start);
             batch.Clear();
             main.Bridge.SendClick(target.X, target.Y);
             await NextFinal();
@@ -95,7 +71,7 @@ public static class TravelAnimTest
         ctx.Check("travel: main queues steps", main.IsStepping());
 
         var drawnEarly = main.Level.HeroDrawnPosition();
-        var destV = new Vector3(snap.Hero.X, 0, snap.Hero.Y);
+        var destV = new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y);
         ctx.Check("travel: Hero not teleported on frame 1", drawnEarly.DistanceTo(destV) > 0.9f, $"{drawnEarly} vs {destV}");
 
         ulong deadline = Time.GetTicksMsec() + 5000;
@@ -105,7 +81,7 @@ public static class TravelAnimTest
         await ctx.WaitSeconds(Main.TravelStep + 0.08);
         ctx.Check("travel: Hero reaches destination", main.Level.HeroDrawnPosition().DistanceTo(destV) < 0.05f);
 
-        var target2 = FarthestFloor(snap, snap.Hero);
+        var target2 = FarthestFloor(g.Snap, g.Snap.Hero);
         batch.Clear();
         main.Bridge.SendClick(target2.X, target2.Y);
         await NextFinal();
@@ -114,7 +90,7 @@ public static class TravelAnimTest
             main.FlushSteps();
             ctx.Check("travel: flush_steps stops stepping", !main.IsStepping());
             ctx.Check("travel: flush_steps moves level hero to final tile",
-                main.Level.HeroTile.X == snap.Hero.X && main.Level.HeroTile.Y == snap.Hero.Y);
+                main.Level.HeroTile.X == g.Snap.Hero.X && main.Level.HeroTile.Y == g.Snap.Hero.Y);
         }
         else
         {
@@ -124,16 +100,15 @@ public static class TravelAnimTest
         }
 
         main.AnimateMovement = false;
-        var target3 = FarthestFloor(snap, snap.Hero);
+        var target3 = FarthestFloor(g.Snap, g.Snap.Hero);
         batch.Clear();
         main.Bridge.SendClick(target3.X, target3.Y);
         await NextFinal();
         ctx.Check("travel: with movement animation off, no steps queue", !main.IsStepping());
-        var dest3 = new Vector3(snap.Hero.X, 0, snap.Hero.Y);
+        var dest3 = new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y);
         ctx.Check("travel: with movement animation off, the Hero snaps", main.Level.HeroDrawnPosition().DistanceTo(dest3) < 0.01f);
 
         main.Bridge.SaveAndStop();
-        main.QueueFree();
-        await ctx.WaitFrame();
+        await g.End();
     }
 }

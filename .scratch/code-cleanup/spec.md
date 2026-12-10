@@ -74,7 +74,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 06 | Narrow visibility | dead | resolved |
 | 07 | Stale comments | dead | resolved |
 | 08 | Vacuous asserts, silent skips | tests | resolved |
-| 09 | Game test helpers | tests | ready-for-agent |
+| 09 | Game test helpers | tests | resolved |
 | 10 | Core test fixtures | tests | resolved |
 | 11 | Tests off private structure, parser test | tests | ready-for-agent |
 | 12 | Repo hygiene | hygiene | ready-for-agent |

@@ -9,28 +9,16 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class MinimapTest
 {
-    private const string Rt = "user://test_runtime_minimap";
-
     public static async Task Run(TestContext ctx)
     {
-        TestContext.WipeDir(Rt);
-        ctx.Root.Size = new Vector2I(1600, 900);
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        ctx.Root.AddChild(main);
-
-        int count = 0;
-        main.Bridge.SnapshotReceived += (_, _) => count++;
-        ulong end = Time.GetTicksMsec() + 5000;
-        while (count == 0 && Time.GetTicksMsec() < end)
-            await ctx.WaitFrame();
-        await ctx.WaitFrame();
-        ctx.Check("minimap: Core starts", count > 0);
+        var g = await ctx.StartGame("minimap", ctx.Rt("test_runtime_minimap"), TestContext.WideSize);
+        if (g == null)
+            return;
+        var main = g.Main;
 
         var mini = main.Minimap;
         ctx.Root.Size = new Vector2I(1920, 1080);
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
+        await ctx.Settle();
         ctx.Check("minimap: a wide screen shows the map", mini.View.IsVisibleInTree());
         var r = mini.GetGlobalRect();
         ctx.Check("minimap: it sits in the bottom-left corner",
@@ -40,16 +28,13 @@ public static class MinimapTest
         ctx.Check("minimap: a view only, clicks don't travel", !mini.View.Interactive && main.MapScreen.View.Interactive);
 
         ctx.Root.Size = new Vector2I((int)Minimap.FITS - 1, 900);
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
+        await ctx.Settle();
         ctx.Check("minimap: a screen too narrow for it hides it", !mini.IsVisibleInTree());
 
         ctx.Root.Size = new Vector2I(1920, 1080);
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
+        await ctx.Settle();
         ctx.Check("minimap: a wide screen brings it back", mini.View.IsVisibleInTree());
 
-        main.QueueFree();
-        await ctx.WaitFrame();
+        await g.End();
     }
 }

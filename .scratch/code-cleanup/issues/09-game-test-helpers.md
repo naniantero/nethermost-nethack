@@ -1,6 +1,6 @@
 # 09 — Game tests: one boot, one wait, one input helper
 
-Status: ready-for-agent
+Status: resolved
 Category: tests (dup)
 Blocked by: 01, 08
 Risk: medium: the copies differ on purpose in places. Move one suite per commit-step and run it; keep the differences as parameters.
@@ -21,3 +21,22 @@ T/TestContext.cs (today: `Check`, `WaitFrame`, `WaitSeconds`, `FilledBytes`, `Fi
 
 ## Proof
 Each suite, after its move, prints the same number of checks as before (record them from the baseline run in the spec). `-- all` at the end.
+
+## Comments
+- 09a: `TestContext` helpers (`Key`, `KeyEvent`, `Pad`, `Click`, `Hover`, `Settle`, `Shot` (HUB_SHOTS or HUD_SHOTS), `UseKeys`,
+  `UsePointer`, `WaitSeconds(realTime)`, `Rt`/`RunFile` + `RemoveRunPaths`, `ResetShared`, `Boot`/`StartGame`) and
+  `GameSession`. 09b: every live suite on them.
+- `StartGame(suite, rt, size, setup, fresh)`; `fresh: false` for the restarts that restore from the same folder (Settings,
+  Hints). RestartTest uses `Boot` (no "Core starts" check of its own). The hint files are run files too (`RunFile`).
+- Kept as parameters: `NextSnap(seconds, waitSteps, extraFrames)` (Travel: `waitSteps: false, extraFrames: 0`).
+  Unified on purpose: Hub/Favs/Spells settled 0.1 s after a Snapshot and Smoke had no trailing frame; all now take
+  `NextSnap`'s one frame. Smoke's `Until` (up to 6 Snapshots) is the session's time-based `Until`. Settings moved from
+  `Root.PushInput` + 1 frame to `ctx.Key` (the "player pressed" path, B6; slower). `KeyEvent` types no letter under Ctrl/Cmd
+  (as the old Ctrl-P/Ctrl-X events). Hub's Ctrl-X is now a real Ctrl+X (was X with unicode 0x18).
+- `Root.PushInput` stays where a check reads the effect on the same frame (Text, Getpos, Sheet, Ring, Door, Smoke); TestContext's
+  summary names the three delivery paths.
+- CharacterSheetTest: the double NextSnap after Ctrl-X is `Until(() => Sheet.IsOpen() && Snap.Menu == null)` (B4).
+- Not done: U8 (map scans: not in the change list); Smoke's `MakeMouse` stays for the right-button drag (press, move, release).
+- Counts: same in every suite but `layout` 61 → 62 (the shared "layout: Core starts" check; its pack check stays).
+  `-- all`: ALL PASSED (808 checks, 2 skipped) = baseline 812 − 3 (ticket 08) + 1; the `favs` TipGap check that failed only
+  inside `-- all` passes: `ResetShared` fixed the shared state.

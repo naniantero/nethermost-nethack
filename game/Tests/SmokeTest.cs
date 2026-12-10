@@ -11,23 +11,12 @@ namespace NetHack3D.Tests;
 
 public static class SmokeTest
 {
-    private const string Rt = "user://test_runtime";
-
-    private static InputEventKey MakeKey(uint unicode, Key keycode = Key.None) => new()
-    {
-        Pressed = true,
-        Unicode = unicode,
-        Keycode = keycode,
-    };
-
     private static InputEventMouseButton MakeMouse(Vector2 at, MouseButton btn, bool pressed) => new()
     {
         Position = at,
         ButtonIndex = btn,
         Pressed = pressed,
     };
-
-    private static InputEventMouseMotion MakeMotion(Vector2 at) => new() { Position = at };
 
     private static int GlyphNamed(string name)
     {
@@ -41,55 +30,18 @@ public static class SmokeTest
 
     public static async Task Run(TestContext ctx)
     {
-        TestContext.WipeDir(Rt);
-        ctx.Root.Size = new Vector2I(1280, 800); // a real screen: in the headless 64×64 window the hero sits under the corner buttons
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        ctx.Root.AddChild(main);
-
-        Snapshot? snap = null;
-        int count = 0;
-        var said = new List<string>();
-
-        main.Bridge.SnapshotReceived += (s, _) =>
-        {
-            snap = s;
-            count++;
-            said.AddRange(s.Messages);
-        };
-
-        async Task<bool> NextSnap(double timeout = 5.0)
-        {
-            int before = count;
-            ulong end = Time.GetTicksMsec() + (ulong)(timeout * 1000.0);
-            while ((count == before || (snap != null && snap.Step) || main.IsStepping()) && Time.GetTicksMsec() < end)
-                await ctx.WaitFrame();
-            return count != before && snap != null && !snap.Step && !main.IsStepping();
-        }
-
-        async Task Until(Func<bool> cond, int max = 6)
-        {
-            for (int i = 0; i < max; i++)
-            {
-                if (!await NextSnap() || cond())
-                    return;
-            }
-        }
-
-        ctx.Check("smoke: Core starts and publishes Snapshot", await NextSnap());
-        if (snap == null)
-        {
-            main.QueueFree();
+        var g = await ctx.StartGame("smoke", ctx.Rt("test_runtime"), TestContext.DefaultSize);
+        if (g == null)
             return;
-        }
+        var main = g.Main;
 
-        var start = snap.Hero;
+        var start = g.Snap.Hero;
         ctx.Check("smoke: HP bar shows", main.HudHp.Visible);
-        ctx.Check("smoke: vitals show HP", main.Vitals.HpText() == $"{snap.Hp} / {snap.HpMax}", main.Vitals.HpText());
+        ctx.Check("smoke: vitals show HP", main.Vitals.HpText() == $"{g.Snap.Hp} / {g.Snap.HpMax}", main.Vitals.HpText());
         ctx.Check("smoke: level info shows Dlvl 1", main.LevelInfo.Values()["dlvl"].AsString() == "Dlvl 1");
         ctx.Check("smoke: invent carries wielded spear",
-            snap.Invent.Count > 0 && snap.Invent[0].Letter == "a" && snap.Invent[0].Slot == "weapon"
-            && snap.Invent[0].Name.Contains("spear"));
+            g.Snap.Invent.Count > 0 && g.Snap.Invent[0].Letter == "a" && g.Snap.Invent[0].Slot == "weapon"
+            && g.Snap.Invent[0].Name.Contains("spear"));
 
         int jc = GlyphNamed("jackal corpse");
         ctx.Check("smoke: corpse glyphs name species",
@@ -100,19 +52,19 @@ public static class SmokeTest
         foreach (char ch in "hjklyubn")
         {
             main.Bridge.SendKey(ch);
-            await NextSnap();
-            if (snap.Hero != start) { moved = true; break; }
+            await g.NextSnap();
+            if (g.Snap.Hero != start) { moved = true; break; }
         }
-        ctx.Check("smoke: key moves Hero", moved, $"{start} -> {snap.Hero}");
+        ctx.Check("smoke: key moves Hero", moved, $"{start} -> {g.Snap.Hero}");
 
-        var here = snap.Hero;
+        var here = g.Snap.Hero;
         var target = new TilePos(-1, -1);
         int best = 0;
-        for (int i = 0; i < snap.Terrain.Length; i++)
+        for (int i = 0; i < g.Snap.Terrain.Length; i++)
         {
             var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
             int d = Math.Abs(p.X - here.X) + Math.Abs(p.Y - here.Y);
-            if ((TerrainKind)snap.Terrain[i] == TerrainKind.Floor && (snap.Flags[i] & (byte)TileFlags.CanSee) != 0 && d > best)
+            if ((TerrainKind)g.Snap.Terrain[i] == TerrainKind.Floor && (g.Snap.Flags[i] & (byte)TileFlags.CanSee) != 0 && d > best)
             {
                 best = d;
                 target = p;
@@ -120,32 +72,32 @@ public static class SmokeTest
         }
         if (main.Menu.IsOpen())
         {
-            ctx.Root.PushInput(MakeKey(0, Key.Escape));
-            await NextSnap();
+            ctx.Root.PushInput(TestContext.KeyEvent(Key.Escape));
+            await g.NextSnap();
         }
-        for (int tries = 0; tries < 5 && snap.Hero == here; tries++)
+        for (int tries = 0; tries < 5 && g.Snap.Hero == here; tries++)
         {
             main.Bridge.SendClick(target.X, target.Y);
             for (int k = 0; k < 10; k++)
-                if (!await NextSnap(1.0) || snap.Hero == target) break;
+                if (!await g.NextSnap(1.0) || g.Snap.Hero == target) break;
         }
-        ctx.Check("smoke: click travels", snap.Hero != here, $"{here} -> {snap.Hero}");
+        ctx.Check("smoke: click travels", g.Snap.Hero != here, $"{here} -> {g.Snap.Hero}");
 
         var shown = main.Messages.Lines();
-        ctx.Check("smoke: messages show in log", said.Count > 0 && shown.Count == Math.Min(said.Count, MessageLog.MAX_LINES));
+        ctx.Check("smoke: messages show in log", g.Said.Count > 0 && shown.Count == Math.Min(g.Said.Count, MessageLog.MAX_LINES));
 
         main.SendKey('i');
         ctx.Check("smoke: i opens the Items view, no menu", main.Items.IsOpen() && !main.Menu.IsOpen());
         main.CloseViews();
 
         for (int f = 0; f < 40; f++) await ctx.WaitFrame();
-        var me = main.Cam.UnprojectPosition(new Vector3(snap.Hero.X, 0, snap.Hero.Y));
+        var me = main.Cam.UnprojectPosition(new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y));
         ctx.Root.PushInput(MakeMouse(me, MouseButton.Right, true));
         var labels = main.Ring.Labels();
         ctx.Check("smoke: right click opens ring", main.Ring.IsOpen() && labels.Contains("Search"));
         int invIdx = labels.IndexOf("Inventory");
         var at = main.Ring.EntryPoint(invIdx);
-        ctx.Root.PushInput(MakeMotion(at));
+        ctx.Hover(at);
         ctx.Root.PushInput(MakeMouse(at, MouseButton.Right, false));
         await ctx.WaitFrame();
         ctx.Check("smoke: drag & release on Inventory opens the Items view",
@@ -159,14 +111,14 @@ public static class SmokeTest
             col.SelectLetter(letter);
             col.PickVerb(System.Array.IndexOf(col.VerbLabels(), verb));
         }
-        var loose = snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");
+        var loose = g.Snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");
         if (loose != null)
         {
             string dropLetter = loose.Letter;
             Verb(dropLetter, "Drop");
             ctx.Check("smoke: a verb closes the Items view", !col.IsOpen());
-            await Until(() => !snap.Invent.Any(it => it.Letter == dropLetter));
-            ctx.Check("smoke: inventory Drop works", !snap.Invent.Any(it => it.Letter == dropLetter));
+            await g.Until(() => !g.Snap.Invent.Any(it => it.Letter == dropLetter));
+            ctx.Check("smoke: inventory Drop works", !g.Snap.Invent.Any(it => it.Letter == dropLetter));
         }
         else
         {
@@ -176,45 +128,44 @@ public static class SmokeTest
         }
 
         Verb("a", "Unwield");
-        await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
-        ctx.Check("smoke: inventory Unwield works", snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
+        await g.Until(() => g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
+        ctx.Check("smoke: inventory Unwield works", g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
 
         Verb("a", "Wield");
-        await Until(() => snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
-        ctx.Check("smoke: inventory Wield works", snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
+        await g.Until(() => g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
+        ctx.Check("smoke: inventory Wield works", g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
 
-        main._UnhandledInput(MakeKey(27, Key.Escape));
+        main._UnhandledInput(TestContext.KeyEvent(Key.Escape, (char)TileCommands.Esc));
         ctx.Check("smoke: Esc opens the Hub", main.Hub.IsOpen());
-        main._UnhandledInput(MakeKey(27, Key.Escape));
+        main._UnhandledInput(TestContext.KeyEvent(Key.Escape, (char)TileCommands.Esc));
         ctx.Check("smoke: Esc again closes it", !main.Hub.IsOpen());
 
-        string turnBefore = snap.Status.GetValueOrDefault("time", "");
-        main._UnhandledInput(MakeKey(0, Key.F1));
+        string turnBefore = g.Snap.Status.GetValueOrDefault("time", "");
+        main._UnhandledInput(TestContext.KeyEvent(Key.F1));
         ctx.Check("smoke: F1 opens Favourites", main.Favs.IsOpen());
-        await ctx.WaitSeconds(0.3);
-        ctx.Check("smoke: opening Favourites takes no turn", snap.Status.GetValueOrDefault("time", "") == turnBefore);
-        main._UnhandledInput(MakeKey(0, Key.F1));
+        await g.Quiet();
+        ctx.Check("smoke: opening Favourites takes no turn", g.Snap.Status.GetValueOrDefault("time", "") == turnBefore);
+        main._UnhandledInput(TestContext.KeyEvent(Key.F1));
         ctx.Check("smoke: F1 again closes it", !main.Favs.IsOpen());
 
-        main._UnhandledInput(MakeKey('s', Key.S));
-        await Until(() => snap.Status.GetValueOrDefault("time", "") != turnBefore);
-        ctx.Check("smoke: s searches", snap.Status.GetValueOrDefault("time", "") != turnBefore);
+        main._UnhandledInput(TestContext.KeyEvent(Key.S));
+        await g.Until(() => g.Snap.Status.GetValueOrDefault("time", "") != turnBefore);
+        ctx.Check("smoke: s searches", g.Snap.Status.GetValueOrDefault("time", "") != turnBefore);
 
         if (loose != null)
         {
-            int hadCount = snap.Invent.Count;
-            main._UnhandledInput(MakeKey(',', Key.Comma));
-            await Until(() => snap.Invent.Count > hadCount);
-            ctx.Check("smoke: , picks up", snap.Invent.Count > hadCount);
+            int hadCount = g.Snap.Invent.Count;
+            main._UnhandledInput(TestContext.KeyEvent(Key.Comma, ','));
+            await g.Until(() => g.Snap.Invent.Count > hadCount);
+            ctx.Check("smoke: , picks up", g.Snap.Invent.Count > hadCount);
         }
         else
             ctx.Skip("smoke: , picks up", "nothing was dropped to pick up");
 
         main.Bridge.SaveAndStop();
-        var saves = DirAccess.GetFilesAt(Rt + "/save");
+        var saves = DirAccess.GetFilesAt(main.RuntimeDir + "/save");
         ctx.Check("smoke: quit does Background save", saves.Length > 0, string.Join(", ", saves));
 
-        main.QueueFree();
-        await ctx.WaitFrame();
+        await g.End();
     }
 }

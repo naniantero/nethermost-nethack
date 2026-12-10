@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -14,77 +13,42 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class DoorTest
 {
-    private const string Rt = "user://test_runtime_door";
-
-    private static InputEventKey Digit(int n) => new()
-    {
-        Pressed = true, Keycode = Godot.Key.Key0 + n, Unicode = (uint)('0' + n),
-    };
-
     public static async Task Run(TestContext ctx)
     {
-        TestContext.WipeDir(Rt);
-        ctx.Root.Size = new Vector2I(1280, 800);
-        var main = GD.Load<PackedScene>("res://main.tscn").Instantiate<Main>();
-        main.RuntimeDir = Rt;
-        main.DebugMode = true;
-        ctx.Root.AddChild(main);
-        Snapshot? snap = null;
-        int count = 0;
-        var said = new List<string>();
-        main.Bridge.SnapshotReceived += (s, _) =>
-        {
-            snap = s;
-            count++;
-            said.AddRange(s.Messages);
-        };
-
-        async Task<bool> Until(System.Func<bool> ok, double seconds = 5)
-        {
-            ulong until = Time.GetTicksMsec() + (ulong)(seconds * 1000);
-            while (!(ok() && snap is { Step: false } && !main.IsStepping()) && Time.GetTicksMsec() < until)
-                await ctx.WaitFrame();
-            await ctx.WaitSeconds(0.1);
-            return ok();
-        }
-
-        ctx.Check("door: Core starts", await Until(() => snap != null));
-        if (snap == null)
-        {
-            main.QueueFree();
+        var g = await ctx.StartGame("door", ctx.Rt("test_runtime_door"), TestContext.DefaultSize, m => m.DebugMode = true);
+        if (g == null)
             return;
-        }
-        HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
+        var main = g.Main;
 
         async Task<TilePos> BuildRoom()
         {
-            var hero = snap!.Hero;
+            var hero = g.Snap.Hero;
             string lua = "des.level_init({ style = \"solidfill\", fg = \" \" });\n"
                 + "des.level_flags(\"noflip\");\n"
                 + $"des.map({{ x = {hero.X - 2}, y = {hero.Y - 1}, map = [[\n----\n|..|\n----]] }});\n"
                 + "des.door(\"locked\", 3, 1);\n";
-            using (var f = Godot.FileAccess.Open(Rt + "/doortest.lua", Godot.FileAccess.ModeFlags.Write))
+            using (var f = Godot.FileAccess.Open(main.RuntimeDir + "/doortest.lua", Godot.FileAccess.ModeFlags.Write))
                 f.StoreString(lua);
             main.SendKey('#');
-            await Until(() => snap!.TextInput != null);
+            await g.Until(() => g.Snap.TextInput != null);
             main.Bridge.SendText("wizloaddes");
-            await Until(() => snap!.TextInput is { Kind: "getlin" });
+            await g.Until(() => g.Snap.TextInput is { Kind: "getlin" });
             main.Bridge.SendText("doortest");
             await ctx.WaitSeconds(0.5);
             main.SendKey(6); // ^F: the new level in view (the load doesn't redraw)
             var door = hero + new TilePos(1, 0);
-            await Until(() => (TerrainKind)snap!.Terrain[door.Index] == TerrainKind.DoorClosed);
+            await g.Until(() => (TerrainKind)g.Snap.Terrain[door.Index] == TerrainKind.DoorClosed);
             return door;
         }
 
         // ── the bump opens the ring on the door ──
         var door = await BuildRoom();
         ctx.Check("door: #wizloaddes puts a closed door east of the Hero",
-            (TerrainKind)snap.Terrain[door.Index] == TerrainKind.DoorClosed, string.Join(" | ", said.TakeLast(4)));
-        said.Clear();
+            (TerrainKind)g.Snap.Terrain[door.Index] == TerrainKind.DoorClosed, string.Join(" | ", g.Said.TakeLast(4)));
+        g.Said.Clear();
         main.SendKey('l');
-        await Until(() => main.Ring.IsOpen());
-        ctx.Check("door: walking into it says locked", said.Contains(LockedDoors.Message), string.Join(" | ", said));
+        await g.Until(() => main.Ring.IsOpen());
+        ctx.Check("door: walking into it says locked", g.Said.Contains(LockedDoors.Message), string.Join(" | ", g.Said));
         ctx.Check("door: the ring opens on its own: Kick, Check for traps, More…",
             main.Ring.IsOpen() && main.Ring.Labels().Select(v => v.AsString()).SequenceEqual(new[] { "Kick", "Check for traps", "More…" }),
             string.Join(",", main.Ring.Labels()));
@@ -92,37 +56,37 @@ public static class DoorTest
         // ── with a key, Unlock: its number key unlocks the door ──
         main.Ring.Close();
         main.SendKey(23); // ^W
-        await Until(() => snap.TextInput != null);
+        await g.Until(() => g.Snap.TextInput != null);
         main.Bridge.SendText("blessed skeleton key");
-        ctx.Check("door: a key wished for", await Until(() => snap.Invent.Any(it => it.Name.Contains("key"))),
-            string.Join(",", snap.Invent.Select(it => it.Name)));
-        said.Clear();
+        ctx.Check("door: a key wished for", await g.Until(() => g.Snap.Invent.Any(it => it.Name.Contains("key"))),
+            string.Join(",", g.Snap.Invent.Select(it => it.Name)));
+        g.Said.Clear();
         main.SendKey('l');
-        await Until(() => main.Ring.IsOpen());
+        await g.Until(() => main.Ring.IsOpen());
         var labels = main.Ring.Labels().Select(v => v.AsString()).ToList();
         ctx.Check("door: with a key the ring offers Unlock second", labels.IndexOf("Unlock") == 1, string.Join(",", labels));
-        ctx.Root.PushInput(Digit(2));
+        ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key2, '2'));
         ctx.Check("door: 2 unlocks, every question answered",
-            await Until(() => said.Contains(LockedDoors.Unlocked), 15), string.Join(" | ", said));
-        ctx.Check("door: no question left open", snap.Prompt == "" && snap.Menu == null && !main.Ring.IsOpen(), snap.Prompt);
-        said.Clear();
+            await g.Until(() => g.Said.Contains(LockedDoors.Unlocked), 15), string.Join(" | ", g.Said));
+        ctx.Check("door: no question left open", g.Snap.Prompt == "" && g.Snap.Menu == null && !main.Ring.IsOpen(), g.Snap.Prompt);
+        g.Said.Clear();
         main.SendKey('l');
-        await Until(() => (TerrainKind)snap.Terrain[door.Index] != TerrainKind.DoorClosed || said.Count > 0);
+        await g.Until(() => (TerrainKind)g.Snap.Terrain[door.Index] != TerrainKind.DoorClosed || g.Said.Count > 0);
         ctx.Check("door: now walking into it opens it, no ring",
-            !said.Contains(LockedDoors.Message) && !main.Ring.IsOpen(), string.Join(" | ", said));
+            !g.Said.Contains(LockedDoors.Message) && !main.Ring.IsOpen(), string.Join(" | ", g.Said));
 
         // ── Kick reaches the Core ──
         door = await BuildRoom();
-        said.Clear();
+        g.Said.Clear();
         main.SendKey('l');
-        await Until(() => main.Ring.IsOpen());
-        ctx.Root.PushInput(Digit(1));
-        bool Kicked() => said.Any(m => m.Contains("Whamm", System.StringComparison.OrdinalIgnoreCase) || m.Contains("crashes open")
+        await g.Until(() => main.Ring.IsOpen());
+        ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '1'));
+        bool Kicked() => g.Said.Any(m => m.Contains("Whamm", System.StringComparison.OrdinalIgnoreCase) || m.Contains("crashes open")
             || m.Contains("shatters"));
-        await Until(Kicked);
-        ctx.Check("door: 1 kicks the door", Kicked(), string.Join(" | ", said));
+        await g.Until(Kicked);
+        ctx.Check("door: 1 kicks the door", Kicked(), string.Join(" | ", g.Said));
 
-        main.QueueFree();
-        await ctx.WaitSeconds(0.3);
+        await g.End();
+        await ctx.WaitSeconds(0.3); // the kicked door's debris and the Core's last words, before the next suite's game
     }
 }
