@@ -7,7 +7,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter) and pad Select open the
-/// Main menu (Resume, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
+/// Main menu (Resume, New game, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
 /// in it, and Settings' Back (Esc, B) goes back to it. An Esc that something else is waiting for (the
 /// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
 /// again, saved across a restart.
@@ -41,8 +41,10 @@ public static class SettingsTest
         await Key(ctx, Godot.Key.Up);
         ctx.Check("menu: ↑ on the first stays there", main.MainMenu.Highlighted() == MainMenuView.Choice.Resume);
         await Key(ctx, Godot.Key.Down);
-        ctx.Check("menu: ↓ lights Settings", main.MainMenu.Highlighted() == MainMenuView.Choice.Settings
+        ctx.Check("menu: ↓ lights New game", main.MainMenu.Highlighted() == MainMenuView.Choice.NewGame
             && !HudButton.Marked(main.MainMenu.ChoiceButton(MainMenuView.Choice.Resume)));
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("menu: ↓ again lights Settings", main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("menu: Enter on Settings opens Settings in its place", main.Settings.IsOpen() && !main.MainMenu.IsOpen());
         ctx.Check("settings: the cursor starts on Newcomer hints", main.Settings.CursorText() == "Off", main.Settings.CursorText());
@@ -102,8 +104,9 @@ public static class SettingsTest
         await ctx.WaitSeconds(0.4);
         ctx.Check("menu: the D-pad does not walk behind it", main.CurrentSnapshot!.Hero == at);
         await Pad(ctx, JoyButton.DpadDown);
+        await Pad(ctx, JoyButton.DpadDown);
         await Pad(ctx, JoyButton.A);
-        ctx.Check("menu: D-pad ↓ and A open Settings", main.Settings.IsOpen());
+        ctx.Check("menu: D-pad ↓ ↓ and A open Settings", main.Settings.IsOpen());
         await Pad(ctx, JoyButton.B);
         ctx.Check("settings: B goes back to the Main menu", !main.Settings.IsOpen() && main.MainMenu.IsOpen());
         await Pad(ctx, JoyButton.B);
@@ -126,6 +129,7 @@ public static class SettingsTest
         main = await Start(ctx);
         await Open(ctx);
         await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Down);
         await Key(ctx, Godot.Key.Enter);
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
@@ -138,7 +142,51 @@ public static class SettingsTest
         ctx.Check("settings: Show seen hints again brings the start card back once closed",
             main.Hints.ShownId() == "start", main.Hints.ShownId());
 
+        await NewGame(ctx, main);
         await SaveAndQuit(ctx, main);
+    }
+
+    /// <summary>New game asks "Abandon this game?" (No lit); No and Esc go back; Yes throws the game away and starts a new one.</summary>
+    private static async Task NewGame(TestContext ctx, Main main)
+    {
+        if (main.Hints.IsOpen())
+            main.Hints.PressGotIt();
+        await Open(ctx);
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("new game: Enter on New game asks first, No lit", main.MainMenu.IsOpen() && main.MainMenu.Asking() && !main.MainMenu.YesLit());
+        await ctx.WaitSeconds(0.1);
+        await Shot(ctx, "main_menu_new_game_1280");
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("new game: Esc goes back to the list, on New game",
+            main.MainMenu.IsOpen() && !main.MainMenu.Asking() && main.MainMenu.Highlighted() == MainMenuView.Choice.NewGame);
+        await Key(ctx, Godot.Key.Enter);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("new game: Enter twice answers No: back to the list", main.MainMenu.IsOpen() && !main.MainMenu.Asking());
+        await Pad(ctx, JoyButton.A);
+        await Pad(ctx, JoyButton.B);
+        ctx.Check("new game: B on the question goes back to the list", main.MainMenu.IsOpen() && !main.MainMenu.Asking());
+
+        var messages = new System.Collections.Generic.List<string>();
+        main.Bridge.SnapshotReceived += (s, _) => messages.AddRange(s.Messages);
+        await Key(ctx, Godot.Key.Enter);
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("new game: ↓ lights Yes", main.MainMenu.YesLit());
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("new game: Yes closes the menu", !main.MainMenu.IsOpen());
+        ulong end = Time.GetTicksMsec() + 5000;
+        while (!messages.Any(m => m.Contains("welcome")) && Time.GetTicksMsec() < end)
+            await ctx.WaitFrame();
+        ctx.Check("new game: a new game starts (not a restore)",
+            messages.Any(m => m.Contains("welcome to NetHack")) && !messages.Any(m => m.Contains("welcome back")),
+            string.Join(" | ", messages.Take(6)));
+        ctx.Check("new game: the Core runs", main.Bridge.IsRunning());
+        string save = ProjectSettings.GlobalizePath(Rt + "/save");
+        ctx.Check("new game: the old game's save is gone", !System.IO.Directory.EnumerateFiles(save).Any(),
+            string.Join(",", System.IO.Directory.GetFiles(save)));
+        await ctx.WaitSeconds(0.3);
+        if (main.Hints.IsOpen())
+            main.Hints.PressGotIt();
     }
 
     /// <summary>Save and quit saves the game, closes the app, and the next start restores it.</summary>
@@ -151,8 +199,8 @@ public static class SettingsTest
         string save = ProjectSettings.GlobalizePath(Rt + "/save");
         ctx.Check("settings: (no save while the game runs: the Core took it on restore)",
             !System.IO.Directory.EnumerateFiles(save).Any());
-        await Key(ctx, Godot.Key.Down);
-        await Key(ctx, Godot.Key.Down);
+        for (int i = 0; i < 3; i++)
+            await Key(ctx, Godot.Key.Down);
         ctx.Check("menu: Save and quit is last", main.MainMenu.Highlighted() == MainMenuView.Choice.Quit);
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("settings: Save and quit closes the app", quit);

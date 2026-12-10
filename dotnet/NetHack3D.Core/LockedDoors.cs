@@ -52,6 +52,9 @@ public sealed class LockedDoors
         return found;
     }
 
+    /// <summary>A new game: no door is known locked.</summary>
+    public void Clear() => _known.Clear();
+
     public bool IsLocked(Snapshot s, TilePos tile) =>
         IsClosedDoor(s, tile) && _known.Contains((s.Dnum, s.Depth, tile));
 

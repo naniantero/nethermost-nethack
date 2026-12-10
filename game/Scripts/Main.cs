@@ -256,6 +256,7 @@ public partial class Main : Node3D
             OpenSettings();
         };
         MainMenu.Quit += SaveAndQuit;
+        MainMenu.NewGame += AbandonAndStartNew;
         MainMenu.Closed += () =>
         {
             if (_snap != null)
@@ -673,6 +674,7 @@ public partial class Main : Node3D
         Messages.ClearHistory();
         History.Close();
         TextInput.Close();
+        _doors.Clear();
     }
 
     public override void _Notification(int what)
@@ -996,7 +998,29 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The Main menu: Resume, Settings, Save and quit, over the blurred world. In place of the Hub or a
+    /// The Main menu's New game (after Yes): this game is thrown away, not ended by the Core. The Core saves and
+    /// stops (its only way out between turns), the save is deleted, and a new game starts as after a death,
+    /// without the end screen or a high-score entry.
+    /// </summary>
+    private void AbandonAndStartNew()
+    {
+        MainMenu.HideForSettings();
+        CloseViews();
+        if (Ring.IsOpen())
+            Ring.Close();
+        _promptRing = false;
+        Tip.HideTip();
+        Bridge.SaveAndStop();
+        string save = System.IO.Path.Combine(ProjectSettings.GlobalizePath(RuntimeDir), "save");
+        if (System.IO.Directory.Exists(save))
+            foreach (string f in System.IO.Directory.GetFiles(save))
+                System.IO.File.Delete(f);
+        ResetForNewGame();
+        StartGame();
+    }
+
+    /// <summary>
+    /// The Main menu: Resume, New game, Settings, Save and quit, over the blurred world. In place of the Hub or a
     /// Hub view it opens on their blur at full, so it doesn't jump; from the map it fades in.
     /// </summary>
     public void OpenMainMenu()
