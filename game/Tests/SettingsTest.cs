@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -62,6 +63,25 @@ public static class SettingsTest
         ctx.Check("settings: Show seen hints again brings the start card back once closed",
             main.Hints.ShownId() == "start", main.Hints.ShownId());
 
+        await SaveAndQuit(ctx, main);
+    }
+
+    /// <summary>Save and quit saves the game, closes the app, and the next start restores it.</summary>
+    private static async Task SaveAndQuit(TestContext ctx, Main main)
+    {
+        bool quit = false;
+        main.QuitApp = () => quit = true;
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("settings: open for Save and quit", main.Settings.IsOpen());
+        string save = ProjectSettings.GlobalizePath(Rt + "/save");
+        ctx.Check("settings: (no save while the game runs: the Core took it on restore)",
+            !System.IO.Directory.EnumerateFiles(save).Any());
+        main.Settings.PressQuit();
+        await ctx.WaitFrame();
+        ctx.Check("settings: Save and quit closes the app", quit);
+        ctx.Check("settings: Save and quit leaves a save file",
+            System.IO.Directory.EnumerateFiles(save).Any(), string.Join(",", System.IO.Directory.GetFiles(save)));
+        ctx.Check("settings: Save and quit stops the Core", !main.Bridge.IsRunning());
         main.QueueFree();
         await ctx.WaitFrame();
     }

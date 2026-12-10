@@ -120,7 +120,7 @@ The bottom-centre panel naming what lies on the Hero's own Tile (its feature and
 _Avoid_: tile info, floor panel
 
 **Settings menu**:
-The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Back or the game menu button ≡ at the top left; first holds the Newcomer hints switch and "Show seen hints again".
+The game's own settings (not NetHack's `O` options), opened with Esc on the map, pad Back or the game menu button ≡ at the top left; first holds the Newcomer hints switch and "Show seen hints again"; under them Resume and "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
 _Avoid_: options, pause menu
 
 **Background save**:

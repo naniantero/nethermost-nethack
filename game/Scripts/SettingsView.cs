@@ -5,7 +5,8 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Settings menu: a panel in the middle of a dimmed screen. Rows: Newcomer hints On/Off and
-/// Show seen hints again; then Resume. While open it has the keys and the pad: up/down move between
+/// Show seen hints again; then Resume and Save and quit (the Core saves, the app closes; the next start
+/// restores the game). While open it has the keys and the pad: up/down move between
 /// rows (gold frame), Enter/A presses, Esc/B/Start close.
 /// </summary>
 public partial class SettingsView : CanvasLayer
@@ -16,7 +17,8 @@ public partial class SettingsView : CanvasLayer
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 0) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 0) };
-    private readonly Button _resume = new() { Text = "Resume" };
+    private readonly Button _resume = new() { Text = "Resume", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly Button _quit = new() { Text = "Save and quit", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly Button[] _rows;
     private int _row;
@@ -25,6 +27,8 @@ public partial class SettingsView : CanvasLayer
     public event Action? ToggleHints;
     /// <summary>"Show seen hints again" pressed.</summary>
     public event Action? ForgetHints;
+    /// <summary>"Save and quit" pressed: Main saves the game and closes the app.</summary>
+    public event Action? Quit;
     public event Action? Closed;
 
     public SettingsView()
@@ -44,13 +48,20 @@ public partial class SettingsView : CanvasLayer
         v.AddChild(HudTheme.Divider());
         HudButton.Style(_resume, ButtonKind.Primary);
         _resume.FocusMode = Control.FocusModeEnum.None;
-        v.AddChild(_resume);
+        HudButton.Style(_quit, ButtonKind.Secondary);
+        _quit.FocusMode = Control.FocusModeEnum.None;
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        buttons.AddChild(_resume);
+        buttons.AddChild(_quit);
+        v.AddChild(buttons);
         _panel.AddChild(v);
         AddChild(_panel);
-        _rows = new[] { _hints, _forget, _resume };
+        _rows = new[] { _hints, _forget, _resume, _quit };
         _hints.Pressed += () => ToggleHints?.Invoke();
         _forget.Pressed += () => ForgetHints?.Invoke();
         _resume.Pressed += Close;
+        _quit.Pressed += () => Quit?.Invoke();
         Visible = false;
     }
 
@@ -96,6 +107,7 @@ public partial class SettingsView : CanvasLayer
     public string HintsText() => _hints.Text;
     public void PressHints() => _hints.EmitSignal(BaseButton.SignalName.Pressed);
     public void PressForget() => _forget.EmitSignal(BaseButton.SignalName.Pressed);
+    public void PressQuit() => _quit.EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>A key while open; always taken.</summary>
     public void HandleKey(InputEventKey k)
@@ -103,8 +115,8 @@ public partial class SettingsView : CanvasLayer
         switch (k.Keycode)
         {
             case Key.Escape: Close(); break;
-            case Key.Up: Move(-1); break;
-            case Key.Down: Move(1); break;
+            case Key.Up or Key.Left: Move(-1); break;
+            case Key.Down or Key.Right: Move(1); break;
             case Key.Enter or Key.KpEnter or Key.Space: Press(); break;
         }
     }
@@ -115,8 +127,8 @@ public partial class SettingsView : CanvasLayer
         switch (b)
         {
             case JoyButton.B or JoyButton.Start: Close(); break;
-            case JoyButton.DpadUp: Move(-1); break;
-            case JoyButton.DpadDown: Move(1); break;
+            case JoyButton.DpadUp or JoyButton.DpadLeft: Move(-1); break;
+            case JoyButton.DpadDown or JoyButton.DpadRight: Move(1); break;
             case JoyButton.A: Press(); break;
         }
     }

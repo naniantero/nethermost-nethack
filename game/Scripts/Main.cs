@@ -247,6 +247,7 @@ public partial class Main : Node3D
             _hints.ForgetSeen();
             ShowHintSettings();
         };
+        Settings.Quit += SaveAndQuit;
         Settings.Closed += () =>
         {
             if (_snap != null)
@@ -869,6 +870,17 @@ public partial class Main : Node3D
             }
         }
         Tip.Hover(_hoverAt.Value, t.HasValue ? Variant.From(t.Value) : default, text);
+    }
+
+    /// <summary>Closes the app; a test swaps it out to stay alive.</summary>
+    public System.Action? QuitApp;
+
+    /// <summary>The game menu's Save and quit: the Core saves between turns (as closing the window does), then the app closes.</summary>
+    private void SaveAndQuit()
+    {
+        Settings.Close();
+        Bridge.SaveAndStop();
+        (QuitApp ?? (() => GetTree().Quit()))();
     }
 
     public void OpenSettings()
