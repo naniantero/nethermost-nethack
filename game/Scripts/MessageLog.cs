@@ -29,16 +29,36 @@ public partial class MessageLog : CanvasLayer
 
     public void ClearHistory() => History = new MessageHistory();
 
-    /// <summary>Where the log's lines go: `top` from the screen's top (under the Hub button), right-aligned `right` from the screen's right edge; placed by Main.</summary>
-    public void SetTopRight(float top, float right)
+    /// <summary>The widest a line goes before it wraps, at most: a reading width.</summary>
+    public const float MaxLineWidth = 720.0f;
+    /// <summary>The narrowest the log wraps at, however little room the top-left corner leaves: words, not letters, per line.</summary>
+    public const float MinLineWidth = 320.0f;
+
+    /// <summary>Where the log's lines go: `top` from the screen's top (under the Hub button), right-aligned `right` from the
+    /// screen's right edge, wrapping at `maxWidth` (clear of the top-left corner's column) or MaxLineWidth; placed by Main.</summary>
+    public void SetTopRight(float top, float right, float maxWidth = MaxLineWidth)
     {
         _top = top;
         _right = right;
-        if (_lines != null)
-            PlaceLines();
+        _maxWidth = Mathf.Clamp(maxWidth, MinLineWidth, MaxLineWidth);
+        if (_lines == null)
+            return;
+        foreach (Node c in _lines.GetChildren())
+            if (c is Label l)
+                FitWidth(l);
+        PlaceLines();
     }
 
-    private float _top = HudTheme.Edge, _right = HudTheme.Edge;
+    private float _top = HudTheme.Edge, _right = HudTheme.Edge, _maxWidth = MaxLineWidth;
+
+    /// <summary>A line wider than the log's width wraps to it, word by word, still right-aligned.</summary>
+    private void FitWidth(Label l)
+    {
+        float w = HudButton.SerifFont.GetStringSize(l.Text, HorizontalAlignment.Left, -1, HudTheme.TextLarge).X;
+        bool wrap = w > _maxWidth;
+        l.AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+        l.CustomMinimumSize = new Vector2(wrap ? _maxWidth : 0, 0);
+    }
 
     private void PlaceLines()
     {
@@ -131,6 +151,7 @@ public partial class MessageLog : CanvasLayer
                 : HudTheme.ParchmentText);
         Style(l, HudTheme.TextLarge, tint);
         l.HorizontalAlignment = HorizontalAlignment.Right;
+        FitWidth(l);
         _lines.AddChild(l);
         _entries.Add((l, 0.0f));
         while (_lines.GetChildCount() > MAX_LINES)

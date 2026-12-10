@@ -134,6 +134,18 @@ public static class HudLayoutTest
         Rect2 log = main.Messages.LinesRect();
         ctx.Check($"layout {at}: the messages are right-aligned under the Hub button",
             Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(log.Position.Y - hub.End.Y - HudTheme.SpaceL) < 1, $"log {log} hub {hub}");
+        if (size.X == 1024)
+        {
+            string longLine = "You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs at a pile of rotting corpses.";
+            main.Messages.Apply(new Dictionary { ["messages"] = new string[] { longLine } });
+            await Settle(ctx);
+            Rect2 info = main.LevelInfo.GetGlobalRect();
+            log = main.Messages.LinesRect();
+            ctx.Check($"layout {at}: a long message wraps, clear of the top-left column, still right-aligned",
+                log.Position.X >= info.End.X + HudTheme.PanelGap - 1 && Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1,
+                $"log {log} levelinfo {info} len {longLine.Length}");
+            await Shot(ctx, $"long_message_{at}");
+        }
         bool fits = size.X >= Minimap.FITS;
         Rect2 map = main.Minimap.GetGlobalRect();
         ctx.Check($"layout {at}: the minimap {(fits ? "sits bottom left, clear of the vitals' status icons" : "hides: no room")}",

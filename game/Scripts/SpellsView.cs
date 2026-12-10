@@ -99,6 +99,11 @@ public partial class SpellsView : CanvasLayer
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         middle.AddChild(_scroll);
+        // The scrollbar takes the rows' width while it shows: the header gives up as much, keeping over its columns.
+        var bar = _scroll.GetVScrollBar();
+        void Room() => _headerEnd.CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM + (bar.Visible ? bar.Size.X : 0), 0);
+        bar.VisibilityChanged += Room;
+        bar.Resized += Room;
         _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _scroll.AddChild(_list);
@@ -219,6 +224,11 @@ public partial class SpellsView : CanvasLayer
     public Button StarButton => _star;
 
     /// <summary>Whether a row shows its star.</summary>
+    /// <summary>The FAIL header's and a row's fail figure's screen rects, for tests: the header keeps over its column.</summary>
+    public (Rect2 Header, Rect2 Row) FailColumns(string letter) =>
+        (_header.FindChild("FAIL", true, false) is Control h ? h.GetGlobalRect() : new Rect2(),
+         Row(letter)?.FindChild("Fail", true, false) is Control r ? r.GetGlobalRect() : new Rect2());
+
     public bool RowStarred(string letter) => Row(letter)?.FindChild("Star", true, false) is CanvasItem s && s.Modulate.A > 0;
 
     public Button? Row(string letter)
@@ -342,10 +352,16 @@ public partial class SpellsView : CanvasLayer
         _header.AddChild(Column("SPELL", 0, HorizontalAlignment.Left, expand: true)); // Caption: capitals
         _header.AddChild(Column("LEVEL", LevelWidth, HorizontalAlignment.Center));
         _header.AddChild(Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left));
-        _header.AddChild(Column("FAIL", FailWidth, HorizontalAlignment.Right));
+        var failHead = Column("FAIL", FailWidth, HorizontalAlignment.Right);
+        failHead.Name = "FAIL";
+        _header.AddChild(failHead);
         _header.AddChild(new Control { CustomMinimumSize = new Vector2(ItemsView.BadgeSize, 0) }); // the rows' star column
-        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM, 0) });
+        _headerEnd.CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM, 0);
+        _header.AddChild(_headerEnd);
     }
+
+    /// <summary>The header's end: the rows' inset, and the list's scrollbar's width while it shows.</summary>
+    private readonly Control _headerEnd = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
 
     private static Label Column(string text, float width, HorizontalAlignment align, bool expand = false, TextRole role = TextRole.Caption)
     {
@@ -425,6 +441,7 @@ public partial class SpellsView : CanvasLayer
         h.AddChild(Column(sp.Level.ToString(), LevelWidth, HorizontalAlignment.Center, role: TextRole.Row));
         h.AddChild(Column(ItemsList.Capitalise(sp.School), SchoolWidth, HorizontalAlignment.Left, role: TextRole.Row));
         var fail = Column($"{sp.Fail}%", FailWidth, HorizontalAlignment.Right, role: TextRole.Row);
+        fail.Name = "Fail";
         fail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
         h.AddChild(fail);
         h.AddChild(ItemsView.StarMark(_ask == null && Stars?.IsStarred(sp) == true, RowHeight));
@@ -432,7 +449,7 @@ public partial class SpellsView : CanvasLayer
     }
 
     /// <summary>A sure spell reads plain; a chancy one in amber, a likely failure in red.</summary>
-    private static Color FailColor(int fail) => fail switch
+    public static Color FailColor(int fail) => fail switch
     {
         <= 10 => HudTheme.ParchmentText,
         < 50 => HudTheme.WarnAmber,

@@ -172,6 +172,7 @@ public partial class Main : Node3D
         Here.OtherChosen += OnRingChosen;
         Here.VisibilityChanged += LayoutBottom;
         Here.Resized += LayoutBottom;
+        Here.OtherToggled += LayoutBottom;
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos", BottomTop = () => GetViewport().GetVisibleRect().Size.Y - _stackTop }; // over the bottom centre's stack
@@ -207,7 +208,7 @@ public partial class Main : Node3D
         FavButton.Name = "FavButton";
         FavButton.Pressed += () => ToggleFavourites();
         GetNode("Hud").AddChild(FavButton);
-        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect() };
+        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect(), Pw = () => Vitals.Pw };
         AddChild(Favs);
         Favs.Chosen += e =>
         {
@@ -1256,7 +1257,8 @@ public partial class Main : Node3D
         FavButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceM);
         LevelInfo.Position = new Vector2(HudTheme.Edge + h + HudTheme.SpaceM, HudTheme.Edge);
         HubButton.Position = new Vector2(w - HudTheme.Edge - h, HudTheme.Edge);
-        Messages.SetTopRight(HudTheme.Edge + h + HudTheme.SpaceL, HudTheme.Edge);
+        float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left column
+        Messages.SetTopRight(HudTheme.Edge + h + HudTheme.SpaceL, HudTheme.Edge, w - HudTheme.Edge - clear);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>
@@ -1330,7 +1332,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The bottom centre's stack, PanelGap apart: the vitals on the bottom line (they never move), the Here
-    /// panel over them (it places itself), a hint banner over that. The getpos bar and the Core's prompt line
+    /// panel over them (it places itself), a hint banner over that (not while Other… is open). The getpos bar and the Core's prompt line
     /// sit PanelGap over the stack's top (developer's choice 2026-12-10).
     /// </summary>
     private void LayoutBottom()
@@ -1341,6 +1343,7 @@ public partial class Main : Node3D
         if (Here.Visible)
             top += Here.Size.Y + HudTheme.PanelGap;
         Hints.BannerFromBottom = top;
+        Hints.BannerYields = Here.Visible && Here.OtherOpen(); // Other… may reach up to the Hero: no banner over it
         if (Hints.BannerHeight() > 0)
             top += Hints.BannerHeight() + HudTheme.PanelGap;
         _stackTop = top - HudTheme.PanelGap;

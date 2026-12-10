@@ -35,6 +35,10 @@ public partial class HintView : CanvasLayer
     /// <summary>The banner's bottom, pixels above the screen's bottom (Main.LayoutBottom).</summary>
     public float BannerFromBottom { get; set; } = HudTheme.Edge;
 
+    /// <summary>The banner gives way (hides, takes no room) while this holds: Main sets it while the Here panel's
+    /// Other… is open, which reaches up to the Hero on a small screen. A hint on a Tile still shows.</summary>
+    public bool BannerYields { get; set; }
+
     /// <summary>The banner came, went or changed height: Main.LayoutBottom restacks the bottom centre.</summary>
     public event Action? BannerChanged;
 
@@ -193,7 +197,9 @@ public partial class HintView : CanvasLayer
         _panel.CustomMinimumSize = new Vector2(w, 0);
         _panel.Size = new Vector2(w, 0);
         var size = _panel.GetCombinedMinimumSize();
-        SetBannerHeight(!_note && at == null ? size.Y : 0);
+        bool banner = !_note && at == null;
+        _panel.Visible = !(banner && BannerYields);
+        SetBannerHeight(banner && !BannerYields ? size.Y : 0);
         if (_note)
         {
             _arrow.Hide();

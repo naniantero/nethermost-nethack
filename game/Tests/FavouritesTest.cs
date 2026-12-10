@@ -67,6 +67,8 @@ public static class FavouritesTest
         ctx.Check("favs: ~ opens Favourites", main.Favs.IsOpen());
         ctx.Check("favs: every learned spell is starred, no item yet",
             main.Favs.RowKeys().SequenceEqual(Spells()), string.Join(",", main.Favs.RowKeys()));
+        ctx.Check("favs: a spell row shows its Pw cost and fail %, as the Spells view",
+            book.Count > 0 && main.Favs.SpellFigures(0) == ($"{book[0].Pw} Pw", $"{book[0].Fail}% fail"), $"{main.Favs.SpellFigures(0)}");
         var btn = main.FavButton.GetGlobalRect();
         ctx.Check("favs: the popover sits TipGap under the ★ button, its left edge on the button's",
             Mathf.Abs(main.Favs.PanelRect().Position.Y - btn.End.Y - HudTheme.TipGap) < 1

@@ -39,6 +39,9 @@ public partial class FavouritesView : CanvasLayer
     private InventoryItem? _item; // the item whose verbs show, or null on the list
     private int _cursor;
 
+    /// <summary>The Hero's Pw now: a spell row costing more shows its Pw in red.</summary>
+    public System.Func<int> Pw { get; set; } = () => int.MaxValue;
+
     /// <summary>Where the ★ button is now (global): the popover sits under it, also after a resize.</summary>
     public System.Func<Rect2> Anchor { get; set; } = () => new Rect2();
 
@@ -122,6 +125,11 @@ public partial class FavouritesView : CanvasLayer
     // ── state, for Main and tests ────────────────────────────────────────────
 
     /// <summary>The list's rows as "item a" / "spell b", top to bottom ([] while the verbs show).</summary>
+    /// <summary>A spell row's Pw cost and fail % as shown ("5 Pw", "12% fail"), for tests; empty for an item row.</summary>
+    public (string Pw, string Fail) SpellFigures(int row) =>
+        row < _buttons.Count && _buttons[row].FindChild("Pw", true, false) is Label pw && _buttons[row].FindChild("Fail", true, false) is Label fail
+            ? (pw.Text, fail.Text) : ("", "");
+
     public string[] RowKeys() => _item != null ? System.Array.Empty<string>()
         : _rows.Select(r => (r.Item != null ? "item " : "spell ") + r.Letter).ToArray();
 
@@ -289,8 +297,33 @@ public partial class FavouritesView : CanvasLayer
             ? HudText.Glyph(f.Item.GlyphCh, HudTheme.GlyphRow, NetHackPalette.At(f.Item.GlyphColor))
             : HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(f.Spell!.School));
         var b = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
+        if (f.Spell is SpellEntry sp)
+        {
+            var h = b.GetChild<HBoxContainer>(0);
+            var pw = Column($"{sp.Pw} Pw", Fit("99 Pw"), sp.Pw > Pw() ? HudTheme.DangerRed : HudTheme.ParchmentText);
+            pw.Name = "Pw";
+            h.AddChild(pw);
+            var fail = Column($"{sp.Fail}% fail", Fit("100% fail"), SpellsView.FailColor(sp.Fail)); // no header here: the word says what it is
+            fail.Name = "Fail";
+            h.AddChild(fail);
+        }
         b.Pressed += () => Activate(i);
         return b;
+    }
+
+    /// <summary>A figure column's width: its widest text in the rows' font, so the rows line up and the name keeps its room.</summary>
+    private static float Fit(string widest) =>
+        Mathf.Ceil(HudButton.SerifFont.GetStringSize(widest, HorizontalAlignment.Left, -1, HudTheme.TextBody).X);
+
+    /// <summary>A spell row's right-aligned figure (Pw cost, fail %), as the Spells view colours it.</summary>
+    private static Label Column(string text, float width, Color color)
+    {
+        var l = HudText.Make(TextRole.ItemName, text);
+        l.CustomMinimumSize = new Vector2(width, 0);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
+        l.VerticalAlignment = VerticalAlignment.Center;
+        l.AddThemeColorOverride("font_color", color);
+        return l;
     }
 
     /// <summary>A line of the popover, row or verb: the key's cap, the glyph's column (empty for a verb), the words.</summary>

@@ -134,6 +134,20 @@ public static class SpellsTest
         ctx.Check("prompt: typing the letter answers", !main.Spells.IsOpen() && Cast() && snap!.Menu == null, Said());
         await EscIfAsked();
 
+        // ── a long book scrolls: the header keeps over its columns ──
+        var many = Enumerable.Range(0, 26).Select(i =>
+            new SpellEntry(((char)('a' + i)).ToString(), $"spell {i}", 1 + i % 7, "attack", 5 * (1 + i % 7), (i * 7) % 100, "100%")).ToList();
+        main.Spells.Apply(many);
+        main.OpenView(HubTab.Spells);
+        main.Spells.SelectLetter("z");
+        for (int i = 0; i < 4; i++)
+            await ctx.WaitFrame();
+        var (head, cell) = main.Spells.FailColumns("z");
+        ctx.Check("spells: with a scrolling list the FAIL header stays over its column",
+            head.HasArea() && Mathf.Abs(head.End.X - cell.End.X) < 1 && Mathf.Abs(head.Position.X - cell.Position.X) < 1, $"header {head} row {cell}");
+        await Shot(ctx, "spells_long_1600");
+        main.CloseViews();
+
         main.QueueFree();
         await ctx.WaitFrame();
     }

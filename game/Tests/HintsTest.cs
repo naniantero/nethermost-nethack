@@ -35,6 +35,18 @@ public static class HintsTest
             ctx.Root.GetTexture().GetImage().SavePng($"{shots}/hint_banner_1600.png");
         }
 
+        main.Here.OpenOther(new[] { new Godot.Collections.Dictionary { ["label"] = "Search" } }, false);
+        for (int i = 0; i < 4; i++)
+            await ctx.WaitFrame();
+        ctx.Check("hints: the banner gives way while Other… is open, the card still waiting",
+            main.Hints.CardRect() == new Rect2() && main.Hints.BannerHeight() == 0 && main.Hints.ShownId() == "start");
+        main.Here.CloseOther();
+        for (int i = 0; i < 4; i++)
+            await ctx.WaitFrame();
+        ctx.Check("hints: closing Other… brings the banner back over the Here panel",
+            main.Hints.CardRect().HasArea() && Mathf.Abs(main.Here.GetGlobalRect().Position.Y - main.Hints.CardRect().End.Y - HudTheme.PanelGap) < 1,
+            $"card {main.Hints.CardRect()} here {main.Here.GetGlobalRect()}");
+
         await Pad(ctx, JoyButton.A);
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
         ctx.Check("hints: A on the card does not open the Command ring", !main.Ring.IsOpen());

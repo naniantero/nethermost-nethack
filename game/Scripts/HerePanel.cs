@@ -95,11 +95,15 @@ public partial class HerePanel : PanelContainer
         Things();
         Buttons();
         Callable.From(Place).CallDeferred();
+        OtherToggled?.Invoke();
         if (pad && _other.GetChildCount() > 0)
             _other.GetChild<Button>(0).GrabFocus();
     }
 
     public bool OtherOpen() => _otherPad.Visible;
+
+    /// <summary>Other… opened or closed (Main.LayoutBottom: the hint banner gives way to it).</summary>
+    public event System.Action? OtherToggled;
 
     /// <summary>The Other… Rows' words, in order.</summary>
     public Godot.Collections.Array OtherLabels()
@@ -131,6 +135,7 @@ public partial class HerePanel : PanelContainer
         Things();
         Buttons();
         Callable.From(Place).CallDeferred();
+        OtherToggled?.Invoke();
     }
 
     private bool _hasRows, _hasMore;
