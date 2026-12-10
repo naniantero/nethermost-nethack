@@ -532,9 +532,6 @@ public static class LevelViewTests
 
     public static async Task RunCombatFeel(TestContext ctx)
     {
-        async Task WaitReal(double seconds) =>
-            await ctx.Tree.ToSignal(ctx.Tree.CreateTimer(seconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
-
         var fx = new CombatFx();
         var cam = new FollowCamera();
         var body = new Node3D();
@@ -546,11 +543,11 @@ public static class LevelViewTests
         // 1. Overlapping hit-stops: only the newest restores Engine.TimeScale to 1.0.
         fx.HitStop(0.06f, 0.08f);
         ctx.Check("feel: hit-stop slows time", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
-        await WaitReal(0.03);
+        await ctx.WaitSeconds(0.03, realTime: true);
         fx.HitStop(0.08f, 0.05f);
-        await WaitReal(0.04); // past first stop (0.06s), still inside second (0.03 + 0.08 = 0.11s)
+        await ctx.WaitSeconds(0.04, realTime: true); // past first stop (0.06s), still inside second (0.03 + 0.08 = 0.11s)
         ctx.Check("feel: overlapping hit-stop holds until newest", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
-        await WaitReal(0.07);
+        await ctx.WaitSeconds(0.07, realTime: true);
         ctx.Check("feel: overlapping hit-stop restores time scale to 1.0",
             Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
 
@@ -597,7 +594,7 @@ public static class LevelViewTests
         ctx.Check("feel: medium bundle triggers trauma, hit-stop, sparks",
             cam.Trauma > 0.0f && Engine.TimeScale < 1.0 && sparks >= 1,
             $"trauma={cam.Trauma}, ts={Engine.TimeScale}, sparks={sparks}");
-        await WaitReal(0.1);
+        await ctx.WaitSeconds(0.1, realTime: true);
         ctx.Check("feel: bundle hit-stop restores time scale",
             Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
 

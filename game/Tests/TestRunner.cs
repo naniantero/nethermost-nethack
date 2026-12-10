@@ -60,11 +60,12 @@ public partial class TestRunner : SceneTree
 
         var ctx = new TestContext(this);
         // Other suites run without Newcomer hint cards (they take A on the map), and never touch the player's file.
-        Main.HintsDefault = "user://test_hints_off.cfg";
+        Main.HintsDefault = ctx.RunFile("test_hints_off");
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
         foreach (var (name, run) in chosen)
         {
             var before = Root.GetChildren();
+            ctx.ResetShared();
             try
             {
                 await run(ctx);
@@ -84,6 +85,8 @@ public partial class TestRunner : SceneTree
                 await ctx.WaitFrame();
             }
         }
+
+        ctx.RemoveRunPaths();
 
         if (ctx.Passes + ctx.Fails == 0)
         {
