@@ -6,7 +6,7 @@ namespace NetHack3D;
 /// <summary>
 /// Settings, a choice in the Main menu: a panel over the blurred world. Rows: Newcomer hints On/Off and
 /// Show seen hints again; then Back (to the Main menu). While open it has the keys and the pad: Tab, the
-/// arrows and the D-pad walk the buttons (the keys' cursor, starting on Back), Enter/Space/A press,
+/// arrows and the D-pad walk the buttons (the keys' cursor, starting on Newcomer hints), Enter/Space/A press,
 /// Esc/B/Start go back.
 /// </summary>
 public partial class SettingsView : CanvasLayer
@@ -49,12 +49,12 @@ public partial class SettingsView : CanvasLayer
         v.AddChild(Row("Show seen hints again", _forget, ButtonKind.Secondary));
         v.AddChild(_seen);
         v.AddChild(HudTheme.Divider());
-        HudButton.Style(_back, ButtonKind.Primary);
+        HudButton.Style(_back, ButtonKind.Secondary); // Back is Secondary everywhere (Favourites, Here panel)
         _back.FocusMode = Control.FocusModeEnum.None;
         v.AddChild(_back);
         _panel.AddChild(v);
         AddChild(_panel);
-        _cursor = new KeyCursor(2, _hints, _forget, _back);
+        _cursor = new KeyCursor(0, _hints, _forget, _back); // the cursor starts on what Settings is for
         _hints.Pressed += () => ToggleHints?.Invoke();
         _forget.Pressed += () => ForgetHints?.Invoke();
         _back.Pressed += Close;

@@ -268,11 +268,7 @@ public partial class Main : Node3D
         Level.Fx.Camera = Cam;
         Bridge.SnapshotReceived += OnSnapshot;
         Bridge.GameEnded += OnGameEnded;
-        Hub.MenuPicked += () =>
-        {
-            Hub.Close();
-            OpenMainMenu();
-        };
+        Hub.MenuPicked += OpenMainMenu;
         Menu.chosen += SendMenu;
         Menu.cancelled += OnMenuCancelled;
         Ring.chosen += OnRingChosen;
@@ -955,13 +951,18 @@ public partial class Main : Node3D
         (QuitApp ?? (() => GetTree().Quit()))();
     }
 
-    /// <summary>The Main menu: Resume, Settings, Save and quit, over the blurred world.</summary>
+    /// <summary>
+    /// The Main menu: Resume, Settings, Save and quit, over the blurred world. In place of the Hub or a
+    /// Hub view it opens on their blur at full, so it doesn't jump; from the map it fades in.
+    /// </summary>
     public void OpenMainMenu()
     {
         if (MainMenu.IsOpen() || Settings.IsOpen())
             return;
+        bool blurred = Hub.IsOpen() || OpenViewTab() != null;
+        CloseViews();
         Tip.HideTip();
-        MainMenu.Open();
+        MainMenu.Open(fade: !blurred);
     }
 
     public void OpenSettings()
@@ -1069,7 +1070,6 @@ public partial class Main : Node3D
                 OpenMapFromPad(); // getpos has no Main menu: Back shows (or hides) the full map, its cursor getpos's
                 return;
             }
-            CloseViews();
             OpenMainMenu();
             return;
         }

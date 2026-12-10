@@ -21,6 +21,8 @@ public partial class MainMenuView : CanvasLayer
         (Choice.Quit, "Save and quit"),
     };
 
+    // A choice's room: wide enough for "Save and quit" at TextTitle with the mark's hairline reaching past it,
+    // tall enough for the line and the mark's glow and pip under it (the Hub's names are 88 with their icon).
     private static readonly Vector2 ChoiceSize = new(280, 56);
     private const float OpenTime = 0.22f;
 
@@ -62,7 +64,7 @@ public partial class MainMenuView : CanvasLayer
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         centre.AddChild(col);
-        _list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop }; // a press between choices doesn't close
         _list.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         col.AddChild(_list);
         for (int i = 0; i < Choices.Length; i++)
@@ -157,13 +159,13 @@ public partial class MainMenuView : CanvasLayer
         }
     }
 
-    /// <summary>A pad button while open; always taken. A picks, B or Start closes, the D-pad moves.</summary>
+    /// <summary>A pad button while open; always taken. A picks, B, Start or Select (which opened it) closes, the D-pad moves.</summary>
     public void PadButton(JoyButton b)
     {
         switch (b)
         {
             case JoyButton.A: Confirm(); break;
-            case JoyButton.B or JoyButton.Start: Close(); break;
+            case JoyButton.B or JoyButton.Start or JoyButton.Back: Close(); break;
             case JoyButton.DpadUp: Step(-1); break;
             case JoyButton.DpadDown: Step(1); break;
         }

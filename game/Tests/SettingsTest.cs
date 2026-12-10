@@ -45,14 +45,14 @@ public static class SettingsTest
             && !HudButton.Marked(main.MainMenu.ChoiceButton(MainMenuView.Choice.Resume)));
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("menu: Enter on Settings opens Settings in its place", main.Settings.IsOpen() && !main.MainMenu.IsOpen());
-        ctx.Check("settings: the cursor starts on Back, the Primary", main.Settings.CursorText() == "Back", main.Settings.CursorText());
+        ctx.Check("settings: the cursor starts on Newcomer hints", main.Settings.CursorText() == "Off", main.Settings.CursorText());
         await ctx.WaitSeconds(0.1);
         await Shot(ctx, "settings_1280");
         await Key(ctx, Godot.Key.Tab);
-        ctx.Check("settings: Tab wraps to Newcomer hints", main.Settings.CursorText() == "Off", main.Settings.CursorText());
+        await Key(ctx, Godot.Key.Tab);
+        ctx.Check("settings: Tab walks on to Back", main.Settings.CursorText() == "Back", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Tab, shift: true);
-        await Key(ctx, Godot.Key.Tab, shift: true);
-        ctx.Check("settings: Shift-Tab goes back past Back", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
+        ctx.Check("settings: Shift-Tab goes back to Reset", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Escape);
         ctx.Check("settings: Esc goes back to the Main menu, on Settings",
             !main.Settings.IsOpen() && main.MainMenu.IsOpen() && main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
@@ -130,7 +130,7 @@ public static class SettingsTest
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
-        await Key(ctx, Godot.Key.Up); // from Back up to Reset
+        await Key(ctx, Godot.Key.Down); // from Newcomer hints down to Reset
         await Key(ctx, Godot.Key.Enter);
         await Key(ctx, Godot.Key.Escape);
         await Key(ctx, Godot.Key.Escape);
