@@ -76,7 +76,7 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # minimap: click travels; Ctrl-M opens the full map
                                  # `;` / `_`: a cursor on the map, confirm with . / Enter / A or the button
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
-godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or mesh|level|travel|smoke|text|getpos|sheet
+godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or one suite: names in TestRunner.Suites (game/Tests/TestRunner.cs)
 dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, favourites, history, # matching, minimap, getpos cursor, character sheet
 OUT=/abs/dir godot-mono --path game -s res://Tests/ItemShowcase.cs   # renders every floor item, both stairs and an altar to PNGs
 ```

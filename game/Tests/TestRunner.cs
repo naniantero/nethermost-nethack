@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -6,10 +7,37 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// Headless C# test runner for Godot scene/rendering/integration tests.
-/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|mesh|level|travel|smoke|text|getpos|sheet|pad|favs|hints|minimap|layout|restart|settings|hub|spells|menu|ring|door]
+/// Run: godot-mono --headless --path game -s res://Tests/TestRunner.cs -- [all|&lt;suite&gt;], suite names in <see cref="Suites"/>.
 /// </summary>
 public partial class TestRunner : SceneTree
 {
+    private const string All = "all";
+
+    /// <summary>Every suite, in the order <c>all</c> runs them.</summary>
+    private static readonly (string Name, Func<TestContext, Task> Run)[] Suites =
+    {
+        ("mesh", MeshAndFogTests.RunAll),
+        ("level", LevelViewTests.RunAll),
+        ("travel", TravelAnimTest.Run),
+        ("smoke", SmokeTest.Run),
+        ("text", TextInputTest.Run),
+        ("getpos", GetposTest.Run),
+        ("sheet", CharacterSheetTest.Run),
+        ("pad", PadTest.Run),
+        ("favs", FavouritesTest.Run),
+        ("hints", HintsTest.Run),
+        ("skill", SkillTest.Run),
+        ("minimap", MinimapTest.Run),
+        ("layout", HudLayoutTest.Run),
+        ("restart", RestartTest.Run),
+        ("settings", SettingsTest.Run),
+        ("hub", HubTest.Run),
+        ("menu", MenuKeysTest.Run),
+        ("spells", SpellsTest.Run),
+        ("ring", RingKeysTest.Run),
+        ("door", DoorTest.Run),
+    };
+
     public override void _Initialize()
     {
         Callable.From(RunAsync).CallDeferred();
@@ -17,62 +45,51 @@ public partial class TestRunner : SceneTree
 
     private async void RunAsync()
     {
-        string suite = "all";
+        string suite = All;
         var userArgs = OS.GetCmdlineUserArgs();
         if (userArgs.Length > 0)
             suite = userArgs[0].ToLowerInvariant();
+
+        var chosen = suite == All ? Suites : Suites.Where(s => s.Name == suite).ToArray();
+        if (chosen.Length == 0)
+        {
+            GD.PrintErr($"Unknown suite '{suite}'. Valid: {All}, {string.Join(", ", Suites.Select(s => s.Name))}");
+            Quit(1);
+            return;
+        }
 
         var ctx = new TestContext(this);
         // Other suites run without Newcomer hint cards (they take A on the map), and never touch the player's file.
         Main.HintsDefault = "user://test_hints_off.cfg";
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
-        try
+        foreach (var (name, run) in chosen)
         {
-            if (suite is "all" or "mesh")
-                await MeshAndFogTests.RunAll(ctx);
-            if (suite is "all" or "level")
-                await LevelViewTests.RunAll(ctx);
-            if (suite is "all" or "travel")
-                await TravelAnimTest.Run(ctx);
-            if (suite is "all" or "smoke")
-                await SmokeTest.Run(ctx);
-            if (suite is "all" or "text")
-                await TextInputTest.Run(ctx);
-            if (suite is "all" or "getpos")
-                await GetposTest.Run(ctx);
-            if (suite is "all" or "sheet")
-                await CharacterSheetTest.Run(ctx);
-            if (suite is "all" or "pad")
-                await PadTest.Run(ctx);
-            if (suite is "all" or "favs")
-                await FavouritesTest.Run(ctx);
-            if (suite is "all" or "hints")
-                await HintsTest.Run(ctx);
-            if (suite is "all" or "skill")
-                await SkillTest.Run(ctx);
-            if (suite is "all" or "minimap")
-                await MinimapTest.Run(ctx);
-            if (suite is "all" or "layout")
-                await HudLayoutTest.Run(ctx);
-            if (suite is "all" or "restart")
-                await RestartTest.Run(ctx);
-            if (suite is "all" or "settings")
-                await SettingsTest.Run(ctx);
-            if (suite is "all" or "hub")
-                await HubTest.Run(ctx);
-            if (suite is "all" or "menu")
-                await MenuKeysTest.Run(ctx);
-            if (suite is "all" or "spells")
-                await SpellsTest.Run(ctx);
-            if (suite is "all" or "ring")
-                await RingKeysTest.Run(ctx);
-            if (suite is "all" or "door")
-                await DoorTest.Run(ctx);
+            var before = Root.GetChildren();
+            try
+            {
+                await run(ctx);
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"Unhandled exception in suite {name}: {ex}");
+                ctx.Check($"{name}: threw {ex.GetType().Name}: {ex.Message}", false);
+                // A suite frees its nodes only on its normal path: free what it left so the next suite starts clean.
+                foreach (var n in Root.GetChildren())
+                {
+                    if (before.Contains(n))
+                        continue;
+                    Root.RemoveChild(n);
+                    n.QueueFree();
+                }
+                await ctx.WaitFrame();
+            }
         }
-        catch (Exception ex)
+
+        if (ctx.Passes + ctx.Fails == 0)
         {
-            GD.PrintErr($"Unhandled test exception: {ex}");
-            ctx.Check("no unhandled exception", false, ex.Message);
+            GD.PrintErr($"Suite '{suite}' ran no checks");
+            Quit(1);
+            return;
         }
 
         GD.Print(ctx.Fails == 0
