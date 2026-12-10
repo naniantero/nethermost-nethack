@@ -74,7 +74,7 @@ public partial class Main : Node3D
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
     public Minimap Minimap { get; private set; } = null!;
-    /// <summary>≡ at the top left: opens the game menu (Settings). Its key, Esc / Start, isn't shown.</summary>
+    /// <summary>≡ at the top left: opens Settings. Its ways (pad Select, the Hub's Settings) are in its tooltip.</summary>
     public Button MenuButton { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
@@ -156,12 +156,12 @@ public partial class Main : Node3D
         LevelInfo.Resized += PlaceCorners;
         GetViewport().SizeChanged += PlaceCorners;
         Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
-        MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Back", HudTheme.IconButtonSize);
+        MenuButton = HudButton.Icon("cmd_menu", "Settings\nSelect · in the Hub (Esc)", HudTheme.IconButtonSize);
         MenuButton.Name = "MenuButton";
         MenuButton.Pressed += () => OpenSettings();
         GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
-        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nTab · Start", HudTheme.IconButtonSize);
+        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nEsc · Start", HudTheme.IconButtonSize);
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
         GetNode("Hud").AddChild(HubButton);

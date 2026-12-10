@@ -67,7 +67,8 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
                                  # gamepad: see game/Scripts/PadInput.cs
-                                 # Hub (Tab, pad Start, top-right button): Items, Spells, Character, Map
+                                 # Hub (Esc, pad Start, top-right button): Items, Spells, Character, Map; Settings under it (↓ ↓)
+                                 # Settings: also pad Select and the ≡ button; Tab: the Here panel's buttons
                                  # Favourites (~ or F1, pad D-pad ↑, the ★ button); star with * / pad Y
                                  # Ctrl-P / Cmd-P: message history; # opens the command list
                                  # minimap: click travels; Ctrl-M opens the full map
