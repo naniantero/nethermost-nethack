@@ -42,7 +42,8 @@ public partial class MessageHistoryWindow : CanvasLayer
         _panel = new PanelContainer { Position = Vector2.Zero };
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
-        HudTheme.ApplyDialogFrame(_panel);
+        // Opaque: the window lies over the top-left HUD (Hub button, ★, stats), which showed through 0.95 (developer's choice 2026-12-10).
+        HudTheme.ApplyDialogFrame(_panel).SetShaderParameter("bg_color", new Color(HudTheme.ObsidianDeep, 1.0f));
         AddChild(_panel);
 
         var v = new VBoxContainer();
