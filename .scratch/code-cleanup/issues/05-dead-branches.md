@@ -1,6 +1,6 @@
 # 05 — Remove branches, parameters and statements that can't run
 
-Status: ready-for-agent
+Status: resolved
 Category: dead
 Risk: low; one commit, but verify each site by reading it first and skip (with a note under Comments) any that no longer holds
 Audit: hud-views-a #1, #3-5, #14-15; hud-views-b §1; main-bridge-core 1a; world3d 1.4, 1.6, 1.10-1.12, 1.14
@@ -34,3 +34,18 @@ World
 ## Proof
 Game build; `-- mesh`, `-- level`, `-- menu`, `-- ring`; `-- hub`, `-- sheet`, `-- layout`, `-- favs`, `-- spells`.
 Shader edits: `-- level` compiles the block shader; look at one screenshot of a room with a front wall (cutaway) before and after.
+
+## Comments
+- All sites held on re-reading. Notes per site:
+  - HudButton.SetSelected: only the repeated `ShowMark` went (Style hides the mark). The second `KeyRoom` stays: `CopyMargins`
+    runs between and can overwrite the left margin.
+  - Compass: `HudButton.Icon` takes `string? icon` (null = none).
+  - Main: `_pack`/`_spells` → computed `Pack`/`KnownSpells` from `_snap` (the latest Snapshot's, as before).
+  - HoverTip `Rule` → `Sideways` (`Func<Control, bool>`).
+- Also removed, made dead here (per the conventions-reviewer): `BuildCards`' `terrain` copy and `CombatFx.Feedback`'s `sparkColor`.
+- Shader proof: ItemShowcase `items_game.png` shows the room's south (front) wall cutaway. Before → after mean pixel
+  difference is within the run-to-run noise of two identical builds (e.g. items_game 1.35 vs 2.72), and it looks the same by eye.
+- Left for later: `AddFxBlock` compiles a new Shader per call (StreamShaderCode twice) → ticket 36; an `AddBlock(name, mesh, material, y)`
+  overload would drop the dummy colours.
+- Flaky suites (random start map): `-- favs` ("D-pad ↑ opens it", also at the parent commit), `-- smoke` (a different check each
+  failing run: "s searches", "click travels", ", picks up"; 0/4 at the parent, 3/10 here, then 7/7 green). For ticket 08/51.

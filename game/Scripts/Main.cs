@@ -43,7 +43,6 @@ public partial class Main : Node3D
 
     private readonly record struct QueuedStep(Snapshot Snap, Dictionary Raw);
 
-    public Node BridgeNode { get; private set; } = null!;
     public NetHackBridgeClient Bridge { get; private set; } = null!;
     public LevelView Level { get; private set; } = null!;
     public FollowCamera Cam { get; private set; } = null!;
@@ -117,8 +116,9 @@ public partial class Main : Node3D
 
     private bool _awaiting;
     private Snapshot? _snap;
-    private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>(); // the last spell list a Snapshot carried
-    private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>(); // the last pack a Snapshot carried
+    // The latest Snapshot's (every Snapshot carries both).
+    private IReadOnlyList<SpellEntry> KnownSpells => _snap?.Spells ?? System.Array.Empty<SpellEntry>();
+    private IReadOnlyList<InventoryItem> Pack => _snap?.Invent ?? System.Array.Empty<InventoryItem>();
     private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
     private bool _pointer;
     private bool _promptRing;
@@ -139,8 +139,7 @@ public partial class Main : Node3D
     {
         if (GetTree().CurrentScene == this) // the real game, not a test or preview that adds Main itself
             WindowFit.Apply(GetWindow());
-        BridgeNode = GetNode("Bridge");
-        Bridge = new NetHackBridgeClient(BridgeNode);
+        Bridge = new NetHackBridgeClient(GetNode("Bridge"));
         Level = GetNode<LevelView>("Level");
         Cam = GetNode<FollowCamera>("Camera");
         Messages = GetNode<MessageLog>("Messages");
@@ -221,7 +220,7 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
-            Rule = c => (c == FavButton || c == HubButton, new Rect2()), // corner buttons' tips go beside them, off ★ and the log
+            Sideways = c => c == FavButton || c == HubButton, // corner buttons' tips go beside them, off ★ and the log
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -464,11 +463,8 @@ public partial class Main : Node3D
 
         Level.Apply(raw, travelling ? TravelStep : LevelView.HeroStep);
         Cam.Follow(Level.HeroPosition());
-        if (raw.ContainsKey("hp"))
-        {
-            HudHp.SetHp(snap.Hp, snap.HpMax);
-            HudHp.Visible = true;
-        }
+        HudHp.SetHp(snap.Hp, snap.HpMax);
+        HudHp.Visible = true;
         Vitals.Apply(raw);
         Spells.SetPw(Vitals.Pw);
         LevelInfo.Apply(raw);
@@ -477,20 +473,11 @@ public partial class Main : Node3D
             MapScreen.Apply(snap);
         if (Sheet.IsOpen())
             Sheet.Apply(snap);
-        if (raw.ContainsKey("invent"))
-        {
-            _pack = snap.Invent;
-            Stars.SyncPack(_pack);
-            Items.Apply(_pack);
-        }
-        if (raw.ContainsKey("spells"))
-        {
-            _spells = snap.Spells;
-            Stars.SyncSpells(_spells);
-            Spells.Apply(_spells);
-        }
-        if (raw.ContainsKey("invent") || raw.ContainsKey("spells"))
-            Favs.Apply(_pack, _spells);
+        Stars.SyncPack(snap.Invent);
+        Items.Apply(snap.Invent);
+        Stars.SyncSpells(snap.Spells);
+        Spells.Apply(snap.Spells);
+        Favs.Apply(snap.Invent, snap.Spells);
         _skills.Note(snap); // before the Step's return: its messages count too
         Vitals.SetCanEnhance(_skills.Ready);
         Here.Apply(snap);
@@ -614,13 +601,13 @@ public partial class Main : Node3D
             return;
         }
         Items.EndAsk();
-        if (snap.Menu != null && SpellQuestion.From(snap.Menu, _spells) is { } spellAsk)
+        if (snap.Menu != null && SpellQuestion.From(snap.Menu, KnownSpells) is { } spellAsk)
         {
             // The Core's own Z Menu: asked in the Spells view's prompt mode.
             Menu.Apply(new Dictionary());
             if (!Spells.Asking())
                 CloseViews();
-            Spells.Ask(spellAsk, _spells);
+            Spells.Ask(spellAsk, KnownSpells);
             return;
         }
         Spells.EndAsk();
@@ -1621,7 +1608,7 @@ public partial class Main : Node3D
         if (_promptRing || Ring.IsOpen())
             Ring.Close();
         Tip.HideTip();
-        Favs.Open(Stars, _pack, _spells);
+        Favs.Open(Stars, Pack, KnownSpells);
     }
 
     public void ToggleFavourites()

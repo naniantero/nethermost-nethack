@@ -257,7 +257,6 @@ public partial class HerePanel : PanelContainer
     private static Label Row(InventoryItem it)
     {
         var name = HudText.Make(TextRole.ItemName);
-        name.MouseFilter = MouseFilterEnum.Ignore;
         name.Text = Name(it);
         Clip(name);
         return name;

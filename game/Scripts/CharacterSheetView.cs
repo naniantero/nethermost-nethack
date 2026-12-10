@@ -89,7 +89,7 @@ public partial class CharacterSheetView : CanvasLayer
         _body.AddThemeConstantOverride("h_separation", HudTheme.SpaceL);
         _body.AddThemeConstantOverride("v_separation", HudTheme.SpaceM);
         doll.AddChild(_body);
-        doll.AddChild(MakeDivider());
+        doll.AddChild(HudTheme.Divider());
         _weapons = new HBoxContainer();
         _weapons.AddThemeConstantOverride("separation", HudTheme.TileGap);
         doll.AddChild(_weapons);
@@ -103,7 +103,7 @@ public partial class CharacterSheetView : CanvasLayer
         _info = new HFlowContainer();
         _info.AddThemeConstantOverride("h_separation", HudTheme.SpaceXl);
         right.AddChild(_info);
-        right.AddChild(MakeDivider());
+        right.AddChild(HudTheme.Divider());
         _scroll = new ScrollContainer
         {
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
@@ -166,7 +166,7 @@ public partial class CharacterSheetView : CanvasLayer
         if (item == null || !_slots.TryGetValue(id, out var tile))
             return;
         HudTheme.PunchSlot(tile);
-        _verbs.Open(item, tile.GetGlobalRect(), right: true);
+        _verbs.Open(item, tile.GetGlobalRect());
     }
 
     public bool VerbsOpen() => _verbs.IsOpen();
@@ -396,8 +396,6 @@ public partial class CharacterSheetView : CanvasLayer
         p.AddChild(v);
         return p;
     }
-
-    private static Control MakeDivider() => HudTheme.Divider();
 
     private void AddInfoIcon(string iconName, string text, Color c)
     {

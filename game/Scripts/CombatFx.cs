@@ -48,11 +48,11 @@ public partial class CombatFx : Node3D
     public static readonly Color KillSparkColor = new(1.0f, 0.58f, 0.18f);
     public static readonly Color HeroDieSparkColor = new(1.0f, 0.22f, 0.12f);
 
+    /// <summary>How much a combat event shakes, stops and sparks. Medium: for tests.</summary>
     public enum FeedbackTier
     {
         Small,
         Medium,
-        Large,
     }
 
     private const string RimShaderCode = """
@@ -392,18 +392,15 @@ void fragment() {
     /// <summary>
     /// Fires a proportional feedback bundle for a discrete event tier.
     /// </summary>
-    public void Feedback(FeedbackTier tier, Vector3 at, Color? sparkColor = null)
+    public void Feedback(FeedbackTier tier, Vector3 at)
     {
         switch (tier)
         {
             case FeedbackTier.Small:
-                ApplyFeedback(at, trauma: 0.12f, hitStopDuration: 0.0f, hitStopSlow: 1.0f, sparkCount: 0, sparkColor: sparkColor ?? HitSparkColor);
+                ApplyFeedback(at, trauma: 0.12f, hitStopDuration: 0.0f, hitStopSlow: 1.0f, sparkCount: 0, sparkColor: HitSparkColor);
                 break;
             case FeedbackTier.Medium:
-                ApplyFeedback(at, trauma: 0.38f, hitStopDuration: 0.045f, hitStopSlow: 0.08f, sparkCount: 10, sparkColor: sparkColor ?? HitSparkColor);
-                break;
-            case FeedbackTier.Large:
-                ApplyFeedback(at, trauma: 0.75f, hitStopDuration: 0.10f, hitStopSlow: 0.05f, sparkCount: 24, sparkColor: sparkColor ?? KillSparkColor);
+                ApplyFeedback(at, trauma: 0.38f, hitStopDuration: 0.045f, hitStopSlow: 0.08f, sparkCount: 10, sparkColor: HitSparkColor);
                 break;
         }
     }

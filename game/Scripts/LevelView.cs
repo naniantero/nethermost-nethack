@@ -497,19 +497,16 @@ bool is_front_cutaway(vec2 t) {
 	return is_solid_cutaway(t) && !is_solid_cutaway(t - vec2(0.0, 1.0));
 }
 
-// Continuous world-space distance from p to matching Tile squares (exact for d < 0.5).
-float cutaway_dist(vec2 p, bool front_only) {
+// Continuous world-space distance from p to the front cutaway Tiles' strips (exact for d < 0.5).
+float cutaway_dist(vec2 p) {
 	vec2 base_t = floor(p);
 	float d = 1.0;
 	for (int dy = 0; dy <= 1; dy++) {
 		for (int dx = 0; dx <= 1; dx++) {
 			vec2 q = base_t + vec2(float(dx), float(dy));
-			bool hit = front_only ? is_front_cutaway(q) : is_solid_cutaway(q);
-			if (hit) {
+			if (is_front_cutaway(q)) {
 				float dx_q = max(abs(p.x - q.x) - 0.5, 0.0);
-				float dy_q = front_only
-					? max(abs(p.y - (q.y - 0.35)) - 0.15, 0.0)
-					: max(abs(p.y - q.y) - 0.5, 0.0);
+				float dy_q = max(abs(p.y - (q.y - 0.35)) - 0.15, 0.0);
 				d = min(d, length(vec2(dx_q, dy_q)));
 			}
 		}
@@ -543,7 +540,7 @@ float cutaway_fade(vec3 wp) {
 		fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
 	}
 	if (surface == 1 || surface == 3) {
-		float d = cutaway_dist(wp.xz, true);
+		float d = cutaway_dist(wp.xz);
 		if (surface == 3 && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
 		if (d < 0.55) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
@@ -885,7 +882,6 @@ global uniform sampler2D fog_now;
 global uniform sampler2D fog_was;
 global uniform float fog_blend;
 varying float vis;
-varying vec3 lp;
 float fx_hash(vec2 c) {
 	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -912,6 +908,7 @@ float fx_vis(vec3 o) {
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 """ + FxCommonCode + """
+varying vec3 lp;
 void vertex() {
 	lp = VERTEX;
 	vis = fx_vis((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
@@ -940,7 +937,6 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 """ + FxCommonCode + """
 varying float flick;
 void vertex() {
-	lp = VERTEX;
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vis = fx_vis(o);
 	float ph = COLOR.r * 6.2831853 + o.x * 1.7 + o.z * 2.3;
@@ -1037,7 +1033,6 @@ void fragment() {
     public float GetLightUp(int index) => _lightStates[index].Up;
 
     private Shader? _blockShader;
-    private Shader? _itemShader;
     private ImageTexture? _softDotTex;
     private ParticleProcessMaterial? _emberProcessMat;
     private QuadMesh? _emberMesh;
@@ -1123,14 +1118,11 @@ void fragment() {
         AddFxBlock("fx_fountain_stream", EnvMesh.FountainStream(), StreamShaderCode, 0.0f);
         AddFxBlock("fx_sink_stream", EnvMesh.SinkStream(), StreamShaderCode, 0.0f);
         AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), FlameShaderCode, 0.27f);
-        AddBlock("arrow_up", EnvMesh.Arrow(), new Color(1, 1, 1), 1.08f);
-        AddBlock("arrow_down", EnvMesh.Arrow(), new Color(1, 1, 1), 0.42f);
         var arrowMat = new ShaderMaterial { Shader = new Shader { Code = ArrowShaderCode } };
+        AddBlock("arrow_up", EnvMesh.Arrow(), new Color(1, 1, 1), 1.08f, material: arrowMat);
+        AddBlock("arrow_down", EnvMesh.Arrow(), new Color(1, 1, 1), 0.42f, material: arrowMat);
         foreach (var k in new[] { "arrow_up", "arrow_down" })
-        {
-            Blocks[k].MaterialOverride = arrowMat;
             Blocks[k].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        }
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
         AddBlock("water", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)),
@@ -1797,7 +1789,6 @@ void fragment() {
         var gclass = s["gclass"].AsByteArray();
         var colors = s["color"].AsByteArray();
         var flags = s["flags"].AsByteArray();
-        var terrain = s["terrain"].AsByteArray();
         var monsters = s["monsters"].AsInt32Array();
         var glyphs = s.TryGetValue("glyphs", out var gv) ? gv.AsInt32Array() : Array.Empty<int>();
 
@@ -1825,7 +1816,6 @@ void fragment() {
             {
                 int i = y * Cols + x;
                 var g = (GlyphClass)gclass[i];
-                var t = (TerrainKind)terrain[i];
                 bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
                     || (g == GlyphClass.Terrain && chars[i] == 94); // stairs and features read as 3D; traps keep their Card
                 var pos2 = new Vector2I(x, y);
@@ -2500,7 +2490,8 @@ void fragment() {
         };
     }
 
-    private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat)
+    /// <summary>A MultiMesh block of `mesh` drawn with `material`, or the block shader in `color` and `surface`.</summary>
+    private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat, Material? material = null)
     {
         var mm = new MultiMesh
         {
@@ -2510,7 +2501,7 @@ void fragment() {
         var inst = new MultiMeshInstance3D
         {
             Multimesh = mm,
-            MaterialOverride = MakeBlockMaterial(color, surface),
+            MaterialOverride = material ?? MakeBlockMaterial(color, surface),
             Position = new Vector3(0, y, 0),
         };
         AddChild(inst);
@@ -2540,8 +2531,7 @@ void fragment() {
     /// <summary>A block drawn with its own effect shader (falling water, flames): no shadows.</summary>
     private void AddFxBlock(string blockName, Mesh mesh, string shaderCode, float y)
     {
-        AddBlock(blockName, mesh, new Color(1, 1, 1), y);
-        Blocks[blockName].MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = shaderCode } };
+        AddBlock(blockName, mesh, new Color(1, 1, 1), y, material: new ShaderMaterial { Shader = new Shader { Code = shaderCode } });
         Blocks[blockName].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
@@ -2585,8 +2575,7 @@ void fragment() {
 
     private void InitItems()
     {
-        _itemShader = new Shader { Code = ItemShaderCode };
-        var itemMat = new ShaderMaterial { Shader = _itemShader };
+        var itemMat = new ShaderMaterial { Shader = new Shader { Code = ItemShaderCode } };
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
             var mm = new MultiMesh

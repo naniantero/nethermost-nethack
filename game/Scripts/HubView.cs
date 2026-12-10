@@ -96,11 +96,10 @@ public partial class HubView : CanvasLayer
         _rose.SetShaderParameter("gold", HudTheme.GoldAccent);
         _rose.SetShaderParameter("hover_gold", HudTheme.HoverGold);
         _rose.SetShaderParameter("obsidian", HudTheme.ObsidianDeep);
-        var rose = new ColorRect { Material = _rose, MouseFilter = Control.MouseFilterEnum.Stop };
-        rose.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _roseRect = rose;
-        rose.GuiInput += RoseInput;
-        _stage.AddChild(rose);
+        _roseRect = new ColorRect { Material = _rose, MouseFilter = Control.MouseFilterEnum.Stop };
+        _roseRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _roseRect.GuiInput += RoseInput;
+        _stage.AddChild(_roseRect);
         foreach (var t in Looks.Keys)
             _stage.AddChild(Choice(t));
 

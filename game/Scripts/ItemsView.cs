@@ -286,8 +286,6 @@ public partial class ItemsView : CanvasLayer
         ItemMenuPick? pick = line.Extra is { } x ? new ItemMenuPick(x.Index, false) : _ask.Answer(line.Letter);
         if (pick == null)
             return;
-        if (_rows[i].GetNodeOrNull<Control>("Glyph") is { } g)
-            HudTheme.PunchSlot(g);
         Answered?.Invoke(line.Letter, pick);
     }
 

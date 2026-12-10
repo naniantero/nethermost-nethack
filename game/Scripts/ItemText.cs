@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Godot;
 using Godot.Collections;
@@ -92,9 +91,7 @@ public static class ItemText
         var d = new Dictionary
         {
             ["label"] = entry.Label,
-            ["keys"] = entry.Keys is int[] arr
-                ? arr
-                : (entry.Keys is not null ? new List<int>(entry.Keys).ToArray() : System.Array.Empty<int>()),
+            ["keys"] = entry.Keys ?? System.Array.Empty<int>(),
         };
         if (!string.IsNullOrEmpty(entry.Pick))
             d["pick"] = entry.Pick;

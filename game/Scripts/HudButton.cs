@@ -170,12 +170,12 @@ public static class HudButton
             foreach (string k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
                 b.AddThemeColorOverride(k, HudTheme.HoverGold);
             b.SetMeta(CursorMeta, false); // its boxes replace a cursor frame
+            ShowMark(b, true, centred);
         }
         else
         {
-            Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
+            Style(b, KindOf(b), b.GetThemeFontSize("font_size")); // hides the mark
         }
-        ShowMark(b, selected, centred);
         if (keep != null)
             CopyMargins(b, keep);
         KeyRoom(b);
@@ -328,14 +328,14 @@ public static class HudButton
             b.AddThemeColorOverride(s, icon);
     }
 
-    /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack).</summary>
-    public static Button Icon(string icon, string tip, Vector2 size)
+    /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack); no icon when `icon` is null.</summary>
+    public static Button Icon(string? icon, string tip, Vector2 size)
     {
         var b = new TipButton
         {
             CustomMinimumSize = size,
             TooltipText = tip,
-            Icon = HudTheme.LoadIcon(icon),
+            Icon = icon == null ? null : HudTheme.LoadIcon(icon),
             ExpandIcon = true,
             IconAlignment = HorizontalAlignment.Center,
             VerticalIconAlignment = VerticalAlignment.Center,
@@ -367,8 +367,7 @@ public static class HudButton
     /// </summary>
     public static Button Compass(string tip, Vector2 size)
     {
-        var b = Icon("cmd_hub", tip, size);
-        b.Icon = null;
+        var b = Icon(null, tip, size);
         var mat = new ShaderMaterial { Shader = CompassShader };
         mat.SetShaderParameter("bronze_bright", HudTheme.BronzeBright);
         mat.SetShaderParameter("bronze_mid", HudTheme.BronzeMid);

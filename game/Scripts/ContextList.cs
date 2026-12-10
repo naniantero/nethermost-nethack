@@ -7,7 +7,7 @@ namespace NetHack3D;
 /// <summary>
 /// The Context list: an item's short name over the ItemVerbs that fit its class, opened beside
 /// the tile or slot it belongs to. A pick closes it and goes out through `chosen` as keys.
-/// The inventory column and the Character sheet each hold one.
+/// The Character sheet holds one.
 /// </summary>
 public partial class ContextList : PanelContainer
 {
@@ -29,8 +29,8 @@ public partial class ContextList : PanelContainer
 
     public bool IsOpen() => Visible;
 
-    /// <summary>Opens the item's verbs beside `at` (a global rect): on its left, or its right when `right`; it ends above `bottom`.</summary>
-    public void Open(InventoryItem item, Rect2 at, bool right = false, float bottom = float.PositiveInfinity)
+    /// <summary>Opens the item's verbs on the right of `at` (a global rect).</summary>
+    public void Open(InventoryItem item, Rect2 at)
     {
         _verbs.Clear();
         foreach (var entry in ItemVerbs.ForItem(item))
@@ -65,10 +65,10 @@ public partial class ContextList : PanelContainer
         ResetSize();
         Vector2 sz = GetCombinedMinimumSize();
         Vector2 view = GetViewportRect().Size;
-        float x = right ? at.End.X + HudTheme.TipGap : at.Position.X - sz.X - HudTheme.TipGap;
+        float x = at.End.X + HudTheme.TipGap;
         GlobalPosition = new Vector2(
             Mathf.Clamp(x, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.X - sz.X - HudTheme.Edge)),
-            Mathf.Clamp(at.Position.Y, HudTheme.Edge, Mathf.Max(HudTheme.Edge, Mathf.Min(view.Y - HudTheme.Edge, bottom) - sz.Y)));
+            Mathf.Clamp(at.Position.Y, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.Y - HudTheme.Edge - sz.Y)));
         Show();
     }
 

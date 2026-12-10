@@ -68,8 +68,6 @@ public partial class GetposView : CanvasLayer
     /// <summary>Confirm is . (Ⓐ on a pad), Cancel Esc (Ⓑ).</summary>
     private void Keys()
     {
-        if (ConfirmButton == null || CancelButton == null)
-            return;
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(ConfirmButton, pad ? "Ⓐ" : ".");
         HudButton.SetKey(CancelButton, pad ? "Ⓑ" : "Esc");

@@ -30,33 +30,6 @@ public partial class Vitals : Control
     };
 
     /// <summary>
-    /// A symbol per icon; the others show their first two letters.
-    /// </summary>
-    public static readonly System.Collections.Generic.Dictionary<string, string> Glyphs = new()
-    {
-        ["Satiated"] = "◍",
-        ["Hungry"] = "◌",
-        ["Weak"] = "◌",
-        ["Fainting"] = "◌",
-        ["Fainted"] = "◌",
-        ["Burdened"] = "⚖",
-        ["Stressed"] = "⚖",
-        ["Strained"] = "⚖",
-        ["Overtaxed"] = "⚖",
-        ["Overloaded"] = "⚖",
-        ["Conf"] = "?",
-        ["Stun"] = "✶",
-        ["Blind"] = "◉",
-        ["Hallu"] = "✺",
-        ["Stone"] = "◆",
-        ["Slime"] = "≈",
-        ["Lev"] = "↑",
-        ["Fly"] = "↑",
-        ["Deaf"] = "♪",
-        ["Zzz"] = "z",
-    };
-
-    /// <summary>
     /// What each status word means and how to fix it, and how urgent it is: deadly ones kill soon,
     /// bad ones hurt, info ones only tell. Keys are the Core's texts: hunger, burden, conditions.
     /// </summary>
@@ -165,15 +138,11 @@ public partial class Vitals : Control
     }
 
 
-    /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar.
-    /// A tip or popover below them clears this.</summary>
+    /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar; for tests.</summary>
     public Rect2 ShownRect()
     {
         var r = GetGlobalRect();
-        int n = 0;
-        foreach (Node c in _iconRow.GetChildren())
-            if (!c.IsQueuedForDeletion())
-                n++;
+        int n = _iconRow.GetChildCount(); // old tiles leave the row before they are freed
         if (n == 0)
             return r;
         float w = n * ICON + (n - 1) * HudTheme.TileGap;
@@ -576,7 +545,7 @@ public partial class Vitals : Control
         }
         else
         {
-            var l = HudText.Glyph(Glyphs.TryGetValue(name, out var glyph) ? glyph : (name.Length >= 2 ? name[..2] : name),
+            var l = HudText.Glyph(name.Length >= 2 ? name[..2] : name,
                 HudTheme.GlyphRow, c);
             l.HorizontalAlignment = HorizontalAlignment.Center;
             l.VerticalAlignment = VerticalAlignment.Center;
@@ -625,14 +594,8 @@ public partial class Vitals : Control
     public Array<Dictionary> Icons() => _icons;
 
     /// <summary>Status icon i's tile, for tests; null past the row.</summary>
-    public Control? IconTile(int i)
-    {
-        int n = 0;
-        foreach (Node c in _iconRow.GetChildren())
-            if (!c.IsQueuedForDeletion() && n++ == i)
-                return (Control)c;
-        return null;
-    }
+    public Control? IconTile(int i) =>
+        i >= 0 && i < _iconRow.GetChildCount() ? _iconRow.GetChild<Control>(i) : null;
     public Array<Dictionary> icons() => Icons();
 
     private static float Fraction(int n, int most) =>

@@ -491,10 +491,10 @@ public static class ItemMesh
             AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, hz, hz + 0.003f, cGroove, xf);
             AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, -hz - 0.003f, -hz, cGroove, xf);
         }
-        AddBarrel(st, xf, -hx - 0.005f, hx + 0.005f, bodyH, hz + 0.005f, lidH, 10, cWood, false);
+        AddBarrel(st, xf, -hx - 0.005f, hx + 0.005f, bodyH, hz + 0.005f, lidH, 10, cWood);
         foreach (float bx in new[] { -0.105f, 0.105f })
         {
-            AddBarrel(st, xf, bx - 0.02f, bx + 0.02f, bodyH, hz + 0.012f, lidH + 0.007f, 10, cIron, true);
+            AddBarrel(st, xf, bx - 0.02f, bx + 0.02f, bodyH, hz + 0.012f, lidH + 0.007f, 10, cIron);
             AddBoxXf(st, bx - 0.02f, bx + 0.02f, 0.0f, bodyH, -hz - 0.007f, hz + 0.007f, cIron, xf);
         }
         foreach (float cx in new[] { -1.0f, 1.0f }) // corner brackets
@@ -505,9 +505,9 @@ public static class ItemMesh
         return GroundMesh(st.Commit());
     }
 
-    /// <summary>A half-round lid along x from x0 to x1, sitting on y0: depth ±hz, height h. Banded ones skip their ends.</summary>
+    /// <summary>A half-round lid along x from x0 to x1, sitting on y0: depth ±hz, height h.</summary>
     private static void AddBarrel(SurfaceTool st, Transform3D xf, float x0, float x1, float y0, float hz, float h,
-        int segs, Color col, bool band)
+        int segs, Color col)
     {
         Vector3 P(float x, int k)
         {
@@ -528,7 +528,6 @@ public static class ItemMesh
             AddTri(st, P(x0, k), P(x0, k + 1), cL, xf.Basis * Vector3.Left, col);
             AddTri(st, P(x1, k), P(x1, k + 1), cR, xf.Basis * Vector3.Right, col);
         }
-        _ = band;
     }
 
     /// <summary>A spellbook lying flat: bevelled covers, a rounded ribbed spine, parchment pages,
@@ -559,7 +558,7 @@ public static class ItemMesh
         // barrel axis x -> z, its rise y -> -x
         var spineXf = xf * new Transform3D(new Basis(new Vector3(0, 0, 1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)),
             new Vector3(-hx + 0.01f, top * 0.5f, 0.0f));
-        AddBarrel(st, spineXf, -hz, hz, 0.0f, top * 0.5f, 0.03f, 8, cCoverSide, false);
+        AddBarrel(st, spineXf, -hz, hz, 0.0f, top * 0.5f, 0.03f, 8, cCoverSide);
         foreach (float rz in new[] { -0.09f, 0.0f, 0.09f })
             AddBoxXf(st, -hx - 0.03f, -hx + 0.004f, 0.015f, top - 0.015f, rz - 0.01f, rz + 0.01f, cCover, xf);
         // corners

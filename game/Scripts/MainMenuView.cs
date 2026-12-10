@@ -92,7 +92,6 @@ public partial class MainMenuView : CanvasLayer
         _ask.AddChild(question);
         for (int i = 0; i < Answers.Length; i++)
             _ask.AddChild(_answers[i] = MakeButton(Answers[i], i));
-        col.MoveChild(_ask, _list.GetIndex() + 1);
 
         _hint = HudText.KeyHint();
         col.AddChild(_hint);

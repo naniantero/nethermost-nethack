@@ -79,7 +79,6 @@ public partial class HintView : CanvasLayer
         }
         v.AddChild(buttons);
         _panel.AddChild(v);
-        _dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_dim);
         AddChild(_arrow);
         AddChild(_panel);

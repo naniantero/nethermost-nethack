@@ -39,7 +39,7 @@ public partial class MessageHistoryWindow : CanvasLayer
     public override void _Ready()
     {
         Layer = 20; // over the HUD
-        _panel = new PanelContainer { Position = Vector2.Zero };
+        _panel = new PanelContainer();
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
         // Opaque: the window lies over the top-left HUD (Hub button, ★, stats), which showed through 0.95 (developer's choice 2026-12-10).

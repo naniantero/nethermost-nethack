@@ -28,10 +28,9 @@ public static class HudTip
 
     /// <summary>
     /// Puts `tip` (in a full-screen canvas) `TipGap` from `thing`, toward the middle of the screen:
-    /// left or right when `sideways`, else above or below, centred. Going up it also clears `under`
-    /// (the Vitals over the bottom row) where the two overlap side to side. Kept on screen.
+    /// left or right when `sideways`, else above or below, centred. Kept on screen.
     /// </summary>
-    public static void Place(Control tip, Rect2 thing, Vector2 view, bool sideways, Rect2 under = default)
+    public static void Place(Control tip, Rect2 thing, Vector2 view, bool sideways)
     {
         var size = tip.GetCombinedMinimumSize();
         Vector2 at;
@@ -43,10 +42,7 @@ public static class HudTip
         else
         {
             float x = thing.GetCenter().X - size.X / 2;
-            float top = thing.Position.Y;
-            if (under.HasArea() && x < under.End.X && x + size.X > under.Position.X)
-                top = Mathf.Min(top, under.Position.Y);
-            float y = thing.GetCenter().Y > view.Y / 2 ? top - size.Y - HudTheme.TipGap : thing.End.Y + HudTheme.TipGap;
+            float y = thing.GetCenter().Y > view.Y / 2 ? thing.Position.Y - size.Y - HudTheme.TipGap : thing.End.Y + HudTheme.TipGap;
             at = new Vector2(x, y);
         }
         tip.Size = size;
@@ -66,8 +62,8 @@ public partial class HoverTip : CanvasLayer
 {
     public const double Delay = 0.5;
 
-    /// <summary>Per hovered control: sideways (the pack column) and the rect a tip going up clears.</summary>
-    public System.Func<Control, (bool Sideways, Rect2 Under)> Rule { get; set; } = _ => (false, new Rect2());
+    /// <summary>Per hovered control: whether its tip goes beside it (else above or below).</summary>
+    public System.Func<Control, bool> Sideways { get; set; } = _ => false;
 
     private readonly Control _canvas = new();
     private Control? _over;
@@ -175,8 +171,7 @@ public partial class HoverTip : CanvasLayer
             Close();
             return;
         }
-        var (sideways, under) = Rule(_over);
-        HudTip.Place(_tip, _over.GetGlobalRect(), _canvas.GetViewportRect().Size, sideways, under);
+        HudTip.Place(_tip, _over.GetGlobalRect(), _canvas.GetViewportRect().Size, Sideways(_over));
     }
 }
 
