@@ -175,6 +175,43 @@ public static class HudButton
         return sb;
     }
 
+    /// <summary>
+    /// A frameless choice standing on the view: an icon over its name, outlined like Vitals' text; its
+    /// place says it can be clicked (the Hub's four views). `SetBareLit` colours it.
+    /// </summary>
+    public static Button Bare(string text, Texture2D? icon, int iconPx, int px = HudTheme.TextTitle)
+    {
+        var b = new Button
+        {
+            Text = text,
+            Icon = icon,
+            IconAlignment = HorizontalAlignment.Center,
+            VerticalIconAlignment = VerticalAlignment.Top,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+        };
+        foreach (var box in new[] { "normal", "hover", "pressed", "focus", "hover_pressed", "disabled" })
+            b.AddThemeStyleboxOverride(box, new StyleBoxEmpty());
+        b.AddThemeFontOverride("font", SerifFont);
+        b.AddThemeFontSizeOverride("font_size", px);
+        b.AddThemeConstantOverride("icon_max_width", iconPx);
+        b.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
+        b.AddThemeConstantOverride("outline_size", HudTheme.OverViewOutline);
+        b.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
+        SetBareLit(b, false);
+        return b;
+    }
+
+    /// <summary>A Bare choice's colours: `HoverGold` when lit (highlighted), parchment name and bronze icon at rest.</summary>
+    public static void SetBareLit(Button b, bool lit)
+    {
+        Color text = lit ? HudTheme.HoverGold : HudTheme.ParchmentText;
+        Color icon = lit ? HudTheme.HoverGold : HudTheme.BronzeBright;
+        foreach (var s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
+            b.AddThemeColorOverride(s, text);
+        foreach (var s in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color" })
+            b.AddThemeColorOverride(s, icon);
+    }
+
     /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (map, settings, collapsed pack).</summary>
     public static Button Icon(string icon, string tip, Vector2 size)
     {

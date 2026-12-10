@@ -98,7 +98,9 @@ public static class HudTheme
     // The dark wash over the 3D view behind a modal surface (developer's choice, 2026-12-09).
     public const float DimPopover = 0.45f; // hints
     public const float DimDialog = 0.55f;  // menus, settings, text prompt
-    public const float DimFull = 0.72f;    // full-screen views: the Hub and its views
+    public const float DimFull = 0.72f;
+    public const int OverViewOutline = 4;  // the outline of text standing on the 3D view (Vitals, the Hub's names)
+    public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);    // full-screen views: the Hub and its views
     public const float FadedAlpha = 0.4f;  // a row that can't be the answer now (Items view prompt mode)
 
     /// <summary>A modal surface's dim: a full-rect wash of `alpha` that takes the clicks (`stop`) or lets them through.</summary>
@@ -388,6 +390,28 @@ public static class HudTheme
         string path = $"res://Assets/Icons/{name}.svg";
         Texture2D? tex = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
         IconCache[name] = tex;
+        return tex;
+    }
+
+    /// <summary>
+    /// An SVG icon rasterized at `px` from its source, crisp at sizes over the imported 24 px (the Hub's
+    /// names); the imported texture where the source isn't shipped. Cached.
+    /// </summary>
+    public static Texture2D? LoadIcon(string name, int px)
+    {
+        string key = $"{name}@{px}";
+        if (IconCache.TryGetValue(key, out var cached))
+            return cached;
+        Texture2D? tex = null;
+        string path = $"res://Assets/Icons/{name}.svg";
+        if (Godot.FileAccess.FileExists(path))
+        {
+            var img = new Image();
+            if (img.LoadSvgFromString(Godot.FileAccess.GetFileAsString(path), px / 24f) == Error.Ok)
+                tex = ImageTexture.CreateFromImage(img);
+        }
+        tex ??= LoadIcon(name);
+        IconCache[key] = tex;
         return tex;
     }
 

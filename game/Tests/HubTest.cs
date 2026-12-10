@@ -76,6 +76,8 @@ public static class HubTest
 
         await Key(ctx, Godot.Key.Down);
         ctx.Check("hub: a direction only highlights", main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Map && !main.MapScreen.IsOpen());
+        await Key(ctx, Godot.Key.Right);
+        await Shot(ctx, "hub_spells_1600");
         await Key(ctx, Godot.Key.Left);
         ctx.Check("hub: ← highlights Items", main.Hub.Highlighted() == HubTab.Items);
         await Key(ctx, Godot.Key.Enter);

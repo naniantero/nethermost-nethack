@@ -328,8 +328,8 @@ public partial class Vitals : Control
         l.AddThemeFontOverride("font", HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", px);
         l.AddThemeColorOverride("font_color", color);
-        l.AddThemeConstantOverride("outline_size", 4);
-        l.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
+        l.AddThemeConstantOverride("outline_size", HudTheme.OverViewOutline);
+        l.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
         return l;
     }
 
