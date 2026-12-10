@@ -24,22 +24,38 @@ public static class HudButton
 {
     private const string KindMeta = "hud_button_kind";
 
-    public static readonly SystemFont SerifFont = new()
+    private static readonly long Wght = TextServerManager.GetPrimaryInterface().NameToTag("wght");
+    private static readonly long Lnum = TextServerManager.GetPrimaryInterface().NameToTag("lnum");
+    private static readonly FontFile Alegreya = GD.Load<FontFile>("res://Assets/Fonts/Alegreya-Variable.ttf");
+
+    /// <summary>
+    /// Every role but titles and headings: Alegreya at weight 450, a pen-drawn book serif, bundled
+    /// (SIL OFL, Assets/Fonts/Alegreya-OFL.txt), with lining figures (its default old-style 0 reads
+    /// as o, "18/01" bobs); glyphs it lacks come from the system serif (developer's choice
+    /// 2026-12-10, replacing Palatino).
+    /// </summary>
+    public static readonly FontVariation SerifFont = new()
     {
-        FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
+        BaseFont = Alegreya,
+        VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 450 },
+        OpentypeFeatures = new Godot.Collections.Dictionary { [Lnum] = 1 },
+        Fallbacks = new Godot.Collections.Array<Font> { new SystemFont { FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" } } },
     };
 
     /// <summary>
     /// Titles and headings (TextRole Title, Subtitle, Heading): Cinzel Black, Roman capitals, bundled
     /// (SIL OFL, Assets/Fonts/Cinzel-OFL.txt) without its digits, whose 1 reads as I ("+1 Spear",
-    /// "Dlvl 1"): they and anything else it lacks come from Palatino, emboldened to sit beside it
-    /// (developer's choice 2026-12-10).
+    /// "Dlvl 1"): they and anything else it lacks come from the body serif at weight 800, to sit
+    /// beside it (developer's choice 2026-12-10).
     /// </summary>
     public static readonly FontVariation DisplayFont = new()
     {
         BaseFont = GD.Load<FontFile>("res://Assets/Fonts/Cinzel-NoDigits.ttf"),
-        VariationOpentype = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("wght")] = 900 },
-        Fallbacks = new Godot.Collections.Array<Font> { new FontVariation { BaseFont = SerifFont, VariationEmbolden = 0.9f } },
+        VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 900 },
+        Fallbacks = new Godot.Collections.Array<Font>
+        {
+            new FontVariation { BaseFont = Alegreya, VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 800 }, OpentypeFeatures = new Godot.Collections.Dictionary { [Lnum] = 1 }, Fallbacks = SerifFont.Fallbacks },
+        },
     };
 
     // Fills
