@@ -68,9 +68,10 @@ public static class FavouritesTest
         ctx.Check("favs: every learned spell is starred, no item yet",
             main.Favs.RowKeys().SequenceEqual(Spells()), string.Join(",", main.Favs.RowKeys()));
         var btn = main.FavButton.GetGlobalRect();
-        ctx.Check("favs: the popover sits above the ★ button and clears the HP/Pw bars",
-            main.Favs.PanelRect().End.Y <= btn.Position.Y && main.Favs.PanelRect().HasArea()
-                && !main.Favs.PanelRect().Intersects(main.Vitals.ShownRect()), $"{main.Favs.PanelRect()} vs {btn}, vitals {main.Vitals.ShownRect()}");
+        ctx.Check("favs: the popover sits TipGap under the ★ button, its left edge on the button's",
+            Mathf.Abs(main.Favs.PanelRect().Position.Y - btn.End.Y - HudTheme.TipGap) < 1
+                && Mathf.Abs(main.Favs.PanelRect().Position.X - btn.Position.X) < 1 && main.Favs.PanelRect().HasArea(),
+            $"{main.Favs.PanelRect()} vs {btn}");
         await Shot(ctx, "favs_spells_1600");
         await Key(ctx, Godot.Key.Escape);
         ctx.Check("favs: Esc closes it", !main.Favs.IsOpen());
@@ -115,9 +116,9 @@ public static class FavouritesTest
         for (int i = 0; i < 4; i++)
             await ctx.WaitFrame();
         btn = main.FavButton.GetGlobalRect();
-        ctx.Check("favs: after a resize the popover still sits above the ★ button and the bars, on screen",
-            main.Favs.PanelRect().End.Y <= btn.Position.Y && main.Favs.PanelRect().End.X <= ctx.Root.Size.X
-                && !main.Favs.PanelRect().Intersects(main.Vitals.ShownRect()), $"{main.Favs.PanelRect()} vs {btn}");
+        ctx.Check("favs: after a resize the popover still sits under the ★ button, on screen",
+            Mathf.Abs(main.Favs.PanelRect().Position.Y - btn.End.Y - HudTheme.TipGap) < 1
+                && main.Favs.PanelRect().End.Y <= ctx.Root.Size.Y, $"{main.Favs.PanelRect()} vs {btn}");
         await Shot(ctx, "favs_1280");
         ctx.Root.Size = new Vector2I(1600, 900);
         main.Favs.Activate(0);

@@ -142,23 +142,22 @@ public partial class MinimapView : Control
 }
 
 /// <summary>
-/// The HUD's top-right stack: the whole level in its own frame (MapPanel).
-/// On a narrow screen the map frame hides and a map button in its place opens the full map.
-/// The Hub button sits GAP_BELOW under the stack.
+/// The HUD's bottom-left corner: the whole level in its own frame (MapPanel).
+/// Without room beside the Here panel (NARROW) the map frame hides and a map button in its place opens the full map.
 /// </summary>
 public partial class Minimap : VBoxContainer
 {
     public const float WIDTH = 342.0f; // the old pack column's width (two 156 tiles, TileGap, PanelPad each side)
-    public const float NARROW = 1100.0f; // a screen narrower than this (Steam Deck, phones) shows the map button instead
+    /// <summary>A screen narrower than this shows the map button instead: the map fits PanelGap beside the centred Here panel.</summary>
+    public const float NARROW = 2 * (HudTheme.Edge + WIDTH + HudTheme.PanelGap) + HerePanel.Width;
     public const float MAP_W = WIDTH - 2 * HudTheme.PanelPad;
     public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
-    public const float GAP_BELOW = HudTheme.PanelGap;
     public static readonly Vector2 BUTTON = new(HudTheme.IconButton, HudTheme.IconButton);
 
     public MinimapView View { get; }
     /// <summary>The map's frame; hidden on a narrow screen.</summary>
     public PanelContainer MapPanel { get; }
-    /// <summary>The row over the map: the map button, shown only on a narrow screen.</summary>
+    /// <summary>The row in the map's place: the map button, shown only on a narrow screen.</summary>
     public HBoxContainer TopRow { get; }
     /// <summary>Shown instead of the map on a narrow screen; pressing it opens the full map.</summary>
     public Button MapButton { get; }
@@ -172,7 +171,7 @@ public partial class Minimap : VBoxContainer
         CustomMinimumSize = new Vector2(WIDTH, 0);
         AddThemeConstantOverride("separation", HudTheme.SpaceM);
 
-        TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        TopRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Begin };
         TopRow.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         AddChild(TopRow);
         MapButton = HudButton.Icon("cmd_overview", "Map\nCtrl-M", BUTTON);
@@ -185,10 +184,10 @@ public partial class Minimap : VBoxContainer
         View = new MinimapView { CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Minimap\nClick to travel · Ctrl-M: full map" };
         MapPanel.AddChild(View);
 
-        SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        GrowHorizontal = GrowDirection.Begin;
-        OffsetRight = -HudTheme.Edge;
-        OffsetTop = HudTheme.Edge;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
+        GrowVertical = GrowDirection.Begin;
+        OffsetLeft = HudTheme.Edge;
+        OffsetBottom = -HudTheme.Edge;
     }
 
     public override void _Ready()
@@ -208,10 +207,11 @@ public partial class Minimap : VBoxContainer
         _collapsed = GetViewportRect().Size.X < NARROW;
         MapPanel.Visible = !_collapsed;
         MapButton.Visible = _collapsed;
+        CustomMinimumSize = new Vector2(_collapsed ? 0 : WIDTH, 0); // collapsed, only the button's width
         TopRow.Visible = _collapsed; // empty otherwise: the map starts at the top edge
         ResetSize();
-        OffsetLeft = -WIDTH - HudTheme.Edge; // reset_size keeps the left edge; keep the right one
-        OffsetRight = -HudTheme.Edge;
+        OffsetTop = -HudTheme.Edge - GetCombinedMinimumSize().Y; // reset_size keeps the top edge; keep the bottom one
+        OffsetBottom = -HudTheme.Edge;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));

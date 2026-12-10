@@ -19,23 +19,22 @@ Why: ADR 0008. Previous layout: ADR 0007 and `docs/superpowers/specs/2026-12-08-
 ## Screen layout afterwards
 ```
 ┌──────────────────────────────────────────────────────┐
-│ ≡  fading message log                 [minimap]  [▣] │  ▣ = Hub button
-│                                       Dlvl gold AC T │
+│ ≡  Dlvl gold AC T                                [▣] │  ▣ = Hub button
+│ ★                                    fading messages │  ★ = Favourites
 │                                                      │
 │                       3D view                        │
 │                                                      │
-│                [status] [HP ███◆███ Pw]              │  vitals: fade when full
-│              [★]  [ Here: Fountain     ]             │  ★ = Favourites
-│                   [ Quaff · Other…     ]             │
+│                [status] [HP ███◆███ Pw]              │  vitals: always shown
+│ ┌───────┐         [ Here: Fountain     ]             │
+│ │minimap│         [ Quaff · Other…     ]             │
 └──────────────────────────────────────────────────────┘
 ```
-- Right edge: only the minimap and LevelInfo. The Hub button takes the pack button's place, shown
-  at every width.
+- Corners (developer's choice 2026-12-10, replacing the first sketch): ≡ with LevelInfo beside it and
+  ★ under it top left; the Hub button top right with the messages right-aligned under it; the
+  minimap bottom left (its Map button alone where it doesn't fit beside the Here panel).
 - Bottom centre: the Here panel where the Hotbar was, with the vitals right above it. Strip and
   docked modes go; there is one layout at every width. With nothing on the Hero's Tile the Here
   panel hides and the vitals drop to the bottom row.
-- The Favourites star button sits `PanelGap` left of the Here panel (or of the vitals when the
-  panel hides), bottom-aligned.
 
 ## The Hub
 - Opens with pad Start, key Tab, or a click/tap on the Hub button. Not while a Core Menu, getpos,
@@ -120,11 +119,8 @@ Pad Back stops opening it (Back opens Settings); it is reached through the Hub (
 - Empty list: one line saying how to star something ("Star items in the Items view: Y").
 
 ## Vitals (step 5)
-- The HP/Pw bars, Lvl diamond and status icons fade out a few seconds after HP and Pw are both
-  full with no status icon showing.
-- They come back on any HP or Pw change or when a status icon appears, and stay while anything is
-  short.
-- Developer's choice: a slow drain is noticed later. Accepted.
+- Dropped (developer's choice 2026-12-10): the HP/Pw bars, Lvl diamond and status icons always show.
+  (The fade was built in step 5 and taken out the same day.)
 
 ## Removed (steps 2 and 4)
 - Step 2: the Inventory column (and its collapsed pack Icon), Tab's collapse, the pack's question
@@ -150,7 +146,6 @@ what it adds:
   mode lights the offered letters, answers with a pick or a letter, cancels with Esc.
 - Spells view: rows match the spell list; Cast sends `Z` and the pick.
 - Favourites: star/unstar, auto-starred spells, star dropped when the letter changes kind.
-- Vitals: fade when full, return on a change.
 - Screenshots at 1280×800 and 1600×900 for each new view (hud-shot states).
 
 ## Answered questions (developer, 2026-12-09)

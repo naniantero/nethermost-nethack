@@ -7,7 +7,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Core's messages over the 3D view: the newest at the bottom of a short
-/// list in the top-left corner, older ones fading out. A prompt waits on its
+/// list in the top-right corner, right-aligned, older ones fading out. A prompt waits on its
 /// own line at the bottom of the screen until the Core gets its answer.
 /// </summary>
 [GlobalClass]
@@ -29,21 +29,35 @@ public partial class MessageLog : CanvasLayer
 
     public void ClearHistory() => History = new MessageHistory();
 
-    /// <summary>Where the log's lines start: under the top-left row (Menu button, LevelInfo), placed by Main.</summary>
-    public void SetTopLeft(Vector2 at)
+    /// <summary>Where the log's lines go: `top` from the screen's top (under the Hub button), right-aligned `right` from the screen's right edge; placed by Main.</summary>
+    public void SetTopRight(float top, float right)
     {
-        _at = at;
+        _top = top;
+        _right = right;
         if (_lines != null)
-            _lines.Position = at;
+            PlaceLines();
     }
 
-    private Vector2 _at = new(HudTheme.Edge, HudTheme.Edge);
+    private float _top = HudTheme.Edge, _right = HudTheme.Edge;
+
+    private void PlaceLines()
+    {
+        _lines.OffsetTop = _top;
+        _lines.OffsetRight = -_right;
+        _lines.OffsetLeft = -_right; // grows leftward to its widest line
+    }
+
+    /// <summary>The lines' box on screen, for tests.</summary>
+    public Rect2 LinesRect() => _lines.GetGlobalRect();
 
     public override void _Ready()
     {
-        _lines = new VBoxContainer { Position = _at };
+        _lines = new VBoxContainer();
         _lines.AddThemeConstantOverride("separation", HudTheme.RowGap);
         AddChild(_lines);
+        _lines.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        _lines.GrowHorizontal = Control.GrowDirection.Begin;
+        PlaceLines();
 
         _prompt = new Label();
         _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
@@ -103,6 +117,7 @@ public partial class MessageLog : CanvasLayer
                 ? new Color(0.96f, 0.88f, 0.64f)
                 : HudTheme.ParchmentText);
         Style(l, HudTheme.TextLarge, tint);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
         _lines.AddChild(l);
         _entries.Add((l, 0.0f));
         while (_lines.GetChildCount() > MAX_LINES)

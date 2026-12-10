@@ -152,13 +152,13 @@ public partial class Main : Node3D
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
         Minimap = new Minimap { Name = "Minimap" };
-        // The top-left row: the Menu button, as tall as LevelInfo beside it; the messages under the row.
-        LevelInfo.Resized += PlaceTopLeft;
-        Callable.From(PlaceTopLeft).CallDeferred(); // the first size comes before the signal is joined
+        // The corners' buttons are as tall as LevelInfo beside the Menu button.
+        LevelInfo.Resized += PlaceCorners;
+        GetViewport().SizeChanged += PlaceCorners;
+        Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
         Minimap.MapButton.Pressed += () => ToggleMap();
         MenuButton = HudButton.Icon("cmd_menu", "Game menu\nEsc · Back", Minimap.BUTTON);
         MenuButton.Name = "MenuButton";
-        MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
         MenuButton.Pressed += () => OpenSettings();
         GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
@@ -166,9 +166,6 @@ public partial class Main : Node3D
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
         GetNode("Hud").AddChild(HubButton);
-        Minimap.Resized += PlaceHubButton;
-        GetViewport().SizeChanged += PlaceHubButton;
-        Callable.From(PlaceHubButton).CallDeferred();
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
         Here.Chosen += e => OnRingChosen(ItemText.ToEntryDict(e));
@@ -176,7 +173,6 @@ public partial class Main : Node3D
         Here.OtherChosen += OnRingChosen;
         Here.VisibilityChanged += LayoutBottom;
         Here.Resized += LayoutBottom;
-        Vitals.ShownChanged += LayoutBottom; // a status icon came or went: the ★ button keeps clear of it
         MapScreen = new MapScreen { Name = "MapScreen" };
         AddChild(MapScreen);
         Getpos = new GetposView { Name = "Getpos", BottomTop = () => Vitals.ShownRect().Position.Y }; // the vitals are always over the Here panel
@@ -212,7 +208,7 @@ public partial class Main : Node3D
         FavButton.Name = "FavButton";
         FavButton.Pressed += () => ToggleFavourites();
         GetNode("Hud").AddChild(FavButton);
-        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect(), Above = AboveFavButton };
+        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect() };
         AddChild(Favs);
         Favs.Chosen += e =>
         {
@@ -223,7 +219,7 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
-            Rule = c => (false, c == FavButton ? AboveFavButton() : new Rect2()), // the ★ tip clears the bars (or the Here strip)
+            Rule = c => (c == FavButton, new Rect2()), // the ★ tip beside it, so it doesn't cover the Favourites' place
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -1243,13 +1239,26 @@ public partial class Main : Node3D
 
     private void OnMenuCancelled() => SendKey(27);
 
-    private void PlaceTopLeft()
+    /// <summary>
+    /// The top corners: the Menu button with LevelInfo beside it and the ★ button under it (top left); the Hub
+    /// button, the messages right-aligned under it (top right). The buttons (and the bottom-left Map button) are as tall as LevelInfo.
+    /// </summary>
+    private void PlaceCorners()
     {
+        if (FavButton == null || HubButton == null)
+            return; // the deferred first call places them
         float h = LevelInfo.Size.Y;
-        MenuButton.CustomMinimumSize = new Vector2(h, h);
-        MenuButton.Size = new Vector2(h, h);
+        float w = GetViewport().GetVisibleRect().Size.X;
+        foreach (var b in new[] { MenuButton, FavButton, HubButton, Minimap.MapButton })
+        {
+            b.CustomMinimumSize = new Vector2(h, h);
+            b.Size = new Vector2(h, h);
+        }
+        MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
+        FavButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceM);
         LevelInfo.Position = new Vector2(HudTheme.Edge + h + HudTheme.SpaceM, HudTheme.Edge);
-        Messages.SetTopLeft(new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceL));
+        HubButton.Position = new Vector2(w - HudTheme.Edge - h, HudTheme.Edge);
+        Messages.SetTopRight(HudTheme.Edge + h + HudTheme.SpaceL, HudTheme.Edge);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>
@@ -1321,22 +1330,9 @@ public partial class Main : Node3D
     public static bool IsHistoryKey(InputEventKey e) =>
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
-    /// <summary>
-    /// The bottom centre (HerePanel places itself): the vitals PanelGap above the Here panel, or on the bottom
-    /// line while it hides; the ★ button PanelGap left of the Here panel (or of the vitals), on the bottom line.
-    /// </summary>
-    private void LayoutBottom()
-    {
-        if (FavButton == null)
-            return; // Here's signals can come before _Ready has built the ★ button
-        var view = GetViewport().GetVisibleRect().Size;
+    /// <summary>The bottom centre (HerePanel places itself): the vitals PanelGap above the Here panel, or on the bottom line while it hides.</summary>
+    private void LayoutBottom() =>
         Vitals.SetBottom(Here.Visible ? HudTheme.Edge + Here.Size.Y + HudTheme.PanelGap : HudTheme.Edge);
-        float left = Here.Visible ? (view.X - HerePanel.Width) / 2.0f : Mathf.Min((view.X - Vitals.WIDTH) / 2.0f, Vitals.ShownRect().Position.X);
-        FavButton.Position = new Vector2(left - HudTheme.PanelGap - Minimap.BUTTON.X, view.Y - HudTheme.Edge - Minimap.BUTTON.Y);
-    }
-
-    /// <summary>What shows above or beside the ★ button, for its tip and popover to clear: the vitals and the Here panel.</summary>
-    private Rect2 AboveFavButton() => Here.Visible ? Vitals.ShownRect().Merge(Here.GetGlobalRect()) : Vitals.ShownRect();
 
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';
@@ -1461,13 +1457,6 @@ public partial class Main : Node3D
         if (held && !was)
             Items.StepClass(m.Axis == JoyAxis.TriggerLeft ? -1 : 1);
         was = held;
-    }
-
-    /// <summary>The Hub button: under the minimap at the right edge, where the pack's button was.</summary>
-    private void PlaceHubButton()
-    {
-        float x = GetViewport().GetVisibleRect().Size.X - HudTheme.Edge - Minimap.BUTTON.X;
-        HubButton.Position = new Vector2(x, Minimap.GetGlobalRect().End.Y + Minimap.GAP_BELOW);
     }
 
     private void TextPadButton(JoyButton b)

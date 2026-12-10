@@ -5,8 +5,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The minimap on a narrow screen: the map frame hides and a map button shows instead, the
-/// button opens the full map, and a wide screen brings the map back. The Hub button sits under the
-/// frame either way.
+/// button opens the full map, and a wide screen brings the map back. Either sits in the bottom-left corner.
 /// </summary>
 public static class MinimapTest
 {
@@ -31,21 +30,18 @@ public static class MinimapTest
         var mini = main.Minimap;
         ctx.Check("minimap: a wide screen shows the map", !mini.IsCollapsed() && mini.View.IsVisibleInTree());
         ctx.Check("minimap: no map button on a wide screen", !mini.MapButton.IsVisibleInTree());
-        float wideBottom = mini.GetGlobalRect().End.Y;
-        ctx.Check("minimap: the Hub button starts under the frame",
-            main.HubButton.GetGlobalRect().Position.Y > wideBottom, $"{main.HubButton.GetGlobalRect()} vs {wideBottom}");
+        float wideHeight = mini.GetGlobalRect().Size.Y;
 
         ctx.Root.Size = new Vector2I(1000, 620);
         await ctx.WaitFrame();
         await ctx.WaitFrame();
         ctx.Check("minimap: a narrow screen collapses it", mini.IsCollapsed() && !mini.View.IsVisibleInTree());
         ctx.Check("minimap: the map button shows", mini.MapButton.IsVisibleInTree());
-        float narrowBottom = mini.GetGlobalRect().End.Y;
-        ctx.Check("minimap: the collapsed frame is shorter", narrowBottom < wideBottom - 40,
-            $"{narrowBottom} vs {wideBottom}");
-        var shown = main.HubButton.GetGlobalRect();
-        ctx.Check("minimap: the Hub button moves up under the collapsed frame",
-            shown.Position.Y > narrowBottom && shown.Position.Y < narrowBottom + 40, $"{shown} vs {narrowBottom}");
+        var btn = mini.MapButton.GetGlobalRect();
+        ctx.Check("minimap: the collapsed frame is just the map button", mini.GetGlobalRect().Size.Y < wideHeight - 40,
+            $"{mini.GetGlobalRect()} vs {wideHeight}");
+        ctx.Check("minimap: the map button sits in the bottom-left corner",
+            Mathf.Abs(btn.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(btn.End.Y - (ctx.Root.Size.Y - HudTheme.Edge)) < 1, $"{btn}");
 
         mini.MapButton.EmitSignal(BaseButton.SignalName.Pressed);
         await ctx.WaitFrame();

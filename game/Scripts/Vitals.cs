@@ -21,9 +21,6 @@ public partial class Vitals : Control
     public const float ICON = 34.0f;
     private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
     public const float HEIGHT = BarsY + 20.0f + 20.0f; // the diamond's tip to just under the XP bar
-    private const float FadeOut = 0.6f, FadeIn = 0.15f; // seconds
-    private readonly NetHack3D.Core.VitalsFade _fade = new();
-    private Tween? _fadeTween;
 
     public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
@@ -167,11 +164,6 @@ public partial class Vitals : Control
         OffsetBottom = -fromBottom;
     }
 
-    /// <summary>The status icons came or went: ShownRect changed (Main.LayoutBottom moves the ★ button).</summary>
-    public event System.Action? ShownChanged;
-
-    /// <summary>Faded out: the Hero is whole (HP and Pw full, no status icon) and has been for VitalsFade.Delay.</summary>
-    public bool Faded => !_fade.Shown;
 
     /// <summary>What shows on screen: the bars and level diamond, and the status icons before the HP bar.
     /// A tip or popover below them clears this.</summary>
@@ -307,23 +299,8 @@ public partial class Vitals : Control
             _pwMat.SetShaderParameter("heal_flash", _pwHealFlash);
         }
 
-        if (_fade.Counting)
-        {
-            active = true;
-            _fade.Tick(dt);
-            if (!_fade.Shown)
-                FadeTo(0.0f, FadeOut);
-        }
-
         if (!active)
             SetProcess(false);
-    }
-
-    private void FadeTo(float alpha, float seconds)
-    {
-        _fadeTween?.Kill();
-        _fadeTween = CreateTween();
-        _fadeTween.TweenProperty(this, "modulate:a", alpha, seconds).SetTrans(Tween.TransitionType.Sine);
     }
 
     private static readonly Dictionary KindColorsDict = new()
@@ -436,12 +413,6 @@ public partial class Vitals : Control
             });
         }
         DrawValues();
-        bool was = _fade.Shown;
-        _fade.Status(_hp, _hpMax, _pw, _pwMax, _icons.Count);
-        if (_fade.Shown && !was)
-            FadeTo(1.0f, FadeIn);
-        if (_fade.Counting)
-            SetProcess(true);
     }
 
     public void apply(Dictionary s) => Apply(s);
@@ -497,7 +468,6 @@ public partial class Vitals : Control
         _xpMat.SetShaderParameter("fill_ratio", _xp);
         _xpMat.SetShaderParameter("lag_ratio", _xp);
 
-        int before = _iconRow.GetChildCount();
         foreach (Node c in _iconRow.GetChildren())
         {
             _iconRow.RemoveChild(c);
@@ -505,8 +475,6 @@ public partial class Vitals : Control
         }
         foreach (Dictionary icon in _icons)
             _iconRow.AddChild(IconTile(icon));
-        if (_icons.Count != before)
-            ShownChanged?.Invoke();
     }
 
     /// <summary>

@@ -40,3 +40,9 @@ row-and-column lists, not vanilla Skyrim's, and no art is taken from either.
 - The Core's "What do you want to …? [fgh or ?*]" questions open the Items view filtered, instead
   of lighting the pack column.
 - Vitals out of sight while full means a slow drain is noticed later. The developer accepted this.
+
+## Amended 2026-12-10
+
+After step 5 the developer kept the vitals always shown (no fade) and moved the corners: the star
+button under the game menu (top left), the minimap to the bottom left, the Hub button and the
+message log to the top right. The bottom centre keeps only the Here panel and the vitals.

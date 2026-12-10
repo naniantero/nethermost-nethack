@@ -7,7 +7,7 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// Favourites: a popover above the ★ button with the starred items, then the starred spells, as rows
+/// Favourites: a popover under the ★ button (top left) with the starred items, then the starred spells, as rows
 /// (letter keycap, glyph or school star, name). Picking an item row shows its verbs in the popover (the
 /// Context list's ItemVerbs); picking a spell row casts it. Either goes out through Chosen; Main closes
 /// the popover first. Typing a letter picks its row (a letter held by an item and a spell moves the
@@ -39,11 +39,8 @@ public partial class FavouritesView : CanvasLayer
     private InventoryItem? _item; // the item whose verbs show, or null on the list
     private int _cursor;
 
-    /// <summary>Where the ★ button is now (global): the popover sits above it, also after a resize.</summary>
+    /// <summary>Where the ★ button is now (global): the popover sits under it, also after a resize.</summary>
     public System.Func<Rect2> Anchor { get; set; } = () => new Rect2();
-
-    /// <summary>What shows above the ★ button (the vitals, or the Here strip over them): the popover clears it too.</summary>
-    public System.Func<Rect2> Above { get; set; } = () => new Rect2();
 
     public FavouritesView()
     {
@@ -92,7 +89,7 @@ public partial class FavouritesView : CanvasLayer
 
     public bool IsOpen() => Visible;
 
-    /// <summary>Opens on the list, above the ★ button (Anchor).</summary>
+    /// <summary>Opens on the list, under the ★ button (Anchor).</summary>
     public void Open(Favourites store, IReadOnlyList<InventoryItem> pack, IReadOnlyList<SpellEntry> spells)
     {
         _store = store;
@@ -357,7 +354,7 @@ public partial class FavouritesView : CanvasLayer
             _hint.Text = pad ? "Ⓐ picks  ·  Ⓑ closes" : "A letter or Enter picks  ·  Esc closes";
     }
 
-    /// <summary>Above the ★ button and what shows over it (Above), its left edge on the button's, kept on screen.</summary>
+    /// <summary>TipGap under the ★ button (top left), its left edge on the button's, kept on screen.</summary>
     private void Place()
     {
         if (!Visible)
@@ -367,9 +364,7 @@ public partial class FavouritesView : CanvasLayer
         var view = _root.GetViewportRect().Size;
         var anchor = Anchor();
         float x = Mathf.Clamp(anchor.Position.X, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.X - size.X - HudTheme.Edge));
-        var above = Above();
-        float top = above.HasArea() ? Mathf.Min(anchor.Position.Y, above.Position.Y) : anchor.Position.Y;
-        float y = Mathf.Max(HudTheme.Edge, top - HudTheme.TipGap - size.Y);
+        float y = Mathf.Clamp(anchor.End.Y + HudTheme.TipGap, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.Y - size.Y - HudTheme.Edge));
         _panel.Position = new Vector2(x, y);
         _panel.Size = size;
     }
