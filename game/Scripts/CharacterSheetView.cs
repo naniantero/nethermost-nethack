@@ -54,15 +54,15 @@ public partial class CharacterSheetView : CanvasLayer
     private bool _padUsed; // the frame shows once the pad moved or acted in this opening
     private IReadOnlyList<string> _lines = System.Array.Empty<string>();
     private CharacterSheet? _sheet;
-    private readonly Label _hint;
+    private readonly RichTextLabel _hint;
 
     public override void _EnterTree() => HudButton.PadKeysChanged += ShowHint;
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
 
-    private void ShowHint() => _hint.Text = HudButton.PadKeys()
-        ? "D-pad: slot  ·  Ⓐ its verbs  ·  LB/RB: view  ·  Ⓑ back to the game"
-        : "Click a slot for its verbs  ·  Tab: next view  ·  Ctrl-X / Esc: back to the game";
+    private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
+        ? "{D-pad}: slot  ·  {Ⓐ} its verbs  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
+        : "{Click} a slot for its verbs  ·  {Tab}: next view  ·  {Ctrl-X} / {Esc}: back to the game");
 
     public CharacterSheetView()
     {
@@ -71,8 +71,7 @@ public partial class CharacterSheetView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var dim = HudTheme.Dim(HudTheme.DimFull, stop: false);
-        _root.AddChild(dim);
+        _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer();
         HudTheme.ApplyDialogFrame(_panel);
@@ -114,7 +113,7 @@ public partial class CharacterSheetView : CanvasLayer
         _text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _text.AddThemeConstantOverride("separation", 1);
         _scroll.AddChild(_text);
-        _hint = HudText.Make(TextRole.Hint);
+        _hint = HudText.KeyHint();
         right.AddChild(_hint);
         ShowHint();
 
@@ -287,6 +286,8 @@ public partial class CharacterSheetView : CanvasLayer
             l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _text.AddChild(l);
         }
+        if (Visible)
+            Layout();
     }
 
     /// <summary>A slot's tooltip: the worn item's full name, or the slot's name when empty.</summary>
@@ -412,9 +413,6 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>A Hub view: the whole screen under the views' title bar.</summary>
     private void Layout()
     {
-        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size);
-        _panel.Position = r.Position;
-        _panel.CustomMinimumSize = r.Size;
-        _panel.Size = r.Size;
+        ViewTabs.FitPanel(_panel, ViewTabs.ViewRect(_root.GetViewportRect().Size)); // as wide as the sheet's text
     }
 }

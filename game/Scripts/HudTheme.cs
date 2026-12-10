@@ -115,6 +115,19 @@ public static class HudTheme
         return r;
     }
 
+    private static readonly Shader BlurShader = GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
+
+    /// <summary>
+    /// The Hub's and its views' backdrop: the world and HUD behind, blurred (hud_blur.gdshader), full
+    /// rect, the clicks let through. Its material's `amount` 0..1 fades it (the Hub opens so).
+    /// </summary>
+    public static ColorRect Blur()
+    {
+        var r = new ColorRect { Material = new ShaderMaterial { Shader = BlurShader }, MouseFilter = Control.MouseFilterEnum.Ignore };
+        r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        return r;
+    }
+
     /// <summary>The one divider: a 1 px bronze line, across (`vertical` false) or down a row.</summary>
     public static ColorRect Divider(bool vertical = false)
     {

@@ -13,7 +13,7 @@ public partial class MapScreen : CanvasLayer
     private readonly Control _root;
     private readonly Label _title;
     private readonly PanelContainer _panel;
-    private readonly Label _legend;
+    private readonly RichTextLabel _legend; // the keys, right of the legend
 
     public MinimapView View { get; }
 
@@ -27,8 +27,7 @@ public partial class MapScreen : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var dim = HudTheme.Dim(HudTheme.DimFull, stop: false);
-        _root.AddChild(dim);
+        _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         HudTheme.ApplyDialogFrame(_panel);
@@ -41,20 +40,24 @@ public partial class MapScreen : CanvasLayer
         View = new MinimapView();
         col.AddChild(View);
         col.AddChild(HudTheme.Divider());
-        _legend = HudText.Make(TextRole.Body);
-        var legend = _legend;
+        var foot = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foot.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        col.AddChild(foot);
+        foot.AddChild(HudText.Make(TextRole.Body, "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"));
+        _legend = HudText.KeyHint();
+        _legend.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _legend.HorizontalAlignment = HorizontalAlignment.Right;
+        foot.AddChild(_legend);
         ShowLegend();
-        col.AddChild(legend);
     }
 
     public override void _EnterTree() => HudButton.PadKeysChanged += ShowLegend;
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowLegend;
 
-    private void ShowLegend() => _legend.Text = "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster          "
-        + (HudButton.PadKeys()
-            ? "Ⓐ: travel there  ·  LB/RB: view  ·  Ⓑ back to the game"
-            : "Click: travel there  ·  Tab: next view  ·  Ctrl-M / Esc: back to the game");
+    private void ShowLegend() => HudText.SetKeyHint(_legend, HudButton.PadKeys()
+        ? "{Ⓐ}: travel there  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
+        : "{Click}: travel there  ·  {Tab}: next view  ·  {Ctrl-M} / {Esc}: back to the game");
 
     public bool IsOpen() => Visible;
 

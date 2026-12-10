@@ -27,7 +27,7 @@ public partial class TextPrompt : CanvasLayer
     private LineEdit _field = null!;
     private VBoxContainer _list = null!;
     private Label _more = null!;
-    private Label _hint = null!;
+    private RichTextLabel _hint = null!;
     private IReadOnlyList<ExtCommand> _matches = Array.Empty<ExtCommand>();
     private int _hot;
     private PadKeyboard _kb = new();
@@ -79,7 +79,7 @@ public partial class TextPrompt : CanvasLayer
         v.AddChild(_list);
         _more = HudText.Make(TextRole.Hint);
         v.AddChild(_more);
-        _hint = HudText.Make(TextRole.Hint);
+        _hint = HudText.KeyHint();
         v.AddChild(_hint);
         Visible = false;
     }
@@ -108,7 +108,7 @@ public partial class TextPrompt : CanvasLayer
         bool ext = request.Kind == "ext_cmd";
         _title.Text = ext ? "Extended command" : request.Prompt;
         _hash.Visible = ext;
-        _hint.Text = ext ? "Enter  run   ·   Tab  complete   ·   Esc  cancel" : "Enter  ok   ·   Esc  cancel";
+        HudText.SetKeyHint(_hint, ext ? "{Enter} run  ·  {Tab} complete  ·  {Esc} cancel" : "{Enter} ok  ·  {Esc} cancel");
         _field.Text = "";
         _kb = new PadKeyboard();
         _keys.Visible = false;
@@ -161,9 +161,9 @@ public partial class TextPrompt : CanvasLayer
         if (!IsOpen() || _keys.Visible)
             return;
         _keys.Visible = true;
-        _hint.Text = _request?.Kind == "ext_cmd"
-            ? "Ⓐ type  ·  Ⓧ delete  ·  LB/RB  pick command  ·  RT  complete  ·  Start  run  ·  Ⓑ cancel"
-            : "Ⓐ type  ·  Ⓧ delete  ·  Ⓨ space  ·  LT  shift  ·  Start  ok  ·  Ⓑ cancel";
+        HudText.SetKeyHint(_hint, _request?.Kind == "ext_cmd"
+            ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete  ·  {Start} run  ·  {Ⓑ} cancel"
+            : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift  ·  {Start} ok  ·  {Ⓑ} cancel");
         ShowKeys();
     }
 

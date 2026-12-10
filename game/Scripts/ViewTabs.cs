@@ -19,6 +19,28 @@ public partial class ViewTabs : CanvasLayer
         return new Rect2(HudTheme.Edge, top, vp.X - 2 * HudTheme.Edge, vp.Y - top - HudTheme.Edge);
     }
 
+    /// <summary>
+    /// Sizes a Hub view's panel to `r`'s height and only as wide as its columns need, centred in `r`:
+    /// `flex` (the view's list) is given `want` px, as far as `r` leaves room (developer's choice
+    /// 2026-12-10: the views narrow, wider when their text needs it).
+    /// </summary>
+    public static void FitPanel(Control panel, Rect2 r, Control? flex = null, float want = 0)
+    {
+        panel.CustomMinimumSize = Vector2.Zero; // or the last size is measured as what the columns need
+        if (flex != null)
+        {
+            // What flex's neighbours already need (a header over a list) isn't added again: measure with it.
+            flex.CustomMinimumSize = new Vector2(want, 0);
+            float over = panel.GetCombinedMinimumSize().X - r.Size.X;
+            if (over > 0)
+                flex.CustomMinimumSize = new Vector2(Mathf.Max(0, want - over), 0);
+        }
+        var size = new Vector2(Mathf.Min(r.Size.X, panel.GetCombinedMinimumSize().X), r.Size.Y);
+        panel.CustomMinimumSize = size;
+        panel.Size = size;
+        panel.Position = new Vector2(r.Position.X + (r.Size.X - size.X) / 2, r.Position.Y);
+    }
+
     public static readonly System.Collections.Generic.Dictionary<HubTab, string> Names = new()
     {
         [HubTab.Items] = "Items",

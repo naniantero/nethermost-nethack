@@ -53,7 +53,7 @@ public partial class SpellsView : CanvasLayer
     private readonly Button _cast;
     private readonly Button _star;
     private readonly Label _empty;
-    private readonly Label _hint;
+    private readonly RichTextLabel _hint;
     private readonly Button _cancel;
 
     private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>();
@@ -70,7 +70,7 @@ public partial class SpellsView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        _root.AddChild(HudTheme.Dim(HudTheme.DimFull, stop: false));
+        _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer();
         HudTheme.ApplyDialogFrame(_panel);
@@ -143,7 +143,7 @@ public partial class SpellsView : CanvasLayer
         _cast.Pressed += Cast;
         _infoPane.AddChild(_cast);
 
-        _hint = HudText.Make(TextRole.Hint);
+        _hint = HudText.KeyHint();
         col.AddChild(_hint);
     }
 
@@ -407,6 +407,8 @@ public partial class SpellsView : CanvasLayer
         int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
         Select(at >= 0 ? at : Mathf.Clamp(_cursor, 0, Mathf.Max(0, _lines.Count - 1)));
         ShowKeys();
+        if (Visible)
+            Layout();
     }
 
     private Button MakeRow(SpellEntry sp, int i)
@@ -503,13 +505,13 @@ public partial class SpellsView : CanvasLayer
         if (_ask == null && _cursor < _lines.Count)
             ItemsView.ShowStar(_star, Stars?.IsStarred(_lines[_cursor]) == true);
         if (_ask != null)
-            _hint.Text = pad ? "Ⓐ casts  ·  Ⓑ cancels" : "A letter or Enter casts  ·  Esc cancels";
+            HudText.SetKeyHint(_hint, pad ? "{Ⓐ} casts  ·  {Ⓑ} cancels" : "A {letter} or {Enter} casts  ·  {Esc} cancels");
         else if (_lines.Count == 0)
-            _hint.Text = pad ? "LB/RB: view  ·  Ⓑ back to the game" : "Tab: next view  ·  Esc: back to the game";
+            HudText.SetKeyHint(_hint, pad ? "{LB/RB}: view  ·  {Ⓑ} back to the game" : "{Tab}: next view  ·  {Esc}: back to the game");
         else
-            _hint.Text = pad
-                ? "Ⓐ casts  ·  Ⓨ star  ·  LB/RB: view  ·  Ⓑ back to the game"
-                : "Type a letter or ↑↓ to select  ·  Enter casts  ·  *: star  ·  Tab: next view  ·  Esc: back to the game";
+            HudText.SetKeyHint(_hint, pad
+                ? "{Ⓐ} casts  ·  {Ⓨ} star  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
+                : "Type a {letter} or {↑↓} to select  ·  {Enter} casts  ·  {*}: star  ·  {Tab}: next view  ·  {Esc}: back to the game");
     }
 
     private void Layout()
@@ -518,8 +520,15 @@ public partial class SpellsView : CanvasLayer
         var r = ViewTabs.ViewRect(vp);
         if (_ask != null)
             r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
-        _panel.Position = r.Position;
-        _panel.CustomMinimumSize = r.Size;
-        _panel.Size = r.Size;
+        ViewTabs.FitPanel(_panel, r, _scroll, _lines.Count > 0 ? ListWidth() : 0); // wider when the names need it
+    }
+
+    /// <summary>The width the rows need to show their longest name whole, at least ItemsView.MinListWidth.</summary>
+    private float ListWidth()
+    {
+        int px = HudText.Size(TextRole.Row);
+        float name = _lines.Count == 0 ? 0 : _lines.Max(sp => HudButton.SerifFont.GetStringSize(SpellsList.RowName(sp), HorizontalAlignment.Left, -1, px).X);
+        float cols = ItemsView.CapColumn + ItemsView.GlyphColumn + name + LevelWidth + SchoolWidth + FailWidth + ItemsView.BadgeSize + 6 * HudTheme.SpaceM;
+        return Mathf.Max(ItemsView.MinListWidth, 2 * HudButton.RowInset + cols + HudTheme.SpaceM + 1); // + room for the scroll bar
     }
 }

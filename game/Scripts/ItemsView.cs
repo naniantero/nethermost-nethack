@@ -30,8 +30,6 @@ public partial class ItemsView : CanvasLayer
     public const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
     public const float MinListWidth = 400;                     // the rows' column when the names are short
 
-    private static readonly Shader BlurShader = GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
-
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<Dictionary>? VerbChosen;
 
@@ -83,9 +81,7 @@ public partial class ItemsView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var backdrop = new ColorRect { Material = new ShaderMaterial { Shader = BlurShader }, MouseFilter = Control.MouseFilterEnum.Ignore };
-        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _root.AddChild(backdrop); // the world blurred, as behind the Hub: Hub → Items doesn't jump
+        _root.AddChild(HudTheme.Blur()); // the world blurred, as behind the Hub: Hub → a view doesn't jump
 
         _panel = new PanelContainer();
         HudTheme.ApplyDialogFrame(_panel);
@@ -719,15 +715,6 @@ public partial class ItemsView : CanvasLayer
         var r = ViewTabs.ViewRect(vp);
         if (_ask != null)
             r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
-        // As narrow as the columns allow, wider when the names need it (up to the view's width); centred.
-        _scroll.CustomMinimumSize = Vector2.Zero;
-        _panel.CustomMinimumSize = Vector2.Zero; // or the last size is measured as what the columns need
-        float rest = _panel.GetCombinedMinimumSize().X;
-        float list = Mathf.Clamp(ListWidth(), 0, Mathf.Max(0, r.Size.X - rest));
-        _scroll.CustomMinimumSize = new Vector2(list, 0);
-        var size = new Vector2(Mathf.Min(r.Size.X, rest + list), r.Size.Y);
-        _panel.CustomMinimumSize = size;
-        _panel.Size = size;
-        _panel.Position = new Vector2(r.Position.X + (r.Size.X - size.X) / 2, r.Position.Y);
+        ViewTabs.FitPanel(_panel, r, _scroll, ListWidth()); // wider when the names need it
     }
 }

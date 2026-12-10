@@ -74,10 +74,10 @@ public static class HudText
     }
 
     /// <summary>
-    /// A footer hint whose keys stand out: centred, `Hint`'s look, each {key} in gold
-    /// ("{Enter}: verbs  ·  {Esc}: back"). Set its text with <see cref="SetKeyHint"/>.
+    /// A footer hint whose keys stand out: `Hint`'s look, each {key} in gold ("{Enter}: verbs  ·
+    /// {Esc}: back"), centred (left beside a footer's buttons). Set its text with <see cref="SetKeyHint"/>.
     /// </summary>
-    public static RichTextLabel KeyHint()
+    public static RichTextLabel KeyHint(bool centre = true)
     {
         var l = new RichTextLabel
         {
@@ -85,7 +85,8 @@ public static class HudText
             FitContent = true,
             ScrollActive = false,
             AutowrapMode = TextServer.AutowrapMode.Off, // one line, as wide as it reads: the surface fits it
-            HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = centre ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         l.AddThemeFontOverride("normal_font", HudButton.SerifFont);

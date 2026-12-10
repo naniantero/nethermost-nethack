@@ -33,7 +33,6 @@ public partial class HubView : CanvasLayer
         [HubTab.Items] = ("cmd_inventory", 3),
     };
 
-    private static readonly Shader BlurShader = GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
     private static readonly Shader RoseShader = GD.Load<Shader>("res://Shaders/hud_compass.gdshader");
 
     /// <summary>A view picked: Main opens it and closes the Hub.</summary>
@@ -46,7 +45,7 @@ public partial class HubView : CanvasLayer
     private readonly ShaderMaterial _rose;
     private readonly ColorRect _roseRect;
     private readonly System.Collections.Generic.Dictionary<HubTab, Button> _choices = new();
-    private readonly Label _hint;
+    private readonly RichTextLabel _hint;
     private HubTab _hi = HubTab.Items;
     private float _r = RoseRadius;
     private HubTab? _pressedOn;
@@ -61,9 +60,8 @@ public partial class HubView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        _blur = new ShaderMaterial { Shader = BlurShader };
-        var backdrop = new ColorRect { Material = _blur, MouseFilter = Control.MouseFilterEnum.Ignore };
-        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var backdrop = HudTheme.Blur();
+        _blur = (ShaderMaterial)backdrop.Material;
         _root.AddChild(backdrop);
         _root.GuiInput += e =>
         {
@@ -98,8 +96,7 @@ public partial class HubView : CanvasLayer
         foreach (var t in Looks.Keys)
             _stage.AddChild(Choice(t));
 
-        _hint = HudText.Make(TextRole.Hint);
-        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        _hint = HudText.KeyHint();
         col.AddChild(_hint);
         _root.Resized += Layout;
         Layout();
@@ -291,7 +288,7 @@ public partial class HubView : CanvasLayer
         }
     }
 
-    private void ShowHint() => _hint.Text = HudButton.PadKeys()
-        ? "Stick or D-pad: choose  ·  Ⓐ open  ·  Ⓑ back to the game"
-        : "Arrows: choose  ·  Enter, click or tap: open  ·  Esc or Tab: back to the game";
+    private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
+        ? "{Stick} or {D-pad}: choose  ·  {Ⓐ} open  ·  {Ⓑ} back to the game"
+        : "{Arrows}: choose  ·  {Enter}, {click} or {tap}: open  ·  {Esc} or {Tab}: back to the game");
 }

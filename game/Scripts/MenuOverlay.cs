@@ -49,7 +49,7 @@ public partial class MenuOverlay : CanvasLayer
     private Label _title = null!;
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
-    private Label _hint = null!;
+    private RichTextLabel _hint = null!;
     private Button _okButton = null!;     // a pick-any menu's answer; Close on a menu that only shows
     private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
@@ -108,8 +108,9 @@ public partial class MenuOverlay : CanvasLayer
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         col.AddChild(footer);
-        _hint = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
-        HudText.Apply(_hint, TextRole.Hint);
+        _hint = HudText.KeyHint(centre: false);
+        _hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _hint.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         footer.AddChild(_hint);
         _cancelButton = HudButton.Make(ButtonKind.Secondary, "Cancel");
         _okButton = HudButton.Make(ButtonKind.Primary, "OK");
@@ -148,12 +149,12 @@ public partial class MenuOverlay : CanvasLayer
         string prompt = m["prompt"].AsString();
         _title.Text = prompt;
         _title.Visible = prompt != "";
-        _hint.Text = _how switch
+        HudText.SetKeyHint(_hint, _how switch
         {
-            PICK_ONE => "Letter, click or Ⓐ: pick",
-            PICK_ANY => "Letter, click or Ⓐ: mark   . all   - none",
+            PICK_ONE => "{Letter}, {click} or {Ⓐ}: pick",
+            PICK_ANY => "{Letter}, {click} or {Ⓐ}: mark   {.} all   {-} none",
             _ => "",
-        };
+        });
         _okButton.Text = _how == PICK_NONE ? "Close" : "OK";
         Keys();
         _okButton.Visible = _how != PICK_ONE;   // one pick answers at once

@@ -27,7 +27,7 @@ public partial class FavouritesView : CanvasLayer
     private readonly VBoxContainer _list;
     private readonly Label _empty;
     private readonly Button _back;
-    private readonly Label _hint;
+    private readonly RichTextLabel _hint;
 
     private Favourites? _store;
     private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>();
@@ -79,7 +79,7 @@ public partial class FavouritesView : CanvasLayer
         _back.FocusMode = Control.FocusModeEnum.None;
         _back.Pressed += Back;
         col.AddChild(_back);
-        _hint = HudText.Make(TextRole.Hint);
+        _hint = HudText.KeyHint();
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_hint);
     }
@@ -380,11 +380,11 @@ public partial class FavouritesView : CanvasLayer
         HudButton.SetKey(_back, pad ? "Ⓑ" : "Esc");
         _empty.Text = pad ? "Star items in the Items view: Ⓨ" : "Star items with the Items view's Star button (*).";
         if (_item != null)
-            _hint.Text = pad ? "Ⓐ does it  ·  Ⓑ back" : "A verb's key or Enter does it  ·  Esc: back";
+            HudText.SetKeyHint(_hint, pad ? "{Ⓐ} does it  ·  {Ⓑ} back" : "A verb's {key} or {Enter} does it  ·  {Esc}: back");
         else if (_rows.Count == 0)
-            _hint.Text = pad ? "Ⓑ closes" : "Esc closes";
+            HudText.SetKeyHint(_hint, pad ? "{Ⓑ} closes" : "{Esc} closes");
         else
-            _hint.Text = pad ? "Ⓐ picks  ·  Ⓑ closes" : "A letter or Enter picks  ·  Esc closes";
+            HudText.SetKeyHint(_hint, pad ? "{Ⓐ} picks  ·  {Ⓑ} closes" : "A {letter} or {Enter} picks  ·  {Esc} closes");
     }
 
     /// <summary>TipGap under the ★ button (top left), its left edge on the button's, kept on screen.</summary>
