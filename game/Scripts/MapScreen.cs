@@ -30,7 +30,7 @@ public partial class MapScreen : CanvasLayer
         _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        HudTheme.ApplyDialogFrame(_panel);
+        HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);

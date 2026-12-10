@@ -74,7 +74,7 @@ public partial class CharacterSheetView : CanvasLayer
         _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer();
-        HudTheme.ApplyDialogFrame(_panel);
+        HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceXxl);

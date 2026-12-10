@@ -84,7 +84,7 @@ public partial class ItemsView : CanvasLayer
         _root.AddChild(HudTheme.Blur()); // the world blurred, as behind the Hub: Hub → a view doesn't jump
 
         _panel = new PanelContainer();
-        HudTheme.ApplyDialogFrame(_panel);
+        HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);

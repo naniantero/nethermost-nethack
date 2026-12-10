@@ -73,7 +73,7 @@ public partial class SpellsView : CanvasLayer
         _root.AddChild(HudTheme.Blur());
 
         _panel = new PanelContainer();
-        HudTheme.ApplyDialogFrame(_panel);
+        HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);

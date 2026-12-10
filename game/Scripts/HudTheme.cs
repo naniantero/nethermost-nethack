@@ -163,6 +163,13 @@ public static class HudTheme
     public static ShaderMaterial ApplyDialogFrame(Control target) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
 
+    /// <summary>How much of a Hub view's fill covers the blurred world behind it (0 clear, 1 solid).</summary>
+    public const float ViewFillAlpha = 0.6f;
+
+    /// <summary>A Hub view's frame (Items, Spells, Character, Map): the dialog's, its fill see-through to the blurred world.</summary>
+    public static ShaderMaterial ApplyViewFrame(Control target) =>
+        ApplyPanelShader(target, new Color(ObsidianDeep, ViewFillAlpha), borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
+
     /// <summary>The keys'/pad's gold glow frame round `item`, drawn on `on` (whose origin is the screen's).</summary>
     public static void DrawGlow(CanvasItem on, Rect2 item)
     {
