@@ -3,38 +3,22 @@ using Xunit;
 
 namespace NetHack3D.Core.Tests;
 
-public class NewcomerHintsTests
+public class NewcomerHintsTests : IDisposable
 {
+    private readonly List<string> _paths = new();
+
+    public void Dispose()
+    {
+        foreach (var path in _paths)
+            if (File.Exists(path))
+                File.Delete(path);
+    }
+
     private static readonly TilePos Hero = new(10, 5);
 
-    private static Snapshot Room(int hp = 16, int hpMax = 16, string hunger = "", params string[] messages)
-    {
-        int n = MapConstants.TileCount;
-        var terrain = new byte[n];
-        Array.Fill(terrain, (byte)TerrainKind.Floor);
-        var flags = new byte[n];
-        Array.Fill(flags, (byte)(TileFlags.CanSee | TileFlags.Seen));
-        var mons = new int[n];
-        Array.Fill(mons, -1);
-        var glyphs = new int[n];
-        Array.Fill(glyphs, 0);
-        var status = new Dictionary<string, string>();
-        if (hunger != "")
-            status["hunger"] = hunger;
-        return new Snapshot
-        {
-            Terrain = terrain,
-            Flags = flags,
-            GClass = new byte[n],
-            Monsters = mons,
-            Glyphs = glyphs,
-            Hero = Hero,
-            Hp = hp,
-            HpMax = hpMax,
-            Status = status,
-            Messages = messages,
-        };
-    }
+    private static Snapshot Room(int hp = 16, int hpMax = 16, string hunger = "", TilePos? hero = null, params string[] messages) =>
+        Fixtures.Map(hero: hero ?? Hero, glyphFill: 0, flags: (byte)(TileFlags.CanSee | TileFlags.Seen), hp: hp, hpMax: hpMax,
+            status: hunger != "" ? new Dictionary<string, string> { ["hunger"] = hunger } : null, messages: messages);
 
     /// <summary>Glyph 0 is floor; the test puts other names at glyph numbers it picks.</summary>
     private static readonly Dictionary<int, string> Names = new()
@@ -58,10 +42,15 @@ public class NewcomerHintsTests
             s.Terrain[at.Index] = (byte)k;
     }
 
-    private static string TempPath() => Path.Combine(Path.GetTempPath(), $"hints_test_{Guid.NewGuid():N}.cfg");
+    private string TempPath()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hints_test_{Guid.NewGuid():N}.cfg");
+        _paths.Add(path);
+        return path;
+    }
 
     /// <summary>A store whose start hint is already seen, for testing the others.</summary>
-    private static NewcomerHints PastStart(string? path = null)
+    private NewcomerHints PastStart(string? path = null)
     {
         var h = new NewcomerHints(path ?? TempPath());
         Assert.Equal("start", h.Next(Room(), Name)?.Id);
@@ -154,12 +143,7 @@ public class NewcomerHintsTests
         var card = h.Next(s, Name);
         Assert.Equal("stairs", card?.Id);
 
-        var there = Room();
-        there = new Snapshot
-        {
-            Terrain = there.Terrain, Flags = there.Flags, GClass = there.GClass, Monsters = there.Monsters,
-            Glyphs = there.Glyphs, Hp = 16, HpMax = 16, Hero = stairs,
-        };
+        var there = Room(hero: stairs);
         there.Terrain[stairs.Index] = (byte)TerrainKind.StairsDown;
         // Another staircase still in view: the card about these closes all the same.
         Put(there, new TilePos(20, 5), GlyphClass.Terrain, 5, TerrainKind.StairsDown);

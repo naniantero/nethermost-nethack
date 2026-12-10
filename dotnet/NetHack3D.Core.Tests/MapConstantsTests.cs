@@ -5,12 +5,7 @@ namespace NetHack3D.Core.Tests;
 
 public class MapConstantsTests
 {
-    private static byte[] BlankStone()
-    {
-        var t = new byte[MapConstants.TileCount];
-        Array.Fill(t, (byte)TerrainKind.Stone);
-        return t;
-    }
+    private static byte[] BlankStone() => Fixtures.Map(TerrainKind.Stone).Terrain;
 
     [Fact]
     public void TerrainAt_OutOfBounds_ReturnsNone()
@@ -26,9 +21,9 @@ public class MapConstantsTests
     public void IsWall_MatchesWallsAndDoors()
     {
         var t = BlankStone();
-        t[5 * MapConstants.Cols + 5] = (byte)TerrainKind.Wall;
-        t[5 * MapConstants.Cols + 6] = (byte)TerrainKind.DoorClosed;
-        t[5 * MapConstants.Cols + 7] = (byte)TerrainKind.Floor;
+        t[new TilePos(5, 5).Index] = (byte)TerrainKind.Wall;
+        t[new TilePos(6, 5).Index] = (byte)TerrainKind.DoorClosed;
+        t[new TilePos(7, 5).Index] = (byte)TerrainKind.Floor;
 
         Assert.True(MapConstants.IsWall(t, 5, 5));
         Assert.True(MapConstants.IsWall(t, 6, 5));
@@ -40,9 +35,9 @@ public class MapConstantsTests
     public void IsFrontWall_TrueSouthOfOpenGround()
     {
         var t = BlankStone();
-        t[4 * MapConstants.Cols + 10] = (byte)TerrainKind.Floor;
-        t[5 * MapConstants.Cols + 10] = (byte)TerrainKind.Wall;
-        t[3 * MapConstants.Cols + 10] = (byte)TerrainKind.Wall;
+        t[new TilePos(10, 4).Index] = (byte)TerrainKind.Floor;
+        t[new TilePos(10, 5).Index] = (byte)TerrainKind.Wall;
+        t[new TilePos(10, 3).Index] = (byte)TerrainKind.Wall;
 
         Assert.True(MapConstants.IsFrontWall(t, 10, 5));
         Assert.False(MapConstants.IsFrontWall(t, 10, 3));

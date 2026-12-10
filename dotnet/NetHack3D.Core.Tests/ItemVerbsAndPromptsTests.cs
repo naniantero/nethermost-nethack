@@ -5,35 +5,32 @@ namespace NetHack3D.Core.Tests;
 
 public class ItemVerbsAndPromptsTests
 {
-    private static InventoryItem Item(string letter, string cls, string slot = "", string buc = "", string name = "a thing", long qty = 1) =>
-        new(letter, cls, 0, cls, 7, qty, buc, slot, name);
-
     private static string[] VerbCodes(InventoryItem it) =>
         ItemVerbs.ForItem(it)
-            .Select(e => $"{e.Label}:{new string(e.Keys!.Select(k => (char)k).ToArray())}{(e.Pick is not null ? "+" + e.Pick : "")}")
+            .Select(e => $"{e.Label}:{Fixtures.Keys(e)}{(e.Pick is not null ? "+" + e.Pick : "")}")
             .ToArray();
 
     [Fact]
     public void ItemVerbs_ByClassAndSlot()
     {
-        Assert.Equal(new[] { "Wear:W+c", "Drop:d+c" }, VerbCodes(Item("c", "[")));
-        Assert.Equal(new[] { "Take off:T+c", "Drop:d+c" }, VerbCodes(Item("c", "[", "body")));
+        Assert.Equal(new[] { "Wear:W+c", "Drop:d+c" }, VerbCodes(Fixtures.Item("c", "[")));
+        Assert.Equal(new[] { "Take off:T+c", "Drop:d+c" }, VerbCodes(Fixtures.Item("c", "[", slot: "body")));
 
-        Assert.Equal(new[] { "Unwield:w+-", "Quiver:Q+a", "Throw:t+a", "Drop:d+a" }, VerbCodes(Item("a", ")", "weapon")));
-        Assert.Equal(new[] { "One weapon:X", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Item("b", ")", "offhand")));
-        Assert.Equal(new[] { "Swap:x", "Wield:w+b", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Item("b", ")", "alt_weapon")));
-        Assert.Equal(new[] { "Fire:f", "Wield:w+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Item("b", ")", "quiver")));
-        Assert.Equal(new[] { "Wield:w+b", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Item("b", ")")));
+        Assert.Equal(new[] { "Unwield:w+-", "Quiver:Q+a", "Throw:t+a", "Drop:d+a" }, VerbCodes(Fixtures.Item("a", ")", slot: "weapon")));
+        Assert.Equal(new[] { "One weapon:X", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Fixtures.Item("b", ")", slot: "offhand")));
+        Assert.Equal(new[] { "Swap:x", "Wield:w+b", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Fixtures.Item("b", ")", slot: "alt_weapon")));
+        Assert.Equal(new[] { "Fire:f", "Wield:w+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Fixtures.Item("b", ")", slot: "quiver")));
+        Assert.Equal(new[] { "Wield:w+b", "Quiver:Q+b", "Throw:t+b", "Drop:d+b" }, VerbCodes(Fixtures.Item("b", ")")));
 
-        Assert.Equal(new[] { "Put on:P+g", "Drop:d+g" }, VerbCodes(Item("g", "=")));
-        Assert.Equal(new[] { "Remove:R+g", "Drop:d+g" }, VerbCodes(Item("g", "=", "ring_left")));
-        Assert.Equal(new[] { "Quaff:q+e", "Throw:t+e", "Drop:d+e" }, VerbCodes(Item("e", "!")));
-        Assert.Equal(new[] { "Read:r+f", "Drop:d+f" }, VerbCodes(Item("f", "?")));
-        Assert.Equal(new[] { "Eat:e+d", "Drop:d+d" }, VerbCodes(Item("d", "%")));
-        Assert.Equal(new[] { "Zap:z+h", "Drop:d+h" }, VerbCodes(Item("h", "/")));
-        Assert.Equal(new[] { "Remove:R+i", "Apply:a+i", "Drop:d+i" }, VerbCodes(Item("i", "(", "blindfold")));
-        Assert.Equal(new[] { "Apply:a+i", "Drop:d+i" }, VerbCodes(Item("i", "(")));
-        Assert.Equal(new[] { "Throw:t+j", "Drop:d+j" }, VerbCodes(Item("j", "*")));
+        Assert.Equal(new[] { "Put on:P+g", "Drop:d+g" }, VerbCodes(Fixtures.Item("g", "=")));
+        Assert.Equal(new[] { "Remove:R+g", "Drop:d+g" }, VerbCodes(Fixtures.Item("g", "=", slot: "ring_left")));
+        Assert.Equal(new[] { "Quaff:q+e", "Throw:t+e", "Drop:d+e" }, VerbCodes(Fixtures.Item("e", "!")));
+        Assert.Equal(new[] { "Read:r+f", "Drop:d+f" }, VerbCodes(Fixtures.Item("f", "?")));
+        Assert.Equal(new[] { "Eat:e+d", "Drop:d+d" }, VerbCodes(Fixtures.Item("d", "%")));
+        Assert.Equal(new[] { "Zap:z+h", "Drop:d+h" }, VerbCodes(Fixtures.Item("h", "/")));
+        Assert.Equal(new[] { "Remove:R+i", "Apply:a+i", "Drop:d+i" }, VerbCodes(Fixtures.Item("i", "(", slot: "blindfold")));
+        Assert.Equal(new[] { "Apply:a+i", "Drop:d+i" }, VerbCodes(Fixtures.Item("i", "(")));
+        Assert.Equal(new[] { "Throw:t+j", "Drop:d+j" }, VerbCodes(Fixtures.Item("j", "*")));
     }
 
     [Fact]
@@ -43,7 +40,7 @@ public class ItemVerbsAndPromptsTests
 
         var yn = PromptAnswers.ForPrompt("Really pray?", "yn\x1bq");
         Assert.NotNull(yn);
-        Assert.Equal(new[] { "Yes", "No" }, yn!.Entries.Select(e => e.Label).ToArray());
+        Assert.Equal(new[] { "Yes", "No" }, Fixtures.Labels(yn!.Entries));
         Assert.Equal("Really pray?", yn.Title);
         Assert.Null(yn.Center);
 
@@ -53,7 +50,7 @@ public class ItemVerbsAndPromptsTests
 
         var dir = PromptAnswers.ForPrompt("In what direction?", "");
         Assert.NotNull(dir);
-        Assert.Equal(new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }, dir!.Entries.Select(e => e.Label).ToArray());
+        Assert.Equal(new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }, Fixtures.Labels(dir!.Entries));
         Assert.Equal("Self", dir.Center!.Label);
         Assert.Equal(new[] { (int)'.' }, dir.Center.Keys);
     }

@@ -7,15 +7,15 @@ public class FogAndLightTests
 {
     private const int C = MapConstants.Cols;
     private const int R = MapConstants.Rows;
+    /// <summary>A tile's first byte in a fog image: one RGBA8 pixel per tile.</summary>
+    private static int Px(int x, int y) => new TilePos(x, y).Index * 4;
+
     private const byte LitSeen = (byte)(TileFlags.Lit | TileFlags.Seen);
 
     private static (byte[] Terrain, byte[] Flags) Level(TerrainKind tFill, byte fFill)
     {
-        var t = new byte[C * R];
-        Array.Fill(t, (byte)tFill);
-        var f = new byte[C * R];
-        Array.Fill(f, fFill);
-        return (t, f);
+        var s = Fixtures.Map(tFill, flags: fFill);
+        return (s.Terrain, s.Flags);
     }
 
     private static (byte[] Terrain, byte[] Flags) FogRoom(byte extra = 0)
@@ -23,7 +23,7 @@ public class FogAndLightTests
         var (t, f) = Level(TerrainKind.Floor, (byte)((byte)TileFlags.Seen | extra));
         for (int y = 5; y < 15; y++)
             for (int x = 10; x < 30; x++)
-                f[y * C + x] |= (byte)TileFlags.CanSee;
+                f[new TilePos(x, y).Index] |= (byte)TileFlags.CanSee;
         return (t, f);
     }
 
@@ -34,8 +34,8 @@ public class FogAndLightTests
             for (int x = x0; x <= x1; x++)
             {
                 bool border = x == x0 || x == x1 || y == y0 || y == y1;
-                t[y * C + x] = (byte)(border ? TerrainKind.Wall : TerrainKind.Floor);
-                f[y * C + x] = flags;
+                t[new TilePos(x, y).Index] = (byte)(border ? TerrainKind.Wall : TerrainKind.Floor);
+                f[new TilePos(x, y).Index] = flags;
             }
         }
     }
@@ -47,12 +47,12 @@ public class FogAndLightTests
         var data = FogMaskLogic.BuildBaseRgba8(t, f);
         Assert.Equal(C * R * 4, data.Length);
 
-        int deepIn = (10 * C + 20) * 4;
+        int deepIn = Px(20, 10);
         Assert.True(data[deepIn] >= 253);
         Assert.Equal(0, data[deepIn + 2]);
         Assert.Equal(255, data[deepIn + 3]);
 
-        int deepOut = (10 * C + 50) * 4;
+        int deepOut = Px(50, 10);
         Assert.True(data[deepOut] <= 2);
 
         // Lit needs seen
@@ -67,11 +67,11 @@ public class FogAndLightTests
         var (ct, cf) = Level(TerrainKind.Stone, 0);
         for (int x = 5; x < 41; x++)
         {
-            ct[10 * C + x] = (byte)TerrainKind.Corridor;
-            cf[10 * C + x] = (byte)(TileFlags.Seen | TileFlags.CanSee);
+            ct[new TilePos(x, 10).Index] = (byte)TerrainKind.Corridor;
+            cf[new TilePos(x, 10).Index] = (byte)(TileFlags.Seen | TileFlags.CanSee);
         }
         var corData = FogMaskLogic.BuildBaseRgba8(ct, cf);
-        Assert.True(corData[(10 * C + 20) * 4] >= 230);
+        Assert.True(corData[Px(20, 10)] >= 230);
 
         // Visibility mask
         var (vt, vf) = Level(TerrainKind.Stone, 0);
@@ -80,29 +80,29 @@ public class FogAndLightTests
             for (int x = 10; x < 16; x++)
             {
                 bool edge = y == 5 || y == 9 || x == 10 || x == 15;
-                vt[y * C + x] = (byte)(edge ? TerrainKind.Wall : TerrainKind.Floor);
-                vf[y * C + x] = (byte)(TileFlags.Seen | TileFlags.CanSee);
+                vt[new TilePos(x, y).Index] = (byte)(edge ? TerrainKind.Wall : TerrainKind.Floor);
+                vf[new TilePos(x, y).Index] = (byte)(TileFlags.Seen | TileFlags.CanSee);
             }
         }
-        vt[9 * C + 12] = (byte)TerrainKind.DoorClosed; // along X
-        vt[7 * C + 10] = (byte)TerrainKind.DoorClosed; // along Z
-        vt[7 * C + 15] = (byte)TerrainKind.DoorOpen;
-        vt[2 * C + 2] = (byte)TerrainKind.None;
-        vt[2 * C + 3] = (byte)TerrainKind.None;
-        vf[2 * C + 3] = (byte)TileFlags.CanSee;
-        vf[1 * C + 2] = (byte)TileFlags.Seen;
+        vt[new TilePos(12, 9).Index] = (byte)TerrainKind.DoorClosed; // along X
+        vt[new TilePos(10, 7).Index] = (byte)TerrainKind.DoorClosed; // along Z
+        vt[new TilePos(15, 7).Index] = (byte)TerrainKind.DoorOpen;
+        vt[new TilePos(2, 2).Index] = (byte)TerrainKind.None;
+        vt[new TilePos(3, 2).Index] = (byte)TerrainKind.None;
+        vf[new TilePos(3, 2).Index] = (byte)TileFlags.CanSee;
+        vf[new TilePos(2, 1).Index] = (byte)TileFlags.Seen;
 
         var vis = FogMaskLogic.BuildVisibilityRgba8(vt, vf);
-        Assert.Equal(255, vis[(7 * C + 12) * 4]);     // floor open
-        Assert.Equal(0, vis[(5 * C + 12) * 4]);       // wall closed
-        Assert.Equal(255, vis[(1 * C + 1) * 4 + 2]);  // unseen stone unexplored
-        Assert.Equal(0, vis[(1 * C + 2) * 4 + 2]);    // seen stone not unexplored
-        Assert.Equal(255, vis[(7 * C + 15) * 4]);     // open door open
-        Assert.Equal(128, vis[(9 * C + 12) * 4 + 1]); // closed door along X
-        Assert.Equal(255, vis[(7 * C + 10) * 4 + 1]); // closed door along Z
-        Assert.Equal(0, vis[(2 * C + 2) * 4]);        // unseen T_NONE closed
-        Assert.Equal(255, vis[(2 * C + 2) * 4 + 2]);  // unseen T_NONE unexplored
-        Assert.Equal(255, vis[(2 * C + 3) * 4]);      // seen T_NONE open
+        Assert.Equal(255, vis[Px(12, 7)]);     // floor open
+        Assert.Equal(0, vis[Px(12, 5)]);       // wall closed
+        Assert.Equal(255, vis[Px(1, 1) + 2]);  // unseen stone unexplored
+        Assert.Equal(0, vis[Px(2, 1) + 2]);    // seen stone not unexplored
+        Assert.Equal(255, vis[Px(15, 7)]);     // open door open
+        Assert.Equal(128, vis[Px(12, 9) + 1]); // closed door along X
+        Assert.Equal(255, vis[Px(10, 7) + 1]); // closed door along Z
+        Assert.Equal(0, vis[Px(2, 2)]);        // unseen T_NONE closed
+        Assert.Equal(255, vis[Px(2, 2) + 2]);  // unseen T_NONE unexplored
+        Assert.Equal(255, vis[Px(3, 2)]);      // seen T_NONE open
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class FogAndLightTests
         Assert.InRange(north, 3, 5);
 
         // No torch beside door
-        t[5 * C + 20] = (byte)TerrainKind.DoorClosed;
+        t[new TilePos(20, 5).Index] = (byte)TerrainKind.DoorClosed;
         Assert.DoesNotContain(LightLayout.Torches(t, f), tr => tr.Tile.Y == 5 && Math.Abs(tr.Tile.X - 20) <= 1);
 
         // Stable subset when partially seen
@@ -132,7 +132,7 @@ public class FogAndLightTests
         CarveRoom(t2, f2, 10, 5, 30, 12);
         var full = LightLayout.Torches(t2, f2);
         for (int x = 21; x <= 30; x++)
-            f2[5 * C + x] = (byte)TileFlags.Lit;
+            f2[new TilePos(x, 5).Index] = (byte)TileFlags.Lit;
         var part = LightLayout.Torches(t2, f2);
         Assert.NotEmpty(part);
         Assert.All(part, tr => Assert.Contains(tr, full));

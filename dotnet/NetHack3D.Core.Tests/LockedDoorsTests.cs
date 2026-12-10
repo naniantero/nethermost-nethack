@@ -5,28 +5,7 @@ namespace NetHack3D.Core.Tests;
 
 public class LockedDoorsTests
 {
-    private const string Locked = "This door is locked.";
-
-    private static Snapshot Room(TilePos hero, params string[] messages)
-    {
-        int n = MapConstants.TileCount;
-        var terrain = new byte[n];
-        Array.Fill(terrain, (byte)TerrainKind.Floor);
-        var mons = new int[n];
-        Array.Fill(mons, -1);
-        var glyphs = new int[n];
-        Array.Fill(glyphs, -1);
-        return new Snapshot
-        {
-            Terrain = terrain,
-            GClass = new byte[n],
-            Monsters = mons,
-            Glyphs = glyphs,
-            Hero = hero,
-            Depth = 1,
-            Messages = messages,
-        };
-    }
+    private static Snapshot Room(TilePos hero, params string[] messages) => Fixtures.Map(hero: hero, depth: 1, messages: messages);
 
     private static void Door(Snapshot s, TilePos t, TerrainKind k = TerrainKind.DoorClosed) =>
         s.Terrain[t.Index] = (byte)k;
@@ -36,7 +15,7 @@ public class LockedDoorsTests
     {
         var hero = new TilePos(10, 5);
         var door = new TilePos(11, 5);
-        var s = Room(hero, Locked);
+        var s = Room(hero, LockedDoors.Message);
         Door(s, door);
         Door(s, new TilePos(10, 4)); // another closed door, not aimed at
 
@@ -50,7 +29,7 @@ public class LockedDoorsTests
     public void Bump_WithoutAim_TheOnlyClosedDoorNextToTheHero()
     {
         var hero = new TilePos(10, 5);
-        var s = Room(hero, Locked);
+        var s = Room(hero, LockedDoors.Message);
         Door(s, new TilePos(9, 6));
         Door(s, new TilePos(14, 5)); // not next to the Hero
         Assert.Equal(new TilePos(9, 6), new LockedDoors().Note(s, aimed: null));
@@ -69,21 +48,15 @@ public class LockedDoorsTests
         Assert.Null(new LockedDoors().Note(s, aimed: new TilePos(11, 5)));
     }
 
-    private static InventoryItem Item(string letter, string cls, string name) =>
-        new(letter, cls, 0, "", 0, 1, "", "", name);
-
+    /// <summary>Doors that know <paramref name="door"/> locked: the Core said so with the Hero where he stands in <paramref name="s"/>.</summary>
     private static LockedDoors KnownLocked(Snapshot s, TilePos door)
     {
+        var said = Fixtures.Map(hero: s.Hero, depth: s.Depth, messages: new[] { LockedDoors.Message });
+        Door(said, door, (TerrainKind)s.Terrain[door.Index]);
         var doors = new LockedDoors();
-        doors.Note(new Snapshot
-        {
-            Terrain = s.Terrain, GClass = s.GClass, Monsters = s.Monsters, Glyphs = s.Glyphs,
-            Hero = s.Hero, Depth = s.Depth, Messages = new[] { Locked },
-        }, door);
+        doors.Note(said, door);
         return doors;
     }
-
-    private static string Keys(CommandEntry e) => new(e.Keys!.Select(k => (char)k).ToArray());
 
     [Fact]
     public void Ring_LockedDoor_KickFirst_NoOpen_TrapsAndMore()
@@ -93,39 +66,34 @@ public class LockedDoorsTests
         Door(s, door);
         var ring = TileCommands.ForTile(s, door, KnownLocked(s, door));
 
-        Assert.Equal(new[] { "Kick", "Check for traps", "More…" }, ring.Select(e => e.Label));
-        Assert.Equal("\u0004l", Keys(ring[0]));
-        Assert.Equal(((char)('u' | 0x80)).ToString() + "l", Keys(ring[1]));
+        Assert.Equal(new[] { "Kick", "Check for traps", "More…" }, Fixtures.Labels(ring));
+        Assert.Equal("\u0004l", Fixtures.Keys(ring[0]));
+        Assert.Equal(((char)('u' | 0x80)).ToString() + "l", Fixtures.Keys(ring[1]));
     }
 
     [Fact]
     public void Ring_LockedDoor_UnlockWithTheBestTool_AndCastWithSpells()
     {
         var door = new TilePos(9, 4); // north-west
-        var s = Room(new TilePos(10, 5));
-        Door(s, door);
-        s = new Snapshot
-        {
-            Terrain = s.Terrain, GClass = s.GClass, Monsters = s.Monsters, Glyphs = s.Glyphs,
-            Hero = s.Hero, Depth = 1,
-            Invent = new[]
+        var s = Fixtures.Map(hero: new TilePos(10, 5), depth: 1,
+            invent: new[]
             {
-                Item("c", "(", "a credit card"),
-                Item("d", "(", "an uncursed lock pick"),
-                Item("e", "(", "a key"), // a skeleton key, not yet identified
-                Item("f", "(", "a monkey wrench"),
+                Fixtures.Item("c", "(", "a credit card"),
+                Fixtures.Item("d", "(", "an uncursed lock pick"),
+                Fixtures.Item("e", "(", "a key"), // a skeleton key, not yet identified
+                Fixtures.Item("f", "(", "a monkey wrench"),
             },
-            Spells = new[] { new SpellEntry("a", "force bolt", 1, "attack", 5, 0, "") },
-        };
+            spells: new[] { Fixtures.Spell("a", "force bolt") });
+        Door(s, door);
         var ring = TileCommands.ForTile(s, door, KnownLocked(s, door));
 
-        Assert.Equal(new[] { "Kick", "Unlock", "Check for traps", "Cast", "More…" }, ring.Select(e => e.Label));
+        Assert.Equal(new[] { "Kick", "Unlock", "Check for traps", "Cast", "More…" }, Fixtures.Labels(ring));
         var unlock = ring[1];
-        Assert.Equal("a", Keys(unlock));
+        Assert.Equal("a", Fixtures.Keys(unlock));
         Assert.Equal("e", unlock.Pick);
         // Each answer only to its own question: never a y to "Lock it?" on a door unlocked some other way.
         Assert.Equal(new[] { new Answer("direction", 'y'), new Answer("Unlock it?", 'y') }, unlock.Answers);
-        Assert.Equal("Z", Keys(ring[3]));
+        Assert.Equal("Z", Fixtures.Keys(ring[3]));
     }
 
     [Fact]
@@ -147,13 +115,13 @@ public class LockedDoorsTests
         Door(s, door);
         var doors = KnownLocked(s, door);
 
-        var after = Room(new TilePos(10, 5), "You succeed in unlocking the door.");
+        var after = Room(new TilePos(10, 5), LockedDoors.Unlocked);
         Door(after, door);
         Assert.Null(doors.Note(after, aimed: door));
         Assert.False(doors.IsLocked(after, door));
 
         doors = KnownLocked(s, door);
-        var knocked = Room(new TilePos(10, 5), "The door unlocks!"); // knock, a wand of opening
+        var knocked = Room(new TilePos(10, 5), LockedDoors.Knocked); // knock, a wand of opening
         Door(knocked, door);
         doors.Note(knocked, aimed: null);
         Assert.False(doors.IsLocked(knocked, door));
@@ -163,18 +131,14 @@ public class LockedDoorsTests
     public void Forgotten_OnceNoLongerAClosedDoor_AndPerLevel()
     {
         var door = new TilePos(11, 5);
-        var s = Room(new TilePos(10, 5), Locked);
+        var s = Room(new TilePos(10, 5), LockedDoors.Message);
         Door(s, door);
         var doors = new LockedDoors();
         doors.Note(s, door);
 
-        var other = Room(new TilePos(10, 5));
+        var other = Fixtures.Map(hero: new TilePos(10, 5), depth: 2);
         Door(other, door);
-        Assert.False(doors.IsLocked(new Snapshot
-        {
-            Terrain = other.Terrain, GClass = other.GClass, Monsters = other.Monsters,
-            Glyphs = other.Glyphs, Hero = other.Hero, Depth = 2,
-        }, door));
+        Assert.False(doors.IsLocked(other, door));
 
         var unlocked = Room(new TilePos(10, 5));
         Door(unlocked, door, TerrainKind.DoorOpen);

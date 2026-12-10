@@ -11,14 +11,11 @@ public class SpellQuestionTests
         new("b", "sleep", 3, "enchantment", 15, 42, "76%-100%"),
     };
 
-    private static MenuLine Head(string text) => new("", text, false, false, "", 0, false);
-    private static MenuLine Line(string letter, string text) => new(letter, text, true, false, "", 0, false);
-
     private static MenuData CastMenu() => new(1, "Choose which spell to cast", new[]
     {
-        Head("    Name                 Level Category     Fail Retention"),
-        Line("a", "force bolt             1   attack         0%      100%"),
-        Line("b", "sleep                  3   enchantment   42%  76%-100%"),
+        Fixtures.Head("    Name                 Level Category     Fail Retention"),
+        Fixtures.Pick("a", "force bolt             1   attack         0%      100%"),
+        Fixtures.Pick("b", "sleep                  3   enchantment   42%  76%-100%"),
     });
 
     [Fact]
@@ -37,10 +34,10 @@ public class SpellQuestionTests
     {
         var menu = new MenuData(1, "Currently known spells", new[]
         {
-            Head("    Name                 Level Category     Fail Retention"),
-            Line("a", "force bolt             1   attack         0%      100%"),
-            Line("b", "sleep                  3   enchantment   42%  76%-100%"),
-            Line("+", "[sort spells]"),
+            Fixtures.Head("    Name                 Level Category     Fail Retention"),
+            Fixtures.Pick("a", "force bolt             1   attack         0%      100%"),
+            Fixtures.Pick("b", "sleep                  3   enchantment   42%  76%-100%"),
+            Fixtures.Pick("+", "[sort spells]"),
         });
         Assert.Null(SpellQuestion.From(menu, Book));
     }
@@ -49,7 +46,7 @@ public class SpellQuestionTests
     public void A_pick_none_Menu_or_one_whose_lines_are_not_the_spells_stays_a_dialog()
     {
         Assert.Null(SpellQuestion.From(CastMenu() with { How = 0 }, Book));
-        var other = new MenuData(1, "Choose which spell to cast", new[] { Line("a", "a crossbow bolt") });
+        var other = new MenuData(1, "Choose which spell to cast", new[] { Fixtures.Pick("a", "a crossbow bolt") });
         Assert.Null(SpellQuestion.From(other, Book));
         Assert.Null(SpellQuestion.From(CastMenu(), System.Array.Empty<SpellEntry>()));
     }

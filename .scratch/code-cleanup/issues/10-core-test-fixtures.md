@@ -1,6 +1,6 @@
 # 10 — Core tests: shared fixtures
 
-Status: ready-for-agent
+Status: resolved
 Category: tests (dup)
 Risk: low. The `Glyphs` fill (0 vs -1) is load-bearing in NewcomerHintsTests (`Names[0] = "floor of a room"`): keep it a parameter.
 Audit: tests-hygiene U13-U20, D17, E5, E6
@@ -16,3 +16,15 @@ New CT/Fixtures.cs, `internal static class Fixtures`:
 
 ## Proof
 `dotnet test /Users/janimatkala/dev/nethack/dotnet/NetHack3D.Core.Tests`: same count, all green. `ls $TMPDIR/hints_test_* | wc -l` doesn't grow over a run.
+
+## Comments
+- `Fixtures.Map` fills every map array (some builders left Flags/Color/Chars empty: no Core code read them). `glyphFill` -1 by
+  default, NewcomerHintsTests passes 0.
+- U14: no copy helper. The copies are gone by building with the builder's parameters (hero, depth, invent, spells);
+  `LockedDoorsTests.KnownLocked` builds its own Snapshot (hero, depth, the Core's message, the same door).
+- MenuLine factories: `Head`, `Obj`, `Pick` (no separate `Text`: a text line is a `Head`). SpellQuestionTests keeps its full
+  `SpellEntry` book (varied fields); ItemsListTests keeps its own wield menu (a different pack); ItemQuestionTests reuses its
+  `WieldWithEverything()`. HereActionsTests keeps a one-line `Item(name, cls)` forward for floor things (no letter, glyph -1).
+- E5 in the files touched; FogAndLightTests' image offsets go through a local `Px(x, y)`.
+- Also: `LockedDoors.Unlocked/Knocked` for the two other retyped Core messages.
+- Core 152 green; `hints_test_*` in $TMPDIR: 209 before and after a run.

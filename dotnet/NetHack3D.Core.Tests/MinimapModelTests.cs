@@ -7,21 +7,10 @@ public class MinimapModelTests
 {
     private static Snapshot Level(TilePos hero, params (int X, int Y, TerrainKind T)[] tiles)
     {
-        var terrain = new byte[MapConstants.TileCount];
-        System.Array.Fill(terrain, (byte)TerrainKind.Stone);
+        var s = Fixtures.Map(TerrainKind.Stone, hero);
         foreach (var (x, y, t) in tiles)
-            terrain[y * MapConstants.Cols + x] = (byte)t;
-        var monsters = new int[MapConstants.TileCount];
-        System.Array.Fill(monsters, -1);
-        return new Snapshot
-        {
-            Terrain = terrain,
-            Flags = new byte[MapConstants.TileCount],
-            GClass = new byte[MapConstants.TileCount],
-            Chars = new int[MapConstants.TileCount],
-            Monsters = monsters,
-            Hero = hero,
-        };
+            s.Terrain[new TilePos(x, y).Index] = (byte)t;
+        return s;
     }
 
     [Fact]
@@ -66,8 +55,8 @@ public class MinimapModelTests
     public void Tiles_in_the_Heros_sight_are_told_from_remembered_ones()
     {
         var s = Level(new TilePos(5, 5), (5, 5, TerrainKind.Floor), (6, 5, TerrainKind.Floor));
-        s.Flags[5 * MapConstants.Cols + 5] = (byte)(TileFlags.CanSee | TileFlags.Seen);
-        s.Flags[5 * MapConstants.Cols + 6] = (byte)TileFlags.Seen;
+        s.Flags[new TilePos(5, 5).Index] = (byte)(TileFlags.CanSee | TileFlags.Seen);
+        s.Flags[new TilePos(6, 5).Index] = (byte)TileFlags.Seen;
 
         var m = MinimapModel.Build(s);
 
@@ -79,8 +68,8 @@ public class MinimapModelTests
     public void A_monster_on_the_stairs_keeps_the_stairs_marker_under_its_own()
     {
         var s = Level(new TilePos(5, 5), (5, 5, TerrainKind.Floor), (6, 5, TerrainKind.StairsDown));
-        s.GClass[5 * MapConstants.Cols + 6] = (byte)GlyphClass.Monster;
-        s.Flags[5 * MapConstants.Cols + 6] = (byte)TileFlags.CanSee;
+        s.GClass[new TilePos(6, 5).Index] = (byte)GlyphClass.Monster;
+        s.Flags[new TilePos(6, 5).Index] = (byte)TileFlags.CanSee;
 
         var m = MinimapModel.Build(s);
 
@@ -99,7 +88,7 @@ public class MinimapModelTests
             (5, 5, TerrainKind.Floor), (6, 5, TerrainKind.StairsDown), (7, 5, TerrainKind.StairsUp),
             (8, 5, TerrainKind.Feature), (9, 5, TerrainKind.Feature), (10, 5, TerrainKind.Feature),
             (11, 5, TerrainKind.Floor), (12, 5, TerrainKind.Floor));
-        int I(int x, int y) => y * MapConstants.Cols + x;
+        int I(int x, int y) => new TilePos(x, y).Index;
         s.Chars[I(8, 5)] = '_';
         s.Chars[I(9, 5)] = '{';
         s.Chars[I(10, 5)] = '\\'; // a throne: a feature without its own marker

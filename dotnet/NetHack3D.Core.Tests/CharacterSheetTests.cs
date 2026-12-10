@@ -7,9 +7,6 @@ namespace NetHack3D.Core.Tests;
 
 public class CharacterSheetTests
 {
-    private static InventoryItem Item(string letter, string slot, string name) =>
-        new(letter, ")", 0, ")", 7, 1, "", slot, name);
-
     private static Snapshot Snap(IReadOnlyList<InventoryItem>? invent = null) => new()
     {
         Invent = invent ?? new List<InventoryItem>(),
@@ -18,9 +15,9 @@ public class CharacterSheetTests
     [Fact]
     public void The_paper_doll_has_every_slot_in_a_fixed_order_and_fills_worn_ones()
     {
-        var spear = Item("a", "weapon", "a +1 spear (weapon in hand)");
-        var shield = Item("c", "offhand", "an uncursed +3 small shield (being worn)");
-        var food = Item("d", "", "an uncursed food ration");
+        var spear = Fixtures.Item("a", name: "a +1 spear (weapon in hand)", slot: "weapon");
+        var shield = Fixtures.Item("c", name: "an uncursed +3 small shield (being worn)", slot: "offhand");
+        var food = Fixtures.Item("d", name: "an uncursed food ration");
         var sheet = CharacterSheet.Build(Snap(new[] { spear, food, shield }), new List<string>());
 
         Assert.Equal(
@@ -140,15 +137,12 @@ public class CharacterSheetTests
         Assert.Equal("Not hungry", CharacterSheet.Build(s, new List<string>()).Hunger);
     }
 
-    private static MenuLine Line(string text, bool selectable = false) =>
-        new("", text, selectable, false, "", 7, false);
-
     [Fact]
     public void The_Ctrl_X_window_is_a_text_window_whose_first_line_names_the_attributes()
     {
-        var ctrlX = new MenuData(0, "", new[] { Line("Hero the Valkyrie's attributes:"), Line(""), Line("Background:") });
-        var other = new MenuData(0, "", new[] { Line("Things that are here:"), Line("a dagger") });
-        var pick = new MenuData(1, "", new[] { Line("Hero the Valkyrie's attributes:"), Line("a - sword", true) });
+        var ctrlX = new MenuData(0, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Head(""), Fixtures.Head("Background:") });
+        var other = new MenuData(0, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Head("a dagger") });
+        var pick = new MenuData(1, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Pick("", "a - sword") });
 
         Assert.True(CharacterSheet.IsAttributesText(ctrlX));
         Assert.False(CharacterSheet.IsAttributesText(other));

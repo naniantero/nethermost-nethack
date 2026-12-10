@@ -75,7 +75,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 07 | Stale comments | dead | resolved |
 | 08 | Vacuous asserts, silent skips | tests | resolved |
 | 09 | Game test helpers | tests | ready-for-agent |
-| 10 | Core test fixtures | tests | ready-for-agent |
+| 10 | Core test fixtures | tests | resolved |
 | 11 | Tests off private structure, parser test | tests | ready-for-agent |
 | 12 | Repo hygiene | hygiene | ready-for-agent |
 | 13 | Stale plans and statuses | hygiene | ready-for-human |

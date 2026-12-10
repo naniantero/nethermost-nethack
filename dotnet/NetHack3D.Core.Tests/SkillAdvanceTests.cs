@@ -5,6 +5,9 @@ namespace NetHack3D.Core.Tests;
 
 public class SkillAdvanceTests
 {
+    /// <summary>The Core's word that a weapon skill can rise.</summary>
+    private const string Confident = "You feel more confident in your weapon skills.";
+
     private static Snapshot With(params string[] messages) => new() { Messages = messages };
 
     private static Snapshot WithMenu(string prompt) =>
@@ -32,7 +35,7 @@ public class SkillAdvanceTests
     public void Raising_TheLastOne_EndsIt()
     {
         var skills = new SkillAdvance();
-        skills.Note(With("You feel more confident in your weapon skills."));
+        skills.Note(With(Confident));
         skills.Note(With("You are now more skilled in long sword."));
         Assert.False(skills.Ready);
     }
@@ -41,7 +44,7 @@ public class SkillAdvanceTests
     public void Raising_OneOfSeveral_KeepsIt()
     {
         var skills = new SkillAdvance();
-        skills.Note(With("You feel more confident in your weapon skills."));
+        skills.Note(With(Confident));
         skills.Note(With("You are now most skilled in dagger.", "You feel you could be more dangerous!"));
         Assert.True(skills.Ready);
     }
@@ -52,7 +55,7 @@ public class SkillAdvanceTests
     public void EnhanceMenu_WithNothingToPick_EndsIt(string prompt)
     {
         var skills = new SkillAdvance();
-        skills.Note(With("You feel more confident in your weapon skills."));
+        skills.Note(With(Confident));
         skills.Note(WithMenu(prompt));
         Assert.False(skills.Ready);
     }
@@ -61,7 +64,7 @@ public class SkillAdvanceTests
     public void EnhanceMenu_Escaped_KeepsIt()
     {
         var skills = new SkillAdvance();
-        skills.Note(With("You feel more confident in your weapon skills."));
+        skills.Note(With(Confident));
         skills.Note(WithMenu("Pick a skill to advance:"));
         skills.Note(With());
         Assert.True(skills.Ready);
@@ -71,7 +74,7 @@ public class SkillAdvanceTests
     public void NewGame_Forgets()
     {
         var skills = new SkillAdvance();
-        skills.Note(With("You feel more confident in your weapon skills."));
+        skills.Note(With(Confident));
         skills.Clear();
         Assert.False(skills.Ready);
     }

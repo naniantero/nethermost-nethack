@@ -5,17 +5,14 @@ namespace NetHack3D.Core.Tests;
 
 public class ItemsListTests
 {
-    private static InventoryItem Item(string letter, string cls, string name, string buc = "", string slot = "", long qty = 1) =>
-        new(letter, cls, 0, cls, 0, qty, buc, slot, name);
-
     private static readonly InventoryItem[] Pack =
     {
-        Item("$", "$", "13 gold pieces", qty: 13),
-        Item("a", ")", "a +1 long sword (weapon in hand)", "uncursed", "weapon"),
-        Item("b", ")", "3 uncursed daggers", "uncursed", qty: 3),
-        Item("c", "[", "an uncursed +0 ring mail (being worn)", "uncursed", "body"),
-        Item("d", "!", "a smoky potion"),
-        Item("e", "%", "2 food rations", qty: 2),
+        Fixtures.Item("$", "$", "13 gold pieces", qty: 13),
+        Fixtures.Item("a", ")", "a +1 long sword (weapon in hand)", slot: "weapon", buc: "uncursed"),
+        Fixtures.Item("b", ")", "3 uncursed daggers", buc: "uncursed", qty: 3),
+        Fixtures.Item("c", "[", "an uncursed +0 ring mail (being worn)", slot: "body", buc: "uncursed"),
+        Fixtures.Item("d", "!", "a smoky potion"),
+        Fixtures.Item("e", "%", "2 food rations", qty: 2),
     };
 
     [Fact]
@@ -51,10 +48,10 @@ public class ItemsListTests
     {
         var menu = new MenuData(1, "What do you want to wield?", new[]
         {
-            new MenuLine("a", "a +1 long sword (weapon in hand)", true, false, ")", 0, true),
-            new MenuLine("b", "3 uncursed daggers", true, false, ")", 0, true),
-            new MenuLine("-", "your bare hands", true, false, "", 0, false),
-            new MenuLine("*", "(list everything)", true, false, "", 0, false),
+            Fixtures.Obj("a", "a +1 long sword (weapon in hand)"),
+            Fixtures.Obj("b", "3 uncursed daggers"),
+            Fixtures.Pick("-", "your bare hands"),
+            Fixtures.Pick("*", "(list everything)"),
         });
         var ask = ItemQuestion.From(menu, Pack)!;
 
@@ -71,10 +68,10 @@ public class ItemsListTests
         Assert.Equal("3 Daggers", ItemsList.RowName(Pack[2]));
         Assert.Equal("+1 Long sword", ItemsList.RowName(Pack[1]));
         Assert.Equal("+0 Ring mail", ItemsList.RowName(Pack[3]));
-        Assert.Equal("+2 Elven mithril-coat", ItemsList.RowName(Item("f", "[", "a cursed +2 elven mithril-coat", "cursed")));
+        Assert.Equal("+2 Elven mithril-coat", ItemsList.RowName(Fixtures.Item("f", "[", "a cursed +2 elven mithril-coat", buc: "cursed")));
         // Only the word the BUC column shows goes.
-        Assert.Equal("Blessed scroll of remove curse", ItemsList.RowName(Item("g", "?", "a blessed scroll of remove curse")));
-        Assert.Equal("2 Potions of holy water", ItemsList.RowName(Item("h", "!", "2 potions of holy water", "blessed")));
+        Assert.Equal("Blessed scroll of remove curse", ItemsList.RowName(Fixtures.Item("g", "?", "a blessed scroll of remove curse")));
+        Assert.Equal("2 Potions of holy water", ItemsList.RowName(Fixtures.Item("h", "!", "2 potions of holy water", buc: "blessed")));
     }
 
     [Fact]

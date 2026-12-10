@@ -13,18 +13,13 @@ public class FavouritesTests : IDisposable
             File.Delete(_path);
     }
 
-    private static InventoryItem Item(string letter, int glyph, string name = "a thing", string cls = "!") =>
-        new(letter, cls, glyph, cls, 7, 1, "", "", name);
-
-    private static SpellEntry Spell(string letter, string name) => new(letter, name, 1, "attack", 5, 0, "");
-
     private static string[] Show(IEnumerable<Favourite> rows) =>
         rows.Select(r => (r.Item != null ? "item " : "spell ") + r.Letter).ToArray();
 
     [Fact]
     public void A_starred_item_is_listed_and_kept_after_reload()
     {
-        var pack = new[] { Item("a", 100), Item("b", 200) };
+        var pack = new[] { Fixtures.Item("a", "!", glyph: 100), Fixtures.Item("b", "!", glyph: 200) };
         var fav = new Favourites(_path);
         fav.SyncPack(pack);
         Assert.False(fav.IsStarred(pack[1]));
@@ -42,16 +37,16 @@ public class FavouritesTests : IDisposable
     public void A_star_goes_when_its_letter_empties_or_holds_another_kind()
     {
         var fav = new Favourites(_path);
-        var potion = Item("a", 100, "2 potions of healing");
-        var wand = Item("b", 300, "a wand of striking");
+        var potion = Fixtures.Item("a", "!", "2 potions of healing", glyph: 100);
+        var wand = Fixtures.Item("b", "!", "a wand of striking", glyph: 300);
         fav.SyncPack(new[] { potion, wand });
         fav.Toggle(potion);
         fav.Toggle(wand);
 
         // One potion drunk: same kind, the star stays. The wand gone; then a dagger at b: no star.
-        fav.SyncPack(new[] { Item("a", 100, "a potion of healing") });
-        var dagger = Item("b", 400, "a dagger");
-        var pack = new[] { Item("a", 100, "a potion of healing"), dagger };
+        fav.SyncPack(new[] { Fixtures.Item("a", "!", "a potion of healing", glyph: 100) });
+        var dagger = Fixtures.Item("b", "!", "a dagger", glyph: 400);
+        var pack = new[] { Fixtures.Item("a", "!", "a potion of healing", glyph: 100), dagger };
         fav.SyncPack(pack);
 
         Assert.Equal(new[] { "item a" }, Show(fav.Rows(pack, Array.Empty<SpellEntry>())));
@@ -63,11 +58,11 @@ public class FavouritesTests : IDisposable
     public void Another_kind_at_a_starred_letter_drops_the_star_even_without_an_empty_pack_between()
     {
         var fav = new Favourites(_path);
-        var potion = Item("a", 100);
+        var potion = Fixtures.Item("a", "!", glyph: 100);
         fav.SyncPack(new[] { potion });
         fav.Toggle(potion);
 
-        var scroll = Item("a", 500, cls: "?");
+        var scroll = Fixtures.Item("a", "?", glyph: 500);
         fav.SyncPack(new[] { scroll });
         fav.SyncPack(new[] { potion }); // the same kind coming back later is a new item: no star
 
@@ -77,8 +72,8 @@ public class FavouritesTests : IDisposable
     [Fact]
     public void Learned_spells_star_themselves_and_an_unstar_sticks()
     {
-        var bolt = Spell("a", "force bolt");
-        var heal = Spell("b", "healing");
+        var bolt = Fixtures.Spell("a", "force bolt");
+        var heal = Fixtures.Spell("b", "healing");
         var fav = new Favourites(_path);
         fav.SyncSpells(new[] { bolt });
         Assert.True(fav.IsStarred(bolt));
@@ -86,7 +81,7 @@ public class FavouritesTests : IDisposable
         fav.Toggle(bolt);
         fav.SyncSpells(new[] { bolt, heal }); // a second spell learned
 
-        var pack = new[] { Item("c", 100) };
+        var pack = new[] { Fixtures.Item("c", "!", glyph: 100) };
         fav.SyncPack(pack);
         fav.Toggle(pack[0]);
         Assert.Equal(new[] { "item c", "spell b" }, Show(fav.Rows(pack, new[] { bolt, heal })));
@@ -100,8 +95,8 @@ public class FavouritesTests : IDisposable
     [Fact]
     public void A_new_game_starts_with_no_stars()
     {
-        var bolt = Spell("a", "force bolt");
-        var potion = Item("a", 100);
+        var bolt = Fixtures.Spell("a", "force bolt");
+        var potion = Fixtures.Item("a", "!", glyph: 100);
         var fav = new Favourites(_path);
         fav.SyncPack(new[] { potion });
         fav.Toggle(potion);
