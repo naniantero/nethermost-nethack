@@ -179,7 +179,7 @@ public static class HudTheme
         on.DrawRect(item, new Color(CursorGold, 0.12f));
     }
 
-    /// <summary>A popover's frame: tips, context lists, Favourites; `PanelPad` inside when it has buttons (hints).</summary>
+    /// <summary>A popover's frame: tips, context lists; `PanelPad` inside when it has buttons (Favourites, hints).</summary>
     public static ShaderMaterial ApplyPopoverFrame(Control target, bool hasButtons = false) =>
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f,
             margin: hasButtons ? PanelPad : PopoverPad);

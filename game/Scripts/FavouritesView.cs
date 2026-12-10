@@ -59,29 +59,36 @@ public partial class FavouritesView : CanvasLayer
         AddChild(_root);
 
         _panel = new PanelContainer { Name = "Panel" };
-        HudTheme.ApplyPopoverFrame(_panel);
+        HudTheme.ApplyPopoverFrame(_panel, hasButtons: true); // its rows and Back are buttons: PanelPad
         _root.AddChild(_panel);
+        // The title over its rows (HeadingGap), then the footer (Back, the hint) SectionGap below, as a dialog's.
         var col = new VBoxContainer { CustomMinimumSize = new Vector2(Width, 0) };
-        col.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+        col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _panel.AddChild(col);
+        var body = new VBoxContainer();
+        body.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
+        col.AddChild(body);
         _title = HudText.Make(TextRole.Heading);
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_title);
+        body.AddChild(_title);
         _list = new VBoxContainer();
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        col.AddChild(_list);
+        body.AddChild(_list);
         _empty = HudText.Make(TextRole.Body);
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_empty);
+        body.AddChild(_empty);
+        var footer = new VBoxContainer();
+        footer.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        col.AddChild(footer);
         _back = HudButton.Make(ButtonKind.Secondary, "Back", HudTheme.TextBody); // the verbs' way back, for touch and mouse too
         _back.Name = "Back";
         _back.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         _back.FocusMode = Control.FocusModeEnum.None;
         _back.Pressed += Back;
-        col.AddChild(_back);
-        _hint = HudText.KeyHint();
+        footer.AddChild(_back);
+        _hint = HudText.KeyHint(centre: false); // left, as a dialog's footer hint
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_hint);
+        footer.AddChild(_hint);
     }
 
     public override void _EnterTree() => HudButton.PadKeysChanged += ShowKeys;

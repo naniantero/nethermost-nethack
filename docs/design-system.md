@@ -69,7 +69,7 @@ Section headings use title case ("Comestibles").
 | Role | Look | Used by |
 |---|---|---|
 | Docked panel | `HudTheme.ApplyDockedFrame`: `ObsidianBg`, 2 px bronze frame, `PanelPad` | Minimap, LevelInfo, Here panel, getpos bar |
-| Popover | `HudTheme.ApplyPopoverFrame`: `ObsidianDeep`, `PopoverPad` (`hasButtons`: `PanelPad`) | tile and item tips, context lists, Favourites, hints |
+| Popover | `HudTheme.ApplyPopoverFrame`: `ObsidianDeep`, `PopoverPad`; with buttons (`hasButtons`) `PanelPad`, its title `HeadingGap` over its rows (`RowGap` apart), its footer (buttons, the `KeyHint`, left-aligned) `SectionGap` below them | tips, context lists (`PopoverPad`); Favourites, hints (`PanelPad`) |
 | Dialog | `HudTheme.ApplyDialogFrame`: `ObsidianDeep`, 2.5 px frame, `DialogPad`; a `TextTitle` gold title, `SectionGap` between title, body and footer | menus, Hub views (Items, Character sheet, map), settings, text prompt, message history |
 | Bare (`HudButton.Bare`, `SetBareLit`) | no frame: an icon over its name at `TextTitle`, outlined like Vitals' text (`OverViewOutline`); bronze icon and parchment name at rest, `HoverGold` when lit; its place says it can be clicked | a choice standing on the view, round a shape that shows what it is | the Hub's four views |
 | Slot / tile | `ApplySlotShader` + `AttachSlotJuice`; frame colour shows state (BUC, filled); frame `SlotBorder` 1.5, `SlotBorderStrong` 2.0 for a state that matters (blessed/cursed tile, filled doll slot), `SlotBorderFaint` 1.0 for an empty doll slot; corners `SlotRadius` 2.5 | item tiles, doll slots, ability boxes |

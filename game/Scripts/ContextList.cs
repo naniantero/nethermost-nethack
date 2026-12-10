@@ -23,7 +23,7 @@ public partial class ContextList : PanelContainer
         HudTheme.ApplyPopoverFrame(this);
         Hide();
         _box = new VBoxContainer();
-        _box.AddThemeConstantOverride("separation", 0);
+        _box.AddThemeConstantOverride("separation", HudTheme.HeadingGap); // the heading over its rows
         AddChild(_box);
     }
 
@@ -37,11 +37,17 @@ public partial class ContextList : PanelContainer
             _verbs.Add(ItemText.ToEntryDict(entry));
 
         foreach (Node c in _box.GetChildren())
+        {
+            _box.RemoveChild(c); // out now, so the size below is the new list's
             c.QueueFree();
+        }
 
         var head = HudText.Make(TextRole.Heading);
         head.Text = ItemText.ShortName(item.Name);
         _box.AddChild(head);
+        var rows = new VBoxContainer();
+        rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
+        _box.AddChild(rows);
 
         for (int i = 0; i < _verbs.Count; i++)
         {
@@ -53,7 +59,7 @@ public partial class ContextList : PanelContainer
             };
             HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
             b.Pressed += () => Pick(idx);
-            _box.AddChild(b);
+            rows.AddChild(b);
         }
 
         ResetSize();
@@ -61,8 +67,8 @@ public partial class ContextList : PanelContainer
         Vector2 view = GetViewportRect().Size;
         float x = right ? at.End.X + HudTheme.TipGap : at.Position.X - sz.X - HudTheme.TipGap;
         GlobalPosition = new Vector2(
-            Mathf.Clamp(x, 8.0f, Mathf.Max(8.0f, view.X - sz.X - 8.0f)),
-            Mathf.Clamp(at.Position.Y, 8.0f, Mathf.Max(8.0f, Mathf.Min(view.Y - 8.0f, bottom) - sz.Y)));
+            Mathf.Clamp(x, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.X - sz.X - HudTheme.Edge)),
+            Mathf.Clamp(at.Position.Y, HudTheme.Edge, Mathf.Max(HudTheme.Edge, Mathf.Min(view.Y - HudTheme.Edge, bottom) - sz.Y)));
         Show();
     }
 
