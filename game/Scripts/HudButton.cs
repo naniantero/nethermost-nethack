@@ -430,7 +430,7 @@ public static class HudButton
     /// A key the player presses for this thing (item letter, F-key, Esc), in a ring: a circle KeycapHeight
     /// across, a longer key (Esc, Tab, LB, Start) a pill as tall; the key in <see cref="KeyFont"/> at TextKey
     /// (13). A pad button's circled letter (Ⓐ) shows as its plain letter, the ring being its circle. On a slot or
-    /// tile: in its top-right corner, `TilePad - 1` in, its line in the frame's `line` colour and `width` (add it
+    /// tile: at its right edge, `TilePad - 1` in, centred up and down, its line in the frame's `line` colour and `width` (add it
     /// with <see cref="PlaceKeycap"/>). `inline`: for a text button (<see cref="SetKey"/>), a 1 px line.
     /// </summary>
     public static PanelContainer Keycap(string key, Color line, float width, bool inline = false)
@@ -719,19 +719,19 @@ public static class HudButton
         b.QueueRedraw();
     }
 
-    /// <summary>Puts a keycap made by <see cref="Keycap"/> into `parent`'s top-right corner, just inside its frame line.</summary>
+    /// <summary>Puts a keycap made by <see cref="Keycap"/> at `parent`'s right edge, centred up and down, just inside its frame line.</summary>
     public static void PlaceKeycap(Control parent, PanelContainer cap)
     {
         int inset = cap.GetMeta("keycap_inset").AsInt32();
         parent.AddChild(cap);
-        // Anchored to the top-right point and grown left and down to its own size: right whether or
-        // not the parent has been laid out yet.
+        // Anchored to the middle of the right edge, grown left and both ways up and down to its own
+        // size: right whether or not the parent has been laid out yet.
         cap.AnchorLeft = cap.AnchorRight = 1;
-        cap.AnchorTop = cap.AnchorBottom = 0;
+        cap.AnchorTop = cap.AnchorBottom = 0.5f;
         cap.GrowHorizontal = Control.GrowDirection.Begin;
-        cap.GrowVertical = Control.GrowDirection.End;
+        cap.GrowVertical = Control.GrowDirection.Both;
         cap.OffsetLeft = cap.OffsetRight = -inset;
-        cap.OffsetTop = cap.OffsetBottom = inset;
+        cap.OffsetTop = cap.OffsetBottom = 0;
     }
 
     /// <summary>Sets the content margins of the button's boxes (a tight Row); `x` defaults to `px`.</summary>

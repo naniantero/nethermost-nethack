@@ -53,7 +53,7 @@ public partial class MenuOverlay : CanvasLayer
     private Label _title = null!;
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
-    private RichTextLabel _hint = null!;
+    private HBoxContainer _hint = null!;
     private Button _okButton = null!;     // a pick-any menu's answer; Close on a menu that only shows
     private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
@@ -61,12 +61,14 @@ public partial class MenuOverlay : CanvasLayer
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += Keys;
+        HudButton.PadKeysChanged += ShowHint;
         HudButton.PointerUsed += HideCursor;
     }
 
     public override void _ExitTree()
     {
         HudButton.PadKeysChanged -= Keys;
+        HudButton.PadKeysChanged -= ShowHint;
         HudButton.PointerUsed -= HideCursor;
     }
 
@@ -78,6 +80,41 @@ public partial class MenuOverlay : CanvasLayer
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(_okButton, _how == PICK_NONE ? (pad ? "Ⓑ" : "Esc") : (pad ? "Start" : "Enter"));
         HudButton.SetKey(_cancelButton, pad ? "Ⓑ" : "Esc");
+    }
+
+    /// <summary>
+    /// The footer's hint, its keys in keycaps: the letters' range ("Click or press [a]–[c] to select",
+    /// [.] all, [-] none in a pick-any menu), or the pad's Ⓐ.
+    /// </summary>
+    private void ShowHint()
+    {
+        if (_hint == null)
+            return;
+        bool pad = HudButton.PadKeys();
+        string verb = _how == PICK_ANY ? "select" : "pick";
+        string text = "";
+        if (_how is PICK_ONE or PICK_ANY)
+        {
+            var letters = new List<string>();
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var it = _items[i].AsGodotDictionary();
+                if (it["selectable"].AsBool() && it["letter"].AsString() != "")
+                    letters.Add(it["letter"].AsString());
+            }
+            string keys = letters.Count switch
+            {
+                0 => "",
+                1 => $"{{{letters[0]}}}",
+                _ => $"{{{letters[0]}}}–{{{letters[^1]}}}",
+            };
+            text = pad ? $"{{Ⓐ}} {verb}s"
+                : keys == "" ? $"Click to {verb}"
+                : $"Click or press {keys} to {verb}";
+            if (_how == PICK_ANY && !pad)
+                text += "   {.} all   {-} none";
+        }
+        HudText.SetKeycapHint(_hint, text);
     }
 
     public override void _Ready()
@@ -120,7 +157,7 @@ public partial class MenuOverlay : CanvasLayer
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         col.AddChild(footer);
-        _hint = HudText.KeyHint(centre: false);
+        _hint = HudText.KeycapHint();
         _hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _hint.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         footer.AddChild(_hint);
@@ -161,13 +198,8 @@ public partial class MenuOverlay : CanvasLayer
         string prompt = m["prompt"].AsString();
         _title.Text = prompt;
         _title.Visible = prompt != "";
-        HudText.SetKeyHint(_hint, _how switch
-        {
-            PICK_ONE => "{Letter}, {click} or {Ⓐ}: pick",
-            PICK_ANY => "{Letter}, {click} or {Ⓐ}: mark   {.} all   {-} none",
-            _ => "",
-        });
         _okButton.Text = _how == PICK_NONE ? "Close" : "OK";
+        ShowHint();
         Keys();
         _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
         _cancelButton.Visible = _how != PICK_NONE;
@@ -341,8 +373,8 @@ public partial class MenuOverlay : CanvasLayer
     }
 
     /// <summary>
-    /// One item tile: the Glyph in its colour, the item letter, the name on
-    /// up to two lines; the full name as a tooltip.
+    /// One item tile: its class's gold icon (the Glyph in its colour for Other), the item letter, the
+    /// name on up to two lines; the full name as a tooltip.
     /// </summary>
     private Control MakeTile(int i)
     {
@@ -364,8 +396,9 @@ public partial class MenuOverlay : CanvasLayer
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
+        string icon = ItemText.ClassIcon(glyphCh); // the map symbol is the class's: [ armour, ! potion…
         var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemText.Capitalise(NoArticle(text)), letterText,
-            HudTheme.BronzeMid, 1.5f);
+            HudTheme.BronzeMid, 1.5f, icon != "" ? icon : null);
 
         _rows.Add(t);
         _names.Add(nm);

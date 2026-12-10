@@ -114,6 +114,54 @@ public static class HudText
         l.Text = sb.ToString();
     }
 
+    /// <summary>
+    /// A footer hint whose keys are keycaps (inline, as on a button) between Hint words: set it with
+    /// <see cref="SetKeycapHint"/>. For a short hint beside a dialog's buttons; a long one stays a KeyHint.
+    /// </summary>
+    public static HBoxContainer KeycapHint()
+    {
+        var box = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+        return box;
+    }
+
+    /// <summary>Sets a KeycapHint's text: each {key} a keycap, the rest Hint words (runs of spaces a wider gap).</summary>
+    public static void SetKeycapHint(HBoxContainer box, string text)
+    {
+        foreach (Node c in box.GetChildren())
+        {
+            box.RemoveChild(c);
+            c.QueueFree();
+        }
+        int i = 0;
+        while (i < text.Length)
+        {
+            if (text[i] == '{')
+            {
+                int end = text.IndexOf('}', i);
+                var cap = HudButton.Keycap(text[(i + 1)..end], HudTheme.BronzeMid, 1, inline: true);
+                cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                box.AddChild(cap);
+                i = end + 1;
+                continue;
+            }
+            int next = text.IndexOf('{', i);
+            string words = next < 0 ? text[i..] : text[i..next];
+            i = next < 0 ? text.Length : next;
+            if (words.Trim() == "")
+            {
+                if (words.Length > 1) // a gap between two keys' hints
+                    box.AddChild(new Control { CustomMinimumSize = new Vector2(HudTheme.SpaceL - HudTheme.SpaceS, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+                continue;
+            }
+            var l = Make(TextRole.Hint, words.Trim());
+            l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            box.AddChild(l);
+            if (words.Length > words.TrimEnd().Length + 1) // "all   {-}": the gap after the words
+                box.AddChild(new Control { CustomMinimumSize = new Vector2(HudTheme.SpaceL - HudTheme.SpaceS, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+        }
+    }
+
     /// <summary>Gives an existing label `role`'s look.</summary>
     public static void Apply(Label l, TextRole role, Color? color = null)
     {

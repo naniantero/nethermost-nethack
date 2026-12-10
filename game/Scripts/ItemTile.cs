@@ -3,8 +3,8 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// The one item tile: a well on the left (the glyph, or the gold slot icon of a worn item), the name
-/// on up to two lines (a stack's count leading it), the item letter in a keycap top-right. The pack and
+/// The one item tile: a well on the left (a gold icon, or the glyph where none fits), the name
+/// on up to two lines (a stack's count leading it), the item letter in a keycap at the right, centred. The pack and
 /// the pick-up menu both draw items with it; only their width differs. The caller makes the frame
 /// (HudTheme.ApplySlotShader) and handles input.
 /// </summary>
@@ -22,7 +22,7 @@ public static class ItemTile
     /// <summary>
     /// Fills `t` (a Panel of `size`, children placed by position) and returns the name label.
     /// `frame`/`frameWidth` are the tile frame's line, which the letter's keycap shares.
-    /// `wellIcon` (an icon name) replaces the glyph in the well: a worn item shows where it is worn.
+    /// `wellIcon` (an icon name) replaces the glyph in the well: the item's class icon (ItemText.ClassIcon).
     /// </summary>
     public static Label Fill(Control t, Vector2 size, string glyphCh, Color glyphColor, string name, string letter,
         Color frame, float frameWidth, string? wellIcon = null)
