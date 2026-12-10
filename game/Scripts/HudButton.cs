@@ -408,6 +408,17 @@ public static class HudButton
     public const float CompassRest = 0.55f;
 
     public const float KeycapHeight = 20;
+
+    /// <summary>
+    /// Whether the HUD shows keys at all (keycaps, key hints, their room): not on a phone or tablet, where nobody
+    /// has the keys, a pad included (developer's choice 2026-12-10). Read when a view is built, so it is set
+    /// only before any view exists (tests).
+    /// </summary>
+    public static bool KeysShown { get; internal set; } = !WindowFit.Mobile;
+
+    /// <summary>For tests: whether text button `b` shows a keycap.</summary>
+    public static bool HasCap(Button b) => b.GetNodeOrNull<PanelContainer>("Keycap") != null;
+
     private static readonly Color KeycapFill = new(0.07f, 0.055f, 0.035f, 0.96f);
 
     /// <summary>
@@ -440,6 +451,7 @@ public static class HudButton
         SetKeycapKey(cap, key);
         cap.Draw += () => DrawKey(cap, new Rect2(Vector2.Zero, cap.Size), cap.GetMeta(CapKeyMeta).AsString());
         cap.SetMeta("keycap_inset", HudTheme.TilePad - 1);
+        cap.Visible = KeysShown;
         return cap;
     }
 
@@ -608,6 +620,8 @@ public static class HudButton
             return;
         }
         b.SetMeta(KeyMeta, key);
+        if (!KeysShown) // the key still works from a keyboard; only its cap and room go
+            return;
         var cap = Keycap(key, HudTheme.BronzeMid, 1, inline: true);
         cap.Name = "Keycap";
         b.AddChild(cap);
@@ -620,9 +634,9 @@ public static class HudButton
         KeyRoom(b);
     }
 
-    /// <summary>The room a keycap of `key` takes before the words: its width and SpaceS of air.</summary>
+    /// <summary>The room a keycap of `key` takes before the words: its width and SpaceS of air; none when keys are hidden.</summary>
     public static float KeyRoomFor(string key) =>
-        KeycapWidth(key) + HudTheme.SpaceS;
+        KeysShown ? KeycapWidth(key) + HudTheme.SpaceS : 0;
 
     private const string IndentMeta = "hud_indent";
 

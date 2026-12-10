@@ -25,7 +25,8 @@ public partial class ItemsView : CanvasLayer
     public const float RowHeight = HudTheme.ButtonLarge;
     public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
     private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
-    public const float CapColumn = HudButton.KeycapHeight + 6; // a row's letter keycap, centred (Items and Spells)
+    /// <summary>A row's letter keycap column, centred (Items, Spells, Favourites); none when keys are hidden.</summary>
+    public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + 6 : 0;
     public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star (Spells, Favourites)
     private const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
     public const float MinListWidth = 400;                     // the rows' column when the names are short
@@ -553,7 +554,7 @@ public partial class ItemsView : CanvasLayer
 
         var cap = HudButton.Keycap(line.Letter, HudTheme.BronzeMid, 1, inline: true);
         cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
         capBox.AddChild(cap);
         h.AddChild(capBox);
 

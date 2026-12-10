@@ -7,5 +7,6 @@ gdext/build-*/
 art/monsters/out/
 dotnet/**/bin/
 dotnet/**/obj/
+build/
 .DS_Store
 .local/

@@ -94,7 +94,7 @@ public static class HudText
         return l;
     }
 
-    /// <summary>Sets a KeyHint's text: each {key} in gold, the rest as written (no other BBCode).</summary>
+    /// <summary>Sets a KeyHint's text: each {key} in gold, the rest as written (no other BBCode). Hidden where keys aren't shown (<see cref="HudButton.KeysShown"/> off).</summary>
     public static void SetKeyHint(RichTextLabel l, string text)
     {
         string gold = HudTheme.GoldAccent.ToHtml(false);
@@ -109,6 +109,7 @@ public static class HudText
                 _ => c.ToString(),
             });
         l.Text = sb.ToString();
+        l.Visible = HudButton.KeysShown; // keys' help is no help on a touch screen
     }
 
     /// <summary>

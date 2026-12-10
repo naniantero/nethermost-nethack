@@ -20,6 +20,9 @@ public static class HudLayoutTest
         ctx.Check("window fit: a small window never shrinks the HUD", WindowFit.Factor(new Vector2I(900, 600)) == 1f);
         ctx.Check("window fit: a Retina window doubles it", WindowFit.Factor(new Vector2I(2560, 1600)) == 2f);
         ctx.Check("window fit: the shorter side decides (wide window)", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(3840, 1200)), 1.5f));
+        ctx.Check("window fit: an iPhone draws the HUD in points, not by its size", WindowFit.Factor(new Vector2I(2556, 1179), 3f) == 3f);
+        ctx.Check("window fit: a big window on a point-scaled screen still grows", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(5120, 3200), 2f), 4f));
+        TouchHidesKeys(ctx);
         var g = await ctx.StartGame("layout", ctx.Rt("test_runtime_layout"), TestContext.DefaultSize);
         if (g == null)
             return;
@@ -196,6 +199,29 @@ public static class HudLayoutTest
         main.Here.CloseOther();
         main.Here.Hide();
         await ctx.Settle();
+    }
+
+    /// <summary>On a phone (KeysShown off) no keycap shows: a button keeps its key for a keyboard but draws no cap, rows lose their letter column.</summary>
+    private static void TouchHidesKeys(TestContext ctx)
+    {
+        bool was = HudButton.KeysShown;
+        try
+        {
+            HudButton.KeysShown = false;
+            var b = new Button();
+            HudButton.SetKey(b, "a");
+            var cap = HudButton.Keycap("a", HudTheme.BronzeMid, 1);
+            ctx.Check("touch: a button keeps its key but shows no keycap", HudButton.KeyOf(b) == "a" && !HudButton.HasCap(b));
+            ctx.Check("touch: a keycap is hidden, no room kept for it", !cap.Visible && ItemsView.CapColumn == 0 && HudButton.KeyRoomFor("a") == 0);
+            b.Free();
+            cap.Free();
+            HudButton.KeysShown = true;
+            ctx.Check("desktop: the letter column and key room are there", ItemsView.CapColumn > 0 && HudButton.KeyRoomFor("a") > 0);
+        }
+        finally
+        {
+            HudButton.KeysShown = was;
+        }
     }
 
     /// <summary>36 copies of the start pack's items under distinct letters: more than a Deck's height of tiles.</summary>

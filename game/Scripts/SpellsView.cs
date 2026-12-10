@@ -359,7 +359,7 @@ public partial class SpellsView : CanvasLayer
     private void BuildHeader()
     {
         // Lined up over the rows' columns: keycap and star, name, then the numbers.
-        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset + ItemsView.CapColumn + HudTheme.SpaceM + ItemsView.GlyphColumn, 0) });
+        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset + (HudButton.KeysShown ? ItemsView.CapColumn + HudTheme.SpaceM : 0) /* a hidden cap column takes its row gap too */ + ItemsView.GlyphColumn, 0) });
         _header.AddChild(Column("SPELL", 0, HorizontalAlignment.Left, expand: true)); // Caption: capitals
         _header.AddChild(Column("LEVEL", LevelWidth, HorizontalAlignment.Center));
         _header.AddChild(Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left));
@@ -438,7 +438,7 @@ public partial class SpellsView : CanvasLayer
 
         var cap = HudButton.Keycap(sp.Letter, HudTheme.BronzeMid, 1, inline: true);
         cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
         capBox.AddChild(cap);
         h.AddChild(capBox);
 

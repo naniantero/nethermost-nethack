@@ -486,7 +486,7 @@ public partial class RadialMenu : CanvasLayer
     /// </summary>
     private string? CapOf(int k)
     {
-        if (HudButton.PadKeys())
+        if (HudButton.PadKeys() || !HudButton.KeysShown)
             return null;
         if (_numbers)
             return k < 9 ? (k + 1).ToString() : null;

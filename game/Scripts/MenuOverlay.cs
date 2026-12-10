@@ -103,10 +103,11 @@ public partial class MenuOverlay : CanvasLayer
                 1 => $"{{{letters[0]}}}",
                 _ => $"{{{letters[0]}}}–{{{letters[^1]}}}",
             };
-            text = pad ? $"{{Ⓐ}} {verb}s"
+            text = !HudButton.KeysShown ? $"Tap to {verb}"
+                : pad ? $"{{Ⓐ}} {verb}s"
                 : keys == "" ? $"Click to {verb}"
                 : $"Click or press {keys} to {verb}";
-            if (_how == PICK_ANY && !pad)
+            if (_how == PICK_ANY && !pad && HudButton.KeysShown)
                 text += "   {.} all   {-} none";
         }
         HudText.SetKeycapHint(_hint, text);

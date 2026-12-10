@@ -16,7 +16,7 @@ public static class ItemTile
     /// <summary>The letter keycap's node name.</summary>
     private const string KeycapName = "Keycap";
 
-    private const float CornerCol = HudButton.KeycapHeight; // the keycap and count column at the right
+    private static float CornerCol => HudButton.KeysShown ? HudButton.KeycapHeight : 0; // the keycap and count column at the right
     private const float IconSize = 16;
 
     /// <summary>
@@ -69,9 +69,12 @@ public static class ItemTile
         nm.Size = new Vector2(nameW, size.Y);
         t.AddChild(nm);
 
-        var cap = HudButton.Keycap(letter, frame, frameWidth);
-        cap.Name = KeycapName;
-        HudButton.PlaceKeycap(t, cap);
+        if (HudButton.KeysShown)
+        {
+            var cap = HudButton.Keycap(letter, frame, frameWidth);
+            cap.Name = KeycapName;
+            HudButton.PlaceKeycap(t, cap);
+        }
         return nm;
     }
 

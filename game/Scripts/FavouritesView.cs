@@ -345,7 +345,7 @@ public partial class FavouritesView : CanvasLayer
         h.OffsetRight = -HudButton.RowInset;
         b.AddChild(h);
 
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
         if (key != "")
         {
             var cap = HudButton.Keycap(key, HudTheme.BronzeMid, 1, inline: true);

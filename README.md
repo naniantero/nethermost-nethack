@@ -88,6 +88,22 @@ after a pointer Command a direction or y/n prompt opens a ring of its answers (`
 after a key the keyboard answers it.
 Outside lit areas the scene has only a faint ambient light so Remembered Tiles stay readable.
 Lit rooms are lit by flickering wall torches (`LightLayout`), with dim fills where floor is beyond a torch's reach.
+## Build and run on iOS (iPhone, iPad)
+Xcode, an Apple Development certificate (team in `game/export_presets.cfg`), Godot 4.7 .NET export
+templates (Editor → Manage Export Templates, or unpack the release's `.tpz` into
+`~/Library/Application Support/Godot/export_templates/<version>.mono`). Do the macOS native build first:
+the iOS one reuses its generated `date.c`, `nhlua.h` and `nhdat`.
+```sh
+./gdext/build-ios.sh             # Core + Bridge for iphoneos and iphonesimulator -> game/bin/libnethack.ios.template_debug.xcframework
+./gdext/build-ios.sh template_release
+godot-mono --headless --path game --export-debug iOS ../build/ios/export/NetHack3D.ipa   # signed .ipa
+xcrun devicectl list devices     # the phone's identifier
+xcrun devicectl device install app --device <id> build/ios/export/NetHack3D.ipa
+xcrun devicectl device process launch --device <id> --console --terminate-existing fi.matkala.nethack3d   # phone unlocked
+```
+On a phone or tablet the HUD is drawn in the screen's points (`WindowFit`, 3× on an iPhone) and shows no keys
+(`HudButton.KeysShown`): no keycaps, key hints or their room.
+
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a
 model instead of its Card: idle loop, walk loop when it moves, facing the Hero at rest.
