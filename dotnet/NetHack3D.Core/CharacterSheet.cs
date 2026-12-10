@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace NetHack3D.Core;
 
@@ -53,6 +54,7 @@ public sealed class CharacterSheet
     {
         string Field(string key) => s.Status.TryGetValue(key, out var v) ? Value(v) : "";
         string hunger = Field("hunger");
+        string experience = Field("exp").TrimStart('/');
         return new CharacterSheet
         {
             Slots = SlotOrder
@@ -62,16 +64,46 @@ public sealed class CharacterSheet
             Title = Field("title"),
             Ac = Field("ac"),
             Level = Field("xp"),
-            Experience = Field("exp").TrimStart('/'),
+            Experience = experience,
             Alignment = Field("align"),
             Hunger = hunger == "" ? "Not hungry" : hunger,
             Conditions = s.Conditions,
-            Attributes = attributeLines
+            Attributes = DropEmptyHeadings(attributeLines
                 .Where(l => l.Trim() != "" && !l.EndsWith("attributes:"))
                 .Select(l => new AttributeLine(l.Trim(), !l.StartsWith(' ')))
-                .ToList(),
+                .Where(l => l.IsHeading || !ShownAsStat(l.Text, s.Conditions, experience != ""))
+                .ToList()),
         };
     }
+
+    /// <summary>
+    /// insight.c's lines that only repeat a stat the sheet shows: a plain Str..Cha value, a plain AC, the
+    /// hunger state, a condition of the status line, the experience points (when the sheet has them). One
+    /// that says more ("(current; base:14)", "the best possible", "permanently blind", "20 more needed") stays.
+    /// </summary>
+    private static readonly Regex StatLine = new(
+        @"^(Your (strength|dexterity|constitution|intelligence|wisdom|charisma) is [^ (]+"
+        + @"|Your armor class is -?\d+"
+        + @"|You (are|aren't) (satiated|not hungry|hungry|weak from severe hunger|faint(ing|ed) due to starvation)( <\d+>)?)\.$");
+
+    /// <summary>A condition's Status line, as insight.c writes it when nothing more is known.</summary>
+    private static readonly Dictionary<string, string> ConditionLine = new()
+    {
+        ["Stun"] = "You are stunned.", ["Conf"] = "You are confused.", ["Hallu"] = "You are hallucinating.",
+        ["Blind"] = "You are temporarily blind.", ["Deaf"] = "You are deaf.", ["Lev"] = "You are levitating.",
+        ["Fly"] = "You are flying.",
+    };
+
+    private static readonly Regex ExperienceLine = new(@"^You have \d+ experience points?\.$");
+
+    private static bool ShownAsStat(string line, IReadOnlyList<string> conditions, bool experienceShown) =>
+        StatLine.IsMatch(line)
+        || (experienceShown && ExperienceLine.IsMatch(line))
+        || conditions.Any(c => ConditionLine.TryGetValue(c, out var l) && l == line);
+
+    /// <summary>Drops a heading left with no lines under it.</summary>
+    private static List<AttributeLine> DropEmptyHeadings(List<AttributeLine> lines) =>
+        lines.Where((l, i) => !l.IsHeading || (i + 1 < lines.Count && !lines[i + 1].IsHeading)).ToList();
 
     /// <summary>
     /// Whether a Menu is the Core's Ctrl-X window: plain text (nothing to pick) whose first line

@@ -69,7 +69,7 @@ public class CharacterSheetTests
         {
             "Hero the Valkyrie's attributes:", "", "Background:",
             " You are a Stripling, a level 1 human Valkyrie.", " You are left-handed.", "",
-            "Status:", " You aren't hungry.",
+            "Status:", " You are unencumbered.",
         };
         var sheet = CharacterSheet.Build(new Snapshot(), lines);
 
@@ -80,9 +80,57 @@ public class CharacterSheetTests
                 new AttributeLine("You are a Stripling, a level 1 human Valkyrie.", false),
                 new AttributeLine("You are left-handed.", false),
                 new AttributeLine("Status:", true),
-                new AttributeLine("You aren't hungry.", false),
+                new AttributeLine("You are unencumbered.", false),
             },
             sheet.Attributes);
+    }
+
+    [Fact]
+    public void Attributes_text_drops_lines_the_sheet_already_shows_as_stats()
+    {
+        // As insight.c writes them: plain Str..Cha, AC, hunger and status-line conditions are on the
+        // sheet already; a characteristic with base/peak/limit, the best possible AC and the rest say more.
+        var lines = new List<string>
+        {
+            "Hero the Valkyrie's attributes:", "", "Background:",
+            " You are a Stripling, a level 1 human Valkyrie.", " You have 0 experience points.", "",
+            "Basics:", " You have all 16 hit points.", " Your armor class is 6.", "",
+            "Characteristics:", " Your strength is 18/50.", " Your dexterity is 13.", " Your constitution is 17.",
+            " Your intelligence is 8.", " Your wisdom is 11.", " Your charisma is 9.", "",
+            "Status:", " You aren't hungry.", " You are stunned.", " You are confused.", " You are unencumbered.",
+        };
+        var s = new Snapshot
+        {
+            Status = new Dictionary<string, string> { ["exp"] = "/0" },
+            Conditions = new[] { "Stun", "Conf" },
+        };
+
+        Assert.Equal(
+            new[]
+            {
+                "Background:", "You are a Stripling, a level 1 human Valkyrie.",
+                "Basics:", "You have all 16 hit points.",
+                "Status:", "You are unencumbered.",
+            },
+            CharacterSheet.Build(s, lines).Attributes.Select(a => a.Text));
+
+        // Without showexp the sheet has no XP, so the line stays; one with the points to the next level says more.
+        var more = new List<string>
+        {
+            "Background:", " You have 1 experience point.", " You have 20 experience points, 20 more needed to attain level 3.", "",
+            "Basics:", " Your armor class is -39, the best possible.", "",
+            "Characteristics:", " Your strength is 16 (current; base:14).", " Your dexterity is 13.", "",
+            "Status:", " You are weak from severe hunger.", " You are stunned.",
+        };
+        Assert.Equal(
+            new[]
+            {
+                "Background:", "You have 1 experience point.", "You have 20 experience points, 20 more needed to attain level 3.",
+                "Basics:", "Your armor class is -39, the best possible.",
+                "Characteristics:", "Your strength is 16 (current; base:14).",
+                "Status:", "You are stunned.",
+            },
+            CharacterSheet.Build(new Snapshot(), more).Attributes.Select(a => a.Text));
     }
 
     [Fact]
