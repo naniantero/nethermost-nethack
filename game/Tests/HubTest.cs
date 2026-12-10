@@ -115,8 +115,16 @@ public static class HubTest
         await Sideways("Items", () => main.Items.IsOpen());
         main.Items.SetClass(ItemClassTab.All);
         ctx.Check("items: the keys start on the rows", !main.Items.ClassesFocused());
+        await Key(ctx, Godot.Key.Down);
+        var keyRow = main.Items.Row(main.Items.SelectedLetter())!;
+        ctx.Check("items: on the rows the keys' cursor frames the selected row, over its mark",
+            HudButton.HasCursor(keyRow) && HudButton.Marked(keyRow));
         await Key(ctx, Godot.Key.Left);
         ctx.Check("items: ← from the rows goes to the class tabs", main.Items.ClassesFocused() && main.Items.Class() == ItemClassTab.All);
+        ctx.Check("items: on the tabs the selected row keeps its mark, no cursor", !HudButton.HasCursor(keyRow) && HudButton.Marked(keyRow));
+        ctx.Check("items: the cursor on the open tab: its frame and the mark's glow, no line or pip under the frame",
+            HudButton.HasCursor(main.Items.ClassTab(ItemClassTab.All)) && HudButton.Marked(main.Items.ClassTab(ItemClassTab.All))
+            && !HudButton.MarkLineShown(main.Items.ClassTab(ItemClassTab.All)));
         await Key(ctx, Godot.Key.Down);
         ctx.Check("items: ↓ on the tabs opens the next class", main.Items.ClassesFocused() && main.Items.Class() == main.Items.Classes()[1],
             main.Items.Class().ToString());

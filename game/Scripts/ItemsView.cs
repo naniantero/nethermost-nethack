@@ -148,9 +148,17 @@ public partial class ItemsView : CanvasLayer
         col.AddChild(_hint);
     }
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += ShowKeys;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += ShowKeys;
+        HudButton.PointerUsed += ShowRows;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowKeys;
+        HudButton.PointerUsed -= ShowRows;
+    }
 
     public override void _Ready() => GetViewport().SizeChanged += () =>
     {
@@ -386,7 +394,11 @@ public partial class ItemsView : CanvasLayer
             if (_onClasses && open)
                 HudButton.SetCursor(b, true);
         }
+        ShowRows();
     }
+
+    /// <summary>The tab of a class (for tests).</summary>
+    public Button ClassTab(ItemClassTab c) => _classes.GetChild<Button>(_classTabs.ToList().IndexOf(c));
 
     /// <summary>Enter / A: on a row, into its verbs (prompt mode: answers); on a verb, picks it; on the tabs, back to the rows.</summary>
     public void Accept()
@@ -631,16 +643,7 @@ public partial class ItemsView : CanvasLayer
     private void Select(int i)
     {
         _cursor = i;
-        for (int r = 0; r < _rows.Count; r++)
-        {
-            bool on = r == i;
-            if (_ask != null)
-                HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as MenuOverlay's cursor)
-            else
-                HudButton.SetSelected(_rows[r], on);
-            if (_rows[r].FindChild("Name", true, false) is Label n)
-                n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
-        }
+        ShowRows();
         if (i < _rows.Count)
             Callable.From(() =>
             {
@@ -648,6 +651,29 @@ public partial class ItemsView : CanvasLayer
                     _scroll.EnsureControlVisible(_rows[i]);
             }).CallDeferred();
         ShowInfo();
+    }
+
+    /// <summary>
+    /// The selected row has the selected mark, and the keys' cursor too while the keys are on the rows
+    /// (not on the class tabs or the verbs, and not after a click or a touch); prompt mode: the cursor only.
+    /// </summary>
+    private void ShowRows()
+    {
+        bool keysHere = !_onClasses && _verb < 0 && !HudButton.PointerLast();
+        for (int r = 0; r < _rows.Count; r++)
+        {
+            bool on = r == _cursor;
+            if (_ask != null)
+                HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as MenuOverlay's cursor)
+            else
+            {
+                HudButton.SetSelected(_rows[r], on);
+                if (on && keysHere)
+                    HudButton.SetCursor(_rows[r], true);
+            }
+            if (_rows[r].FindChild("Name", true, false) is Label n)
+                n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
+        }
     }
 
     private void ShowInfo()
@@ -695,6 +721,7 @@ public partial class ItemsView : CanvasLayer
     private void FocusVerbs()
     {
         _verb = 0;
+        ShowRows();
         ShowVerbCursor();
         ShowKeys();
     }
@@ -702,6 +729,7 @@ public partial class ItemsView : CanvasLayer
     private void LeaveVerbs()
     {
         _verb = -1;
+        ShowRows();
         ShowVerbCursor();
         ShowKeys();
     }

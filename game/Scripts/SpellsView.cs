@@ -147,9 +147,17 @@ public partial class SpellsView : CanvasLayer
         col.AddChild(_hint);
     }
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += ShowKeys;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += ShowKeys;
+        HudButton.PointerUsed += ShowRows;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowKeys;
+        HudButton.PointerUsed -= ShowRows;
+    }
 
     public override void _Ready() => GetViewport().SizeChanged += () =>
     {
@@ -458,19 +466,33 @@ public partial class SpellsView : CanvasLayer
         _ => HudTheme.DangerRed,
     };
 
-    private void Select(int i)
+    /// <summary>
+    /// The selected row has the selected mark, and the keys' cursor too unless a click or a touch came
+    /// last (as the Items view's rows); prompt mode: the cursor only.
+    /// </summary>
+    private void ShowRows()
     {
-        _cursor = i;
+        bool keysHere = !HudButton.PointerLast();
         for (int r = 0; r < _rows.Count; r++)
         {
-            bool on = r == i;
+            bool on = r == _cursor;
             if (_ask != null)
                 HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as the Items view's prompt mode)
             else
+            {
                 HudButton.SetSelected(_rows[r], on);
+                if (on && keysHere)
+                    HudButton.SetCursor(_rows[r], true);
+            }
             if (_rows[r].FindChild("Name", true, false) is Label n)
                 n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
         }
+    }
+
+    private void Select(int i)
+    {
+        _cursor = i;
+        ShowRows();
         if (i < _rows.Count)
             Callable.From(() =>
             {

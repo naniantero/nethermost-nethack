@@ -14,6 +14,7 @@ uniform vec4 pip_color : source_color = vec4(1.0, 0.85, 0.4, 1.0);
 uniform float glow_alpha = 0.20;
 uniform float pip_px = 3.0;      // the pip's half diagonal
 uniform float line_inset = 3.5;  // the line's centre above the bottom edge (room for the pip)
+uniform float line_on = 1.0;     // 0 under the cursor frame: only the glow stays
 
 void fragment() {
 	vec2 p = UV * size_px;
@@ -39,7 +40,7 @@ void fragment() {
 	float pip = 1.0 - smoothstep(pip_px - 0.6, pip_px + 0.6, d.x + d.y);
 
 	vec4 c = vec4(glow_color.rgb, glow);
-	c = mix(c, vec4(line_color.rgb, 1.0), line * line_color.a);
-	c = mix(c, vec4(pip_color.rgb, 1.0), pip * pip_color.a);
+	c = mix(c, vec4(line_color.rgb, 1.0), line * line_color.a * line_on);
+	c = mix(c, vec4(pip_color.rgb, 1.0), pip * pip_color.a * line_on);
 	COLOR = c;
 }

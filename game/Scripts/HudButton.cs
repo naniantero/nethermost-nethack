@@ -109,7 +109,8 @@ public static class HudButton
         // A framed button's height comes from its text size, so buttons of one surface line up; a Row sizes to its text.
         if (kind != ButtonKind.Row)
             b.CustomMinimumSize = new Vector2(b.CustomMinimumSize.X, HudTheme.ButtonHeight(px));
-        ShowMark(b, false); // the kind's own look: not selected
+        b.SetMeta(CursorMeta, false); // the kind's own look: neither selected nor under the cursor
+        ShowMark(b, false);
         KeyRoom(b);
     }
 
@@ -150,6 +151,7 @@ public static class HudButton
     private static readonly Shader MarkShader = GD.Load<Shader>("res://Shaders/hud_tab.gdshader");
     private const string MarkName = "SelectedMark";
     private const string CursorMeta = "hud_cursor";
+    private const string KeepLineMeta = "hud_mark_keep_line";
 
     /// <summary>
     /// A Row that is the current one of its group (the open tab, the selected list row): gold text over
@@ -167,6 +169,7 @@ public static class HudButton
                 b.AddThemeStyleboxOverride(k, sb);
             foreach (string k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
                 b.AddThemeColorOverride(k, HudTheme.HoverGold);
+            b.SetMeta(CursorMeta, false); // its boxes replace a cursor frame
         }
         else
         {
@@ -181,10 +184,13 @@ public static class HudButton
     /// <summary>
     /// The selected mark, the Hub's highlight (hud_tab.gdshader): a soft gold glow, a hairline that
     /// fades out and a ◆ pip on it; centred under a tab in a row, from the left edge in a column or list.
-    /// Drawn behind the button, so its text and a cursor frame stay on top. Off hides it.
+    /// Drawn behind the button, so its text and a cursor frame stay on top. Under the cursor frame
+    /// only the glow stays (the frame says where the keys are); `keepLine` (a picked menu line, where
+    /// the pick and the cursor are two things) keeps the line and pip, raised inside the frame. Off hides it.
     /// </summary>
-    public static void ShowMark(Button b, bool on, bool centred = false)
+    public static void ShowMark(Button b, bool on, bool centred = false, bool keepLine = false)
     {
+        b.SetMeta(KeepLineMeta, keepLine);
         var mark = b.GetNodeOrNull<ColorRect>(MarkName);
         if (!on)
         {
@@ -215,12 +221,23 @@ public static class HudButton
         LiftMark(b);
     }
 
-    /// <summary>Under the cursor frame the mark's line rises inside it, so a pick still shows there.</summary>
+    /// <summary>Under the cursor frame the mark's line and pip give way to it, or with keepLine rise inside it.</summary>
     private static void LiftMark(Button b)
     {
-        if (b.GetNodeOrNull<ColorRect>(MarkName) is { Material: ShaderMaterial mat })
-            mat.SetShaderParameter("line_inset", b.HasMeta(CursorMeta) && b.GetMeta(CursorMeta).AsBool() ? 6.5f : 3.5f);
+        if (b.GetNodeOrNull<ColorRect>(MarkName) is not { Material: ShaderMaterial mat })
+            return;
+        bool cursor = HasCursor(b);
+        bool keep = b.HasMeta(KeepLineMeta) && b.GetMeta(KeepLineMeta).AsBool();
+        mat.SetShaderParameter("line_inset", cursor ? 6.5f : 3.5f);
+        mat.SetShaderParameter("line_on", !cursor || keep ? 1.0f : 0.0f);
     }
+
+    /// <summary>Whether `b` has the keys' cursor frame (SetCursor).</summary>
+    public static bool HasCursor(Button b) => b.HasMeta(CursorMeta) && b.GetMeta(CursorMeta).AsBool();
+
+    /// <summary>Whether `b`'s selected mark shows its line and pip (for tests).</summary>
+    public static bool MarkLineShown(Button b) =>
+        Marked(b) && b.GetNode<ColorRect>(MarkName).Material is ShaderMaterial m && m.GetShaderParameter("line_on").AsSingle() > 0.5f;
 
     /// <summary>Whether `b` shows the selected mark (for tests).</summary>
     public static bool Marked(Button b) => b.GetNodeOrNull<ColorRect>(MarkName) is { Visible: true };

@@ -749,10 +749,9 @@ public partial class MenuOverlay : CanvasLayer
     /// </summary>
     private static void MarkPicked(Button b, bool cursor)
     {
-        if (cursor)
-            HudButton.ShowMark(b, true);
-        else
+        if (!cursor)
             HudButton.SetSelected(b, true);
+        HudButton.ShowMark(b, true, keepLine: true);
     }
 
     private void ShowRow(int i)
