@@ -453,9 +453,9 @@ public partial class ItemsView : CanvasLayer
         if (k.Unicode <= 32 || k.Unicode >= 127)
             return;
         string letter = ((char)k.Unicode).ToString();
-        if (_verb >= 0 && _verbKeys.IndexOf(letter) is int v and >= 0)
+        if (_ask == null && _verbKeys.IndexOf(letter) is int v and >= 0)
         {
-            PickVerb(v); // on the verbs, a verb's keycap runs it
+            PickVerb(v); // a verb's keycap runs it on the selected item, rows or verbs; it wins over the item letter
             return;
         }
         if (_ask != null)

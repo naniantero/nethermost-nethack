@@ -201,8 +201,10 @@ public static class HubTest
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("items: Enter moves to the selected item's verbs", main.Items.VerbsFocused() && main.Items.VerbLabels()[0] == "Unwield",
             string.Join("|", main.Items.VerbLabels()));
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("items: Esc on the verbs goes back to the rows", main.Items.IsOpen() && !main.Items.VerbsFocused());
         await Key(ctx, Godot.Key.W);
-        ctx.Check("items: on the verbs, a verb's keycap (w) runs it and closes the view", !main.Items.IsOpen());
+        ctx.Check("items: on the rows, a verb's keycap (w) runs it at once and closes the view", !main.Items.IsOpen());
         await NextSnap();
         ctx.Check("items: the verb reached the Core", snap!.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
 
