@@ -1,0 +1,24 @@
+# 31 — Names for numbers and colours that have none (values unchanged)
+
+Status: ready-for-agent
+Category: pattern
+Risk: low when the value stays the same. Any site where naming would mean changing a value (two near-equal numbers becoming one) is left as it is and listed under Comments for decision 4 in ticket 52.
+Audit: hud-views-a #52-54, #65, #66; hud-views-b §3 (tokens, colours, outline), §4 (magic numbers, layers); world3d 4.7
+
+## Canonical
+docs/design-system.md: sizes `HudTheme.Text*`/`Glyph*`, spacing `HudTheme.Space*`, colours as palette tokens, "no new `new Color(...)` in HUD code without a token"; buttons through `HudButton.Make(kind, text, px)`.
+
+## Sites and change
+- `new Button { … }` + `HudButton.Style`: S/SettingsView.cs:18-20, 52, 151; S/ContextList.cs:55-60 → `HudButton.Make`.
+- Icon sizes: `ItemsView.BadgeSize = 14` (S/ItemsView.cs:26), `IconSize = 22` (:30), raw `new Vector2(14, 14)` at S/CharacterSheetView.cs:406, S/LevelInfo.cs:44, 47; `22` at S/HudButton.cs:346 → `HudTheme.IconBadge = 14`, `HudTheme.IconCommand = 22`. `ItemTile.IconSize = 16` and `HubView.IconSize = 40` keep their values, named in HudTheme too.
+- CanvasLayer numbers: S/HintView.cs:63 (1), S/TileTip.cs:25 (1), S/MenuOverlay.cs:122 (2), S/RadialMenu.cs:91 (3), FavouritesView (5), Hub views (6), S/MapScreen.cs:25 (6), S/GetposView.cs:38 (7), S/MessageHistoryWindow.cs:41 (20), S/TextPrompt.cs:40 (21), S/HudTip.cs:80 (30) → one `HudLayers` static with a comment per layer saying what it sits over.
+- Outline `4` + `new Color(0.02f, 0.015f, 0.01f, 0.92f)` at S/RadialMenu.cs:452, 476, 492 → `HudTheme.OverViewOutline`/`OverViewOutlineColor` only if the values are equal; else Comments.
+- S/GetposView.cs:171 → `new Color(HudTheme.CursorGold, 0.18f)`; `MinimapView.CursorColor` alias (S/Minimap.cs:27) → the token. S/MenuOverlay.cs:401 `1.5f` → `HudTheme.SlotBorder`; :295 `32.0f` → `2 * HudTheme.DialogPad`. S/RadialMenu.cs:147-148 `12.0f` → `HudTheme.Edge`.
+- Text size bypass: S/ItemTile.cs:83, S/FavouritesView.cs:324 measure with `HudTheme.TextBody` → `HudText.Size(TextRole.ItemName)`.
+- Unnamed numbers → consts at the top of their file (same value): the lists in hud-views-a #65 and hud-views-b §4 "Magic numbers" (Vitals, RadialMenu, MenuOverlay, HintView, TextPrompt, LevelInfo, MapScreen, MessageLog). HubView: `HubDead = 0.12f`, `HubReach = 1.1f`.
+- Raw HUD colours that repeat an existing token exactly → the token. The rest (bar fills, message kinds, map palette: hud-views-b §3 last bullet) get new tokens in HudTheme with today's values.
+- S/CharacterSheetView.cs:299 `Vitals.KindColors["bad"]` by string key → a named token.
+- World: the "remembered" dimming values and Fx literals (world3d 4.7): name those that appear twice; unify nothing.
+
+## Proof
+`git diff` shows no changed numeric value (spot-check each new const against the literal it replaces); `HUB_SHOTS`/`HUD_SHOTS` screenshots identical before/after; `-- layout`, `-- hub`, `-- settings`, `-- menu`.

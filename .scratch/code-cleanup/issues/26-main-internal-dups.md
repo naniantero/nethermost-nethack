@@ -1,0 +1,28 @@
+# 26 — Main.cs: repeated blocks become one method each
+
+Status: ready-for-agent
+Category: dup
+Risk: low each, but Main has no fast test: run the live suites named below after every step
+Audit: main-bridge-core 2.10, 2.11, 2.14, 3.5, 3.6, 4.6
+
+## Sites and change
+- Ring opening ×3: S/Main.cs:535-538, 1250-1253, 1428-1431; `TileCommands.ForTile(_snap, t, _doors, _skills.Ready)` again at :1004, :1237 → `OpenRingAt(TilePos, Vector2 at, bool held)` and `CommandsAt(TilePos)`.
+- Items and Spells pad blocks S/Main.cs:1088-1104 ≈ :1105-1120 → one method taking the view (both expose `PadButton`, `Move`, `Asking`).
+- "This modal has the keys" ×4: :742-750, :751-759, :760-766, :767-773 → one helper taking the view's `Key`/`PadButton`.
+- Dominant-axis stick → step ×5: :1295-1296, 1300-1303, 1307-1308, 1312-1314, 1321-1322 (`>` in some, `>=` in others); threshold `0.38f` at :1326, :1331 → Core `PadDirection.Step4(x, y)` / `Step8(x, y)` returning `(dx, dy)`, test-first, pinning today's `>`/`>=` per call site; name `0.38f`.
+- `if (IsStepping()) FlushSteps();` ×5: :1381, 1421, 1437, 1550, 1579 → inside one `BeforeSend()`.
+- "Close ring, hide tip" ×3: :1032-1035, 1627-1629, 1674-1676 → `CloseRing()`.
+- `CancelAsk` :1526-1531 ≡ `CancelSpell` :1541-1546 → one.
+- `OnItemVerb` :1477-1481 vs `OnRingChosen` :1441-1442 (`_pick` set twice) → `OnRingChosen` always assigns `_pick = entry.pick ?? ""`; `OnItemVerb` goes. Confirm by reading that no caller relies on `_pick` surviving a ring pick without one.
+- `new TilePos(v.X, v.Y)` ×6: :727, 1000, 1371, 1426, 1458, 1465 → `LevelView.TileAt` returns `TilePos?`.
+- Tab/LB/RB view cycling ×3: :778-781, 793-797, 1091-1094/1107-1110/1146-1149 → `TryCycleView(int step)` that checks `Asking()` itself.
+- "Is anything open" lists ×4: :989, 1079-1080, 1282-1283, 1655-1656: leave for ticket 44 (`Modal Top()`), which replaces them.
+- Fields declared mid-file (`_lt`, `_rt` :1728-1729; `_stackTop` :1616) move to the field block.
+
+## Proof
+`-- smoke`, `-- hub`, `-- pad`, `-- ring`, `-- door`, `-- spells`, `-- favs`, `-- getpos`, `-- sheet`; new Core facts for `Step4`/`Step8`.
+
+## Added from audit/hud-cross.md 2.4, 2.5, 2.7
+- Trigger "once per pull" edge detection twice: S/Main.cs:1728-1741 (`_lt`, `_rt`, `ItemsTrigger`) and S/TextPrompt.cs:35, 212-221 → one `PadInput.TriggerPulled(InputEventJoypadMotion)` fed from `Main._Input` for every event (Main's copy is fed only while the Items view is open, :717, so a pull can be dropped: that fix comes with the merge; say so in the commit).
+- Stick "one step per push", third copy: S/TextPrompt.cs:36, 222-231 → the `Step4` helper.
+- S/RadialMenu.cs:339-346 "letting go of RB while held picks": no pad path opens a held ring (`grep RightShoulder game/Scripts/Main.cs`) → delete the branch and the sentence in the summary (:333).

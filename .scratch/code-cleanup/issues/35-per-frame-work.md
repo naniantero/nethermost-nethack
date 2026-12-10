@@ -1,0 +1,23 @@
+# 35 — Work done every frame or every Snapshot that could wait for a change
+
+Status: ready-for-agent
+Category: pattern (read `.agents/skills/performance-optimization/SKILL.md` first)
+Risk: low-medium. The costs were read from code, not profiled: measure before and after (Godot's monitors, or a frame-time print in a debug build) and drop any step that shows no gain.
+Audit: hud-views-a #62; hud-views-b §4 (per-frame work, Vitals rebuild); world3d 4.4, 4.5, 4.11, 4.13
+
+## Canonical
+`_Process` is switched off when idle: S/MessageLog.cs:104, 189; S/TileTip.cs:32.
+
+## Sites and change
+- S/HintView.cs:186-190: `Place()` every frame while a card shows, allocating the arrow's `Vector2[]` (:223) → place on Show, resize and target move; `SetProcess(false)` when closed.
+- S/GetposView.cs:159-173: `QueueRedraw` every frame, two arrays and a closure per draw, also while hidden → `SetProcess` from Open/Close; reuse the arrays.
+- S/PadInput.cs:13-17: `Input.GetConnectedJoypads()` allocates per call (S/Main.cs:1265-1284 polls each frame) → cache on `Input.JoyConnectionChanged`.
+- S/Vitals.cs:538-544: every status icon tile rebuilt on every Snapshot (new TipPanel, ShaderMaterial, Resized closure; the deadly pulse tween restarts each turn) → rebuild when the list of names changes.
+- Views rebuilt on every Snapshot while open: S/ItemsView.cs:174-179, S/SpellsView.cs:173-178, S/CharacterSheetView.cs:267-314 → skip when the pack/spells/slots equal the last ones (records compare by value). Second `Layout()` calls S/ItemsView.cs:190, 203; S/SpellsView.cs:196, 207 go.
+- S/LevelView.cs `BuildBlocks` (:1554-1650) on every Snapshot incl. travel steps → skip when the known map and the Stone tiles' Seen/CanSee bits are unchanged; `System.Random` per tile (:1490, 1516) → a struct hash RNG with the same sequence, or leave if the debris would move.
+- S/LevelView.cs:2273-2296 `HeroLightTarget` walks a grid ray to every torch per frame → cache per (hero tile, light).
+- S/LevelView.cs:2105, S/CombatFx.cs:864, 870: `LoopMode` set on a shared `Animation` per play → once when the species loads (:2003).
+- S/WindowFit.cs:41 `GD.Print` on every scale change → debug builds only.
+
+## Proof
+`-- level`, `-- layout`, `-- hints`, `-- getpos`, `-- pad`, `-- hub`, `-- spells`, `-- sheet`; before/after numbers under Comments.

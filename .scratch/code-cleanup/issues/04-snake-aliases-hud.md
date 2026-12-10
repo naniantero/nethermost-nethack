@@ -1,0 +1,28 @@
+# 04 — Delete the snake_case aliases in the older HUD nodes
+
+Status: ready-for-agent
+Category: dead
+Blocked by: 12 (T/_restyle_shot.gd reads `MenuOverlay._rows`; its fate is decided there)
+Risk: low
+Audit: hud-views-b §1 (MenuOverlay … Vitals bullets); tests-hygiene D7
+
+## Sites
+```sh
+cd /Users/janimatkala/dev/nethack/game/Scripts
+grep -nE '^\s*public [^=(;]*\b[a-z][a-z0-9]*(_[a-z0-9]+)* *(\(|=>|\{)' MenuOverlay.cs RadialMenu.cs MessageLog.cs TileTip.cs HeroHpBar.cs LevelInfo.cs Vitals.cs
+```
+2026-12-10: MenuOverlay :33-35 `pick_none/one/any`, :239 `apply`, :414 `is_open`, :417-418 `IsGrid`/`is_grid`, :421-422
+`Columns`/`columns`, :433 `lines`, :519 `handle_key`, :551 `move_cursor`, :706 `press_cursor`, :709 `confirm`, :712 `cancel`;
+RadialMenu :137, :160-161 `open` (drops its `numbers` argument), :171, :182, :184-185 `Hovered`/`hovered`, :225;
+MessageLog :20, :122, :138, :141; TileTip :60, :70, :76; HeroHpBar :20, :52, :53, :62, :72; LevelInfo :113, :119;
+Vitals :381-392 (`KindColorsDict` feeds only `kind_color`), :409, :485, :602-620, :625/636.
+
+## Change
+- Delete the aliases. Keep the PascalCase member when anything uses it (`Vitals.HpText`: T/SmokeTest; `RadialMenu.Labels()`,
+  `EntryPoint()`: tests). `IsGrid`, `Columns`, `Hovered`, `Level`, `XpFraction`, `Icons`: delete only if the PascalCase one has no user either.
+- Public `_underscore` properties: S/MenuOverlay.cs:41-42 `_how`, `_items` → private fields. `_selected`, `_cursor` (:43, :45)
+  are read by T/MenuKeysTest: replace with `CursorLine()` and `IsMarked(int)` queries "for tests" and update the test.
+  S/RadialMenu.cs:71 `_center`, S/TileTip.cs `_panel` → private.
+
+## Proof
+Game build; `-- menu` 16, `-- ring` 8; `-- smoke`, `-- door`.

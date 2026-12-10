@@ -1,0 +1,19 @@
+# 06 — Public members used only in their own file become private
+
+Status: ready-for-agent
+Category: dead
+Risk: low (compiler)
+Audit: hud-views-a #10, #13; hud-views-b §1 ("make private" bullets); main-bridge-core 1c (last bullet); world3d 1.8
+
+## Sites
+- ItemsView `ClassWidth` (:23), `BucWidth` (:27), `IconSize` (:30); SpellsView `InfoWidth`, `RowHeight`, `LevelWidth`, `SchoolWidth`, `FailWidth` (:22-26); FavouritesView `Width` (:19); HubView `RoseRadius` (:18), `ChoiceSize` (:20); ItemTile `CornerCol` (:19), `KeycapName` (:16-17, fix its pack-column comment); ItemText `BadgeIcons` (:27), `BadgeIcon` (:39); CharacterSheetView `CloseVerbs` (:180), `OpenSlotVerbs` (:163).
+- RadialMenu `INNER/OUTER/GAP/DWELL/STILL` (:31-35), `CommandIcons` (:42); MessageLog `HOLD`/`FADE` (:17-18); TileTip `DELAY`, `OFFSET`; HeroHpBar `Fill`, `GREEN/YELLOW/RED`, `WIDTH/HEIGHT/GAP`, `HpColor`; PadInput `DeadZone`, `Device`, `Dpad`; Minimap palette statics (:16-26), `TileAtLocal` (:63); MessageHistoryWindow `WIDTH` (:16); HudButton `CursorFrame` (:287, and fix docs/design-system.md:101 which names `CursorFrame(x, y)`); KeyCursor `Set` (:22).
+- LevelView `Corpses` (:1030), `FeatureBlock` (:1700), `EaseFog` (:2245, inline: it is `Mathf.SmoothStep(0, 1, t)` used once).
+- Core, `public` → `internal`/`private` when no test names it: `SkillAdvance.Confident/MoreLeft/Raised/NothingToPick`, `MessageHistory.DefaultCapacity`, `LightLayout.TorchPeriodX/Y`, `HereActions.Max`, `MapConstants.IsGround`.
+- `ItemText.BadgeIcons`, `ViewTabs.Names`: `static readonly Dictionary` → expose nothing, or `IReadOnlyDictionary`.
+
+## Change
+For each: `grep -rnw NAME game dotnet` shows hits only in the declaring file → `private` (a const read by a test or the design doc by name stays public). Tests-only members (hud-views-a #12, world3d 1.9) stay public: they are the tests' probes.
+
+## Proof
+Game build, Core tests, fast suites.
