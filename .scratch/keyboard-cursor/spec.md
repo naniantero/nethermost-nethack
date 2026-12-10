@@ -5,8 +5,9 @@ reach every button the same way.
 
 1. **Esc on the map** opens/closes the Hub. Esc still closes whatever is open first (a NetHack prompt,
    Other…, a dialog); only an Esc nothing waits for opens the Hub.
-2. **Settings**: an item in the Hub (placement chosen from rendered variants), the ≡ button, **F10**,
-   pad Select.
+2. **Settings**: a Secondary button under the Hub's rose (variant c of three rendered), reached by ↓ from
+   Map (so Esc ↓ ↓ Enter from the map), the ≡ button, pad Select. No F10: a Mac has none (developer, later
+   the same day).
 3. **Tab on open surfaces** (dialogs, popovers, NetHack menus, text prompts) moves the gold
    `CursorFrame`, which starts on the Primary. Shift-Tab goes back, arrows walk within a row. The Primary
    keeps its own look (the cursor is a frame over it, not the Primary fill moving).
