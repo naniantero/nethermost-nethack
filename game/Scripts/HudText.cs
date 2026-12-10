@@ -25,6 +25,8 @@ public enum TextRole
     Caption,
     /// <summary>A count on a tile (×3).</summary>
     Count,
+    /// <summary>A single big number or an on-screen key: Title's size and colour, in the body serif (Cinzel's 1 reads as I).</summary>
+    Figure,
 }
 
 /// <summary>
@@ -35,7 +37,7 @@ public static class HudText
 {
     public static int Size(TextRole role) => role switch
     {
-        TextRole.Title => HudTheme.TextTitle,
+        TextRole.Title or TextRole.Figure => HudTheme.TextTitle,
         TextRole.Subtitle => HudTheme.TextLarge,
         TextRole.Heading => HudTheme.TextBody,
         TextRole.Body => HudTheme.TextBody,
@@ -50,7 +52,7 @@ public static class HudText
 
     public static Color Color(TextRole role) => role switch
     {
-        TextRole.Title or TextRole.Subtitle => HudTheme.GoldAccent,
+        TextRole.Title or TextRole.Subtitle or TextRole.Figure => HudTheme.GoldAccent,
         TextRole.Heading => HudTheme.BronzeBright,
         TextRole.Hint => HudTheme.MutedSepia,
         TextRole.Caption => HudTheme.MutedSepia,
@@ -115,7 +117,7 @@ public static class HudText
     /// <summary>Gives an existing label `role`'s look.</summary>
     public static void Apply(Label l, TextRole role, Color? color = null)
     {
-        l.AddThemeFontOverride("font", HudButton.SerifFont);
+        l.AddThemeFontOverride("font", role is TextRole.Title or TextRole.Subtitle or TextRole.Heading ? HudButton.DisplayFont : HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", Size(role));
         l.AddThemeColorOverride("font_color", color ?? Color(role));
         l.AddThemeConstantOverride("outline_size", 0);

@@ -29,6 +29,19 @@ public static class HudButton
         FontNames = new[] { "Palatino", "Georgia", "DejaVu Serif", "serif" },
     };
 
+    /// <summary>
+    /// Titles and headings (TextRole Title, Subtitle, Heading): Cinzel Black, Roman capitals, bundled
+    /// (SIL OFL, Assets/Fonts/Cinzel-OFL.txt) without its digits, whose 1 reads as I ("+1 Spear",
+    /// "Dlvl 1"): they and anything else it lacks come from Palatino, emboldened to sit beside it
+    /// (developer's choice 2026-12-10).
+    /// </summary>
+    public static readonly FontVariation DisplayFont = new()
+    {
+        BaseFont = GD.Load<FontFile>("res://Assets/Fonts/Cinzel-NoDigits.ttf"),
+        VariationOpentype = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("wght")] = 900 },
+        Fallbacks = new Godot.Collections.Array<Font> { new FontVariation { BaseFont = SerifFont, VariationEmbolden = 0.9f } },
+    };
+
     // Fills
     private static readonly Color PrimaryFill = new(0.40f, 0.30f, 0.13f, 0.92f);
     private static readonly Color PrimaryFillHover = new(0.52f, 0.39f, 0.17f, 0.96f);

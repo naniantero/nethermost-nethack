@@ -39,9 +39,12 @@ Pick the role, not the size: `HudText.Make(TextRole.X)` gives size, colour and s
 
 | Role | Size | Colour | Where |
 |---|---|---|---|
-| `Title` | `TextTitle` | gold | dialog titles, single big numbers (LevelInfo tile values, coloured per stat) |
+| `Title` | `TextTitle` | gold | dialog titles |
+| `Figure` | `TextTitle` | gold | single big numbers (LevelInfo tile values, coloured per stat; the Character sheet's stats), on-screen keyboard keys, the text prompt's `#`: in the body serif |
 | `Subtitle` | `TextLarge` | gold | popover and docked-panel titles: tips, Here panel, hints |
 | `Heading` | `TextBody` | bronze bright | section headings: Weapons, Coins, menu groups |
+
+Title, Subtitle and Heading are in `HudButton.DisplayFont`: Cinzel Black (bundled, SIL OFL, `game/Assets/Fonts`), Roman capitals, with its digits taken out so they come from Palatino, emboldened (Cinzel's 1 reads as I); every other role is Palatino (`HudButton.SerifFont`). Developer's choice 2026-12-10.
 | `Row` | `TextLarge` | parchment | dialog list lines, setting names, Character sheet values, message history |
 | `Body` | `TextBody` | parchment | running text, tip lines, info rows |
 | `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |

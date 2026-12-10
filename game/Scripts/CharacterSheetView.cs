@@ -365,7 +365,7 @@ public partial class CharacterSheetView : CanvasLayer
         var a = HudText.Make(TextRole.Caption, color: HudTheme.BronzeBright);
         a.Text = label;
         a.HorizontalAlignment = HorizontalAlignment.Center;
-        var b = HudText.Make(TextRole.Title, color: HudTheme.ParchmentText);
+        var b = HudText.Make(TextRole.Figure, color: HudTheme.ParchmentText);
         b.Text = value;
         b.HorizontalAlignment = HorizontalAlignment.Center;
         v.AddChild(a);

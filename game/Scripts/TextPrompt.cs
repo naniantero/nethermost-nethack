@@ -57,7 +57,7 @@ public partial class TextPrompt : CanvasLayer
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        _hash = HudText.Make(TextRole.Title);
+        _hash = HudText.Make(TextRole.Figure);
         _hash.Text = "#";
         row.AddChild(_hash);
         _field = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MaxLength = 255 };
@@ -278,7 +278,7 @@ public partial class TextPrompt : CanvasLayer
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(width, 40), MouseFilter = Control.MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", hot ? HotKeyBox : KeyBox);
-        var l = HudText.Make(TextRole.Title, color: hot ? HudTheme.GoldAccent
+        var l = HudText.Make(TextRole.Figure, color: hot ? HudTheme.GoldAccent
             : label == "OK" ? HudTheme.GoldAccent
             : special ? HudTheme.MutedSepia : HudTheme.ParchmentText);
         l.Text = label == "OK" && _request?.Kind == "ext_cmd" ? "Run" : label == "⇧" ? "⇧ Aa" : label;

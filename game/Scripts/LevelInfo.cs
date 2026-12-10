@@ -77,7 +77,7 @@ public partial class LevelInfo : PanelContainer
             icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             box.AddChild(icon);
         }
-        var value = HudText.Make(TextRole.Title, color: color);
+        var value = HudText.Make(TextRole.Figure, color: color);
         value.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         value.ClipText = true;
         value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
