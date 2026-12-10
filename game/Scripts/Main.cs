@@ -719,6 +719,21 @@ public partial class Main : Node3D
             ToggleMap();
             GetViewport().SetInputAsHandled();
         }
+        else if (e is InputEventKey mapKey && mapKey.Pressed && MapScreen.IsOpen() && _snap != null
+                 && mapKey.Keycode is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.KpEnter or Key.Space)
+        {
+            // The full map keeps the arrows: they move its cursor as the D-pad does (the first press puts it on the
+            // Hero); Enter or Space travels there, as Ⓐ. Never the Hero walking behind it.
+            if (mapKey.Keycode is Key.Enter or Key.KpEnter or Key.Space)
+            {
+                if (!mapKey.Echo)
+                    MapScreen.Travel();
+            }
+            else
+                MapScreen.Step(mapKey.Keycode == Key.Left ? -1 : mapKey.Keycode == Key.Right ? 1 : 0,
+                    mapKey.Keycode == Key.Up ? -1 : mapKey.Keycode == Key.Down ? 1 : 0, _snap.Hero);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey keyHist && keyHist.Pressed && IsHistoryKey(keyHist))
         {
             History.Toggle(Messages.History);

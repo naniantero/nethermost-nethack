@@ -72,6 +72,7 @@ public partial class ItemsView : CanvasLayer
     private readonly List<string> _verbKeys = new(); // each verb's keycap ("" without one)
     private int _cursor;
     private int _verb = -1; // the verb the keys/pad are on, -1 while they're on the rows
+    private bool _onClasses; // the keys/pad are on the class tabs (← from the rows), not the rows
     private ItemQuestion? _ask;
 
     public ItemsView()
@@ -175,6 +176,7 @@ public partial class ItemsView : CanvasLayer
         _ask = null;
         _cursor = 0;
         _verb = -1;
+        _onClasses = false;
         Visible = true;
         Build(keep: false);
         Layout();
@@ -206,6 +208,7 @@ public partial class ItemsView : CanvasLayer
     {
         Visible = false;
         _verb = -1;
+        _onClasses = false;
     }
 
     // ── state, for Main and tests ────────────────────────────────────────────
@@ -227,6 +230,9 @@ public partial class ItemsView : CanvasLayer
     public string[] VerbLabels() => _verbEntries.Select(v => v["label"].AsString()).ToArray();
 
     public bool VerbsFocused() => _verb >= 0;
+
+    /// <summary>Whether the keys/pad are on the class tabs.</summary>
+    public bool ClassesFocused() => _onClasses;
 
     public Button StarButton() => _star;
 
@@ -324,10 +330,31 @@ public partial class ItemsView : CanvasLayer
         Build(keep: false);
     }
 
-    /// <summary>The D-pad, stick or arrows: up/down along the rows or verbs, right into the verbs, left back.</summary>
+    /// <summary>
+    /// The D-pad, stick or arrows over three columns: the class tabs ← the rows → the verbs. Up/down walk the
+    /// rows or verbs; on the tabs they open the class above or below at once (no wrap).
+    /// </summary>
     public void Move(int dx, int dy)
     {
-        if (dx > 0 && _verb < 0 && _ask == null && _verbs.Count > 0)
+        if (_onClasses)
+        {
+            if (dx > 0)
+                LeaveClasses();
+            else if (dy != 0)
+            {
+                int at = Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
+                int to = Mathf.Clamp(at + System.Math.Sign(dy), 0, _classTabs.Count - 1);
+                if (to != at)
+                    SetClass(_classTabs[to]);
+            }
+            return;
+        }
+        if (dx < 0 && _verb < 0 && _ask == null && _classTabs.Count > 1)
+        {
+            _onClasses = true;
+            ShowClassTabs();
+        }
+        else if (dx > 0 && _verb < 0 && _ask == null && _verbs.Count > 0)
             FocusVerbs();
         else if (dx < 0 && _verb >= 0)
             LeaveVerbs();
@@ -340,10 +367,34 @@ public partial class ItemsView : CanvasLayer
             Select(Mathf.Clamp(_cursor + dy, 0, Mathf.Max(0, _lines.Count - 1)));
     }
 
-    /// <summary>Enter / A: on a row, into its verbs (prompt mode: answers); on a verb, picks it.</summary>
+    /// <summary>The keys/pad leave the class tabs for the rows.</summary>
+    private void LeaveClasses()
+    {
+        _onClasses = false;
+        ShowClassTabs();
+    }
+
+    /// <summary>The open tab selected (its gold bar); under the keys' cursor while they're on the tabs.</summary>
+    private void ShowClassTabs()
+    {
+        for (int i = 0; i < _classes.GetChildCount() && i < _classTabs.Count; i++)
+        {
+            var b = _classes.GetChild<Button>(i);
+            bool open = _classTabs[i] == _class;
+            HudButton.SetCursor(b, false);
+            if (_onClasses && open)
+                HudButton.SetCursor(b, true);
+            else
+                HudButton.SetSelected(b, open);
+        }
+    }
+
+    /// <summary>Enter / A: on a row, into its verbs (prompt mode: answers); on a verb, picks it; on the tabs, back to the rows.</summary>
     public void Accept()
     {
-        if (_ask != null)
+        if (_onClasses)
+            LeaveClasses();
+        else if (_ask != null)
             Activate(_cursor);
         else if (_verb >= 0)
             PickVerb(_verb);
@@ -354,7 +405,9 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Esc / B: out of the verbs first; then cancels the question, or closes the view.</summary>
     public void Back()
     {
-        if (_verb >= 0)
+        if (_onClasses)
+            LeaveClasses();
+        else if (_verb >= 0)
             LeaveVerbs();
         else if (_ask != null)
             AskCancelled?.Invoke();
@@ -431,11 +484,11 @@ public partial class ItemsView : CanvasLayer
             var b = HudButton.Make(ButtonKind.Row, ClassName(t));
             HudButton.TabFace(b);
             b.Alignment = HorizontalAlignment.Left;
-            b.FocusMode = Control.FocusModeEnum.None; // LT/RT and [ ] reach them
+            b.FocusMode = Control.FocusModeEnum.None; // ← (then ↑↓), LT/RT and [ ] reach them
             b.Pressed += () => SetClass(tab);
-            HudButton.SetSelected(b, t == _class);
             _classes.AddChild(b);
         }
+        ShowClassTabs();
 
         _lines.Clear();
         if (_ask != null)
@@ -706,7 +759,7 @@ public partial class ItemsView : CanvasLayer
         else
             hint = pad
                 ? "{Ⓐ} verbs  ·  {Ⓨ} star  ·  {LT/RT}: class  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-                : "Type a {letter} or {↑↓} to select  ·  {Enter}: verbs  ·  {*}: star  ·  {[ ]}: class  ·  {Tab}: next view  ·  {Esc}: back to the game";
+                : "Type a {letter} or {↑↓} to select  ·  {Enter}: verbs  ·  {*}: star  ·  {←} or {[ ]}: class  ·  {Tab}: next view  ·  {Esc}: back to the game";
         HudText.SetKeyHint(_hint, hint);
     }
 

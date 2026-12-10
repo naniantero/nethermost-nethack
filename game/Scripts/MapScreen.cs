@@ -57,7 +57,7 @@ public partial class MapScreen : CanvasLayer
 
     private void ShowLegend() => HudText.SetKeyHint(_legend, HudButton.PadKeys()
         ? "{Ⓐ}: travel there  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-        : "{Click}: travel there  ·  {Tab}: next view  ·  {Ctrl-M} / {Esc}: back to the game");
+        : "{Click} or {Arrows} and {Enter}: travel there  ·  {Tab}: next view  ·  {Ctrl-M} / {Esc}: back to the game");
 
     public bool IsOpen() => Visible;
 

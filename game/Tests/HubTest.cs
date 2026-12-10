@@ -110,6 +110,26 @@ public static class HubTest
         ctx.Root.Size = new Vector2I(1600, 900);
 
         await Sideways("Items", () => main.Items.IsOpen());
+        main.Items.SetClass(ItemClassTab.All);
+        ctx.Check("items: the keys start on the rows", !main.Items.ClassesFocused());
+        await Key(ctx, Godot.Key.Left);
+        ctx.Check("items: ← from the rows goes to the class tabs", main.Items.ClassesFocused() && main.Items.Class() == ItemClassTab.All);
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("items: ↓ on the tabs opens the next class", main.Items.ClassesFocused() && main.Items.Class() == main.Items.Classes()[1],
+            main.Items.Class().ToString());
+        await Shot(ctx, "items_classes_1600");
+        await Key(ctx, Godot.Key.Up);
+        ctx.Check("items: ↑ goes back to All", main.Items.Class() == ItemClassTab.All);
+        await Key(ctx, Godot.Key.Up);
+        ctx.Check("items: ↑ on the first tab stays (no wrap)", main.Items.Class() == ItemClassTab.All);
+        await Key(ctx, Godot.Key.Right);
+        ctx.Check("items: → goes back to the rows", !main.Items.ClassesFocused() && !main.Items.VerbsFocused());
+        await Key(ctx, Godot.Key.Left);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("items: Esc on the tabs goes back to the rows, the view stays", main.Items.IsOpen() && !main.Items.ClassesFocused());
+        await Key(ctx, Godot.Key.Left);
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("items: Enter on the tabs goes back to the rows", main.Items.IsOpen() && !main.Items.ClassesFocused() && !main.Items.VerbsFocused());
 
         // ← → (and ↑ ↓) inside a view stay in it: they never close it or walk the Hero behind it.
         async Task Sideways(string view, System.Func<bool> open)
