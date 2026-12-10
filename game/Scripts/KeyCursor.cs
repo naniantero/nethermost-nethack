@@ -16,10 +16,8 @@ public sealed class KeyCursor
     private int _at;
     private bool _shown;
 
-    public KeyCursor(int primary, params Button[] buttons) => Set(primary, buttons);
-
     /// <summary>The buttons in Tab order and the Primary's place among them; puts the cursor on the Primary.</summary>
-    public void Set(int primary, params Button[] buttons)
+    public KeyCursor(int primary, params Button[] buttons)
     {
         _buttons = buttons;
         _primary = Mathf.Clamp(primary, 0, System.Math.Max(0, buttons.Length - 1));

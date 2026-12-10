@@ -12,7 +12,7 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class CombatFx : Node3D
 {
-    public const float EventStagger = 0.1f;
+    private const float EventStagger = 0.1f;
     public const float WordTime = 0.8f;
     public const float WordRise = 0.6f;
     public const float WordY = 1.3f;
@@ -22,7 +22,7 @@ public partial class CombatFx : Node3D
     public const float KnockDist = 0.15f;
     public const float KnockTime = 0.2f;
     public const float LungeDist = 0.3f;
-    public const float LungeTime = 0.25f;
+    private const float LungeTime = 0.25f;
     public const float DustTime = 0.4f;
     public static readonly Color HitColor = new(1, 0.95f, 0.85f);
     public static readonly Color MissColor = new(0.7f, 0.7f, 0.7f);
@@ -489,7 +489,7 @@ void fragment() {
     /// <summary>
     /// Every mesh under the model gets one shared red overlay that fades out.
     /// </summary>
-    public void Flash(Node3D model)
+    private void Flash(Node3D model)
     {
         var mat = new StandardMaterial3D
         {
@@ -512,15 +512,15 @@ void fragment() {
         }));
     }
 
-    public void Knock(Node3D? body, Vector3 away) => OutAndBack(body, away, KnockDist, KnockTime);
+    private void Knock(Node3D? body, Vector3 away) => OutAndBack(body, away, KnockDist, KnockTime);
 
-    public void Lunge(Node3D? body, Vector3 toward) => OutAndBack(body, toward, LungeDist, LungeTime);
+    private void Lunge(Node3D? body, Vector3 toward) => OutAndBack(body, toward, LungeDist, LungeTime);
 
     /// <summary>
     /// The model tips onto its side over FallTime. If a corpse model takes its
     /// place it is freed then; else it sinks and fades over SinkTime first.
     /// </summary>
-    public void Fall(Node3D model, bool corpseFollows)
+    private void Fall(Node3D model, bool corpseFollows)
     {
         if (model.HasMeta("tween"))
         {
@@ -567,7 +567,7 @@ void fragment() {
     /// <summary>
     /// A dark red pool spreading on the floor, fading over BloodFade, then freed.
     /// </summary>
-    public Decal Blood(Vector3 at)
+    private Decal Blood(Vector3 at)
     {
         var d = new Decal
         {
@@ -631,7 +631,7 @@ void fragment() {
     /// <summary>
     /// A small grey puff on the floor, freed when done.
     /// </summary>
-    public void Dust(Vector3 at)
+    private void Dust(Vector3 at)
     {
         if (_dustMesh == null)
         {

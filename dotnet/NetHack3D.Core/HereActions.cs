@@ -7,7 +7,7 @@ namespace NetHack3D.Core;
 /// </summary>
 public static class HereActions
 {
-    public const int Max = 2;
+    private const int Max = 2;
 
     /// <summary>Up to two actions, the most likely first: stairs, then Pick up, Loot, then the feature's verbs.</summary>
     public static IReadOnlyList<CommandEntry> For(Snapshot s)

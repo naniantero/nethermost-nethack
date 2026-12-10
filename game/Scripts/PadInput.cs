@@ -5,12 +5,11 @@ namespace NetHack3D;
 
 public static class PadInput
 {
-    public const float DeadZone = PadDirection.DeadZone;
     public const double RepeatSeconds = PadDirection.RepeatSeconds;
     /// <summary>How far a trigger goes down before it counts as held.</summary>
     public const float TriggerHeldAt = 0.5f;
 
-    public static int Device()
+    private static int Device()
     {
         var pads = Input.GetConnectedJoypads();
         return pads.Count > 0 ? pads[0] : 0;
@@ -25,7 +24,7 @@ public static class PadInput
         return new Vector2(rx, ry);
     }
 
-    public static Vector2 Dpad()
+    private static Vector2 Dpad()
     {
         int d = Device();
         float x = (Input.IsJoyButtonPressed(d, JoyButton.DpadRight) ? 1f : 0f)

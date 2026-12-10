@@ -23,7 +23,7 @@ public static class ItemText
     };
 
     /// <summary>The gold icon of a worn or wielded item's slot.</summary>
-    public static readonly System.Collections.Generic.Dictionary<string, string> BadgeIcons = new()
+    private static readonly System.Collections.Generic.Dictionary<string, string> BadgeIcons = new()
     {
         ["weapon"] = "badge_weapon",
         ["offhand"] = "badge_shield",
@@ -35,7 +35,7 @@ public static class ItemText
         ["eyewear"] = "badge_eyewear",
     };
 
-    public static string BadgeIcon(string slot) => BadgeIcons.TryGetValue(slot, out var ik) ? ik : "badge_shield";
+    private static string BadgeIcon(string slot) => BadgeIcons.TryGetValue(slot, out var ik) ? ik : "badge_shield";
 
     /// <summary>The icon of an item's class (gold: the coin); "" for Other, which keeps its glyph.</summary>
     public static string ClassIcon(string itemClass) => itemClass == "$" ? "stat_gold" : ItemsList.ClassOf(itemClass) switch

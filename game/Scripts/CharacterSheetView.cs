@@ -160,7 +160,7 @@ public partial class CharacterSheetView : CanvasLayer
     }
 
     /// <summary>Opens the Context list of a filled slot's item beside it; an empty slot opens nothing.</summary>
-    public void OpenSlotVerbs(string id)
+    private void OpenSlotVerbs(string id)
     {
         var item = _sheet?.Slots.FirstOrDefault(s => s.Id == id)?.Item;
         if (item == null || !_slots.TryGetValue(id, out var tile))
@@ -177,7 +177,7 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>Picks verb i of the open Context list: the sheet closes and its keys go out.</summary>
     public void PickVerb(int i) => _verbs.Pick(i);
 
-    public void CloseVerbs() => _verbs.Close();
+    private void CloseVerbs() => _verbs.Close();
 
     /// <summary>The slot the pad cursor is on.</summary>
     public string FocusedSlot() => _rows.Count == 0 ? "" : _rows[_row][Mathf.Clamp(_col, 0, _rows[_row].Length - 1)];

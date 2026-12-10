@@ -26,5 +26,7 @@ Vitals :381-392 (`KindColorsDict` feeds only `kind_color`), :409, :485, :602-620
   are read by T/MenuKeysTest: replace with `CursorLine()` and `IsMarked(int)` queries "for tests" and update the test.
   S/RadialMenu.cs:71 `_center`, S/TileTip.cs `_panel` → private.
 
+- After ticket 06: HeroHpBar's `Fill` and `HpColor` are private; the aliases `fill`/`hp_color` still expose them. Delete them, then `Fill` becomes a `_fill` field.
+
 ## Proof
 Game build; `-- menu` 16, `-- ring` 8; `-- smoke`, `-- door`.

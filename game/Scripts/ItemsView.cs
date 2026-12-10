@@ -20,14 +20,14 @@ namespace NetHack3D;
 /// </summary>
 public partial class ItemsView : CanvasLayer
 {
-    public const float ClassWidth = 168;
+    private const float ClassWidth = 168;
     public const float InfoWidth = 320;
     public const float RowHeight = HudTheme.ButtonLarge;
     public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
-    public const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
+    private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
     public const float CapColumn = HudButton.KeycapHeight + 6; // a row's letter keycap, centred (Items and Spells)
     public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star (Spells, Favourites)
-    public const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
+    private const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
     public const float MinListWidth = 400;                     // the rows' column when the names are short
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>

@@ -41,7 +41,8 @@ public partial class ViewTabs : CanvasLayer
         panel.Position = new Vector2(r.Position.X + (r.Size.X - size.X) / 2, r.Position.Y);
     }
 
-    public static readonly System.Collections.Generic.Dictionary<HubTab, string> Names = new()
+    /// <summary>Each Hub view's name, as its tab and the Hub show it.</summary>
+    public static readonly IReadOnlyDictionary<HubTab, string> Names = new Dictionary<HubTab, string>
     {
         [HubTab.Items] = "Items",
         [HubTab.Character] = "Character",

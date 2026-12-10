@@ -16,7 +16,7 @@ namespace NetHack3D;
 /// </summary>
 public partial class FavouritesView : CanvasLayer
 {
-    public const float Width = 300;
+    private const float Width = 300;
 
     /// <summary>An item's verb or a spell's Cast, as the dictionary Main.OnItemVerb takes.</summary>
     public event System.Action<Dictionary>? Chosen;

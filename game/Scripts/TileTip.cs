@@ -10,8 +10,8 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class TileTip : CanvasLayer
 {
-    public const float DELAY = 0.3f;
-    public static readonly Vector2 OFFSET = new(16, 16); // right of and below the pointer
+    private const float DELAY = 0.3f;
+    private static readonly Vector2 OFFSET = new(16, 16); // right of and below the pointer
 
     public PanelContainer _panel { get; private set; } = null!;
     private Label _label = null!;

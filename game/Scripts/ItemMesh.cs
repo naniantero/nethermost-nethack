@@ -57,7 +57,7 @@ public static class ItemMesh
         _ => new ArrayMesh(),
     };
 
-    public static ArrayMesh Potion()
+    private static ArrayMesh Potion()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -227,7 +227,7 @@ public static class ItemMesh
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh Gem()
+    private static ArrayMesh Gem()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -367,7 +367,7 @@ public static class ItemMesh
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh Wand()
+    private static ArrayMesh Wand()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -475,7 +475,7 @@ public static class ItemMesh
 
     /// <summary>A wooden chest: planked body, a barrel lid, iron bands over both, corner brackets
     /// and a lock plate with a keyhole.</summary>
-    public static ArrayMesh Tool()
+    private static ArrayMesh Tool()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -532,7 +532,7 @@ public static class ItemMesh
 
     /// <summary>A spellbook lying flat: bevelled covers, a rounded ribbed spine, parchment pages,
     /// metal corners, an embossed star on the cover and a strap with a clasp.</summary>
-    public static ArrayMesh Spellbook()
+    private static ArrayMesh Spellbook()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -642,7 +642,7 @@ public static class ItemMesh
         baseIdx += count;
     }
 
-    public static ArrayMesh Ball()
+    private static ArrayMesh Ball()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);

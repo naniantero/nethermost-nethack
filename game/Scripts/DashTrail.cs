@@ -11,7 +11,7 @@ public static class DashTrail
 {
     public const float Duration = 0.32f;
     public const float TrailY = 0.42f;
-    public const float HalfWidth = 0.18f;
+    private const float HalfWidth = 0.18f;
     public static readonly Color DefaultColor = new(1.0f, 0.86f, 0.52f);
 
     private const string StreakShader = """

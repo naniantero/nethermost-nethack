@@ -71,7 +71,7 @@ public static class MapConstants
     /// Walkable: a T_NONE tile counts, since a glyph (Hero, monster, object)
     /// stands on ground; outside the map does not.
     /// </summary>
-    public static bool IsGround(ReadOnlySpan<byte> terrain, int x, int y)
+    private static bool IsGround(ReadOnlySpan<byte> terrain, int x, int y)
     {
         if (x < 0 || x >= Cols || y < 0 || y >= Rows)
             return false;

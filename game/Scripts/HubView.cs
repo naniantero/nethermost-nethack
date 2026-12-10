@@ -17,7 +17,7 @@ public partial class HubView : CanvasLayer
     /// <summary>The cardinal point's tip from the rose's centre, at a window 800 px tall or more.</summary>
     public const float RoseRadius = 170;
     /// <summary>A name's room: icon over text.</summary>
-    public static readonly Vector2 ChoiceSize = new(140, 88); // a 40 px icon, SpaceS, a TextTitle line (measured 86)
+    private static readonly Vector2 ChoiceSize = new(140, 88); // a 40 px icon, SpaceS, a TextTitle line (measured 86)
     private const float NameGap = HudTheme.SpaceL; // a point's tip to its name
     private const int IconSize = 40;
     private const float MinRadius = 60;

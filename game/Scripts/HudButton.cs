@@ -284,7 +284,7 @@ public static class HudButton
     }
 
     /// <summary>The keyboard/pad cursor and focus frame: a gold edge over a faint gold fill, padded like `kind`.</summary>
-    public static StyleBoxFlat CursorFrame(ButtonKind kind)
+    private static StyleBoxFlat CursorFrame(ButtonKind kind)
     {
         var sb = Box(kind, new Color(HudTheme.CursorGold, 0.12f), HudTheme.CursorGold);
         sb.SetBorderWidthAll(2);

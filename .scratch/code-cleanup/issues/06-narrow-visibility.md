@@ -1,6 +1,6 @@
 # 06 — Public members used only in their own file become private
 
-Status: ready-for-agent
+Status: resolved
 Category: dead
 Risk: low (compiler)
 Audit: hud-views-a #10, #13; hud-views-b §1 ("make private" bullets); main-bridge-core 1c (last bullet); world3d 1.8
@@ -21,3 +21,11 @@ For each: `grep -rnw NAME game dotnet` shows hits only in the declaring file →
 
 ## Proof
 Game build, Core tests, fast suites.
+
+## Comments
+- Every listed member flipped to `private` (no `InternalsVisibleTo`, no test names them, so not `internal`); both builds prove no
+  outside user. `HubView.RoseRadius` stays public: design-system.md:131 names it. `Minimap.CursorColor` stays public (GetposView; ticket 31).
+- Made dead by the flip and deleted: `PadInput.DeadZone`. `KeyCursor.Set` folded into the constructor; `LevelView.Corpses` → `_corpses` field.
+- design-system.md:100 no longer names `CursorFrame`.
+- Left: private SCREAMING_CASE consts (HeroHpBar, RadialMenu, MessageLog, TileTip, MessageHistoryWindow) → ticket 50's rename;
+  the `"Keycap"` node name is typed in ItemTile and 4× in HudButton → ticket 17/19; HeroHpBar aliases → noted in ticket 04.

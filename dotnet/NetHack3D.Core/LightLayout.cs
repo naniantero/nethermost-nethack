@@ -8,8 +8,8 @@ public readonly record struct TorchPlacement(TilePos Tile, TilePos Facing);
 /// </summary>
 public static class LightLayout
 {
-    public const int TorchPeriodX = 5;
-    public const int TorchPeriodY = 4;
+    private const int TorchPeriodX = 5;
+    private const int TorchPeriodY = 4;
     public const float FlickerAmplitude = 0.15f;
 
     private static readonly TilePos[] Facings =

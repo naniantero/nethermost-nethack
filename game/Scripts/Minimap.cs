@@ -13,17 +13,17 @@ public partial class MinimapView : Control
 {
     public override GodotObject _MakeCustomTooltip(string forText) => HudTip.Panel(forText);
 
-    public static readonly Color Floor = new(0.42f, 0.36f, 0.27f);
-    public static readonly Color Corridor = new(0.32f, 0.28f, 0.22f);
-    public static readonly Color Door = new(0.75f, 0.5f, 0.25f);
-    public static readonly Color Water = new(0.25f, 0.4f, 0.7f);
-    public static readonly Color Lava = new(0.85f, 0.3f, 0.1f);
-    public static readonly Color Tree = new(0.2f, 0.45f, 0.2f);
-    public static readonly Color Stairs = new(0.95f, 0.85f, 0.4f);
-    public static readonly Color Fountain = new(0.4f, 0.7f, 1f);
-    public static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
-    public static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
-    public static readonly Color Hero = new(1f, 0.95f, 0.75f);
+    private static readonly Color Floor = new(0.42f, 0.36f, 0.27f);
+    private static readonly Color Corridor = new(0.32f, 0.28f, 0.22f);
+    private static readonly Color Door = new(0.75f, 0.5f, 0.25f);
+    private static readonly Color Water = new(0.25f, 0.4f, 0.7f);
+    private static readonly Color Lava = new(0.85f, 0.3f, 0.1f);
+    private static readonly Color Tree = new(0.2f, 0.45f, 0.2f);
+    private static readonly Color Stairs = new(0.95f, 0.85f, 0.4f);
+    private static readonly Color Fountain = new(0.4f, 0.7f, 1f);
+    private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
+    private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
+    private static readonly Color Hero = new(1f, 0.95f, 0.75f);
     public static readonly Color CursorColor = HudTheme.CursorGold;
 
     public MinimapModel? Model { get; private set; }
@@ -60,7 +60,7 @@ public partial class MinimapView : Control
         QueueRedraw();
     }
 
-    public TilePos? TileAtLocal(Vector2 local) => MinimapModel.TileAt(local.X, local.Y, Size.X, Size.Y);
+    private TilePos? TileAtLocal(Vector2 local) => MinimapModel.TileAt(local.X, local.Y, Size.X, Size.Y);
 
     /// <summary>The tile's centre in screen (canvas) coordinates.</summary>
     public Vector2 PointOf(TilePos t) =>

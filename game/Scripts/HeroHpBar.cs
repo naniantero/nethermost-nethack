@@ -9,14 +9,14 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class HeroHpBar : Control
 {
-    public const float WIDTH = 48.0f;
-    public const float HEIGHT = 6.0f;
-    public const float GAP = 4.0f; // pixels between the bar and the point it floats over
-    public static readonly Color GREEN = new(0.3f, 0.85f, 0.3f);
-    public static readonly Color YELLOW = new(0.95f, 0.85f, 0.2f);
-    public static readonly Color RED = new(0.9f, 0.2f, 0.15f);
+    private const float WIDTH = 48.0f;
+    private const float HEIGHT = 6.0f;
+    private const float GAP = 4.0f; // pixels between the bar and the point it floats over
+    private static readonly Color GREEN = new(0.3f, 0.85f, 0.3f);
+    private static readonly Color YELLOW = new(0.95f, 0.85f, 0.2f);
+    private static readonly Color RED = new(0.9f, 0.2f, 0.15f);
 
-    public ColorRect Fill { get; private set; }
+    private ColorRect Fill { get; set; }
     public ColorRect fill => Fill;
 
     public HeroHpBar()
@@ -43,7 +43,7 @@ public partial class HeroHpBar : Control
     /// <summary>
     /// Green at 1, yellow at 0.5, red at 0; straight between.
     /// </summary>
-    public static Color HpColor(float frac)
+    private static Color HpColor(float frac)
     {
         float f = Mathf.Clamp(frac, 0.0f, 1.0f);
         return f < 0.5f ? RED.Lerp(YELLOW, f * 2.0f) : YELLOW.Lerp(GREEN, (f - 0.5f) * 2.0f);

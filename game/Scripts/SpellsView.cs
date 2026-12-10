@@ -19,11 +19,11 @@ namespace NetHack3D;
 /// </summary>
 public partial class SpellsView : CanvasLayer
 {
-    public const float InfoWidth = ItemsView.InfoWidth;
-    public const float RowHeight = ItemsView.RowHeight;
-    public const float LevelWidth = 56;
-    public const float SchoolWidth = 120;
-    public const float FailWidth = 56;
+    private const float InfoWidth = ItemsView.InfoWidth;
+    private const float RowHeight = ItemsView.RowHeight;
+    private const float LevelWidth = 56;
+    private const float SchoolWidth = 120;
+    private const float FailWidth = 56;
 
     /// <summary>Cast picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<CommandEntry>? CastChosen;

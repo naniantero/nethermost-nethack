@@ -13,7 +13,7 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class MessageHistoryWindow : CanvasLayer
 {
-    public const float WIDTH = 520;
+    private const float WIDTH = 520;
 
     private static readonly Color CombatColor = new(1.0f, 0.55f, 0.45f);
     private static readonly Color ItemColor = new(0.95f, 0.82f, 0.45f);

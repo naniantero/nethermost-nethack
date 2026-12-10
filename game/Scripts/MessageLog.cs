@@ -14,8 +14,8 @@ namespace NetHack3D;
 public partial class MessageLog : CanvasLayer
 {
     public const int MAX_LINES = 6;
-    public const float HOLD = 6.0f; // seconds a message stays fully readable
-    public const float FADE = 3.0f; // seconds it then takes to fade away
+    private const float HOLD = 6.0f; // seconds a message stays fully readable
+    private const float FADE = 3.0f; // seconds it then takes to fade away
 
     public static int max_lines() => MAX_LINES;
 

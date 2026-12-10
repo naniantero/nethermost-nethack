@@ -1016,7 +1016,7 @@ void fragment() {
     public List<Label3D> Cards { get; } = new();
     public Dictionary<string, PackedScene?> ModelScenes { get; } = new();
     public Dictionary<string, List<Node3D>> Models { get; } = new();
-    public Dictionary<string, List<Node3D>> Corpses { get; } = new();
+    private readonly Dictionary<string, List<Node3D>> _corpses = new();
     public Dictionary<Vector2I, Node3D> Dying { get; } = new();
     public Dictionary<string, MultiMeshInstance3D> Items { get; } = new();
     public MultiMeshInstance3D ItemOrbs { get; private set; } = null!;
@@ -1383,7 +1383,7 @@ void fragment() {
                 m.QueueFree();
         }
         Dying.Clear();
-        foreach (var pool in Corpses.Values)
+        foreach (var pool in _corpses.Values)
         {
             foreach (var c in pool)
                 HideCorpse(c);
@@ -1661,7 +1661,7 @@ void fragment() {
         }
     }
 
-    public static string FeatureBlock(int ch) => ch switch
+    private static string FeatureBlock(int ch) => ch switch
     {
         '{' => "fountain",
         '\\' => "throne",
@@ -1871,7 +1871,7 @@ void fragment() {
                 pool[j].Visible = false;
         }
 
-        foreach (var kv in Corpses)
+        foreach (var kv in _corpses)
         {
             int count = _corpsesUsed.GetValueOrDefault(kv.Key, 0);
             var pool = kv.Value;
@@ -1974,10 +1974,10 @@ void fragment() {
         if (scene == null)
             return false;
 
-        if (!Corpses.TryGetValue(id, out var pool))
+        if (!_corpses.TryGetValue(id, out var pool))
         {
             pool = new List<Node3D>();
-            Corpses[id] = pool;
+            _corpses[id] = pool;
         }
         int j = _corpsesUsed.GetValueOrDefault(id, 0);
         _corpsesUsed[id] = j + 1;
@@ -2200,8 +2200,6 @@ void fragment() {
         light.LightColor = color;
     }
 
-    public static float EaseFog(float t) => Mathf.SmoothStep(0.0f, 1.0f, t);
-
     public static float Flicker(float t, float phase) => LightLayout.Flicker(t, phase);
 
     public override void _Process(double delta)
@@ -2211,7 +2209,7 @@ void fragment() {
         if (_fogBlend < 1.0f)
         {
             _fogBlend = Mathf.Min(1.0f, _fogBlend + dt / FogFade);
-            RenderingServer.GlobalShaderParameterSet("fog_blend", EaseFog(_fogBlend));
+            RenderingServer.GlobalShaderParameterSet("fog_blend", Mathf.SmoothStep(0.0f, 1.0f, _fogBlend));
         }
         float timeF = (float)_time;
         for (int i = 0; i < Lights.Count; i++)

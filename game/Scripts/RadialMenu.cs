@@ -28,18 +28,18 @@ public partial class RadialMenu : CanvasLayer
     [Signal]
     public delegate void cancelledEventHandler();
 
-    public const float INNER = 46.0f;
-    public const float OUTER = 150.0f;
-    public const float GAP = 0.03f; // radians between segments
-    public const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
-    public const float STILL = 12.0f; // a release this near the press counts as not moved
+    private const float INNER = 46.0f;
+    private const float OUTER = 150.0f;
+    private const float GAP = 0.03f; // radians between segments
+    private const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
+    private const float STILL = 12.0f; // a release this near the press counts as not moved
 
     private const float RING_PAD = 24.0f;
     private const float RING_R = OUTER + RING_PAD;
 
 
     /// <summary>SVG icon name per Command (res://Assets/Icons/{name}.svg).</summary>
-    public static readonly System.Collections.Generic.Dictionary<string, string> CommandIcons = new()
+    private static readonly System.Collections.Generic.Dictionary<string, string> CommandIcons = new()
     {
         ["Search"] = "cmd_search", ["Pray"] = "cmd_pray", ["Kick"] = "cmd_kick",
         ["Force"] = "cmd_force", ["Loot"] = "cmd_loot", ["Enhance"] = "cmd_enhance",

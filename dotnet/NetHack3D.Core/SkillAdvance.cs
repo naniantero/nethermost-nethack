@@ -6,10 +6,10 @@ namespace NetHack3D.Core;
 /// </summary>
 public sealed class SkillAdvance
 {
-    public const string Confident = "You feel more confident in your "; // weapon/spell casting/fighting skills
-    public const string MoreLeft = "You feel you could be more dangerous!"; // after a raise, another can rise
-    public const string Raised = "You are now "; // "more/most skilled in <skill>."
-    public const string NothingToPick = "Current skills:"; // the #enhance menu with no skill to raise
+    private const string Confident = "You feel more confident in your "; // weapon/spell casting/fighting skills
+    private const string MoreLeft = "You feel you could be more dangerous!"; // after a raise, another can rise
+    private const string Raised = "You are now "; // "more/most skilled in <skill>."
+    private const string NothingToPick = "Current skills:"; // the #enhance menu with no skill to raise
 
     /// <summary>True while a skill can be raised.</summary>
     public bool Ready { get; private set; }
