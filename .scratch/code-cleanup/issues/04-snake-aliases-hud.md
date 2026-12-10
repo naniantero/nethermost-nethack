@@ -9,13 +9,15 @@ Audit: hud-views-b §1 (MenuOverlay … Vitals bullets); tests-hygiene D7
 ## Sites
 ```sh
 cd /Users/janimatkala/dev/nethack/game/Scripts
-grep -nE '^\s*public [^=(;]*\b[a-z][a-z0-9]*(_[a-z0-9]+)* *(\(|=>|\{)' MenuOverlay.cs RadialMenu.cs MessageLog.cs TileTip.cs HeroHpBar.cs LevelInfo.cs Vitals.cs
+grep -nE '^\s*public [^=(;]*(\b[a-z]|\b_[a-z])[a-z0-9]*(_[a-z0-9]+)* *(\(|=>|\{)' MenuOverlay.cs RadialMenu.cs MessageLog.cs TileTip.cs HeroHpBar.cs LevelInfo.cs Vitals.cs
 ```
 2026-12-10: MenuOverlay :33-35 `pick_none/one/any`, :239 `apply`, :414 `is_open`, :417-418 `IsGrid`/`is_grid`, :421-422
 `Columns`/`columns`, :433 `lines`, :519 `handle_key`, :551 `move_cursor`, :706 `press_cursor`, :709 `confirm`, :712 `cancel`;
 RadialMenu :137, :160-161 `open` (drops its `numbers` argument), :171, :182, :184-185 `Hovered`/`hovered`, :225;
 MessageLog :20, :122, :138, :141; TileTip :60, :70, :76; HeroHpBar :20, :52, :53, :62, :72; LevelInfo :113, :119;
 Vitals :381-392 (`KindColorsDict` feeds only `kind_color`), :409, :485, :602-620, :625/636.
+
+(The grep matches `_name` members too: ticket 03's grep missed `CombatFx._meshes`.)
 
 ## Change
 - Delete the aliases. Keep the PascalCase member when anything uses it (`Vitals.HpText`: T/SmokeTest; `RadialMenu.Labels()`,

@@ -8,8 +8,7 @@ namespace NetHack3D;
 /// stone staircases, iron bars, and carved stone features.
 /// Vertex COLOR encodes (surface_mask, cavity_ao, shade_or_iron, 1.0).
 /// </summary>
-[GlobalClass]
-public partial class EnvMesh : RefCounted
+public static class EnvMesh
 {
     /// <summary>
     /// 1x0.1x1 dungeon floor tile: dark mortar bed topped with 2x2 irregular,
@@ -38,8 +37,6 @@ public partial class EnvMesh : RefCounted
 
         return st.Commit();
     }
-
-    public static ArrayMesh floor() => Floor();
 
     public static ArrayMesh FloorFragment(int variant, bool slab)
     {
@@ -147,8 +144,6 @@ public partial class EnvMesh : RefCounted
         return st.Commit();
     }
 
-    public static ArrayMesh door(float height, int bands) => Door(height, bands);
-
     /// <summary>
     /// Ascending 5-step stone staircase rising toward -z, built of jointed, bevelled blocks
     /// between stepped side walls (0.94x0.69x0.86; base at y = -0.21, where LevelView places it).
@@ -226,8 +221,6 @@ public partial class EnvMesh : RefCounted
         return st.Commit();
     }
 
-    public static ArrayMesh stairs_up() => StairsUp();
-
     /// <summary>
     /// Stairwell sunk into the floor: a curb of jointed stones round a 0.6x0.6 opening, and steps
     /// descending toward -z into the dark (1x1 Tile; LevelView draws no floor under it).
@@ -294,8 +287,6 @@ public partial class EnvMesh : RefCounted
         return st.Commit();
     }
 
-    public static ArrayMesh stairs_down() => StairsDown();
-
     /// <summary>
     /// Iron portcullis / jail bars (0.12xheightx1.0).
     /// </summary>
@@ -315,16 +306,12 @@ public partial class EnvMesh : RefCounted
         return st.Commit();
     }
 
-    public static ArrayMesh bars(float height) => Bars(height);
-
     /// <summary>
     /// Stone altar: stepped plinth, a carved block with a recessed front panel, an overhanging
     /// top slab under a cloth (accent), and three wax candles (accent2) whose flames are
     /// <see cref="AltarFlames"/> (0.76x0.56x0.6; base at y = -0.27, where LevelView places features).
     /// </summary>
     public static ArrayMesh Feature() => Altar();
-
-    public static ArrayMesh feature() => Feature();
 
     private const float FeatureBase = -0.27f;
 

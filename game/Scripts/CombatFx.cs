@@ -134,15 +134,6 @@ void fragment() {
 }
 """;
 
-    // GDScript-compatible constant getters
-    public static float event_stagger() => EventStagger;
-    public static float word_time() => WordTime;
-    public static float flash_time() => FlashTime;
-    public static float lunge_time() => LungeTime;
-    public static float fall_time() => FallTime;
-    public static float sink_time() => SinkTime;
-    public static Color corpse_shade() => CorpseShade;
-
     private static ImageTexture? _bloodTex;
     private static SphereMesh? _dustMesh;
     private static BoxMesh? _sparkMesh;
@@ -267,7 +258,6 @@ void fragment() {
 
     /// <summary>Optional camera wired by Main for trauma-based shake.</summary>
     public FollowCamera? Camera { get; set; }
-    public FollowCamera? camera { get => Camera; set => Camera = value; }
 
     public override void _ExitTree()
     {
@@ -299,8 +289,6 @@ void fragment() {
         }
     }
 
-    public void play(Godot.Collections.Array events, LevelView view) => Play(events, view);
-
     /// <summary>
     /// Frees every effect (words, dust, blood) and drops scheduled events: the
     /// Level changed or the game restarts.
@@ -313,8 +301,6 @@ void fragment() {
         foreach (var child in GetChildren())
             child.QueueFree();
     }
-
-    public void clear() => Clear();
 
     private void Fire(Godot.Collections.Dictionary e, LevelView view, int gen)
     {
@@ -451,8 +437,6 @@ void fragment() {
         };
     }
 
-    public void hit_stop(float duration = 0.05f, float slow = 0.08f) => HitStop(duration, slow);
-
     /// <summary>
     /// Eased squash-and-stretch pop on a body/rig: kills any prior scale tween
     /// so overlapping hits always return cleanly to Vector3.One.
@@ -473,9 +457,6 @@ void fragment() {
             .SetTrans(Tween.TransitionType.Back)
             .SetEase(Tween.EaseType.Out);
     }
-
-    public void squash_stretch(Node3D? body, Vector3 peakScale, float duration = SquashTime) =>
-        SquashStretch(body, peakScale, duration);
 
     private void Attack(LevelView view, Node3D attacker, Vector3 toward)
     {
@@ -508,8 +489,6 @@ void fragment() {
         return l;
     }
 
-    public Label3D word(Vector3 at, string text, Color color) => Word(at, text, color);
-
     /// <summary>
     /// Every mesh under the model gets one shared red overlay that fades out.
     /// </summary>
@@ -536,13 +515,9 @@ void fragment() {
         }));
     }
 
-    public void flash(Node3D model) => Flash(model);
-
     public void Knock(Node3D? body, Vector3 away) => OutAndBack(body, away, KnockDist, KnockTime);
-    public void knock(Node3D? body, Vector3 away) => Knock(body, away);
 
     public void Lunge(Node3D? body, Vector3 toward) => OutAndBack(body, toward, LungeDist, LungeTime);
-    public void lunge(Node3D? body, Vector3 toward) => Lunge(body, toward);
 
     /// <summary>
     /// The model tips onto its side over FallTime. If a corpse model takes its
@@ -592,8 +567,6 @@ void fragment() {
         tw.TweenCallback(Callable.From(model.QueueFree));
     }
 
-    public void fall(Node3D model, bool corpseFollows) => Fall(model, corpseFollows);
-
     /// <summary>
     /// A dark red pool spreading on the floor, fading over BloodFade, then freed.
     /// </summary>
@@ -619,8 +592,6 @@ void fragment() {
         tw.Chain().TweenCallback(Callable.From(d.QueueFree));
         return d;
     }
-
-    public Decal blood(Vector3 at) => Blood(at);
 
     private static ImageTexture BloodTexture()
     {
@@ -659,8 +630,6 @@ void fragment() {
         }
         return model;
     }
-
-    public static Node3D rig_of(Node3D model) => RigOf(model);
 
     /// <summary>
     /// A small grey puff on the floor, freed when done.
@@ -704,8 +673,6 @@ void fragment() {
         tw.TweenInterval(DustTime + 0.2f);
         tw.TweenCallback(Callable.From(p.QueueFree));
     }
-
-    public void dust(Vector3 at) => Dust(at);
 
     /// <summary>
     /// Bright HDR impact spark burst at hit height, freed automatically when done.
@@ -752,8 +719,6 @@ void fragment() {
         tw.TweenCallback(Callable.From(p.QueueFree));
         return p;
     }
-
-    public CpuParticles3D sparks(Vector3 at, int amount, Color color) => Sparks(at, amount, color);
 
     /// <summary>
     /// Where a blow lands on a model: HitFraction of its rest-pose height above its
@@ -826,8 +791,6 @@ void fragment() {
         }
         return list;
     }
-
-    public static Godot.Collections.Array<MeshInstance3D> _meshes(Node3D model) => Meshes(model);
 
     /// <summary>
     /// The model's meshes' bounds in the model's own space, null without meshes.

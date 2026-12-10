@@ -122,9 +122,9 @@ public static class TravelAnimTest
         batch.Clear();
         main.Bridge.SendClick(target3.X, target3.Y);
         await NextFinal();
-        ctx.Check("travel: animate_movement=false does not queue steps", !main.IsStepping());
+        ctx.Check("travel: with movement animation off, no steps queue", !main.IsStepping());
         var dest3 = new Vector3(snap.Hero.X, 0, snap.Hero.Y);
-        ctx.Check("travel: animate_movement=false snaps immediately", main.Level.HeroDrawnPosition().DistanceTo(dest3) < 0.01f);
+        ctx.Check("travel: with movement animation off, the Hero snaps", main.Level.HeroDrawnPosition().DistanceTo(dest3) < 0.01f);
 
         main.Bridge.SaveAndStop();
         main.QueueFree();

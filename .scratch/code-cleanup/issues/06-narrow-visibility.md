@@ -12,6 +12,10 @@ Audit: hud-views-a #10, #13; hud-views-b §1 ("make private" bullets); main-brid
 - Core, `public` → `internal`/`private` when no test names it: `SkillAdvance.Confident/MoreLeft/Raised/NothingToPick`, `MessageHistory.DefaultCapacity`, `LightLayout.TorchPeriodX/Y`, `HereActions.Max`, `MapConstants.IsGround`.
 - `ItemText.BadgeIcons`, `ViewTabs.Names`: `static readonly Dictionary` → expose nothing, or `IReadOnlyDictionary`.
 
+- Added after ticket 03 (its aliases were these members' only outside users): CombatFx `EventStagger`, `LungeTime`,
+  `Flash`, `Knock`, `Lunge`, `Fall`, `Blood`, `Dust`; DashTrail `HalfWidth`; ItemMesh `Potion`, `Gem`, `Wand`, `Tool`,
+  `Spellbook`, `Ball` (reached only through `Build`). `DeathStage.DEATH_*`: leave to ticket 23's rename. Re-grep each.
+
 ## Change
 For each: `grep -rnw NAME game dotnet` shows hits only in the declaring file → `private` (a const read by a test or the design doc by name stays public). Tests-only members (hud-views-a #12, world3d 1.9) stay public: they are the tests' probes.
 

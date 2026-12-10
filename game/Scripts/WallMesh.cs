@@ -7,8 +7,7 @@ namespace NetHack3D;
 /// bevelled, chiseled stone blocks on all four sides and coping stones on top.
 /// Vertex COLOR encodes (stone_mask, cavity_ao, shade, stone_id) for the block shader.
 /// </summary>
-[GlobalClass]
-public partial class WallMesh : RefCounted
+public static class WallMesh
 {
     public const float CoreHalf = 0.5f;
     public const float MortarHalf = 0.018f;
@@ -75,8 +74,6 @@ public partial class WallMesh : RefCounted
 
         return st.Commit();
     }
-
-    public static ArrayMesh build(float height, int courses) => Build(height, courses);
 
     private static void AddCore(SurfaceTool st, float y0, float y1)
     {

@@ -7,19 +7,12 @@ namespace NetHack3D;
 /// tiles in a single turn. Builds a crossed double-ribbon mesh once and tweens
 /// a light pulse from `from` to `to`, then frees itself.
 /// </summary>
-[GlobalClass]
-public partial class DashTrail : RefCounted
+public static class DashTrail
 {
     public const float Duration = 0.32f;
     public const float TrailY = 0.42f;
     public const float HalfWidth = 0.18f;
     public static readonly Color DefaultColor = new(1.0f, 0.86f, 0.52f);
-
-    // GDScript-compatible constant getters
-    public static float duration() => Duration;
-    public static float trail_y() => TrailY;
-    public static float half_width() => HalfWidth;
-    public static Color default_color() => DefaultColor;
 
     private const string StreakShader = """
 shader_type spatial;
@@ -73,9 +66,6 @@ void fragment() {
         return mi;
     }
 
-    public static MeshInstance3D? spawn(Node3D parent, Vector3 from, Vector3 to, Color color) =>
-        Spawn(parent, from, to, color);
-
     public static Shader GetShader()
     {
         if (_shader == null)
@@ -84,8 +74,6 @@ void fragment() {
         }
         return _shader;
     }
-
-    public static Shader get_shader() => GetShader();
 
     /// <summary>
     /// Unit-length (z in [0, 1]) crossed horizontal + vertical tapered ribbon.

@@ -15,19 +15,10 @@ public partial class DeathStage : Node
     public const float DEATH_ZOOM = 0.55f;
     public const float DEATH_FADE = 0.8f;
 
-    public static float death_stage() => DEATH_STAGE;
-    public static float death_zoom() => DEATH_ZOOM;
-
     private bool _on;
     private Tween? _tween;
 
-    public void Start(FollowCamera cam, ColorRect fade, Callable then) =>
-        StartVariant(cam, fade, Variant.From(then));
-
-    public void start(FollowCamera cam, ColorRect fade, Variant then) =>
-        StartVariant(cam, fade, then);
-
-    private void StartVariant(FollowCamera cam, ColorRect fade, Variant then)
+    public void Start(FollowCamera cam, ColorRect fade, Callable then)
     {
         _on = true;
         cam.CloseIn(DEATH_ZOOM, DEATH_STAGE);
@@ -40,11 +31,10 @@ public partial class DeathStage : Node
         _tween.TweenInterval(DEATH_STAGE - DEATH_FADE);
         _tween.TweenProperty(fade, "color:a", 1.0f, DEATH_FADE);
         _tween.TweenCallback(Callable.From(() => _on = false));
-        _tween.Call("tween_callback", then);
+        _tween.TweenCallback(then);
     }
 
     public bool Staging() => _on;
-    public bool staging() => Staging();
 
     /// <summary>
     /// A new game: no black, no zoom.
@@ -62,6 +52,4 @@ public partial class DeathStage : Node
         fade.Color = color;
         cam.ResetZoom();
     }
-
-    public void reset(FollowCamera cam, ColorRect fade) => Reset(cam, fade);
 }

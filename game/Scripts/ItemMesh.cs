@@ -14,8 +14,7 @@ namespace NetHack3D;
 ///      0.38 = red sealing wax, 0.5 = parchment, 1.0 = steel)
 ///   a: gloss / metallic finish (0.0 = matte, 0.6 = glass, 0.95 = polished metal/gem)
 /// </summary>
-[GlobalClass]
-public partial class ItemMesh : RefCounted
+public static class ItemMesh
 {
     private readonly record struct LathePoint(float Y, float Radius, Color Color);
 
@@ -38,22 +37,6 @@ public partial class ItemMesh : RefCounted
         [95] = "chain",     // '_'
     };
 
-    private static Godot.Collections.Dictionary? _gdItemChars;
-
-    /// <summary>
-    /// GDScript-compatible getter for ITEM_CHARS.
-    /// </summary>
-    public static Godot.Collections.Dictionary item_chars()
-    {
-        if (_gdItemChars == null)
-        {
-            _gdItemChars = new Godot.Collections.Dictionary();
-            foreach (var kv in ItemChars)
-                _gdItemChars[kv.Key] = kv.Value;
-        }
-        return _gdItemChars;
-    }
-
     public static ArrayMesh Build(string kind) => kind switch
     {
         "potion" => Potion(),
@@ -73,8 +56,6 @@ public partial class ItemMesh : RefCounted
         "chain" => Chain(),
         _ => new ArrayMesh(),
     };
-
-    public static ArrayMesh build(string kind) => Build(kind);
 
     public static ArrayMesh Potion()
     {
@@ -111,8 +92,6 @@ public partial class ItemMesh : RefCounted
         AddLathe(st, cork, 10, false, true);
         return st.Commit();
     }
-
-    public static ArrayMesh potion() => Potion();
 
     public static ArrayMesh Scroll()
     {
@@ -220,8 +199,6 @@ public partial class ItemMesh : RefCounted
         return (h & 0xFFFF) / 65535.0f;
     }
 
-    public static ArrayMesh scroll() => Scroll();
-
     public static ArrayMesh Gold()
     {
         var st = new SurfaceTool();
@@ -250,8 +227,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh gold() => Gold();
-
     public static ArrayMesh Gem()
     {
         var st = new SurfaceTool();
@@ -267,8 +242,6 @@ public partial class ItemMesh : RefCounted
         AddLatheXf(st, profile, 8, true, true, xf, smooth: false);
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh gem() => Gem();
 
     /// <summary>A sword lying on the floor: ball pommel, wrapped grip, curved crossguard, and a
     /// blade with bevelled edges and a fuller, tapering to its point.</summary>
@@ -346,8 +319,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh weapon() => Weapon();
-
     /// <summary>A nasal helm sitting on the floor: a smooth dome over a riveted brow band, a
     /// nose guard and a knob on top.</summary>
     public static ArrayMesh Armor()
@@ -396,8 +367,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh armor() => Armor();
-
     public static ArrayMesh Wand()
     {
         var st = new SurfaceTool();
@@ -428,8 +397,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh wand() => Wand();
-
     public static ArrayMesh Ring()
     {
         var st = new SurfaceTool();
@@ -449,8 +416,6 @@ public partial class ItemMesh : RefCounted
         }, 8, true, true, gemXf, smooth: false);
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh ring() => Ring();
 
     public static ArrayMesh Amulet()
     {
@@ -473,8 +438,6 @@ public partial class ItemMesh : RefCounted
         AddOvalTorusXf(st, 0.105f, 0.125f, 0.015f, 18, 6, cChain, chainXf);
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh amulet() => Amulet();
 
     /// <summary>A roast drumstick: a smooth, browned haunch of meat on a bone with a knuckle end.</summary>
     public static ArrayMesh Food()
@@ -510,8 +473,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh food() => Food();
-
     /// <summary>A wooden chest: planked body, a barrel lid, iron bands over both, corner brackets
     /// and a lock plate with a keyhole.</summary>
     public static ArrayMesh Tool()
@@ -543,8 +504,6 @@ public partial class ItemMesh : RefCounted
         AddBoxXf(st, -0.007f, 0.007f, 0.11f, 0.14f, hz + 0.014f, hz + 0.017f, cHole, xf);
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh tool() => Tool();
 
     /// <summary>A half-round lid along x from x0 to x1, sitting on y0: depth ±hz, height h. Banded ones skip their ends.</summary>
     private static void AddBarrel(SurfaceTool st, Transform3D xf, float x0, float x1, float y0, float hz, float h,
@@ -628,8 +587,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh spellbook() => Spellbook();
-
     /// <summary>A boulder: a lumpy, faceted stone with a flattened base, and two pebbles beside it.</summary>
     public static ArrayMesh Rock()
     {
@@ -643,8 +600,6 @@ public partial class ItemMesh : RefCounted
         st.GenerateNormals();
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh rock() => Rock();
 
     /// <summary>
     /// An indexed, noise-displaced ellipsoid (normals come from SurfaceTool.GenerateNormals);
@@ -709,8 +664,6 @@ public partial class ItemMesh : RefCounted
         return GroundMesh(st.Commit());
     }
 
-    public static ArrayMesh ball() => Ball();
-
     public static ArrayMesh Chain()
     {
         var st = new SurfaceTool();
@@ -725,8 +678,6 @@ public partial class ItemMesh : RefCounted
         AddOvalTorusXf(st, 0.095f, 0.052f, 0.021f, 16, 6, cA, xf2);
         return GroundMesh(st.Commit());
     }
-
-    public static ArrayMesh chain() => Chain();
 
     private static void AddLathe(SurfaceTool st, LathePoint[] profile, int sides,
         bool capBottom, bool capTop) =>

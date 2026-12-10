@@ -491,8 +491,8 @@ public static class LevelViewTests
 
         view.Apply(CombatSnap(new[] { jt }));
         var jm = view.ModelAt(jt);
-        ctx.Check("combat: model_at finds jackal", jm != null && jm.Position.IsEqualApprox(new Vector3(20, 0, 10)));
-        ctx.Check("combat: model_at finds Hero", view.ModelAt(hero) == view.Hero);
+        ctx.Check("combat: ModelAt finds jackal", jm != null && jm.Position.IsEqualApprox(new Vector3(20, 0, 10)));
+        ctx.Check("combat: ModelAt finds Hero", view.ModelAt(hero) == view.Hero);
         bool HasRim(Node3D model) => CombatFx.Meshes(model).Any(mi =>
             mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0
             && mi.GetActiveMaterial(0)?.NextPass is ShaderMaterial sm

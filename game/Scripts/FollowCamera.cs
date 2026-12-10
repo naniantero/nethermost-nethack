@@ -23,13 +23,6 @@ public partial class FollowCamera : Camera3D
     /// <summary>Current shake trauma in [0, 1]; shake amplitude scales with trauma^2.</summary>
     public float Trauma { get; private set; }
 
-    // GDScript-compatible aliases
-    public Vector3 offset { get => Offset; set => Offset = value; }
-    public float stiffness { get => Stiffness; set => Stiffness = value; }
-    public float zoom { get => Zoom; set => Zoom = value; }
-    public float shake_strength { get => ShakeStrength; set => ShakeStrength = value; }
-    public float trauma => Trauma;
-
     private Tween? _zoomTween;
     private Vector3 _focus = Vector3.Zero;
     private Vector3 _target = Vector3.Zero;
@@ -47,8 +40,6 @@ public partial class FollowCamera : Camera3D
         }
     }
 
-    public void follow(Vector3 target) => Follow(target);
-
     /// <summary>
     /// Eases the zoom to `to` over `secs`.
     /// </summary>
@@ -62,8 +53,6 @@ public partial class FollowCamera : Camera3D
             .SetTrans(Tween.TransitionType.Sine);
     }
 
-    public void close_in(float to, float secs) => CloseIn(to, secs);
-
     public void ResetZoom()
     {
         if (_zoomTween != null && IsInstanceValid(_zoomTween))
@@ -74,8 +63,6 @@ public partial class FollowCamera : Camera3D
         Zoom = 1.0f;
     }
 
-    public void reset_zoom() => ResetZoom();
-
     /// <summary>Adds trauma in [0, 1]; hits accumulate rather than resetting.</summary>
     public void AddTrauma(float amount)
     {
@@ -84,15 +71,11 @@ public partial class FollowCamera : Camera3D
         Trauma = Mathf.Clamp(Trauma + amount, 0.0f, 1.0f);
     }
 
-    public void add_trauma(float amount) => AddTrauma(amount);
-
     public void ResetShake()
     {
         Trauma = 0.0f;
         _shakeTime = 0.0f;
     }
-
-    public void reset_shake() => ResetShake();
 
     public override void _Process(double delta)
     {

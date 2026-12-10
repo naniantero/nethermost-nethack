@@ -1,6 +1,6 @@
 # 03 — Delete the snake_case aliases in the 3D world files
 
-Status: ready-for-agent
+Status: resolved
 Category: dead
 Risk: low
 Audit: world3d 1.1, 1.2, 4.14 (last bullet); tests-hygiene D7
@@ -29,3 +29,9 @@ properties `_hero_body`, `_known`, `fx`), FollowCamera 10, EnvMesh 6, DashTrail 
 ## Proof
 Game build 0 errors; `-- mesh`, `-- level` same counts; `-- travel`, `-- restart` (the death stage has no test: start a game,
 die in debug mode is out of scope, so read `Start` twice).
+
+## Comments
+- Deleted 81 aliases plus `CombatFx._meshes` (the grep can't see `_name` members: fixed in ticket 04's grep), `tile_at`,
+  `item_chars` and its cache. `_knownField` → `_known`. The five mesh/fog helpers are `static class`.
+- Members whose only outside users were the aliases: added to ticket 06.
+- `-- travel` is flaky at the parent commit too (2 of 5 runs, different checks, random start room): not this ticket. For ticket 08/51.

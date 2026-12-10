@@ -85,9 +85,6 @@ public partial class LevelView : Node3D
     public const float VanishTrailLen = 1.4f;
     public static readonly Color VanishTrailColor = new(0.62f, 0.80f, 1.0f);
 
-    // GDScript-compatible constant getters
-    public static float hero_step() => HeroStep;
-
     private static readonly Dictionary<string, Vector2> FlatFinish = new()
     {
         ["tree"] = new Vector2(0.92f, 0.2f),
@@ -1017,11 +1014,7 @@ void fragment() {
         }
     }
 
-    // GDScript-compatible property alias
-    public bool animate_movement { get => AnimateMovement; set => AnimateMovement = value; }
-
     public CombatFx Fx { get; private set; } = null!;
-    public CombatFx fx => Fx;
 
     public Dictionary<string, MultiMeshInstance3D> Blocks { get; } = new();
     public List<Label3D> Cards { get; } = new();
@@ -1039,13 +1032,9 @@ void fragment() {
     public AnimationPlayer? HeroAnim => _heroAnim;
     public Vector2I HeroTile => _heroTile;
     public float FogBlend => _fogBlend;
-    public byte[] KnownTerrain => _knownField;
+    public byte[] KnownTerrain => _known;
     public float GetLightBaseEnergy(int index) => _lightStates[index].BaseEnergy;
     public float GetLightUp(int index) => _lightStates[index].Up;
-
-    // GDScript-compatible accessors for remaining GDScript tests during transition
-    public Node3D _hero_body => _heroBody;
-    public byte[] _known => _knownField;
 
     private Shader? _blockShader;
     private Shader? _itemShader;
@@ -1072,7 +1061,7 @@ void fragment() {
     private float _fogBlend = 1.0f;
     private ImageTexture? _visMask;
     private Vector2I _level = new(-1, -1);
-    private byte[] _knownField = Array.Empty<byte>();
+    private byte[] _known = Array.Empty<byte>();
     private readonly Dictionary<Vector2I, byte[]> _knownByLevel = new();
     private readonly Dictionary<Vector2I, Dictionary<int, int>> _featureCharsByLevel = new();
     private Dictionary<int, int> _featureChars = new();
@@ -1196,10 +1185,8 @@ void fragment() {
     }
 
     public Vector3 HeroPosition() => new(_heroTile.X, 0, _heroTile.Y);
-    public Vector3 hero_position() => HeroPosition();
 
     public Vector3 HeroDrawnPosition() => _hero.Position;
-    public Vector3 hero_drawn_position() => HeroDrawnPosition();
 
     public Vector2I? TileAt(Camera3D cam, Vector2 screen)
     {
@@ -1212,12 +1199,6 @@ void fragment() {
         if (t.X < 0 || t.X >= Cols || t.Y < 0 || t.Y >= Rows)
             return null;
         return t;
-    }
-
-    public Variant tile_at(Camera3D cam, Vector2 screen)
-    {
-        var t = TileAt(cam, screen);
-        return t.HasValue ? Variant.From(t.Value) : default;
     }
 
     public void Apply(Godot.Collections.Dictionary s, float stepTime = HeroStep)
@@ -1243,7 +1224,7 @@ void fragment() {
         byte[] prevKnown = changed
             ? (_knownByLevel.TryGetValue(_level, out var saved) ? saved : Array.Empty<byte>())
             : _known;
-        _knownField = MergeTerrain(prevKnown, terrain);
+        _known = MergeTerrain(prevKnown, terrain);
         ClearHeroTile();
         _knownByLevel[_level] = _known;
 
@@ -1264,8 +1245,6 @@ void fragment() {
         Fx.Play(events, this);
         ShowHpDrop(s);
     }
-
-    public void apply(Godot.Collections.Dictionary s, float stepTime) => Apply(s, stepTime);
 
     private void ShowHpDrop(Godot.Collections.Dictionary s)
     {
@@ -1290,8 +1269,6 @@ void fragment() {
             .SetEase(Tween.EaseType.In)
             .SetTrans(Tween.TransitionType.Quad);
     }
-
-    public void collapse_hero() => CollapseHero();
 
     private void PlayVanishes(Godot.Collections.Array vanishes)
     {
@@ -1331,13 +1308,9 @@ void fragment() {
         return Dying.TryGetValue(tile, out var d) ? d : null;
     }
 
-    public Node3D? model_at(Vector2I tile) => ModelAt(tile);
-
     public Node3D BodyOf(Node3D model) => model == _hero ? _heroBody : CombatFx.RigOf(model);
-    public Node3D body_of(Node3D model) => BodyOf(model);
 
     public bool CorpseFollows(Vector2I tile) => _corpseTiles.Contains(tile);
-    public bool corpse_follows(Vector2I tile) => CorpseFollows(tile);
 
     private void TakeDying(Godot.Collections.Array events, int[] monsters)
     {
@@ -1664,7 +1637,7 @@ void fragment() {
         rot.Z = 0.0f;
         _heroBody.Rotation = rot;
         _level = new Vector2I(-1, -1);
-        _knownField = Array.Empty<byte>();
+        _known = Array.Empty<byte>();
         _heroLight.LightEnergy = HeroLightEnergy;
         _knownByLevel.Clear();
         _featureCharsByLevel.Clear();
@@ -1704,8 +1677,6 @@ void fragment() {
         '|' => "grave",
         _ => "feature",
     };
-
-    public void reset() => Reset();
 
     public static byte[] MergeTerrain(byte[] known, byte[] terrain)
     {
@@ -2094,8 +2065,6 @@ void fragment() {
 
     public AnimationPlayer? AnimOf(Node3D model) =>
         model == _hero ? _heroAnim : model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
-
-    public AnimationPlayer? anim_of(Node3D model) => AnimOf(model);
 
     private static void PlayAnim(AnimationPlayer? anim, string name)
     {
