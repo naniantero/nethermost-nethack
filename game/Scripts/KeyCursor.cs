@@ -27,6 +27,23 @@ public sealed class KeyCursor
         Frame();
     }
 
+    /// <summary>New buttons in place of the old (a surface rebuilt them): the cursor keeps its place and whether it shows.</summary>
+    public void Replace(int primary, params Button[] buttons)
+    {
+        _buttons = buttons;
+        _primary = Mathf.Clamp(primary, 0, System.Math.Max(0, buttons.Length - 1));
+        _at = Mathf.Clamp(_at, 0, System.Math.Max(0, buttons.Length - 1));
+        Frame();
+    }
+
+    /// <summary>Shows the cursor on the Primary (Tab brought the keys here).</summary>
+    public void Show()
+    {
+        _shown = true;
+        _at = _primary;
+        Frame();
+    }
+
     public void Attach() => HudButton.PointerUsed += Hide;
     public void Detach() => HudButton.PointerUsed -= Hide;
 

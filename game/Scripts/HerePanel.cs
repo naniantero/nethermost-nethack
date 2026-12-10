@@ -11,6 +11,8 @@ namespace NetHack3D;
 /// width, the Primary (the default action) first, Other… last. Other… swaps the things for the Tile's
 /// commands, as Rows under the title, and the buttons for Back. A button names its key, or its pad
 /// button (Ⓧ the first action, Ⓐ Other…, Ⓑ Back) while a pad is connected.
+/// Tab on the map gives it the keys (KeysStart): the keys' cursor walks its buttons (and Other…'s Rows),
+/// Enter/Space press; Esc or any other key takes it away (.scratch/keyboard-cursor/spec.md).
 /// Hidden when the Tile holds nothing worth it. As wide as the vitals, at every screen width; it grows
 /// upward from PanelGap over the vitals (which keep to the screen's bottom line).
 /// </summary>
@@ -30,6 +32,8 @@ public partial class HerePanel : PanelContainer
     private readonly GridContainer _other = new() { Columns = Math.Max(1, (int)((Width - 2 * HudTheme.PanelPad) / OtherColumn)) }; // the Tile's commands, while Other… is open
     private readonly MarginContainer _otherPad = new();
     private readonly List<Godot.Collections.Dictionary> _otherEntries = new();
+    private readonly KeyCursor _cursor = new(0);
+    private bool _keys; // Tab gave the panel the keys
 
     /// <summary>An action button: its entry's keys go to the Core.</summary>
     public event Action<CommandEntry>? Chosen;
@@ -98,6 +102,8 @@ public partial class HerePanel : PanelContainer
         OtherToggled?.Invoke();
         if (pad && _other.GetChildCount() > 0)
             _other.GetChild<Button>(0).GrabFocus();
+        else if (_keys)
+            _cursor.Show(); // on the first Row
     }
 
     public bool OtherOpen() => _otherPad.Visible;
@@ -121,6 +127,7 @@ public partial class HerePanel : PanelContainer
         if (!OtherOpen() || i < 0 || i >= _otherEntries.Count)
             return;
         var e = _otherEntries[i];
+        KeysStop();
         CloseOther();
         OtherChosen?.Invoke(e);
     }
@@ -136,6 +143,48 @@ public partial class HerePanel : PanelContainer
         Buttons();
         Callable.From(Place).CallDeferred();
         OtherToggled?.Invoke();
+        if (_keys)
+            _cursor.Show();
+    }
+
+    /// <summary>Whether the panel has the keys (Tab on the map gave them).</summary>
+    public bool KeysOn() => _keys && Visible;
+
+    /// <summary>Tab on the map: the keys' cursor on the Primary (or the first of Other…'s Rows).</summary>
+    public void KeysStart()
+    {
+        if (!Visible)
+            return;
+        _keys = true;
+        Cursor();
+        _cursor.Show();
+    }
+
+    /// <summary>The keys go back to the game: no cursor.</summary>
+    public void KeysStop()
+    {
+        if (!_keys)
+            return;
+        _keys = false;
+        _cursor.Hide();
+    }
+
+    /// <summary>A key while the panel has them: Tab, Shift-Tab, the arrows, Enter, Space; false for any other.</summary>
+    public bool Key(InputEventKey k) => _keys && _cursor.Key(k);
+
+    /// <summary>The words on the button under the keys' cursor, or "" without one.</summary>
+    public string CursorText() => KeysOn() ? _cursor.At?.Text ?? "" : "";
+
+    /// <summary>The keys' cursor walks what shows: Other…'s Rows then Back, or the actions then Other….</summary>
+    private void Cursor()
+    {
+        var list = new List<Button>();
+        if (OtherOpen())
+            foreach (var c in _other.GetChildren())
+                list.Add((Button)c);
+        foreach (var c in _buttons.GetChildren())
+            list.Add((Button)c);
+        _cursor.Replace(0, list.ToArray());
     }
 
     private bool _hasRows, _hasMore;
@@ -150,12 +199,14 @@ public partial class HerePanel : PanelContainer
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += Buttons;
+        HudButton.PointerUsed += KeysStop;
         GetViewport().SizeChanged += Place;
     }
 
     public override void _ExitTree()
     {
         HudButton.PadKeysChanged -= Buttons;
+        HudButton.PointerUsed -= KeysStop;
         GetViewport().SizeChanged -= Place;
     }
 
@@ -177,6 +228,7 @@ public partial class HerePanel : PanelContainer
         _otherEntries.Clear();
         if (!HereActions.Worth(s))
         {
+            KeysStop();
             Hide();
             _actions = Array.Empty<CommandEntry>();
             return;
@@ -234,6 +286,8 @@ public partial class HerePanel : PanelContainer
         if (OtherOpen())
         {
             AddButton("Back", HudButton.PadKeys() ? "Ⓑ" : "Esc", ButtonKind.Secondary, CloseOther);
+            if (_keys)
+                Cursor();
             return;
         }
         // The Primary (the default action) first, Other… last.
@@ -241,9 +295,15 @@ public partial class HerePanel : PanelContainer
         {
             var e = _actions[i];
             string key = HudButton.PadKeys() ? (i == 0 ? "Ⓧ" : "") : HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
-            AddButton(e.Label, key, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () => Chosen?.Invoke(e));
+            AddButton(e.Label, key, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () =>
+            {
+                KeysStop(); // the action goes to the game, and so do the keys
+                Chosen?.Invoke(e);
+            });
         }
         AddButton("Other…", HudButton.PadKeys() ? "Ⓐ" : "", ButtonKind.Secondary, () => Other?.Invoke());
+        if (_keys)
+            Cursor();
     }
 
     /// <summary>An action button; the default action (Ⓧ on a pad) is the Primary.</summary>

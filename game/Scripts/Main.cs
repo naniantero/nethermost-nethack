@@ -765,9 +765,37 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled();
         }
+        else if (e is InputEventKey hereKey && hereKey.Pressed && Here.KeysOn())
+        {
+            // Tab gave the Here panel the keys: Tab, the arrows, Enter and Space walk and press its buttons; Esc gives
+            // them back (with Other… open, goes back first); any other key gives them back and goes on to the game.
+            if (hereKey.Keycode == Key.Escape)
+            {
+                if (hereKey.Echo) { }
+                else if (Here.OtherOpen())
+                    Here.CloseOther();
+                else
+                    Here.KeysStop();
+                GetViewport().SetInputAsHandled();
+            }
+            else if (hereKey.Keycode is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter or Key.Space)
+            {
+                if (!hereKey.Echo)
+                    Here.Key(hereKey);
+                GetViewport().SetInputAsHandled();
+            }
+            else
+            {
+                Here.KeysStop();
+                Here.CloseOther();
+                _UnhandledInput(e);
+                return;
+            }
+        }
         else if (e is InputEventKey keyTab && keyTab.Pressed && keyTab.Keycode == Key.Tab && !keyTab.Echo)
         {
-            ToggleHub();
+            // Tab on the map: the Here panel's buttons get the keys (developer's choice 2026-12-10; the Hub is Esc).
+            Here.KeysStart();
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyF10 && keyF10.Pressed && !keyF10.Echo && keyF10.Keycode == Key.F10)

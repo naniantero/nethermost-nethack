@@ -44,6 +44,33 @@ public static class SettingsTest
         ctx.Check("settings: Esc with the Other… commands open closes the list, opens nothing",
             !main.Here.OtherOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
 
+        // ── Tab on the map: the Here panel's buttons ──
+        ctx.Check("keys: (the Here panel shows at the start)", main.Here.Visible);
+        await Key(ctx, Godot.Key.Tab);
+        string primary = main.Here.CursorText();
+        ctx.Check("keys: Tab on the map puts the cursor on the Here panel's Primary", main.Here.KeysOn() && primary != "" && primary != "Other…", primary);
+        for (int i = 0; i < 6 && main.Here.CursorText() != "Other…"; i++)
+            await Key(ctx, Godot.Key.Tab);
+        ctx.Check("keys: Tab walks on to Other…", main.Here.CursorText() == "Other…", main.Here.CursorText());
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("keys: Enter presses it; the cursor goes to the first command",
+            main.Here.OtherOpen() && main.Here.KeysOn() && main.Here.CursorText() == main.Here.OtherLabels()[0].AsString(), main.Here.CursorText());
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("keys: Esc goes back from Other…, keeping the keys", !main.Here.OtherOpen() && main.Here.CursorText() == primary, main.Here.CursorText());
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("keys: Esc again gives the keys back, opens nothing", !main.Here.KeysOn() && !main.Hub.IsOpen());
+        await Key(ctx, Godot.Key.Tab);
+        HudButton.NoteDevice(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });
+        ctx.Check("keys: a click takes the cursor away", !main.Here.KeysOn());
+        await Key(ctx, Godot.Key.Tab);
+        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("keys: Esc on the map, with no cursor, opens the Hub", main.Hub.IsOpen());
+        await Key(ctx, Godot.Key.Escape);
+        await Key(ctx, Godot.Key.Tab);
+        await Key(ctx, Godot.Key.S);
+        ctx.Check("keys: a game key takes the cursor away", !main.Here.KeysOn());
+
         await Pad(ctx, JoyButton.Back);
         ctx.Check("settings: Back on the map opens Settings", main.Settings.IsOpen());
         var at = main.CurrentSnapshot!.Hero;
@@ -116,7 +143,7 @@ public static class SettingsTest
 
     private static async Task Key(TestContext ctx, Key k, bool shift = false)
     {
-        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = k, ShiftPressed = shift });
+        ctx.Root.PushInput(new InputEventKey { Pressed = true, Keycode = k, ShiftPressed = shift, Unicode = k is >= Godot.Key.A and <= Godot.Key.Z ? 'a' + (k - Godot.Key.A) : 0 });
         await ctx.WaitFrame();
         ctx.Root.PushInput(new InputEventKey { Pressed = false, Keycode = k, ShiftPressed = shift });
         await ctx.WaitFrame();
