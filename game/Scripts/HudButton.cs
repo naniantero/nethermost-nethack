@@ -358,6 +358,56 @@ public static class HudButton
         return b;
     }
 
+    private static readonly Shader CompassShader = GD.Load<Shader>("res://Shaders/hud_compass.gdshader");
+
+    /// <summary>
+    /// The Hub button: an <see cref="Icon"/> button whose icon is the Hub's own compass rose (hud_compass.gdshader,
+    /// no pool, no names), its points a cardinal tip <see cref="CompassFill"/> of the half side from the centre.
+    /// The points rest half lit (the Hub's dim rest is mud at this size); hovered, they light as the Hub's highlighted one does.
+    /// </summary>
+    public static Button Compass(string tip, Vector2 size)
+    {
+        var b = Icon("cmd_hub", tip, size);
+        b.Icon = null;
+        var mat = new ShaderMaterial { Shader = CompassShader };
+        mat.SetShaderParameter("bronze_bright", HudTheme.BronzeBright);
+        mat.SetShaderParameter("bronze_mid", HudTheme.BronzeMid);
+        mat.SetShaderParameter("bronze_dark", HudTheme.BronzeDark);
+        mat.SetShaderParameter("gold", HudTheme.GoldAccent);
+        mat.SetShaderParameter("hover_gold", HudTheme.HoverGold);
+        mat.SetShaderParameter("obsidian", HudTheme.ObsidianDeep);
+        mat.SetShaderParameter("pool", 0f);
+        var far = new Vector2(1e5f, 1e5f); // the names' glow and rule stay off the button
+        foreach (var lab in new[] { "lab_n", "lab_e", "lab_s", "lab_w" })
+            mat.SetShaderParameter(lab, far);
+        var rose = new ColorRect { Name = "Compass", Material = mat, MouseFilter = Control.MouseFilterEnum.Ignore };
+        rose.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        void Fit()
+        {
+            mat.SetShaderParameter("size", rose.Size);
+            mat.SetShaderParameter("rose_r", Mathf.Min(rose.Size.X, rose.Size.Y) * 0.5f * CompassFill);
+        }
+        rose.Resized += Fit;
+        b.AddChild(rose);
+        Tween? glow = null;
+        void Light(float to)
+        {
+            glow?.Kill();
+            glow = b.CreateTween();
+            glow.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("lit", new Vector4(v, v, v, v))),
+                mat.GetShaderParameter("lit").AsVector4().X, to, 0.14f);
+        }
+        mat.SetShaderParameter("lit", Vector4.One * CompassRest);
+        b.MouseEntered += () => Light(1f);
+        b.MouseExited += () => Light(CompassRest);
+        return b;
+    }
+
+    /// <summary>The Hub button's rose: a cardinal tip's reach as a share of half the button's side.</summary>
+    public const float CompassFill = 0.78f;
+    /// <summary>The Hub button's points at rest: how far toward the Hub's highlight.</summary>
+    public const float CompassRest = 0.55f;
+
     public const float KeycapHeight = 13;
     private static readonly Color KeycapFill = new(0.07f, 0.055f, 0.035f, 0.96f);
 

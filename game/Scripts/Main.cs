@@ -61,11 +61,11 @@ public partial class Main : Node3D
     public HubView Hub { get; private set; } = null!;
     /// <summary>The views' title bar of tabs.</summary>
     public ViewTabs Tabs { get; private set; } = null!;
-    /// <summary>The top-right corner: opens the Hub.</summary>
+    /// <summary>The top-left corner, a small compass rose: opens the Hub.</summary>
     public Button HubButton { get; private set; } = null!;
     /// <summary>Starred items and spells: a popover under the ★ button (D-pad ↑, `~`, F1).</summary>
     public FavouritesView Favs { get; private set; } = null!;
-    /// <summary>Top left, under the Menu button: opens Favourites.</summary>
+    /// <summary>Top left, under the Hub button: opens Favourites.</summary>
     public Button FavButton { get; private set; } = null!;
     /// <summary>This game's stars, beside its save; a new game starts with none.</summary>
     public Favourites Stars { get; private set; } = null!;
@@ -74,8 +74,6 @@ public partial class Main : Node3D
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
     public Minimap Minimap { get; private set; } = null!;
-    /// <summary>≡ at the top left: opens the Main menu. Its ways (pad Select, the Hub's Main menu) are in its tooltip.</summary>
-    public Button MenuButton { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
@@ -153,16 +151,12 @@ public partial class Main : Node3D
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
         Minimap = new Minimap { Name = "Minimap" };
-        // The corners' buttons are as tall as LevelInfo beside the Menu button.
+        // The corners' buttons are as tall as LevelInfo beside the Hub button.
         LevelInfo.Resized += PlaceCorners;
         GetViewport().SizeChanged += PlaceCorners;
         Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
-        MenuButton = HudButton.Icon("cmd_menu", "Main menu\nSelect · in the Hub (Esc)", HudTheme.IconButtonSize);
-        MenuButton.Name = "MenuButton";
-        MenuButton.Pressed += () => OpenMainMenu();
-        GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
-        HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nEsc · Start", HudTheme.IconButtonSize);
+        HubButton = HudButton.Compass("Hub: items, spells, character, map\nEsc · Start", HudTheme.IconButtonSize);
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
         GetNode("Hud").AddChild(HubButton);
@@ -220,7 +214,7 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
-            Rule = c => (c == FavButton || c == MenuButton || c == HubButton, new Rect2()), // corner buttons' tips go beside them, off ★ and the log
+            Rule = c => (c == FavButton || c == HubButton, new Rect2()), // corner buttons' tips go beside them, off ★ and the log
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -848,7 +842,7 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
         {
             // Nothing else waits for this Esc (NetHack ignores it on the map): the Hub, as pad Start
-            // (developer's choice 2026-12-10; the Main menu is in the Hub, under the rose, and pad Select and the ≡ button).
+            // (developer's choice 2026-12-10; the Main menu is in the Hub, under the rose, and pad Select).
             ToggleHub();
             GetViewport().SetInputAsHandled();
         }
@@ -1388,8 +1382,8 @@ public partial class Main : Node3D
     private void OnMenuCancelled() => SendKey(27);
 
     /// <summary>
-    /// The top corners: the Menu button with LevelInfo beside it and the ★ button under it (top left); the Hub
-    /// button, the messages right-aligned under it (top right). The buttons are as tall as LevelInfo.
+    /// The top corners: the Hub button with LevelInfo beside it and the ★ button under it (top left); the
+    /// messages right-aligned in the top right. The buttons are as tall as LevelInfo.
     /// </summary>
     private void PlaceCorners()
     {
@@ -1397,17 +1391,16 @@ public partial class Main : Node3D
             return; // the deferred first call places them
         float h = LevelInfo.Size.Y;
         float w = GetViewport().GetVisibleRect().Size.X;
-        foreach (var b in new[] { MenuButton, FavButton, HubButton })
+        foreach (var b in new[] { HubButton, FavButton })
         {
             b.CustomMinimumSize = new Vector2(h, h);
             b.Size = new Vector2(h, h);
         }
-        MenuButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
+        HubButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
         FavButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceM);
         LevelInfo.Position = new Vector2(HudTheme.Edge + h + HudTheme.SpaceM, HudTheme.Edge);
-        HubButton.Position = new Vector2(w - HudTheme.Edge - h, HudTheme.Edge);
         float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left column
-        Messages.SetTopRight(HudTheme.Edge + h + HudTheme.SpaceL, HudTheme.Edge, w - HudTheme.Edge - clear);
+        Messages.SetTopRight(HudTheme.Edge, HudTheme.Edge, w - HudTheme.Edge - clear);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>

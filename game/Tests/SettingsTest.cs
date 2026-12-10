@@ -6,7 +6,7 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter), pad Select and the ≡ button open the
+/// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter) and pad Select open the
 /// Main menu (Resume, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
 /// in it, and Settings' Back (Esc, B) goes back to it. An Esc that something else is waiting for (the
 /// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
@@ -109,9 +109,9 @@ public static class SettingsTest
         await Pad(ctx, JoyButton.B);
         ctx.Check("menu: B closes it", !main.MainMenu.IsOpen());
 
-        main.MenuButton.EmitSignal(BaseButton.SignalName.Pressed);
+        main.OpenMainMenu();
         await ctx.WaitFrame();
-        ctx.Check("menu: the ≡ button opens it", main.MainMenu.IsOpen());
+        ctx.Check("menu: opens again (the Hub's Main menu)", main.MainMenu.IsOpen());
         main.MainMenu.ChoiceButton(MainMenuView.Choice.Settings).EmitSignal(BaseButton.SignalName.Pressed);
         await ctx.WaitFrame();
         ctx.Check("menu: clicking Settings opens it", main.Settings.IsOpen());

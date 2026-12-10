@@ -4,7 +4,7 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// The Main menu (the Hub's Main menu, pad Select, the ≡ button): its choices one under another over the
+/// The Main menu (the Hub's Main menu, pad Select): its choices one under another over the
 /// blurred world, like the Hub's names: frameless, parchment at rest, gold with the Hub's mark when lit.
 /// Resume, Settings, Save and quit. ↑↓ (arrows, D-pad, stick) or the pointer move the highlight; Enter,
 /// Space, A or a click picks; Esc, B, Start or a click beside the choices goes back to the game.

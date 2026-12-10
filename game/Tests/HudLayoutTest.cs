@@ -7,8 +7,8 @@ using Array = Godot.Collections.Array;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: the corners (≡ and ★ top left,
-/// Hub and the messages top right, the minimap bottom left where it fits); one bottom-centre layout at every
+/// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: the corners (the Hub button and ★ top left,
+/// the messages top right, the minimap bottom left where it fits); one bottom-centre layout at every
 /// width (the vitals on the bottom line, always shown, the Here panel PanelGap above them); a long pack scrolls in the Items view.
 /// </summary>
 public static class HudLayoutTest
@@ -124,16 +124,15 @@ public static class HudLayoutTest
         Rect2 star = main.FavButton.GetGlobalRect();
         ctx.Check($"layout {at}: the vitals sit centred on the bottom line",
             main.Vitals.Visible && Mathf.Abs(vit.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
-        Rect2 menu = main.MenuButton.GetGlobalRect();
-        ctx.Check($"layout {at}: the ★ button sits SpaceM under the Menu button, the same size",
-            Mathf.Abs(star.Position.X - menu.Position.X) < 1 && Mathf.Abs(star.Position.Y - menu.End.Y - HudTheme.SpaceM) < 1
-                && star.Size.IsEqualApprox(menu.Size), $"star {star} menu {menu}");
         Rect2 hub = main.HubButton.GetGlobalRect();
-        ctx.Check($"layout {at}: the Hub button sits in the top-right corner",
-            Mathf.Abs(hub.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(hub.Position.Y - HudTheme.Edge) < 1, $"hub {hub}");
+        ctx.Check($"layout {at}: the Hub button sits in the top-left corner",
+            Mathf.Abs(hub.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(hub.Position.Y - HudTheme.Edge) < 1, $"hub {hub}");
+        ctx.Check($"layout {at}: the ★ button sits SpaceM under the Hub button, the same size",
+            Mathf.Abs(star.Position.X - hub.Position.X) < 1 && Mathf.Abs(star.Position.Y - hub.End.Y - HudTheme.SpaceM) < 1
+                && star.Size.IsEqualApprox(hub.Size), $"star {star} hub {hub}");
         Rect2 log = main.Messages.LinesRect();
-        ctx.Check($"layout {at}: the messages are right-aligned under the Hub button",
-            Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(log.Position.Y - hub.End.Y - HudTheme.SpaceL) < 1, $"log {log} hub {hub}");
+        ctx.Check($"layout {at}: the messages are right-aligned in the top-right corner",
+            Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(log.Position.Y - HudTheme.Edge) < 1, $"log {log}");
         if (size.X == 1024)
         {
             string longLine = "You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs at a pile of rotting corpses.";

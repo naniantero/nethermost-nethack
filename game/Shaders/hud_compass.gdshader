@@ -9,6 +9,7 @@ uniform vec2 size = vec2(700.0, 500.0);
 uniform float rose_r = 160.0;
 uniform vec4 lit = vec4(0.0);
 uniform float spin = 0.0;         // radians: the opening turn settles to 0
+uniform float pool = 0.5;         // the dark pool under the rose; 0 on the Hub button, inside its own frame
 uniform vec2 lab_n = vec2(0.0, -220.0);
 uniform vec2 lab_e = vec2(260.0, 0.0);
 uniform vec2 lab_s = vec2(0.0, 220.0);
@@ -87,7 +88,7 @@ void fragment() {
 	vec4 acc = vec4(0.0);
 
 	// A dark pool under the rose lifts it off the blurred view.
-	over(acc, vec3(0.0), 0.5 * (1.0 - smoothstep(0.35 * R, 1.05 * R, r)));
+	over(acc, vec3(0.0), pool * (1.0 - smoothstep(0.35 * R, 1.05 * R, r)));
 
 	// Warm glow behind the lit label.
 	vec2 labs[4] = vec2[4](lab_n, lab_e, lab_s, lab_w);
