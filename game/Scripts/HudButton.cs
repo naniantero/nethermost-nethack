@@ -80,7 +80,8 @@ public static class HudButton
     {
         b.SetMeta(KindMeta, (int)kind);
         b.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
-        b.AddThemeFontOverride("font", SerifFont);
+        if (!b.HasThemeFontOverride("font")) // a face set after Make (the views' tabs: DisplayFont) stays through restyles
+            b.AddThemeFontOverride("font", SerifFont);
         b.AddThemeFontSizeOverride("font_size", px);
         b.AddThemeStyleboxOverride("focus", CursorFrame(kind));
         b.AddThemeColorOverride("font_focus_color", HudTheme.CursorGold);
