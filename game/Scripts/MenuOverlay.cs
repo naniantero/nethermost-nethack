@@ -10,8 +10,11 @@ namespace NetHack3D;
 /// or, when any line is an item (an item Menu), as a grid of item tiles
 /// grouped under the Core's headings, in the Command ring's look.
 /// Letter keys or a click/tap pick an item (one-pick menus answer at once,
-/// many-pick menus toggle); Enter confirms, Esc cancels. A gamepad moves a
-/// cursor over the pickable lines (move_cursor, press_cursor). The answer
+/// many-pick menus toggle); Enter confirms, Esc cancels. The keys' and the pad's
+/// cursor starts on the Primary (OK, Close; nowhere in a one-pick menu); Tab / Shift-Tab walk the
+/// pickable lines then the footer, ↑↓ (a grid: the arrows) and the pad move it over the lines (move_cursor);
+/// Space and Ⓐ press what's under it (press_cursor; a line picks or toggles), Enter a footer button
+/// or else the Primary (.scratch/keyboard-cursor/spec.md). The answer
 /// goes back through `chosen` (line indexes) or `cancelled`.
 /// </summary>
 [GlobalClass]
@@ -39,7 +42,8 @@ public partial class MenuOverlay : CanvasLayer
     public Godot.Collections.Array _items { get; private set; } = new();
     public Array<bool> _selected { get; } = new();
     public Godot.Collections.Array _rows { get; } = new(); // per line: a Row button (pickable list line), a Label (heading, text), a tile (grid); null for skipped lines
-    public int _cursor { get; private set; } = -1; // the gamepad's line; -1 until the gamepad moves it
+    public int _cursor { get; private set; } = -1; // the keys' or pad's line; -1 when the cursor is on the footer or nowhere
+    private int _foot = -1; // the cursor on a footer button: 0 OK/Close, 1 Cancel; -1 on a line or nowhere
 
     private readonly List<Label?> _names = new(); // grid: each tile's name label; null elsewhere
     private readonly System.Collections.Generic.Dictionary<int, ShaderMaterial> _tileMats = new();
@@ -54,9 +58,17 @@ public partial class MenuOverlay : CanvasLayer
     private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += Keys;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += Keys;
+        HudButton.PointerUsed += HideCursor;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= Keys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= Keys;
+        HudButton.PointerUsed -= HideCursor;
+    }
 
     /// <summary>The footer buttons' keycaps, for the device in use.</summary>
     private void Keys()
@@ -187,6 +199,8 @@ public partial class MenuOverlay : CanvasLayer
             BuildList(view);
 
         _scroll.ScrollVertical = 0;
+        _foot = _okButton.Visible && !HudButton.PointerLast() ? 0 : -1; // on the Primary, unless the mouse was used last
+        FrameFooter();
         _root.Show();
     }
 
@@ -405,16 +419,33 @@ public partial class MenuOverlay : CanvasLayer
                 return;
             case Key.Enter:
             case Key.KpEnter:
+                if (FooterAt() is Button eb)
+                    eb.EmitSignal(BaseButton.SignalName.Pressed);
+                else if (_how == PICK_ONE && _cursor >= 0)
+                    Press(_cursor); // no Primary to press: the line is the answer
+                else
+                    ConfirmInternal();
+                return;
             case Key.Space:
-                ConfirmInternal();
+                if (_foot >= 0 || _cursor >= 0)
+                    PressCursor();
+                else
+                    ConfirmInternal();
+                return;
+            case Key.Tab:
+                StepCursor(e.ShiftPressed ? -1 : 1);
+                return;
+            case Key.Down or Key.Up:
+                MoveCursor(new Vector2I(0, e.Keycode == Key.Down ? 1 : -1));
+                return;
+            case Key.Left or Key.Right when _grid:
+                MoveCursor(new Vector2I(e.Keycode == Key.Right ? 1 : -1, 0));
                 return;
             case Key.Pagedown:
-            case Key.Down:
-                _scroll.ScrollVertical += (int)(_scroll.Size.Y * (e.Keycode == Key.Pagedown ? 0.8f : 0.1f));
+                _scroll.ScrollVertical += (int)(_scroll.Size.Y * 0.8f);
                 return;
             case Key.Pageup:
-            case Key.Up:
-                _scroll.ScrollVertical -= (int)(_scroll.Size.Y * (e.Keycode == Key.Pageup ? 0.8f : 0.1f));
+                _scroll.ScrollVertical -= (int)(_scroll.Size.Y * 0.8f);
                 return;
         }
 
@@ -492,10 +523,80 @@ public partial class MenuOverlay : CanvasLayer
         _cursor = i;
         if (old >= 0)
             ShowRow(old);
+        if (i < 0)
+            return;
+        if (_foot >= 0)
+        {
+            _foot = -1;
+            FrameFooter();
+        }
         ShowRow(i);
         if (_rows[i].AsGodotObject() is Control ctrl)
             _scroll.EnsureControlVisible(ctrl);
     }
+
+    /// <summary>The footer buttons that show, in Tab order (the Primary first).</summary>
+    private List<Button> Footer()
+    {
+        var f = new List<Button>();
+        if (_okButton.Visible)
+            f.Add(_okButton);
+        if (_cancelButton.Visible)
+            f.Add(_cancelButton);
+        return f;
+    }
+
+    private Button? FooterAt() => _foot >= 0 && _foot < Footer().Count ? Footer()[_foot] : null;
+
+    private void FrameFooter()
+    {
+        var f = Footer();
+        HudButton.SetCursor(_okButton, _foot >= 0 && _foot < f.Count && f[_foot] == _okButton);
+        HudButton.SetCursor(_cancelButton, _foot >= 0 && _foot < f.Count && f[_foot] == _cancelButton);
+        Keys(); // the keycaps' room follows the frame
+    }
+
+    /// <summary>Tab (+1) / Shift-Tab (-1): the pickable lines in order, then the footer buttons, round again.</summary>
+    private void StepCursor(int d)
+    {
+        var stops = new List<int>(); // a line's index, or -1 - k for footer button k
+        if (_how != PICK_NONE)
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].AsGodotDictionary()["selectable"].AsBool())
+                    stops.Add(i);
+        int lines = stops.Count;
+        for (int k = 0; k < Footer().Count; k++)
+            stops.Add(-1 - k);
+        if (stops.Count == 0)
+            return;
+        int at = _foot >= 0 ? lines + _foot : _cursor >= 0 ? stops.IndexOf(_cursor) : -1;
+        int to = at < 0 ? (d > 0 ? 0 : stops.Count - 1) : MapConstants.PosMod(at + d, stops.Count);
+        if (stops[to] >= 0)
+            SetCursor(stops[to]);
+        else
+        {
+            SetCursor(-1);
+            _foot = -1 - stops[to];
+            FrameFooter();
+        }
+    }
+
+    /// <summary>The mouse or a touch was used: no keys' cursor until Tab or an arrow.</summary>
+    private void HideCursor()
+    {
+        if (!IsOpen())
+            return;
+        SetCursor(-1);
+        _foot = -1;
+        FrameFooter();
+    }
+
+    /// <summary>The words under the keys' cursor (a line's or a footer button's), or "".</summary>
+    public string CursorText() =>
+        FooterAt() is Button f ? f.Text
+        : _cursor >= 0 && _rows[_cursor].AsGodotObject() is Button b ? b.Text
+        : _cursor >= 0 ? _items[_cursor].AsGodotDictionary()["text"].AsString()
+        : "";
 
     /// <summary>
     /// The tile one step from the cursor in `dir`, or -1 to stay. Sideways
@@ -561,7 +662,9 @@ public partial class MenuOverlay : CanvasLayer
     /// <summary>Gamepad: pick or mark the cursor's line (a list to read just closes).</summary>
     public void PressCursor()
     {
-        if (_how == PICK_NONE)
+        if (FooterAt() is Button f)
+            f.EmitSignal(BaseButton.SignalName.Pressed);
+        else if (_how == PICK_NONE)
             AnswerCancel();
         else if (_cursor >= 0)
             Press(_cursor);
