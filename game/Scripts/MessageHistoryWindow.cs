@@ -149,7 +149,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         for (int i = 0; i < _tabButtons.Length; i++)
         {
             var b = _tabButtons[i];
-            HudButton.SetSelected(b, i == _tab);
+            HudButton.SetSelected(b, i == _tab, centred: true);
         }
         _list.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         foreach (var line in _history.Lines(Tabs[_tab].Kind))

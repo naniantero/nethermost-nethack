@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tab style variants</title>
+<style>
+@font-face{font-family:Cinzel;src:url("../../game/Assets/Fonts/Cinzel-NoDigits.ttf");font-weight:700}
+@font-face{font-family:Alegreya;src:url("../../game/Assets/Fonts/Alegreya-Variable.ttf");font-weight:400 900}
+:root{--deep:rgba(11,9,7,.6);--bb:#dbb56d;--bm:#8f6e3d;--bd:#382917;--gold:#f5d17a;--parch:#e6d6b8;--sepia:#998566;--hgold:#ffd966;--cur:#ffd166;
+ --sel:rgba(82,61,28,.78);--rowhover:rgba(89,71,26,.3)}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:radial-gradient(ellipse at 30% 40%,#2a1d12,#070504 70%);color:var(--parch);font:450 16px Alegreya;font-variation-settings:"wght" 450}
+h1{font:700 20px Cinzel;color:var(--gold);margin:0 0 6px}
+p.lead{color:var(--sepia);margin:0 0 20px;max-width:1100px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(700px,1fr));gap:22px}
+.card{border:2.5px solid var(--bm);background:var(--deep);padding:16px;position:relative}
+.card h2{font:700 16px Cinzel;color:var(--gold);margin:0 0 2px;letter-spacing:.04em}
+.card .note{color:var(--sepia);font-size:14px;margin:0 0 14px;min-height:40px}
+.bar{display:flex;gap:4px;justify-content:center;align-items:center;margin-bottom:14px}
+.kc{font:450 10px Alegreya;border:1px solid var(--bm);color:var(--sepia);padding:0 3px;border-radius:2px}
+.tab{font:700 14px Cinzel;color:var(--parch);padding:6px 9px;position:relative;cursor:pointer;letter-spacing:.02em}
+.body{display:flex;gap:12px}
+.col{width:168px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--bd);padding-right:12px}
+.col .tab{padding:6px 8px}
+.rows{flex:1;display:flex;flex-direction:column;gap:2px}
+.row{height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;position:relative;font-size:16px}
+.row .k{font-size:10px;border:1px solid var(--bm);color:var(--sepia);width:13px;height:14px;display:grid;place-items:center}
+.row .c{margin-left:auto;font:700 10px Cinzel;color:var(--sepia);letter-spacing:.06em}
+.row .g{color:var(--gold);width:16px;text-align:center}
+.states{display:flex;gap:6px;margin-top:14px;border-top:1px solid var(--bd);padding-top:10px;align-items:center}
+.states .lbl{font-size:12px;color:var(--sepia);margin-right:4px}
+.states .tab{min-width:92px;text-align:center}
+.hover{background:var(--rowhover)}
+/* the keys' cursor: same in every variant */
+.cursor{outline:2px solid var(--cur);outline-offset:-2px;background:rgba(255,209,102,.08)!important;color:var(--cur)!important}
+.sel{color:var(--hgold)}
+
+/* ---------- Now: left bar + fill ---------- */
+.v0 .sel{background:var(--sel);box-shadow:inset 2px 0 0 var(--gold)}
+
+/* ---------- A: Hub echo ---------- */
+.vA .sel{background:radial-gradient(ellipse 60% 90% at 50% 55%,rgba(245,209,122,.20),transparent 75%)}
+.vA .sel::after{content:"";position:absolute;left:8%;right:8%;bottom:1px;height:1px;
+ background:linear-gradient(90deg,transparent,var(--gold) 35%,var(--gold) 65%,transparent)}
+.vA .sel::before{content:"";position:absolute;left:50%;bottom:-1px;width:5px;height:5px;background:var(--hgold);transform:translateX(-50%) rotate(45deg)}
+.vA .col .sel,.vA .row.sel{background:linear-gradient(90deg,rgba(245,209,122,.18),rgba(245,209,122,.06) 60%,transparent)}
+.vA .col .sel::after,.vA .row.sel::after{left:0;right:15%;background:linear-gradient(90deg,var(--gold),rgba(245,209,122,.5) 40%,transparent)}
+.vA .col .sel::before,.vA .row.sel::before{left:0;transform:translateX(-2px) rotate(45deg)}
+
+/* ---------- B: Lens (beam of light, hairlines top & bottom) ---------- */
+.vB .sel{background:linear-gradient(90deg,transparent,rgba(245,209,122,.16) 30%,rgba(245,209,122,.16) 70%,transparent)}
+.vB .sel::before,.vB .sel::after{content:"";position:absolute;left:0;right:0;height:1px;
+ background:linear-gradient(90deg,transparent,var(--gold) 25%,var(--gold) 75%,transparent)}
+.vB .sel::before{top:0}.vB .sel::after{bottom:0}
+.vB .col .sel,.vB .row.sel{background:linear-gradient(90deg,rgba(245,209,122,.16),rgba(245,209,122,.08) 60%,transparent)}
+.vB .col .sel::before,.vB .col .sel::after,.vB .row.sel::before,.vB .row.sel::after{background:linear-gradient(90deg,var(--gold),rgba(245,209,122,.45) 50%,transparent)}
+
+/* ---------- C: Compass point (a small kite points at the open one) ---------- */
+.vC .sel{background:radial-gradient(ellipse 70% 100% at 50% 50%,rgba(245,209,122,.12),transparent 80%)}
+.vC .bar .sel::after{content:"";position:absolute;left:50%;bottom:-7px;width:0;height:0;transform:translateX(-50%);
+ border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid var(--gold);filter:drop-shadow(0 0 3px rgba(255,217,102,.7))}
+.vC .col .sel,.vC .row.sel{background:linear-gradient(90deg,rgba(245,209,122,.13),transparent 70%)}
+.vC .col .sel::after,.vC .row.sel::after,.vC .states .sel::after{content:"";position:absolute;left:-1px;top:50%;width:0;height:0;transform:translateY(-50%);bottom:auto;
+ border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid var(--gold);border-right:0;filter:drop-shadow(0 0 3px rgba(255,217,102,.7))}
+.vC .col .sel,.vC .states .sel{padding-left:16px}
+
+/* ---------- D: Engraved corners ---------- */
+.vD .sel{background:rgba(82,61,28,.35);
+ background-image:
+  linear-gradient(var(--gold),var(--gold)),linear-gradient(var(--gold),var(--gold)),
+  linear-gradient(var(--gold),var(--gold)),linear-gradient(var(--gold),var(--gold)),
+  linear-gradient(var(--gold),var(--gold)),linear-gradient(var(--gold),var(--gold)),
+  linear-gradient(var(--gold),var(--gold)),linear-gradient(var(--gold),var(--gold));
+ background-repeat:no-repeat;
+ background-size:7px 1px,1px 7px,7px 1px,1px 7px,7px 1px,1px 7px,7px 1px,1px 7px;
+ background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%}
+</style></head><body>
+<h1>Selected tab / row: four directions</h1>
+<p class="lead">Each card: the views' title bar, the Items view's class column and rows, then a state strip (normal · hover · selected · cursor · selected+cursor). The cursor (2 px gold frame) is the same everywhere: the selected look must stay distinct from it. Real fonts (Cinzel, Alegreya) and HudTheme colours.</p>
+<div class="grid" id="g"></div>
+<script>
+const V=[
+ ["v0","Now","Left 2 px gold bar + bronze fill box. Heavy, boxy; reads like a web admin sidebar, not the Hub."],
+ ["vA","A · Hub echo","The Hub's highlight carried over: gold text, a soft glow behind, a hairline that fades out with the ◆ pip. In a column and a list the line and glow start from the left and fade right."],
+ ["vB","B · Lens","A beam of light: a faint gold wash between two hairlines that fade at the ends (both ends in a row, to the right in a column). Calm, no ornament."],
+ ["vC","C · Compass point","A small glowing gold point aims at the open one (up from under a title-bar tab, in from the left in a column/list), over a faint glow. Like the rose's lit point."],
+ ["vD","D · Engraved corners","Thin gold corner marks over a faint fill, like a plate set in the frame. Risk: close to the cursor frame."]];
+const items=[["a","⚔","+1 Spear"],["b","🗡","+0 Dagger"],["c","⛉","+3 Small shield"],["d","ψ","2 Food rations"]];
+g.innerHTML=V.map(([c,t,n])=>`<div class="card ${c}"><h2>${t}</h2><div class="note">${n}</div>
+<div class="bar"><span class="kc">⇧Tab</span><span class="tab sel">Items</span><span class="tab">Character</span><span class="tab hover">Spells</span><span class="tab">Map</span><span class="kc">Tab</span></div>
+<div class="body"><div class="col"><span class="tab sel">All</span><span class="tab">Weapons</span><span class="tab hover">Armour</span><span class="tab">Food</span></div>
+<div class="rows">${items.map((r,i)=>`<div class="row ${i==0?'sel':''} ${i==2?'hover':''}"><span class="k">${r[0]}</span><span class="g">${r[1]}</span><span>${r[2]}</span><span class="c">UNCURSED</span></div>`).join('')}</div></div>
+<div class="states"><span class="lbl">states</span><span class="tab">Normal</span><span class="tab hover">Hover</span><span class="tab sel">Selected</span><span class="tab cursor">Cursor</span><span class="tab sel cursor">Sel+cur</span></div></div>`).join('');
+</script></body></html>

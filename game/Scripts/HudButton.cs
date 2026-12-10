@@ -109,6 +109,7 @@ public static class HudButton
         // A framed button's height comes from its text size, so buttons of one surface line up; a Row sizes to its text.
         if (kind != ButtonKind.Row)
             b.CustomMinimumSize = new Vector2(b.CustomMinimumSize.X, HudTheme.ButtonHeight(px));
+        ShowMark(b, false); // the kind's own look: not selected
         KeyRoom(b);
     }
 
@@ -135,7 +136,6 @@ public static class HudButton
         KeyRoom(b);
     }
 
-    /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text, kept under hover.</summary>
     /// <summary>
     /// A tab (a Row in a tab row or column: the views' tabs, the Items view's classes, message
     /// history): the Heading role's face and size, Cinzel capitals at TextBody (developer's choice
@@ -147,14 +147,22 @@ public static class HudButton
         b.AddThemeFontSizeOverride("font_size", HudTheme.TextBody);
     }
 
-    public static void SetSelected(Button b, bool selected)
+    private static readonly Shader MarkShader = GD.Load<Shader>("res://Shaders/hud_tab.gdshader");
+    private const string MarkName = "SelectedMark";
+    private const string CursorMeta = "hud_cursor";
+
+    /// <summary>
+    /// A Row that is the current one of its group (the open tab, the selected list row): gold text over
+    /// the Hub's mark (<see cref="ShowMark"/>), no box, kept under hover and the cursor. `centred`: a
+    /// tab in a row of tabs (the views' title bar, message history); otherwise a column or a list,
+    /// the mark from the left (developer's choice 2026-12-10).
+    /// </summary>
+    public static void SetSelected(Button b, bool selected, bool centred = false)
     {
         var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a tight Row (SetPadding) keeps its padding
         if (selected)
         {
-            var sb = Box(ButtonKind.Row, SelectedFill, null);
-            sb.BorderColor = HudTheme.GoldAccent;
-            sb.BorderWidthLeft = 2;
+            var sb = Box(ButtonKind.Row, Colors.Transparent, null);
             foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed" })
                 b.AddThemeStyleboxOverride(k, sb);
             foreach (string k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
@@ -164,10 +172,58 @@ public static class HudButton
         {
             Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
         }
+        ShowMark(b, selected, centred);
         if (keep != null)
             CopyMargins(b, keep);
         KeyRoom(b);
     }
+
+    /// <summary>
+    /// The selected mark, the Hub's highlight (hud_tab.gdshader): a soft gold glow, a hairline that
+    /// fades out and a ◆ pip on it; centred under a tab in a row, from the left edge in a column or list.
+    /// Drawn behind the button, so its text and a cursor frame stay on top. Off hides it.
+    /// </summary>
+    public static void ShowMark(Button b, bool on, bool centred = false)
+    {
+        var mark = b.GetNodeOrNull<ColorRect>(MarkName);
+        if (!on)
+        {
+            if (mark != null)
+                mark.Visible = false;
+            return;
+        }
+        if (mark == null)
+        {
+            var mat = new ShaderMaterial { Shader = MarkShader };
+            mat.SetShaderParameter("glow_color", HudTheme.GoldAccent);
+            mat.SetShaderParameter("line_color", HudTheme.GoldAccent);
+            mat.SetShaderParameter("pip_color", HudTheme.HoverGold);
+            mark = new ColorRect
+            {
+                Name = MarkName,
+                Material = mat,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ShowBehindParent = true,
+            };
+            mark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            mark.Resized += () => mat.SetShaderParameter("size_px", mark.Size);
+            b.AddChild(mark, false, Node.InternalMode.Front);
+        }
+        ((ShaderMaterial)mark.Material).SetShaderParameter("centred", centred ? 1.0f : 0.0f);
+        ((ShaderMaterial)mark.Material).SetShaderParameter("size_px", mark.Size);
+        mark.Visible = true;
+        LiftMark(b);
+    }
+
+    /// <summary>Under the cursor frame the mark's line rises inside it, so a pick still shows there.</summary>
+    private static void LiftMark(Button b)
+    {
+        if (b.GetNodeOrNull<ColorRect>(MarkName) is { Material: ShaderMaterial mat })
+            mat.SetShaderParameter("line_inset", b.HasMeta(CursorMeta) && b.GetMeta(CursorMeta).AsBool() ? 6.5f : 3.5f);
+    }
+
+    /// <summary>Whether `b` shows the selected mark (for tests).</summary>
+    public static bool Marked(Button b) => b.GetNodeOrNull<ColorRect>(MarkName) is { Visible: true };
 
     private static void CopyMargins(Button b, StyleBoxFlat from)
     {
@@ -191,6 +247,8 @@ public static class HudButton
     /// </summary>
     public static void SetCursor(Button b, bool on)
     {
+        b.SetMeta(CursorMeta, on);
+        LiftMark(b);
         if (on)
         {
             b.AddThemeStyleboxOverride("normal", CursorFrame(KindOf(b)));
@@ -558,7 +616,7 @@ public static class HudButton
             sb.BorderColor = c;
             sb.SetBorderWidthAll(1);
         }
-        sb.SetCornerRadiusAll(kind switch { ButtonKind.Toggle => 10, ButtonKind.Row => 0, _ => 2 }); // Rows square: the selected one's gold bar runs edge to edge
+        sb.SetCornerRadiusAll(kind switch { ButtonKind.Toggle => 10, ButtonKind.Row => 0, _ => 2 }); // Rows square: the cursor frame and the selected mark run edge to edge
         if (kind == ButtonKind.Row)
         {
             sb.ContentMarginLeft = RowInset;

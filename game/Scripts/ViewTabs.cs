@@ -119,7 +119,7 @@ public partial class ViewTabs : CanvasLayer
         SetCap(_next, _pad ? "RB" : "Tab");
         HudButton.SetKey(_close, _pad ? "Ⓑ" : "Esc");
         foreach (var (t, b) in _tabs)
-            HudButton.SetSelected(b, t == now);
+            HudButton.SetSelected(b, t == now, centred: true);
     }
 
     /// <summary>The tab of a view (for tests and input).</summary>

@@ -89,6 +89,9 @@ public static class HubTest
         await Key(ctx, Godot.Key.Enter);
         ctx.Check("hub: Enter opens the highlighted view and closes the Hub", main.Items.IsOpen() && !main.Hub.IsOpen());
         ctx.Check("hub: the title bar shows with Items selected", main.Tabs.Selected() == HubTab.Items);
+        ctx.Check("views: the open tab has the Hub's mark (glow, line, pip), no left bar",
+            HudButton.Marked(main.Tabs.Tab(HubTab.Items)) && !HudButton.Marked(main.Tabs.Tab(HubTab.Spells))
+            && main.Tabs.Tab(HubTab.Items).GetThemeStylebox("normal") is StyleBoxFlat { BorderWidthLeft: 0 });
 
         // ── the Items view ──
         var letters = snap.Invent.Select(i => i.Letter).OrderBy(l => l).ToArray();

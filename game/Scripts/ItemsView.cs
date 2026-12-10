@@ -374,7 +374,7 @@ public partial class ItemsView : CanvasLayer
         ShowClassTabs();
     }
 
-    /// <summary>The open tab selected (its gold bar); under the keys' cursor while they're on the tabs.</summary>
+    /// <summary>The open tab selected (the Hub's mark); the keys' cursor over it while they're on the tabs.</summary>
     private void ShowClassTabs()
     {
         for (int i = 0; i < _classes.GetChildCount() && i < _classTabs.Count; i++)
@@ -382,10 +382,9 @@ public partial class ItemsView : CanvasLayer
             var b = _classes.GetChild<Button>(i);
             bool open = _classTabs[i] == _class;
             HudButton.SetCursor(b, false);
+            HudButton.SetSelected(b, open);
             if (_onClasses && open)
                 HudButton.SetCursor(b, true);
-            else
-                HudButton.SetSelected(b, open);
         }
     }
 
