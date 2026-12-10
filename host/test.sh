@@ -6,6 +6,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NH="$ROOT/third_party/NetHack"
 HOST="$ROOT/host/nh_host"
+"$ROOT/host/build.sh" || { echo "❌ host build failed"; exit 1; } # never test a stale nh_host
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fails=0

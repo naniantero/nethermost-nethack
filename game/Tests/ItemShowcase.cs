@@ -17,9 +17,11 @@ public partial class ItemShowcase : SceneTree
     {
         string outDir = OS.GetEnvironment("OUT");
         var main = (Main)GD.Load<PackedScene>("res://main.tscn").Instantiate();
-        main.RuntimeDir = "user://preview_runtime_items";
-        TestContext.WipeDir(main.RuntimeDir); // a fresh game each run: no restore, no stale lock
-        main.HintsPath = "user://preview_hints_items.cfg";
+        // Its own folder and hints file (a shared folder hangs a second run), wiped: no restore, no stale lock.
+        var ctx = new TestContext(this);
+        main.RuntimeDir = ctx.Rt("preview_runtime_items");
+        TestContext.WipeDir(main.RuntimeDir);
+        main.HintsPath = ctx.RunFile("preview_hints_items");
         new NewcomerHints(ProjectSettings.GlobalizePath(main.HintsPath)).TurnOff();
         Root.AddChild(main);
         for (int i = 0; i < 240 && main.Level.HeroTile.X < 0; i++)
@@ -109,6 +111,9 @@ public partial class ItemShowcase : SceneTree
                 await Frame();
             Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");
         }
+        main.QueueFree();
+        await Frame();
+        ctx.RemoveRunPaths();
         Quit(0);
     }
 

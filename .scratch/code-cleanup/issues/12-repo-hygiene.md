@@ -1,6 +1,6 @@
 # 12 — Repo hygiene: orphans, ignores, README, scripts
 
-Status: ready-for-agent
+Status: resolved
 Category: hygiene
 Risk: none
 Audit: tests-hygiene D1-D4, D10, D11, D14-D16; main-bridge-core 1d
@@ -19,3 +19,15 @@ Audit: tests-hygiene D1-D4, D10, D11, D14-D16; main-bridge-core 1d
 
 ## Proof
 `git status --short` shows only intended changes; `-- skill` still runs; `host/test.sh` builds then runs (run it once).
+
+## Comments
+- Deleted `DbgInput.cs.uid`, `_restyle_shot.gd` (+uid; the iOS session said it isn't theirs), `build-libnh.log`. Tracked the
+  generated `SkillTest.cs.uid`, `PoolMist.cs.uid`. `.gitignore`: `.DS_Store`, `.local/` (another session's `build/` line left
+  to it).
+- `host/test.sh` runs `host/build.sh` first (ran: all passed).
+- README: rows naming the deleted GDScript tests point at the C# suites; rows for the replaced item grid and inventory column
+  and the gamepad row say what holds now (ADR 0008); `model_preview.gd` line dropped; "Fog of war" dropped from the not-started
+  row (the fog mask exists); Known problems: the `-- all` abort is gone (808 checks run), random-map flakes noted.
+- ItemShowcase: its folder and hints file via `TestContext.Rt`/`RunFile`, removed by `RemoveRunPaths` (ran windowed: exit 0,
+  16 PNGs, nothing left in user://). It can't run headless (no screenshots there).
+- AGENTS.md = CLAUDE.md: left as is.

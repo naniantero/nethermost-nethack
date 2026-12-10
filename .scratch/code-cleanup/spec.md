@@ -69,7 +69,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 01 | TestRunner gate | tests | resolved |
 | 02 | Dead members | dead | resolved |
 | 03 | snake_case aliases, 3D world | dead | resolved |
-| 04 | snake_case aliases, HUD | dead | ready-for-agent (after 12) |
+| 04 | snake_case aliases, HUD | dead | ready-for-agent |
 | 05 | Dead branches and parameters | dead | resolved |
 | 06 | Narrow visibility | dead | resolved |
 | 07 | Stale comments | dead | resolved |
@@ -77,7 +77,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 09 | Game test helpers | tests | resolved |
 | 10 | Core test fixtures | tests | resolved |
 | 11 | Tests off private structure, parser test | tests | ready-for-agent |
-| 12 | Repo hygiene | hygiene | ready-for-agent |
+| 12 | Repo hygiene | hygiene | resolved |
 | 13 | Stale plans and statuses | hygiene | ready-for-human |
 | 14 | One CommandEntry → Dictionary converter | dup | ready-for-agent |
 | 15 | Item names to the Core | dup/core | ready-for-agent |

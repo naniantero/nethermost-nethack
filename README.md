@@ -13,30 +13,30 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Unreal plugin | deleted, see ADR 0001 (licence); design carries over to Godot |
 | Exit / new game / background save in the headless host (ADR 0002) | done, verified: `host/test.sh` |
 | NetHack fork as pinned submodule (ADR 0004) | done, verified: `host/test.sh` |
-| Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `game/tests/smoke_test.gd` |
+| Godot project + GDExtension Bridge (`gdext/`, `game/`) | done, verified: `TestRunner -- smoke` |
 | First milestone: Level as blocks, keys + click-to-travel, lights from Light sources, follow camera, letter Cards | done, verified by smoke test + screenshot |
 | Time one monster model (plan step 4): little dog, Blender script, ~5 min incl. pipeline | done, verified by smoke test + preview; scope in ADR 0006 |
 | Rough models for early-level monsters (ADR 0006) | done for difficulty ≤ 3 body plans, verified by preview |
-| Wall cutaway: walls south of open ground drawn low (`LevelView._is_front_wall`) | done, verified by preview + smoke test |
+| Wall cutaway: walls south of open ground drawn low (`MapConstants.IsFrontWall`) | done, verified by preview + smoke test |
 | Messages and Core Menus over the 3D view (letters, clicks, Enter, Esc) | done, verified by smoke test |
-| Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `tests/tile_commands_test.gd` |
+| Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `TileCommandsTests` |
 | Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
-| Gamepad: stick/d-pad move, RB held or A opens the Command ring on the Hero (right stick aims), Menu cursor, B Esc, X pick up, Y search, Start inventory | done, verified by smoke test (synthetic pad events) |
-| Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | done, verified by smoke test + screenshot |
+| Gamepad: stick moves, B Esc, X the Here panel's first action (else pick up), Y search; Start opens the Hub, A the Here panel, D-pad ↑ Favourites (ADR 0008) | done, verified by `TestRunner -- pad` |
+| Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | replaced by the Hub's Items view (ADR 0008), verified by `TestRunner -- hub` |
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
 | Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |
 | Lights: wall torches in lit rooms, inner fills, flicker, cold blue fill (spec 2026-12-07) | done, verified by tests + developer look; phones follow-up |
 | Soft light edges: blurred view/lit mask sampled in the block shader, fade between Snapshots (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
 | Corridors: rock walls beside corridors, wobbly faces, full-width ground, remembered terrain (spec 2026-12-07) | done, verified by tests + preview screenshot; developer look pending |
-| Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, per-stone tint (stone id in vertex alpha) in the block shader. Per instance: wall 538 tris, rock 160, floor 58 | done, verified by `tests/wall_mesh_test.gd` + preview screenshot; developer look pending |
-| HUD phase 2 (spec 2026-12-08): vitals (HP/Pw bars, Lvl + XP bar, condition icons with tooltips) at the bottom, Dlvl/gold/turn/AC box top-right; status text removed | done, verified by `tests/hud_test.gd` + smoke test + screenshot; a more graphic look later |
-| HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | done, verified by `tests/inventory_test.gd` + smoke test + screenshot |
+| Stone meshes: 3D masonry walls (`WallMesh`), flagstone floors, planked doors, stairs, bars, features (`EnvMesh`); cracks, mould, per-stone tint (stone id in vertex alpha) in the block shader. Per instance: wall 538 tris, rock 160, floor 58 | done, verified by `TestRunner -- mesh` + preview screenshot; developer look pending |
+| HUD phase 2 (spec 2026-12-08): vitals (HP/Pw bars, Lvl + XP bar, condition icons with tooltips) at the bottom, Dlvl/gold/turn/AC box top-right; status text removed | done, verified by `TestRunner -- layout` + smoke test + screenshot; a more graphic look later |
+| HUD phase 3 (spec 2026-12-08): inventory column on the right (2-col named tiles by class, BUC border, worn badge, burden), context list of verbs per item (key + auto-picked item Menu line), item tips on hover / long press; Tab or a narrow screen collapses it | removed: the Hub's Items view replaced the column and its Hotbar (ADR 0008), verified by `TestRunner -- hub` |
 | HUD phase 5 (spec 2026-12-08): message history window (Ctrl-P / Cmd-P, left column, tabs by type), getlin text field, `#` command list with autocomplete (the Bridge waits for the UI's answer) | done, verified by `TextInputTest` + `MessageHistoryTests` / `ExtCommandMatcherTests` + screenshot |
 | HUD phase 6 (spec 2026-12-08): minimap top-right (whole level, LevelInfo row under it, click travels), full-screen map (Ctrl-M / pad Back), getpos cursor (frame on the tile, info line with Travel here/Select and Cancel; mouse, stick, minimap move it); the Bridge publishes `getpos` | done, verified by `GetposTest` + `MinimapModelTests` / `GetposCursorTests` + screenshot |
 | HUD phase 7 (spec 2026-12-08): Character sheet on Ctrl-X (pad B closes): paper doll laid out like a body, weapons row below, empty slots faded; Str..Cha, AC, Lvl, XP, alignment, hunger, conditions; the Core's attributes text, its window answered at once | done, verified by `CharacterSheetTest` + `CharacterSheetTests` + screenshot |
 | Locked door (spec `.scratch/locked-door/spec.md`, 2026-12-10): walking into one opens the Command ring on it (Kick, Unlock with a key, Check for traps, Cast); the door is remembered as locked; ring entries take 1…9; `autounlock:none` | done, verified by `LockedDoorsTests` + `TestRunner -- ring` + `-- door` (real Core, debug mode) |
 | Skill can rise (2026-12-10): after "You feel more confident…" Enhance is first among the Hero's commands (ring, Other…, pad Ⓐ) and the level diamond turns gold with a ▲ mark, a click runs #enhance, until a raise or "Current skills:"; a Newcomer hint says it once | done, verified by `SkillAdvanceTests` + `TestRunner -- skill` (real Core, debug mode) + screenshot |
-| Fog of war, animation from diffs | not started |
+| Animation from diffs | not started |
 
 ## Plan
 1. Headless host: intercept `exit`, start a second game in the same process, background save. Mobile depends on it.
@@ -57,7 +57,7 @@ make -C util WANT_LIBNH=1 makedefs dlb && make -C dat WANT_LIBNH=1
 (cd dat && ../util/dlb cf nhdat cmdhelp help hh opthelp wizhelp keyhelp history license usagehlp optmenu data oracles rumors tribute bogusmon engrave epitaph *.lua symbols)
 mkdir -p runtime/save && cp dat/nhdat dat/symbols sys/libnh/sysconf ../../runtime/ && touch ../../runtime/{perm,record,logfile,xlogfile,livelog}
 cd ../.. && ./host/build.sh && ./host/nh_host "$PWD/runtime"
-./host/test.sh    # lifecycle test: quit, second game, Background save + restore
+./host/test.sh    # lifecycle test (builds the host first): quit, second game, Background save + restore
 ```
 
 ## Build and run the Godot app (macOS, arm64)
@@ -68,7 +68,7 @@ Godot 4.7 (`brew install --cask godot`), CMake. godot-cpp is a submodule pinned 
 godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left click moves/travels,
                                  # right button: Command ring (hold-drag-release, or click to open and pick)
                                  # touch: tap moves, long press opens the ring
-                                 # gamepad: see game/Scripts/PadInput.cs
+                                 # gamepad: buttons in Main.PadButton, sticks and D-pad in PadInput
                                  # Hub (Esc, pad Start, top-right button): Items, Spells, Character, Map; Settings under it (↓ ↓)
                                  # Settings: also pad Select and the ≡ button; Tab: the Here panel's buttons
                                  # Favourites (~ or F1, pad D-pad ↑, the ★ button); star with * / pad Y
@@ -97,7 +97,6 @@ blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog
 blender -b -P /Users/janimatkala/dev/nethack/art/monsters/build.py -- little_dog still --yaw 90 [--action walk --frame 4]
 godot --headless --path /Users/janimatkala/dev/nethack/game --import                    # after a new or changed .glb
 /Users/janimatkala/dev/nethack/art/monsters/build_all.sh [id ...]                        # every JSON (or the ids) + import
-OUT=/tmp/preview.png godot --path /Users/janimatkala/dev/nethack/game -s res://tests/model_preview.gd  # all models in a lit room
 ```
 `art/monsters/<id>.json` holds a body plan (`quadruped`, `humanoid`, `blob`, `eye`, `bug`,
 `flyer`), sizes (Tile = 1), `scale` (game size: real animals ×1.8, tiny ones more, so they read
@@ -130,11 +129,7 @@ submodule pointer here. New upstream: rebase the branch, check old saves still l
 `HACKDIR=.` matters: otherwise `SYSCF_FILE` is an absolute path baked in at build time.
 
 ## Known problems
-- Smoke test failed once in 12 runs: "the d-pad walks" (hero stayed put beside free floor), plus
-  one more ❌ not captured; depends on the random game.
+- The live suites play a random game (no seed): `travel`, `favs` and `smoke` fail now and then on a map
+  that doesn't suit them (seen 2026-12-10). Rerun one before blaming a change.
 - `godot --headless --import` crashed once on the very first import of the project; not reproduced since.
-- `TestRunner -- all` aborts after the travel suite (seen 2026-12-08, also on 9c83d1e): the Core
-  panics in `nh_uncompress` while restoring a save as the smoke test starts its game. Each suite
-  passes on its own. Likely the travel game's Background save makes the next game in the same
-  process try to restore, in another runtime dir.
 - Role/race are fixed via `NETHACKOPTIONS`.
