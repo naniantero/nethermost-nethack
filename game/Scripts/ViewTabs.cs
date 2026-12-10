@@ -115,8 +115,8 @@ public partial class ViewTabs : CanvasLayer
             return;
         _shown = now;
         _pad = HudButton.PadKeys();
-        SetCap(_prev, _pad ? "LB" : "⇧Tab");
-        SetCap(_next, _pad ? "RB" : "Tab");
+        HudButton.SetKeycapKey(_prev, _pad ? "LB" : "⇧Tab");
+        HudButton.SetKeycapKey(_next, _pad ? "RB" : "Tab");
         HudButton.SetKey(_close, _pad ? "Ⓑ" : "Esc");
         foreach (var (t, b) in _tabs)
             HudButton.SetSelected(b, t == now, centred: true);
@@ -126,10 +126,4 @@ public partial class ViewTabs : CanvasLayer
     public Button Tab(HubTab t) => _tabs[t];
 
     public HubTab? Selected() => Visible ? _shown : null;
-
-    private static void SetCap(PanelContainer cap, string key)
-    {
-        if (cap.GetChild(0) is Label l)
-            l.Text = key;
-    }
 }

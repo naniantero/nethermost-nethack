@@ -69,10 +69,10 @@ public static class HudTheme
     public const float BottomRow = 64 + 2 * PanelPad; // the bottom row's height under the vitals: the Here panel's least height
 
     // Type scale (serif). Use it through HudText roles; Vitals.TextLabel only for text over the 3D view
-    public const int TextSmall = 12;    // letters, counts, keycaps, slot names
+    public const int TextSmall = 12;    // letters, counts, slot names
     public const int TextBody = 14;     // info rows, list rows, section headings
     public const int TextLarge = 16;    // dialog list rows and buttons, message log, popover titles
-    public const int TextKey = 10;      // the key in a keycap (HudButton.Keycap): the one size under the scale
+    public const int TextKey = 13;      // the key in a keycap (HudButton.Keycap, JetBrains Mono): the one size off the scale
     public const int TextTitle = 20;    // dialog titles, single big numbers, on-screen keyboard keys
 
     // Glyphs (a NetHack character standing in for a thing) aren't text: they scale with their tile.

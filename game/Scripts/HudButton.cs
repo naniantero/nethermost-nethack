@@ -408,46 +408,126 @@ public static class HudButton
     /// <summary>The Hub button's points at rest: how far toward the Hub's highlight.</summary>
     public const float CompassRest = 0.55f;
 
-    public const float KeycapHeight = 13;
+    public const float KeycapHeight = 20;
     private static readonly Color KeycapFill = new(0.07f, 0.055f, 0.035f, 0.96f);
 
     /// <summary>
-    /// A key the player presses for this thing (item letter, F-key, Esc), at TextKey (10), the one size under
-    /// the type scale. On a slot or tile: a dark cap in its top-right corner, sharing the top and right edges and
-    /// drawing only its left and bottom sides in the frame's `line` colour and `width` (add it with
-    /// <see cref="PlaceKeycap"/>). `inline`: a box of its own with all four sides, for a text button (<see cref="SetKey"/>).
+    /// The key in a keycap: JetBrains Mono Bold (weight 700), bundled (SIL OFL, Assets/Fonts/JetBrains
+    /// Mono-OFL.txt), a code face whose punctuation is drawn big and clear at small sizes; glyphs it lacks
+    /// (⇧) come from the body serif (developer's choice 2026-12-10, replacing Alegreya at 10).
+    /// </summary>
+    public static readonly FontVariation KeyFont = new()
+    {
+        BaseFont = GD.Load<FontFile>("res://Assets/Fonts/JetBrainsMono-Variable.ttf"),
+        VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 700 },
+        Fallbacks = new Godot.Collections.Array<Font> { SerifFont },
+    };
+
+    /// <summary>A lone punctuation key is drawn bigger, so it reads at a glance: , and . (tiny dots) most, the rest (; : - * ? / #) a little.</summary>
+    private const int DotBoost = 6, PunctBoost = 3;
+
+    /// <summary>
+    /// A key the player presses for this thing (item letter, F-key, Esc), in a ring: a circle KeycapHeight
+    /// across, a longer key (Esc, Tab, LB, Start) a pill as tall; the key in <see cref="KeyFont"/> at TextKey
+    /// (13). A pad button's circled letter (Ⓐ) shows as its plain letter, the ring being its circle. On a slot or
+    /// tile: in its top-right corner, `TilePad - 1` in, its line in the frame's `line` colour and `width` (add it
+    /// with <see cref="PlaceKeycap"/>). `inline`: for a text button (<see cref="SetKey"/>), a 1 px line.
     /// </summary>
     public static PanelContainer Keycap(string key, Color line, float width, bool inline = false)
     {
-        int w = Mathf.Max(1, Mathf.RoundToInt(width));
+        int w = inline ? 1 : Mathf.Max(1, Mathf.RoundToInt(width));
         var cap = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        var box = new StyleBoxFlat { BgColor = KeycapFill, BorderColor = line };
-        if (inline)
-        {
-            box.SetBorderWidthAll(w);
-            box.SetCornerRadiusAll(2);
-        }
-        else
-        {
-            box.BorderWidthLeft = box.BorderWidthBottom = w;
-            box.CornerRadiusBottomLeft = 2;
-        }
-        box.ContentMarginLeft = box.ContentMarginRight = 3;
-        box.ContentMarginTop = box.ContentMarginBottom = 0;
-        cap.AddThemeStyleboxOverride("panel", box);
-        var l = HudText.Make(TextRole.Caption, key, HudTheme.ParchmentText);
-        l.AddThemeFontSizeOverride("font_size", HudTheme.TextKey);
-        l.HorizontalAlignment = HorizontalAlignment.Center;
-        l.VerticalAlignment = VerticalAlignment.Center;
-        cap.AddChild(l);
-        cap.CustomMinimumSize = new Vector2(KeycapHeight, KeycapHeight);
-        cap.SetMeta("keycap_inset", w);
+        cap.AddThemeStyleboxOverride("panel", RingBox(line, w));
+        SetKeycapKey(cap, key);
+        cap.Draw += () => DrawKey(cap, new Rect2(Vector2.Zero, cap.Size), cap.GetMeta(CapKeyMeta).AsString());
+        cap.SetMeta("keycap_inset", HudTheme.TilePad - 1);
         return cap;
     }
 
-    /// <summary>An inline keycap's width for `key` (3 px padding each side, 1 px lines), at least square.</summary>
-    public static float KeycapWidth(string key) =>
-        Mathf.Max(KeycapHeight, SerifFont.GetStringSize(key, HorizontalAlignment.Left, -1, HudTheme.TextKey).X + 8);
+    private const string CapKeyMeta = "keycap_key";
+
+    /// <summary>Changes the key a <see cref="Keycap"/> shows (LB for ⇧Tab when the pad is in use); its width follows.</summary>
+    public static void SetKeycapKey(PanelContainer cap, string key)
+    {
+        cap.SetMeta(CapKeyMeta, key);
+        cap.CustomMinimumSize = new Vector2(KeycapWidth(key), KeycapHeight);
+        cap.QueueRedraw();
+    }
+
+    private static StyleBoxFlat RingBox(Color line, int width)
+    {
+        var box = new StyleBoxFlat { BgColor = KeycapFill, BorderColor = line, AntiAliasing = true };
+        box.SetBorderWidthAll(width);
+        box.SetCornerRadiusAll(Mathf.RoundToInt(KeycapHeight * 0.5f));
+        box.CornerDetail = 12;
+        return box;
+    }
+
+    /// <summary>What a keycap shows for `key`: a pad button's circled letter (Ⓐ) as its plain letter.</summary>
+    private static string KeyText(string key) => key switch
+    {
+        "Ⓐ" => "A",
+        "Ⓑ" => "B",
+        "Ⓧ" => "X",
+        "Ⓨ" => "Y",
+        _ => key,
+    };
+
+    private static bool IsPunct(string t) => t.Length == 1 && !char.IsLetterOrDigit(t[0]);
+
+    private static int KeySize(string t) => HudTheme.TextKey + (t is "," or "." ? DotBoost : IsPunct(t) ? PunctBoost : 0);
+
+    /// <summary>A keycap's width for `key`: the ring's height for one character, else the key and 6 px each side.</summary>
+    public static float KeycapWidth(string key)
+    {
+        string t = KeyText(key);
+        float words = KeyFont.GetStringSize(t, HorizontalAlignment.Left, -1, KeySize(t)).X;
+        return Mathf.Max(KeycapHeight, Mathf.Ceil(words) + 12);
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<(string, int), (float Top, float Bottom)> Inks = new();
+
+    /// <summary>
+    /// The ink of `t` at `px`: its top and bottom against the baseline (up is negative), from the
+    /// rendered glyphs, so a comma is centred by what it draws, not by the line it sits on.
+    /// </summary>
+    private static (float Top, float Bottom) Ink(string t, int px)
+    {
+        if (Inks.TryGetValue((t, px), out var ink))
+            return ink;
+        var ts = TextServerManager.GetPrimaryInterface();
+        var line = new TextLine();
+        line.AddString(t, KeyFont, px);
+        float top = float.MaxValue, bottom = float.MinValue;
+        foreach (var g in ts.ShapedTextGetGlyphs(line.GetRid()))
+        {
+            var fr = g["font_rid"].AsRid();
+            long idx = g["index"].AsInt64();
+            var at = new Vector2I(g["font_size"].AsInt32(), 0);
+            Vector2 off = ts.FontGetGlyphOffset(fr, at, idx);
+            Vector2 size = ts.FontGetGlyphSize(fr, at, idx);
+            if (size.Y <= 0)
+                continue;
+            top = Mathf.Min(top, off.Y);
+            bottom = Mathf.Max(bottom, off.Y + size.Y);
+        }
+        ink = top == float.MaxValue ? (-px * 0.73f, 0) : (top, bottom);
+        Inks[(t, px)] = ink;
+        return ink;
+    }
+
+    /// <summary>
+    /// Draws `key` centred in `rect`: letters, digits and words with their capitals centred (so a, g and A share
+    /// a line), a lone punctuation key bigger and centred by its own ink.
+    /// </summary>
+    private static void DrawKey(CanvasItem on, Rect2 rect, string key)
+    {
+        string t = KeyText(key);
+        int px = KeySize(t);
+        var (top, bottom) = IsPunct(t) ? Ink(t, px) : Ink("H", px);
+        float baseline = Mathf.Round(rect.Position.Y + rect.Size.Y * 0.5f - (top + bottom) * 0.5f);
+        on.DrawString(KeyFont, new Vector2(rect.Position.X, baseline), t, HorizontalAlignment.Center, rect.Size.X, px, HudTheme.ParchmentText);
+    }
 
     /// <summary>The middle of the capitals of text drawn at `baseline` in size `px`: keycaps line up there.</summary>
     public static float CapsMid(float baseline, int px) => baseline - px * CapHeight * 0.5f;
@@ -456,21 +536,15 @@ public static class HudButton
 
     /// <summary>
     /// An inline keycap drawn on a canvas (the Command ring's numbers), as <see cref="Keycap"/> with `inline`
-    /// draws it in a Control: the dark fill, a 1 px `line` frame with 2 px corners, the key at TextKey.
+    /// draws it in a Control: the ring, a 1 px `line`, the key in <see cref="KeyFont"/>.
     /// </summary>
     public static void DrawKeycap(CanvasItem on, Vector2 topLeft, string key, Color line)
     {
-        float w = KeycapWidth(key);
         if (!DrawnCaps.TryGetValue(line, out var box))
-        {
-            box = new StyleBoxFlat { BgColor = KeycapFill, BorderColor = line };
-            box.SetBorderWidthAll(1);
-            box.SetCornerRadiusAll(2);
-            DrawnCaps[line] = box;
-        }
-        on.DrawStyleBox(box, new Rect2(topLeft, new Vector2(w, KeycapHeight)));
-        var at = new Vector2(topLeft.X, topLeft.Y + (KeycapHeight + HudTheme.TextKey * CapHeight) * 0.5f); // capitals centred
-        on.DrawString(SerifFont, at, key, HorizontalAlignment.Center, w, HudTheme.TextKey, HudTheme.ParchmentText);
+            DrawnCaps[line] = box = RingBox(line, 1);
+        var rect = new Rect2(topLeft, new Vector2(KeycapWidth(key), KeycapHeight));
+        on.DrawStyleBox(box, rect);
+        DrawKey(on, rect, key);
     }
 
     private const string KeyMeta = "hud_key";
@@ -515,8 +589,8 @@ public static class HudButton
 
     /// <summary>
     /// A text button's own key, in a keycap box of its own (the label keeps only its words); "" takes it away.
-    /// A Row shows it before its words, a framed button right after them (developer's choice, 2026-12-09),
-    /// both lined up with the words' capitals. The padding grows so words and cap never overlap.
+    /// Every button shows it before its words (developer's choice 2026-12-10, the ring keycap), lined up
+    /// with the words' capitals. The padding grows so words and cap never overlap.
     /// </summary>
     public static void SetKey(Button b, string key)
     {
@@ -547,7 +621,7 @@ public static class HudButton
         KeyRoom(b);
     }
 
-    /// <summary>The room a keycap of `key` takes before or after the words: its width (3 + 3 padding, 1 px lines) and SpaceS of air.</summary>
+    /// <summary>The room a keycap of `key` takes before the words: its width and SpaceS of air.</summary>
     public static float KeyRoomFor(string key) =>
         KeycapWidth(key) + HudTheme.SpaceS;
 
@@ -565,7 +639,7 @@ public static class HudButton
 
     private const string CapHookMeta = "hud_cap_hook";
 
-    /// <summary>Where a text button's keycap goes: before a Row's words, right after a framed button's; centred on the capitals.</summary>
+    /// <summary>Where a text button's keycap goes: before its words (a Row's at SpaceM), centred on the capitals.</summary>
     private static void PlaceTextKeycap(Button b)
     {
         if (b.GetNodeOrNull<PanelContainer>("Keycap") is not PanelContainer cap)
@@ -594,7 +668,7 @@ public static class HudButton
                 HorizontalAlignment.Right => left + inner - words,
                 _ => left + (inner - words) * 0.5f,
             };
-            x = Mathf.Min(start + words + HudTheme.SpaceS, b.Size.X - HudTheme.SpaceL - size.X);
+            x = Mathf.Max(start - HudTheme.SpaceS - size.X, HudTheme.SpaceS);
         }
         cap.Position = new Vector2(Mathf.Round(x), Mathf.Round(capsMid - size.Y * 0.5f));
         cap.Size = size;
@@ -617,7 +691,7 @@ public static class HudButton
 
     /// <summary>
     /// Padding that clears the keycap, after any restyle (restyles rebuild the boxes): a Row's left grows;
-    /// a framed button's right grows by the cap, so words and cap sit centred together.
+    /// a framed button's left grows by the cap, so cap and words sit centred together.
     /// </summary>
     private static void KeyRoom(Button b, bool cursor = false)
     {
@@ -638,7 +712,7 @@ public static class HudButton
                 if (row)
                     sb.ContentMarginLeft = HudTheme.SpaceM + room;
                 else
-                    sb.ContentMarginRight = sb.ContentMarginLeft + room;
+                    sb.ContentMarginLeft = sb.ContentMarginRight + room;
                 b.AddThemeStyleboxOverride(k, sb);
             }
         }

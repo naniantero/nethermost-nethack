@@ -454,7 +454,7 @@ public partial class SpellsView : CanvasLayer
         fail.Name = "Fail";
         fail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
         h.AddChild(fail);
-        h.AddChild(ItemsView.StarMark(_ask == null && Stars?.IsStarred(sp) == true, RowHeight));
+        h.AddChild(ItemsView.StarMark(_ask == null && Stars?.IsStarred(sp) == true));
         return b;
     }
 

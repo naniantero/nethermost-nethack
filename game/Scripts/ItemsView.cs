@@ -573,12 +573,17 @@ public partial class ItemsView : CanvasLayer
 
         if (it != null)
         {
-            var buc = HudText.Make(TextRole.Caption, BucMark(it.Buc), ItemText.BucTextColor(it.Buc));
-            buc.CustomMinimumSize = new Vector2(BucWidth, 0);
-            buc.HorizontalAlignment = HorizontalAlignment.Right;
-            buc.VerticalAlignment = VerticalAlignment.Center;
-            h.AddChild(buc);
-            h.AddChild(StarMark(Stars?.IsStarred(it) == true, RowHeight));
+            string mark = BucMark(it.Buc);
+            if (mark.Length > 0)
+            {
+                var buc = HudText.Make(TextRole.Caption, mark, ItemText.BucTextColor(it.Buc));
+                buc.CustomMinimumSize = new Vector2(BucWidth, 0);
+                buc.HorizontalAlignment = HorizontalAlignment.Right;
+                buc.VerticalAlignment = VerticalAlignment.Center;
+                h.AddChild(buc);
+            }
+            if (Stars?.IsStarred(it) == true)
+                h.AddChild(StarMark(true));
         }
         if (!line.Lit)
         {
@@ -758,14 +763,11 @@ public partial class ItemsView : CanvasLayer
     }
 
     /// <summary>A row's star column: the gold star when it is in Favourites, empty room otherwise.</summary>
-    public static Control StarMark(bool starred, float rowHeight)
+    public static Control StarMark(bool starred)
     {
-        var box = new Control { Name = "Star", CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var box = new CenterContainer { Name = "Star", CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         if (HudTheme.MakeIconRect("badge_star", new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
-        {
-            icon.Position = new Vector2(0, (rowHeight - BadgeSize) / 2);
             box.AddChild(icon);
-        }
         box.Modulate = starred ? Colors.White : Colors.Transparent; // keeps its room: the columns stay lined up
         return box;
     }
