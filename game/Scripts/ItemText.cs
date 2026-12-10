@@ -38,6 +38,30 @@ public static class ItemText
 
     public static string BadgeIcon(string slot) => BadgeIcons.TryGetValue(slot, out var ik) ? ik : "badge_shield";
 
+    /// <summary>The icon of an item's class (gold: the coin); "" for Other, which keeps its glyph.</summary>
+    public static string ClassIcon(string itemClass) => itemClass == "$" ? "stat_gold" : ItemsList.ClassOf(itemClass) switch
+    {
+        ItemClassTab.Weapons => "badge_weapon",
+        ItemClassTab.Armour => "badge_shield",
+        ItemClassTab.Rings => "badge_ring",
+        ItemClassTab.Amulets => "item_amulet",
+        ItemClassTab.Tools => "cmd_apply",
+        ItemClassTab.Food => "item_food",
+        ItemClassTab.Potions => "cmd_quaff",
+        ItemClassTab.Scrolls => "cmd_read",
+        ItemClassTab.Spellbooks => "item_spellbook",
+        ItemClassTab.Wands => "item_wand",
+        ItemClassTab.Gems => "item_gem",
+        _ => "",
+    };
+
+    /// <summary>
+    /// The icon at the start of an Items view row: its class's, but the quiver's or eyewear's badge
+    /// when it is there (what it does then matters more than what it is); "" keeps the glyph.
+    /// </summary>
+    public static string RowIcon(InventoryItem it) =>
+        it.Slot is "quiver" or "eyewear" ? BadgeIcon(it.Slot) : ClassIcon(it.ItemClass);
+
     /// <summary>
     /// "a blessed +1 long sword (weapon in hand)" -> "+1 Long sword": the name without article,
     /// count, BUC or the worn note, for a slot or tile.

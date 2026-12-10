@@ -73,6 +73,44 @@ public static class HudText
         return l;
     }
 
+    /// <summary>
+    /// A footer hint whose keys stand out: centred, `Hint`'s look, each {key} in gold
+    /// ("{Enter}: verbs  ·  {Esc}: back"). Set its text with <see cref="SetKeyHint"/>.
+    /// </summary>
+    public static RichTextLabel KeyHint()
+    {
+        var l = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            FitContent = true,
+            ScrollActive = false,
+            AutowrapMode = TextServer.AutowrapMode.Off, // one line, as wide as it reads: the surface fits it
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        l.AddThemeFontOverride("normal_font", HudButton.SerifFont);
+        l.AddThemeFontSizeOverride("normal_font_size", Size(TextRole.Hint));
+        l.AddThemeColorOverride("default_color", Color(TextRole.Hint));
+        return l;
+    }
+
+    /// <summary>Sets a KeyHint's text: each {key} in gold, the rest as written (no other BBCode).</summary>
+    public static void SetKeyHint(RichTextLabel l, string text)
+    {
+        string gold = HudTheme.GoldAccent.ToHtml(false);
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in text)
+            sb.Append(c switch
+            {
+                '{' => $"[color=#{gold}]",
+                '}' => "[/color]",
+                '[' => "[lb]",
+                ']' => "[rb]",
+                _ => c.ToString(),
+            });
+        l.Text = sb.ToString();
+    }
+
     /// <summary>Gives an existing label `role`'s look.</summary>
     public static void Apply(Label l, TextRole role, Color? color = null)
     {

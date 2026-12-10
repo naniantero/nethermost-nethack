@@ -1,6 +1,6 @@
 {
-  "art_direction": "Forged Bronze & Obsidian HUD — 24x24 monochrome white vector icons (1.85px rounded stroke + subtle 14-25% fill tint) modulated at runtime by Godot Control.Modulate.",
-  "count": 55,
+  "art_direction": "Forged Bronze & Obsidian HUD \u2014 24x24 monochrome white vector icons (1.85px rounded stroke + subtle 14-25% fill tint) modulated at runtime by Godot Control.Modulate.",
+  "count": 60,
   "assets": [
     {
       "id": "badge_eyewear",
@@ -545,6 +545,56 @@
     {
       "id": "badge_star",
       "path": "game/Assets/Icons/badge_star.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "item_food",
+      "path": "game/Assets/Icons/item_food.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "item_amulet",
+      "path": "game/Assets/Icons/item_amulet.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "item_wand",
+      "path": "game/Assets/Icons/item_wand.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "item_gem",
+      "path": "game/Assets/Icons/item_gem.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "item_spellbook",
+      "path": "game/Assets/Icons/item_spellbook.svg",
       "format": "svg",
       "viewBox": "0 0 24 24",
       "strokeWidth": 1.85,

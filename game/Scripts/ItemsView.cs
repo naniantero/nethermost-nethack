@@ -8,7 +8,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Items view (Hub ←), SkyUI's layout: item classes as a column of tabs on the left, the items as
-/// rows in the middle (letter keycap, glyph, name, BUC, worn mark), the selected row's info and its
+/// rows in the middle (letter keycap, class icon, name, BUC, star), the selected row's info and its
 /// verbs (the Context list's ItemVerbs) on the right. A verb sends the Core's key and answers its
 /// question with the item's letter; Main closes the view first. Typing a letter selects its row.
 ///
@@ -26,7 +26,11 @@ public partial class ItemsView : CanvasLayer
     public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
     public const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
     public const float CapColumn = HudButton.KeycapHeight + 6; // a row's letter keycap, centred (Items and Spells)
-    public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star
+    public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star (Spells, Favourites)
+    public const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
+    public const float MinListWidth = 400;                     // the rows' column when the names are short
+
+    private static readonly Shader BlurShader = GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<Dictionary>? VerbChosen;
@@ -57,7 +61,7 @@ public partial class ItemsView : CanvasLayer
     private readonly VBoxContainer _verbBox;
     private readonly Button _star;
     private readonly Label _empty;
-    private readonly Label _hint;
+    private readonly RichTextLabel _hint;
     private readonly Button _cancel;
 
     private IReadOnlyList<InventoryItem> _pack = System.Array.Empty<InventoryItem>();
@@ -79,7 +83,9 @@ public partial class ItemsView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        _root.AddChild(HudTheme.Dim(HudTheme.DimFull, stop: false));
+        var backdrop = new ColorRect { Material = new ShaderMaterial { Shader = BlurShader }, MouseFilter = Control.MouseFilterEnum.Ignore };
+        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(backdrop); // the world blurred, as behind the Hub: Hub → Items doesn't jump
 
         _panel = new PanelContainer();
         HudTheme.ApplyDialogFrame(_panel);
@@ -100,7 +106,7 @@ public partial class ItemsView : CanvasLayer
         body.AddChild(_classes);
         body.AddChild(HudTheme.Divider(vertical: true));
 
-        var middle = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var middle = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; // as wide as Layout gives
         body.AddChild(middle);
         _scroll = new ScrollContainer
         {
@@ -141,7 +147,7 @@ public partial class ItemsView : CanvasLayer
         _verbBox.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _infoPane.AddChild(_verbBox);
 
-        _hint = HudText.Make(TextRole.Hint);
+        _hint = HudText.KeyHint();
         col.AddChild(_hint);
     }
 
@@ -419,7 +425,10 @@ public partial class ItemsView : CanvasLayer
             _class = ItemClassTab.All;
 
         foreach (Node c in _classes.GetChildren())
+        {
+            _classes.RemoveChild(c);
             c.QueueFree();
+        }
         foreach (var t in _classTabs)
         {
             var tab = t;
@@ -464,6 +473,7 @@ public partial class ItemsView : CanvasLayer
             at = _lines.FindIndex(l => l.Item != null && l.Lit); // not on an extra: Enter at once mustn't answer "bare hands"
         Select(at >= 0 ? at : Mathf.Clamp(_cursor, 0, Mathf.Max(0, _lines.Count - 1)));
         ShowKeys();
+        Layout();
     }
 
     private static string ClassName(ItemClassTab t) => t.ToString();
@@ -489,12 +499,7 @@ public partial class ItemsView : CanvasLayer
         h.AddChild(capBox);
 
         var it = line.Item;
-        var glyph = HudText.Glyph(it?.GlyphCh ?? "", HudTheme.GlyphRow, it != null ? NetHackPalette.At(it.GlyphColor) : HudTheme.ParchmentText);
-        glyph.Name = "Glyph";
-        glyph.CustomMinimumSize = new Vector2(GlyphColumn, 0);
-        glyph.HorizontalAlignment = HorizontalAlignment.Center;
-        glyph.VerticalAlignment = VerticalAlignment.Center;
-        h.AddChild(glyph);
+        h.AddChild(RowIcon(it));
 
         var name = HudText.Make(TextRole.Row);
         name.Name = "Name";
@@ -512,13 +517,6 @@ public partial class ItemsView : CanvasLayer
             buc.HorizontalAlignment = HorizontalAlignment.Right;
             buc.VerticalAlignment = VerticalAlignment.Center;
             h.AddChild(buc);
-            var worn = new Control { CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-            if (it.Slot != "" && HudTheme.MakeIconRect(ItemText.BadgeIcon(it.Slot), new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
-            {
-                icon.Position = new Vector2(0, (RowHeight - BadgeSize) / 2);
-                worn.AddChild(icon);
-            }
-            h.AddChild(worn);
             h.AddChild(StarMark(Stars?.IsStarred(it) == true, RowHeight));
         }
         if (!line.Lit)
@@ -528,6 +526,37 @@ public partial class ItemsView : CanvasLayer
                 b.MouseDefaultCursorShape = Control.CursorShape.Arrow; // no "list everything": it can't be the answer
         }
         return b;
+    }
+
+    /// <summary>
+    /// A row's class icon (ItemText.RowIcon), gold while worn or wielded and quiet in the pack; the
+    /// glyph where its class has none (Other), nothing on an extra answer.
+    /// </summary>
+    private static Control RowIcon(InventoryItem? it)
+    {
+        var box = new CenterContainer { Name = "Glyph", CustomMinimumSize = new Vector2(IconSize + 4, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        if (it == null)
+            return box;
+        var tint = it.Slot != "" ? HudTheme.GoldAccent : HudTheme.MutedSepia;
+        if (HudTheme.MakeIconRect(ItemText.RowIcon(it), new Vector2(IconSize, IconSize), tint) is { } icon)
+            box.AddChild(icon);
+        else
+            box.AddChild(HudText.Glyph(it.GlyphCh, HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor)));
+        return box;
+    }
+
+    /// <summary>The width the rows need to show their longest name whole, at least MinListWidth.</summary>
+    private float ListWidth()
+    {
+        int px = HudText.Size(TextRole.Row);
+        float name = 0;
+        foreach (var l in _lines)
+        {
+            string text = l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text);
+            name = Mathf.Max(name, HudButton.SerifFont.GetStringSize(text, HorizontalAlignment.Left, -1, px).X);
+        }
+        float cols = CapColumn + IconSize + 4 + name + BucWidth + BadgeSize + 4 * HudTheme.SpaceM;
+        return Mathf.Max(MinListWidth, 2 * HudButton.RowInset + cols + HudTheme.SpaceM + 1); // + room for the scroll bar
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>
@@ -670,16 +699,18 @@ public partial class ItemsView : CanvasLayer
         HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
         if (_ask == null && _cursor < _lines.Count && _lines[_cursor].Item is { } starIt)
             ShowStar(_star, Stars?.IsStarred(starIt) == true);
+        string hint;
         if (_ask != null)
-            _hint.Text = pad
-                ? "Ⓐ answers  ·  LT/RT: class  ·  Ⓑ cancels"
-                : "A letter or Enter answers  ·  [ ]: class  ·  Esc cancels";
+            hint = pad
+                ? "{Ⓐ} answers  ·  {LT/RT}: class  ·  {Ⓑ} cancels"
+                : "A {letter} or {Enter} answers  ·  {[ ]}: class  ·  {Esc} cancels";
         else if (_verb >= 0)
-            _hint.Text = pad ? "Ⓐ does it  ·  Ⓑ back to the items" : "Enter does it  ·  ← or Esc: back to the items";
+            hint = pad ? "{Ⓐ} does it  ·  {Ⓑ} back to the items" : "{Enter} does it  ·  {←} or {Esc}: back to the items";
         else
-            _hint.Text = pad
-                ? "Ⓐ verbs  ·  Ⓨ star  ·  LT/RT: class  ·  LB/RB: view  ·  Ⓑ back to the game"
-                : "Type a letter or ↑↓ to select  ·  Enter: verbs  ·  *: star  ·  [ ]: class  ·  Tab: next view  ·  Esc: back to the game";
+            hint = pad
+                ? "{Ⓐ} verbs  ·  {Ⓨ} star  ·  {LT/RT}: class  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
+                : "Type a {letter} or {↑↓} to select  ·  {Enter}: verbs  ·  {*}: star  ·  {[ ]}: class  ·  {Tab}: next view  ·  {Esc}: back to the game";
+        HudText.SetKeyHint(_hint, hint);
     }
 
     private void Layout()
@@ -688,8 +719,15 @@ public partial class ItemsView : CanvasLayer
         var r = ViewTabs.ViewRect(vp);
         if (_ask != null)
             r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
-        _panel.Position = r.Position;
-        _panel.CustomMinimumSize = r.Size;
-        _panel.Size = r.Size;
+        // As narrow as the columns allow, wider when the names need it (up to the view's width); centred.
+        _scroll.CustomMinimumSize = Vector2.Zero;
+        _panel.CustomMinimumSize = Vector2.Zero; // or the last size is measured as what the columns need
+        float rest = _panel.GetCombinedMinimumSize().X;
+        float list = Mathf.Clamp(ListWidth(), 0, Mathf.Max(0, r.Size.X - rest));
+        _scroll.CustomMinimumSize = new Vector2(list, 0);
+        var size = new Vector2(Mathf.Min(r.Size.X, rest + list), r.Size.Y);
+        _panel.CustomMinimumSize = size;
+        _panel.Size = size;
+        _panel.Position = new Vector2(r.Position.X + (r.Size.X - size.X) / 2, r.Position.Y);
     }
 }
