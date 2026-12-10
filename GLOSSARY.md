@@ -73,7 +73,7 @@ A ring of Commands round the cursor (right button) or finger (long press), for t
 _Avoid_: radial menu (in docs), pie menu, action wheel
 
 **Hub**:
-The 4-way choice that one input (Esc on the map, pad Start) opens over the dimmed 3D world: ← Items, → Spells, ↑ Character, ↓ Map, and Settings under the rose (↓ again); it leads to a Hub view and costs no turn.
+The 4-way choice that one input (Esc on the map, pad Start) opens over the dimmed 3D world: ← Items, → Spells, ↑ Character, ↓ Map, and Main menu under the rose (↓ again); it leads to a Hub view and costs no turn.
 _Avoid_: pause menu, inventory screen, wheel
 
 **Hub view**:
@@ -119,9 +119,13 @@ _Avoid_: tutorial popup, hint card (a Card is a monster's tile)
 The bottom-centre panel naming what lies on the Hero's own Tile (its feature and objects, as `:` would show them by sight) over up to two quick actions (Go down, Pick up, Loot, Quaff…) and "Other…", which swaps them for the Tile's other commands and a Back button. It shows each action's key, or its pad button while a pad is connected: X does the first action, A shows the other commands, B goes back. Core model: `HereActions`.
 _Avoid_: tile info, floor panel
 
+**Main menu**:
+The game's own menu over the blurred world, opened from the Hub (Main menu under the rose: Esc ↓ ↓ Enter from the map), pad Back (Select) or the button ≡ at the top left; its choices one under another, like the Hub's names: Resume, Settings, "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
+_Avoid_: pause menu, game menu
+
 **Settings menu**:
-The game's own settings (not NetHack's `O` options), opened from the Hub (Settings under the rose: Esc ↓ ↓ Enter from the map), pad Back (Select) or the button ≡ at the top left; first holds the Newcomer hints switch and "Show seen hints again"; under them Resume and "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
-_Avoid_: options, pause menu
+The game's own settings (not NetHack's `O` options), a choice in the Main menu: the Newcomer hints switch and "Show seen hints again", then Back to the Main menu.
+_Avoid_: options
 
 **Background save**:
 The save the app forces when it goes to the background, so the OS killing it loses nothing.

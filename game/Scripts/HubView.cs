@@ -6,7 +6,7 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Hub (Esc on the map, pad Start, the Hub button): a compass rose over the blurred world, Items west, Spells
-/// east, Character north, Map south, each an icon over its name at the rose's point, no frame; a Settings
+/// east, Character north, Map south, each an icon over its name at the rose's point, no frame; a Main menu
 /// button under the rose, reached by ↓ from Map. A direction (stick, D-pad, arrows) or the pointer over a
 /// point or name only moves the highlight: the point lights and reaches out, a glow wakes behind the name.
 /// A or Enter opens the highlighted view; a click or tap on a point or name opens it at once; a click
@@ -53,13 +53,13 @@ public partial class HubView : CanvasLayer
     private Tween? _openTween;
     private Tween? _litTween;
 
-    /// <summary>Settings was picked in the Hub: Main closes it and opens Settings.</summary>
-    public event System.Action? SettingsPicked;
+    /// <summary>Main menu was picked in the Hub: Main closes it and opens the Main menu.</summary>
+    public event System.Action? MenuPicked;
 
-    private readonly Button _settings = HudButton.Make(ButtonKind.Secondary, "Settings");
-    private bool _onSettings; // the highlight is on Settings, under the rose, not on a view
+    private readonly Button _menu = HudButton.Make(ButtonKind.Secondary, "Main menu");
+    private bool _onMenu; // the highlight is on Main menu, under the rose, not on a view
     private Vector2I _stick; // the stick's direction last frame: it steps once per push
-    private bool _moved; // a direction moved the highlight since the Hub opened: ↓ on Map goes on to Settings only then
+    private bool _moved; // a direction moved the highlight since the Hub opened: ↓ on Map goes on to Main menu only then
 
     public HubView()
     {
@@ -104,12 +104,12 @@ public partial class HubView : CanvasLayer
         foreach (var t in Looks.Keys)
             _stage.AddChild(Choice(t));
 
-        // Settings under the rose (developer's choice 2026-12-10): ↓ from Map reaches it, ↑ goes back.
-        _settings.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-        _settings.FocusMode = Control.FocusModeEnum.None;
-        _settings.Pressed += () => SettingsPicked?.Invoke();
-        _settings.MouseEntered += () => LightSettings(true);
-        col.AddChild(_settings);
+        // Main menu under the rose (developer's choice 2026-12-10): ↓ from Map reaches it, ↑ goes back.
+        _menu.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        _menu.FocusMode = Control.FocusModeEnum.None;
+        _menu.Pressed += () => MenuPicked?.Invoke();
+        _menu.MouseEntered += () => LightMenu(true);
+        col.AddChild(_menu);
         _hint = HudText.KeyHint();
         col.AddChild(_hint);
         _root.Resized += Layout;
@@ -217,10 +217,10 @@ public partial class HubView : CanvasLayer
 
     public HubTab Highlighted() => _hi;
 
-    /// <summary>Whether the highlight is on Settings, under the rose.</summary>
-    public bool SettingsLit() => _onSettings;
+    /// <summary>Whether the highlight is on Main menu, under the rose.</summary>
+    public bool MenuLit() => _onMenu;
 
-    public Button SettingsButton => _settings;
+    public Button MenuButton => _menu;
 
     public Button ChoiceButton(HubTab t) => _choices[t];
 
@@ -249,22 +249,22 @@ public partial class HubView : CanvasLayer
 
     /// <summary>
     /// A D-pad or arrow direction: highlights the view that way (screen y down); ↓ from Map goes on to
-    /// Settings under the rose (once a direction lit Map, so ↓ alone is always Map), ↑ from Settings back to Map.
+    /// Main menu under the rose (once a direction lit Map, so ↓ alone is always Map), ↑ from it back to Map.
     /// </summary>
     public void Point(float x, float y)
     {
         if (HubNav.At(x, y) is not HubTab t)
             return;
-        if (t == HubTab.Map && (_onSettings || (_hi == HubTab.Map && _moved)))
-            LightSettings(true);
-        else if (_onSettings && t == HubTab.Character)
+        if (t == HubTab.Map && (_onMenu || (_hi == HubTab.Map && _moved)))
+            LightMenu(true);
+        else if (_onMenu && t == HubTab.Character)
             Highlight(HubTab.Map);
         else
             Highlight(t);
-        _moved = true; // so ↓ ↓ is Settings, whatever the Hub last had lit
+        _moved = true; // so ↓ ↓ is Main menu, whatever the Hub last had lit
     }
 
-    /// <summary>The stick, every frame: one step per push, so a held stick on Map doesn't run on to Settings.</summary>
+    /// <summary>The stick, every frame: one step per push, so a held stick on Map doesn't run on to Main menu.</summary>
     public void Stick(Vector2 v)
     {
         var d = v == Vector2.Zero ? Vector2I.Zero
@@ -274,22 +274,22 @@ public partial class HubView : CanvasLayer
         _stick = d;
     }
 
-    /// <summary>A or Enter: opens the highlighted view, or Settings.</summary>
+    /// <summary>A or Enter: opens the highlighted view, or the Main menu.</summary>
     public void Confirm()
     {
-        if (_onSettings)
-            SettingsPicked?.Invoke();
+        if (_onMenu)
+            MenuPicked?.Invoke();
         else
             Pick(_hi);
     }
 
-    /// <summary>The highlight on Settings (the cursor frame) and off the views, or back off it.</summary>
-    private void LightSettings(bool on)
+    /// <summary>The highlight on Main menu (the cursor frame) and off the views, or back off it.</summary>
+    private void LightMenu(bool on)
     {
-        if (on == _onSettings)
+        if (on == _onMenu)
             return;
-        _onSettings = on;
-        HudButton.SetCursor(_settings, on);
+        _onMenu = on;
+        HudButton.SetCursor(_menu, on);
         if (!on)
             return;
         foreach (var b in _choices.Values)
@@ -307,7 +307,7 @@ public partial class HubView : CanvasLayer
 
     private void Highlight(HubTab t)
     {
-        LightSettings(false);
+        LightMenu(false);
         _hi = t;
         foreach (var (k, b) in _choices)
             HudButton.SetBareLit(b, k == t);

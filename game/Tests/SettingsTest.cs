@@ -6,9 +6,11 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The Settings menu: the Hub's Settings (Esc, ↓ ↓, Enter), pad Select and the ≡ button open it; Esc or B closes it; an Esc
-/// that something else is waiting for (the Command ring) stays there. Its Newcomer hints rows turn
-/// the hints back on and show seen ones again, saved across a restart.
+/// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter), pad Select and the ≡ button open the
+/// Main menu (Resume, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
+/// in it, and Settings' Back (Esc, B) goes back to it. An Esc that something else is waiting for (the
+/// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
+/// again, saved across a restart.
 /// </summary>
 public static class SettingsTest
 {
@@ -24,31 +26,47 @@ public static class SettingsTest
         var main = await Start(ctx);
         await Key(ctx, Godot.Key.Escape);
         await Key(ctx, Godot.Key.Down);
-        ctx.Check("settings: ↓ in the Hub lights Map", main.Hub.Highlighted() == HubTab.Map && !main.Hub.SettingsLit());
+        ctx.Check("menu: ↓ in the Hub lights Map", main.Hub.Highlighted() == HubTab.Map && !main.Hub.MenuLit());
         await Key(ctx, Godot.Key.Down);
-        ctx.Check("settings: ↓ again lights Settings under the rose", main.Hub.SettingsLit());
+        ctx.Check("menu: ↓ again lights Main menu under the rose", main.Hub.MenuLit());
         await Key(ctx, Godot.Key.Up);
-        ctx.Check("settings: ↑ goes back to Map", !main.Hub.SettingsLit() && main.Hub.Highlighted() == HubTab.Map);
+        ctx.Check("menu: ↑ goes back to Map", !main.Hub.MenuLit() && main.Hub.Highlighted() == HubTab.Map);
         await Key(ctx, Godot.Key.Down);
         await Key(ctx, Godot.Key.Enter);
-        ctx.Check("settings: Enter on it opens Settings, the Hub closes", main.Settings.IsOpen() && !main.Hub.IsOpen());
-        ctx.Check("settings: the cursor starts on Resume, the Primary", main.Settings.CursorText() == "Resume", main.Settings.CursorText());
+        ctx.Check("menu: Enter on it opens the Main menu, the Hub closes", main.MainMenu.IsOpen() && !main.Hub.IsOpen() && !main.Settings.IsOpen());
+        ctx.Check("menu: it opens on Resume", main.MainMenu.Highlighted() == MainMenuView.Choice.Resume, main.MainMenu.Highlighted().ToString());
+        ctx.Check("menu: Resume shows the Hub's mark", HudButton.Marked(main.MainMenu.ChoiceButton(MainMenuView.Choice.Resume)));
+        await ctx.WaitSeconds(0.3);
+        await Shot(ctx, "main_menu_1280");
+        await Key(ctx, Godot.Key.Up);
+        ctx.Check("menu: ↑ on the first stays there", main.MainMenu.Highlighted() == MainMenuView.Choice.Resume);
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("menu: ↓ lights Settings", main.MainMenu.Highlighted() == MainMenuView.Choice.Settings
+            && !HudButton.Marked(main.MainMenu.ChoiceButton(MainMenuView.Choice.Resume)));
+        await Key(ctx, Godot.Key.Enter);
+        ctx.Check("menu: Enter on Settings opens Settings in its place", main.Settings.IsOpen() && !main.MainMenu.IsOpen());
+        ctx.Check("settings: the cursor starts on Back, the Primary", main.Settings.CursorText() == "Back", main.Settings.CursorText());
+        await ctx.WaitSeconds(0.1);
+        await Shot(ctx, "settings_1280");
         await Key(ctx, Godot.Key.Tab);
-        ctx.Check("settings: Tab moves it on to Save and quit", main.Settings.CursorText() == "Save and quit", main.Settings.CursorText());
+        ctx.Check("settings: Tab wraps to Newcomer hints", main.Settings.CursorText() == "Off", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Tab, shift: true);
         await Key(ctx, Godot.Key.Tab, shift: true);
-        ctx.Check("settings: Shift-Tab goes back past Resume", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
+        ctx.Check("settings: Shift-Tab goes back past Back", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
         await Key(ctx, Godot.Key.Escape);
-        ctx.Check("settings: Esc closes it, back to the game", !main.Settings.IsOpen() && !main.Hub.IsOpen());
+        ctx.Check("settings: Esc goes back to the Main menu, on Settings",
+            !main.Settings.IsOpen() && main.MainMenu.IsOpen() && main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
+        await Key(ctx, Godot.Key.Escape);
+        ctx.Check("menu: Esc closes it, back to the game", !main.MainMenu.IsOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
         await Open(ctx);
         await Key(ctx, Godot.Key.Enter);
-        ctx.Check("settings: Enter with no Tab presses Resume", !main.Settings.IsOpen());
+        ctx.Check("menu: Enter with no move picks Resume", !main.MainMenu.IsOpen() && !main.Settings.IsOpen());
 
         await Pad(ctx, JoyButton.A);
         ctx.Check("settings: (A opens the Other… commands)", main.Here.OtherOpen());
         await Key(ctx, Godot.Key.Escape);
         ctx.Check("settings: Esc with the Other… commands open closes the list, opens nothing",
-            !main.Here.OtherOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
+            !main.Here.OtherOpen() && !main.MainMenu.IsOpen() && !main.Hub.IsOpen());
 
         // ── Tab on the map: the Here panel's buttons ──
         ctx.Check("keys: (the Here panel shows at the start)", main.Here.Visible);
@@ -78,31 +96,43 @@ public static class SettingsTest
         ctx.Check("keys: a game key takes the cursor away", !main.Here.KeysOn());
 
         await Pad(ctx, JoyButton.Back);
-        ctx.Check("settings: Back on the map opens Settings", main.Settings.IsOpen());
+        ctx.Check("menu: Back on the map opens the Main menu", main.MainMenu.IsOpen());
         var at = main.CurrentSnapshot!.Hero;
         await Pad(ctx, JoyButton.DpadRight);
         await ctx.WaitSeconds(0.4);
-        ctx.Check("settings: the D-pad does not walk behind it", main.CurrentSnapshot!.Hero == at);
+        ctx.Check("menu: the D-pad does not walk behind it", main.CurrentSnapshot!.Hero == at);
+        await Pad(ctx, JoyButton.DpadDown);
+        await Pad(ctx, JoyButton.A);
+        ctx.Check("menu: D-pad ↓ and A open Settings", main.Settings.IsOpen());
         await Pad(ctx, JoyButton.B);
-        ctx.Check("settings: B closes it", !main.Settings.IsOpen());
+        ctx.Check("settings: B goes back to the Main menu", !main.Settings.IsOpen() && main.MainMenu.IsOpen());
+        await Pad(ctx, JoyButton.B);
+        ctx.Check("menu: B closes it", !main.MainMenu.IsOpen());
 
         main.MenuButton.EmitSignal(BaseButton.SignalName.Pressed);
         await ctx.WaitFrame();
-        ctx.Check("settings: the ⚙ button opens it", main.Settings.IsOpen());
+        ctx.Check("menu: the ≡ button opens it", main.MainMenu.IsOpen());
+        main.MainMenu.ChoiceButton(MainMenuView.Choice.Settings).EmitSignal(BaseButton.SignalName.Pressed);
+        await ctx.WaitFrame();
+        ctx.Check("menu: clicking Settings opens it", main.Settings.IsOpen());
         ctx.Check("settings: hints show Off (turned off before)", main.Settings.HintsText() == "Off", main.Settings.HintsText());
         main.Settings.PressHints();
         ctx.Check("settings: pressing Newcomer hints turns them On", main.Settings.HintsText() == "On", main.Settings.HintsText());
         main.Settings.Close();
+        main.MainMenu.Close();
         main.QueueFree();
         await ctx.WaitFrame();
 
         main = await Start(ctx);
         await Open(ctx);
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Enter);
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
-        await Key(ctx, Godot.Key.Up); // from Resume up to Reset
+        await Key(ctx, Godot.Key.Up); // from Back up to Reset
         await Key(ctx, Godot.Key.Enter);
+        await Key(ctx, Godot.Key.Escape);
         await Key(ctx, Godot.Key.Escape);
         await ctx.WaitFrame();
         ctx.Check("settings: Show seen hints again brings the start card back once closed",
@@ -117,12 +147,14 @@ public static class SettingsTest
         bool quit = false;
         main.QuitApp = () => quit = true;
         await Open(ctx);
-        ctx.Check("settings: open for Save and quit", main.Settings.IsOpen());
+        ctx.Check("menu: open for Save and quit", main.MainMenu.IsOpen());
         string save = ProjectSettings.GlobalizePath(Rt + "/save");
         ctx.Check("settings: (no save while the game runs: the Core took it on restore)",
             !System.IO.Directory.EnumerateFiles(save).Any());
-        main.Settings.PressQuit();
-        await ctx.WaitFrame();
+        await Key(ctx, Godot.Key.Down);
+        await Key(ctx, Godot.Key.Down);
+        ctx.Check("menu: Save and quit is last", main.MainMenu.Highlighted() == MainMenuView.Choice.Quit);
+        await Key(ctx, Godot.Key.Enter);
         ctx.Check("settings: Save and quit closes the app", quit);
         ctx.Check("settings: Save and quit leaves a save file",
             System.IO.Directory.EnumerateFiles(save).Any(), string.Join(",", System.IO.Directory.GetFiles(save)));
@@ -131,7 +163,7 @@ public static class SettingsTest
         await ctx.WaitFrame();
     }
 
-    /// <summary>Settings from the map by keys: Esc (the Hub), ↓ ↓ (Map, then Settings under the rose), Enter.</summary>
+    /// <summary>The Main menu from the map by keys: Esc (the Hub), ↓ ↓ (Map, then Main menu under the rose), Enter.</summary>
     private static async Task Open(TestContext ctx)
     {
         await Key(ctx, Godot.Key.Escape);
@@ -162,6 +194,16 @@ public static class SettingsTest
         await ctx.WaitFrame();
         ctx.Root.PushInput(new InputEventKey { Pressed = false, Keycode = k, ShiftPressed = shift });
         await ctx.WaitFrame();
+    }
+
+    /// <summary>A screenshot into $HUB_SHOTS, when set.</summary>
+    private static async Task Shot(TestContext ctx, string name)
+    {
+        string dir = OS.GetEnvironment("HUB_SHOTS");
+        if (dir == "")
+            return;
+        await ctx.WaitSeconds(0.4);
+        ctx.Root.GetTexture().GetImage().SavePng($"{dir}/{name}.png");
     }
 
     private static async Task Pad(TestContext ctx, JoyButton b)

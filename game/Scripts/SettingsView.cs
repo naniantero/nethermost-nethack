@@ -4,21 +4,20 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// The Settings menu: a panel in the middle of a dimmed screen. Rows: Newcomer hints On/Off and
-/// Show seen hints again; then Resume and Save and quit (the Core saves, the app closes; the next start
-/// restores the game). While open it has the keys and the pad: Tab, the arrows and the D-pad walk the
-/// buttons (the keys' cursor, starting on Resume), Enter/Space/A press, Esc/B/Start close.
+/// Settings, a choice in the Main menu: a panel over the blurred world. Rows: Newcomer hints On/Off and
+/// Show seen hints again; then Back (to the Main menu). While open it has the keys and the pad: Tab, the
+/// arrows and the D-pad walk the buttons (the keys' cursor, starting on Back), Enter/Space/A press,
+/// Esc/B/Start go back.
 /// </summary>
 public partial class SettingsView : CanvasLayer
 {
     private const float Width = 420;
 
-    private readonly ColorRect _dim = HudTheme.Dim(HudTheme.DimDialog);
+    private readonly ColorRect _backdrop = HudTheme.Blur();
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 0) };
     private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 0) };
-    private readonly Button _resume = new() { Text = "Resume", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-    private readonly Button _quit = new() { Text = "Save and quit", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly Button _back = new() { Text = "Back", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly KeyCursor _cursor;
 
@@ -26,14 +25,19 @@ public partial class SettingsView : CanvasLayer
     public event Action? ToggleHints;
     /// <summary>"Show seen hints again" pressed.</summary>
     public event Action? ForgetHints;
-    /// <summary>"Save and quit" pressed: Main saves the game and closes the app.</summary>
-    public event Action? Quit;
+    /// <summary>Back: Main opens the Main menu again.</summary>
     public event Action? Closed;
 
     public SettingsView()
     {
-        Layer = 2; // over the hints and the HUD
-        AddChild(_dim);
+        Layer = 6; // where the Main menu was, with the Hub and its views
+        _backdrop.MouseFilter = Control.MouseFilterEnum.Stop; // the world behind takes no clicks
+        _backdrop.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                Close(); // a click beside the panel goes back, as beside the Main menu
+        };
+        AddChild(_backdrop);
         HudTheme.ApplyDialogFrame(_panel);
         _panel.CustomMinimumSize = new Vector2(Width, 0);
         var v = new VBoxContainer();
@@ -45,22 +49,15 @@ public partial class SettingsView : CanvasLayer
         v.AddChild(Row("Show seen hints again", _forget, ButtonKind.Secondary));
         v.AddChild(_seen);
         v.AddChild(HudTheme.Divider());
-        HudButton.Style(_resume, ButtonKind.Primary);
-        _resume.FocusMode = Control.FocusModeEnum.None;
-        HudButton.Style(_quit, ButtonKind.Secondary);
-        _quit.FocusMode = Control.FocusModeEnum.None;
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        buttons.AddChild(_resume);
-        buttons.AddChild(_quit);
-        v.AddChild(buttons);
+        HudButton.Style(_back, ButtonKind.Primary);
+        _back.FocusMode = Control.FocusModeEnum.None;
+        v.AddChild(_back);
         _panel.AddChild(v);
         AddChild(_panel);
-        _cursor = new KeyCursor(2, _hints, _forget, _resume, _quit);
+        _cursor = new KeyCursor(2, _hints, _forget, _back);
         _hints.Pressed += () => ToggleHints?.Invoke();
         _forget.Pressed += () => ForgetHints?.Invoke();
-        _resume.Pressed += Close;
-        _quit.Pressed += () => Quit?.Invoke();
+        _back.Pressed += Close;
         Visible = false;
     }
 
@@ -79,7 +76,7 @@ public partial class SettingsView : CanvasLayer
         _cursor.Detach();
     }
 
-    private void Keys() => HudButton.SetKey(_resume, HudButton.PadKeys() ? "Ⓑ" : "Esc");
+    private void Keys() => HudButton.SetKey(_back, HudButton.PadKeys() ? "Ⓑ" : "Esc");
 
     public void Open()
     {
@@ -110,7 +107,6 @@ public partial class SettingsView : CanvasLayer
     public string HintsText() => _hints.Text;
     public void PressHints() => _hints.EmitSignal(BaseButton.SignalName.Pressed);
     public void PressForget() => _forget.EmitSignal(BaseButton.SignalName.Pressed);
-    public void PressQuit() => _quit.EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>The words on the button under the keys' cursor.</summary>
     public string CursorText() => _cursor.At?.Text ?? "";

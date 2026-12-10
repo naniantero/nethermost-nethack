@@ -74,7 +74,7 @@ public partial class Main : Node3D
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
     public Minimap Minimap { get; private set; } = null!;
-    /// <summary>≡ at the top left: opens Settings. Its ways (pad Select, the Hub's Settings) are in its tooltip.</summary>
+    /// <summary>≡ at the top left: opens the Main menu. Its ways (pad Select, the Hub's Main menu) are in its tooltip.</summary>
     public Button MenuButton { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
@@ -92,6 +92,7 @@ public partial class Main : Node3D
     public HintView Hints { get; private set; } = null!;
     public HerePanel Here { get; private set; } = null!;
     public SettingsView Settings { get; private set; } = null!;
+    public MainMenuView MainMenu { get; private set; } = null!;
     private NewcomerHints _hints = null!;
 
     private bool _animateMovement = true;
@@ -156,9 +157,9 @@ public partial class Main : Node3D
         LevelInfo.Resized += PlaceCorners;
         GetViewport().SizeChanged += PlaceCorners;
         Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
-        MenuButton = HudButton.Icon("cmd_menu", "Settings\nSelect · in the Hub (Esc)", HudTheme.IconButtonSize);
+        MenuButton = HudButton.Icon("cmd_menu", "Main menu\nSelect · in the Hub (Esc)", HudTheme.IconButtonSize);
         MenuButton.Name = "MenuButton";
-        MenuButton.Pressed += () => OpenSettings();
+        MenuButton.Pressed += () => OpenMainMenu();
         GetNode("Hud").AddChild(MenuButton);
         GetNode("Hud").AddChild(Minimap);
         HubButton = HudButton.Icon("cmd_hub", "Hub: items, spells, character, map\nEsc · Start", HudTheme.IconButtonSize);
@@ -247,8 +248,16 @@ public partial class Main : Node3D
             _hints.ForgetSeen();
             ShowHintSettings();
         };
-        Settings.Quit += SaveAndQuit;
-        Settings.Closed += () =>
+        Settings.Closed += () => MainMenu.Open(MainMenuView.Choice.Settings, fade: false);
+        MainMenu = new MainMenuView { Name = "MainMenu" };
+        AddChild(MainMenu);
+        MainMenu.SettingsPicked += () =>
+        {
+            MainMenu.HideForSettings();
+            OpenSettings();
+        };
+        MainMenu.Quit += SaveAndQuit;
+        MainMenu.Closed += () =>
         {
             if (_snap != null)
                 OfferHint(_snap);
@@ -259,10 +268,10 @@ public partial class Main : Node3D
         Level.Fx.Camera = Cam;
         Bridge.SnapshotReceived += OnSnapshot;
         Bridge.GameEnded += OnGameEnded;
-        Hub.SettingsPicked += () =>
+        Hub.MenuPicked += () =>
         {
             Hub.Close();
-            OpenSettings();
+            OpenMainMenu();
         };
         Menu.chosen += SendMenu;
         Menu.cancelled += OnMenuCancelled;
@@ -674,6 +683,15 @@ public partial class Main : Node3D
                 Settings.PadButton(sb.ButtonIndex);
             GetViewport().SetInputAsHandled();
         }
+        else if (MainMenu.IsOpen() && e is InputEventKey or InputEventJoypadButton)
+        {
+            // The Main menu has the keys and the pad.
+            if (e is InputEventKey mk && mk.Pressed && !mk.Echo)
+                MainMenu.Key(mk);
+            else if (e is InputEventJoypadButton mb && mb.Pressed)
+                MainMenu.PadButton(mb.ButtonIndex);
+            GetViewport().SetInputAsHandled();
+        }
         else if (Favs.IsOpen() && e is InputEventKey fk)
         {
             // Favourites has the keys.
@@ -834,7 +852,7 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
         {
             // Nothing else waits for this Esc (NetHack ignores it on the map): the Hub, as pad Start
-            // (developer's choice 2026-12-10; Settings is in the Hub, under the rose, and pad Select and the ≡ button).
+            // (developer's choice 2026-12-10; the Main menu is in the Hub, under the rose, and pad Select and the ≡ button).
             ToggleHub();
             GetViewport().SetInputAsHandled();
         }
@@ -932,9 +950,18 @@ public partial class Main : Node3D
     /// <summary>The game menu's Save and quit: the Core saves between turns (as closing the window does), then the app closes.</summary>
     private void SaveAndQuit()
     {
-        Settings.Close();
+        MainMenu.HideForSettings();
         Bridge.SaveAndStop();
         (QuitApp ?? (() => GetTree().Quit()))();
+    }
+
+    /// <summary>The Main menu: Resume, Settings, Save and quit, over the blurred world.</summary>
+    public void OpenMainMenu()
+    {
+        if (MainMenu.IsOpen() || Settings.IsOpen())
+            return;
+        Tip.HideTip();
+        MainMenu.Open();
     }
 
     public void OpenSettings()
@@ -957,7 +984,7 @@ public partial class Main : Node3D
             else if (now != shown)
                 Hints.Show(now);
         }
-        if (Hints.IsOpen() || Settings.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
+        if (Hints.IsOpen() || Settings.IsOpen() || MainMenu.IsOpen() || Menu.IsOpen() || TextInput.IsOpen() || Getpos.IsOpen() || Sheet.IsOpen() || MapScreen.IsOpen()
             || Hub.IsOpen() || Items.IsOpen() || Spells.IsOpen() || Favs.IsOpen())
             return;
         if (_hints.Next(snap, NetHackBridgeClient.GlyphName) is NewcomerHint card)
@@ -1039,11 +1066,11 @@ public partial class Main : Node3D
         {
             if (Getpos.IsOpen())
             {
-                OpenMapFromPad(); // getpos has no Settings: Back shows (or hides) the full map, its cursor getpos's
+                OpenMapFromPad(); // getpos has no Main menu: Back shows (or hides) the full map, its cursor getpos's
                 return;
             }
             CloseViews();
-            OpenSettings();
+            OpenMainMenu();
             return;
         }
         if (Getpos.IsOpen())
@@ -1139,6 +1166,12 @@ public partial class Main : Node3D
     {
         if (Settings.IsOpen())
         {
+            _padNext = 0;
+            return;
+        }
+        if (MainMenu.IsOpen())
+        {
+            MainMenu.Stick(PadInput.Stick(true)); // the D-pad steps through PadButton
             _padNext = 0;
             return;
         }
@@ -1505,9 +1538,9 @@ public partial class Main : Node3D
         : MapScreen.IsOpen() ? HubTab.Map
         : null;
 
-    /// <summary>Not while the Core waits on a Menu, getpos, text, an item or a spell, nor with the Settings menu open.</summary>
+    /// <summary>Not while the Core waits on a Menu, getpos, text, an item or a spell, nor with the Main menu or Settings open.</summary>
     public bool CanOpenHub() =>
-        !Menu.IsOpen() && !Getpos.IsOpen() && !TextInput.IsOpen() && !Settings.IsOpen() && !Items.Asking() && !Spells.Asking() && !Staging();
+        !Menu.IsOpen() && !Getpos.IsOpen() && !TextInput.IsOpen() && !Settings.IsOpen() && !MainMenu.IsOpen() && !Items.Asking() && !Spells.Asking() && !Staging();
 
     public void ToggleHub()
     {
