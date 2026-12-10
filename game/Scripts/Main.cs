@@ -724,7 +724,12 @@ public partial class Main : Node3D
             History.Toggle(Messages.History);
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventKey keySheet && keySheet.Pressed && !keySheet.Echo && Sheet.IsOpen())
+        else if (e is InputEventKey sheetKey && sheetKey.Pressed && Sheet.IsOpen()
+                 && (Sheet.Key(sheetKey) || sheetKey.Echo))
+        {
+            GetViewport().SetInputAsHandled(); // the sheet's own keys: the arrows walk the doll, Enter opens a slot
+        }
+        else if (e is InputEventKey keySheet && keySheet.Pressed && Sheet.IsOpen())
         {
             // Esc or Ctrl-X closes; any other key closes and goes on as usual.
             Sheet.Close();

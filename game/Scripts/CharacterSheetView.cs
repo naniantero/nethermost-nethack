@@ -204,6 +204,29 @@ public partial class CharacterSheetView : CanvasLayer
         _glow.QueueRedraw();
     }
 
+    /// <summary>
+    /// A key while the sheet is open: the arrows walk the doll as the D-pad does (and stay put while a slot's
+    /// verbs are open: those have focus), Enter/Space open the slot's verbs as Ⓐ, Esc closes them; false for any
+    /// other key (Main closes the sheet and passes it on).
+    /// </summary>
+    public bool Key(InputEventKey k)
+    {
+        switch (k.Keycode)
+        {
+            case Godot.Key.Up or Godot.Key.Down or Godot.Key.Left or Godot.Key.Right:
+                if (!VerbsOpen())
+                    MoveCursor(k.Keycode == Godot.Key.Left ? -1 : k.Keycode == Godot.Key.Right ? 1 : 0,
+                        k.Keycode == Godot.Key.Up ? -1 : k.Keycode == Godot.Key.Down ? 1 : 0);
+                return true;
+            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space when !VerbsOpen():
+                return PadButton(JoyButton.A);
+            case Godot.Key.Escape when VerbsOpen():
+                CloseVerbs();
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>A pad button while the sheet is open; false for one that should close it and go on.</summary>
     public bool PadButton(JoyButton b)
     {

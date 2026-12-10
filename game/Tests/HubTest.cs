@@ -109,10 +109,24 @@ public static class HubTest
         await Shot(ctx, "items_1280");
         ctx.Root.Size = new Vector2I(1600, 900);
 
+        await Sideways("Items", () => main.Items.IsOpen());
+
+        // ← → (and ↑ ↓) inside a view stay in it: they never close it or walk the Hero behind it.
+        async Task Sideways(string view, System.Func<bool> open)
+        {
+            var hero = snap!.Hero;
+            foreach (var k in new[] { Godot.Key.Left, Godot.Key.Right, Godot.Key.Up, Godot.Key.Down })
+                await Key(ctx, k);
+            await ctx.WaitSeconds(0.3);
+            ctx.Check($"views: the arrows keep the {view} view open", open(), view);
+            ctx.Check($"views: the arrows in the {view} view don't walk the Hero", snap!.Hero == hero, $"{hero} -> {snap!.Hero}");
+        }
+
         // ── views step with Tab and LB/RB ──
         await Key(ctx, Godot.Key.Tab);
         await NextSnap();
         ctx.Check("views: Tab moves on to Character", main.Sheet.IsOpen() && !main.Items.IsOpen() && main.Tabs.Selected() == HubTab.Character);
+        await Sideways("Character", () => main.Sheet.IsOpen());
         await Shot(ctx, "character_1600");
         int beforeY = count;
         await Pad(ctx, JoyButton.Y);
@@ -120,12 +134,14 @@ public static class HubTest
         ctx.Check("views: pad Y does nothing in the Character view (no search)", main.Sheet.IsOpen() && count == beforeY, $"{count - beforeY} Snapshots");
         await Key(ctx, Godot.Key.Tab);
         ctx.Check("views: Tab moves on to Spells", main.Spells.IsOpen() && !main.Sheet.IsOpen() && main.Tabs.Selected() == HubTab.Spells);
+        await Sideways("Spells", () => main.Spells.IsOpen());
         ctx.Check("views: a hero without spells sees the empty Spells view", main.Spells.RowLetters().Length == snap!.Spells.Count);
         await Shot(ctx, "spells_empty_1600");
         await Pad(ctx, JoyButton.X);
         ctx.Check("views: pad X does nothing in a view", main.Spells.IsOpen() && main.Here.OtherOpen() == false);
         await Key(ctx, Godot.Key.Tab);
         ctx.Check("views: Tab moves on to the Map", main.MapScreen.IsOpen() && !main.Spells.IsOpen() && main.Tabs.Selected() == HubTab.Map);
+        await Sideways("Map", () => main.MapScreen.IsOpen());
         await Shot(ctx, "map_1600");
         await Pad(ctx, JoyButton.RightShoulder);
         ctx.Check("views: RB wraps round to Items", main.Items.IsOpen() && !main.MapScreen.IsOpen());
