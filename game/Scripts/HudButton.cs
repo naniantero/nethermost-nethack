@@ -43,18 +43,18 @@ public static class HudButton
     };
 
     /// <summary>
-    /// Titles and headings (TextRole Title, Subtitle, Heading): Cinzel Black, Roman capitals, bundled
+    /// Titles and headings (TextRole Title, Subtitle, Heading): Cinzel Bold (weight 700), Roman capitals, bundled
     /// (SIL OFL, Assets/Fonts/Cinzel-OFL.txt) without its digits, whose 1 reads as I ("+1 Spear",
-    /// "Dlvl 1"): they and anything else it lacks come from the body serif at weight 800, to sit
+    /// "Dlvl 1"): they and anything else it lacks come from the body serif at weight 700, to sit
     /// beside it (developer's choice 2026-12-10).
     /// </summary>
     public static readonly FontVariation DisplayFont = new()
     {
         BaseFont = GD.Load<FontFile>("res://Assets/Fonts/Cinzel-NoDigits.ttf"),
-        VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 900 },
+        VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 700 },
         Fallbacks = new Godot.Collections.Array<Font>
         {
-            new FontVariation { BaseFont = Alegreya, VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 800 }, OpentypeFeatures = new Godot.Collections.Dictionary { [Lnum] = 1 }, Fallbacks = SerifFont.Fallbacks },
+            new FontVariation { BaseFont = Alegreya, VariationOpentype = new Godot.Collections.Dictionary { [Wght] = 700 }, OpentypeFeatures = new Godot.Collections.Dictionary { [Lnum] = 1 }, Fallbacks = SerifFont.Fallbacks },
         },
     };
 
