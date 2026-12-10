@@ -61,11 +61,11 @@ public partial class Main : Node3D
     public HubView Hub { get; private set; } = null!;
     /// <summary>The views' title bar of tabs.</summary>
     public ViewTabs Tabs { get; private set; } = null!;
-    /// <summary>Top right, under the minimap: opens the Hub.</summary>
+    /// <summary>The top-right corner: opens the Hub.</summary>
     public Button HubButton { get; private set; } = null!;
-    /// <summary>Starred items and spells: a popover above the ★ button (D-pad ↑, `~`, F1).</summary>
+    /// <summary>Starred items and spells: a popover under the ★ button (D-pad ↑, `~`, F1).</summary>
     public FavouritesView Favs { get; private set; } = null!;
-    /// <summary>Bottom centre: opens Favourites.</summary>
+    /// <summary>Top left, under the Menu button: opens Favourites.</summary>
     public Button FavButton { get; private set; } = null!;
     /// <summary>This game's stars, beside its save; a new game starts with none.</summary>
     public Favourites Stars { get; private set; } = null!;
@@ -219,7 +219,7 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
-            Rule = c => (c == FavButton, new Rect2()), // the ★ tip beside it, so it doesn't cover the Favourites' place
+            Rule = c => (c == FavButton || c == MenuButton || c == HubButton, new Rect2()), // corner buttons' tips go beside them, off ★ and the log
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -1331,13 +1331,17 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>The bottom centre (HerePanel places itself): the vitals PanelGap above the Here panel, or on the bottom line while it hides.</summary>
-    private void LayoutBottom() =>
-        Vitals.SetBottom(Here.Visible ? HudTheme.Edge + Here.Size.Y + HudTheme.PanelGap : HudTheme.Edge);
+    private void LayoutBottom()
+    {
+        float bottom = Here.Visible ? HudTheme.Edge + Here.Size.Y + HudTheme.PanelGap : HudTheme.Edge;
+        Vitals.SetBottom(bottom);
+        Messages.SetPromptBottom(bottom + Vitals.HEIGHT + HudTheme.PanelGap); // the Core's prompt line, over the vitals
+    }
 
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are free since the Hotbar went.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';
 
-    /// <summary>Favourites, above the ★ button. Like the Hub: not while the Core waits on something.</summary>
+    /// <summary>Favourites, under the ★ button. Like the Hub: not while the Core waits on something.</summary>
     public void OpenFavourites()
     {
         if (!CanOpenHub() || Hub.IsOpen() || OpenViewTab() != null)

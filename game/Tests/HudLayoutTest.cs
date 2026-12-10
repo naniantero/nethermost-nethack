@@ -138,7 +138,8 @@ public static class HudLayoutTest
         Control mapThing = narrow ? main.Minimap.MapButton : main.Minimap.MapPanel;
         Rect2 map = mapThing.GetGlobalRect();
         ctx.Check($"layout {at}: bottom left, the {(narrow ? "Map button" : "minimap")}",
-            mapThing.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1, $"map {map}");
+            mapThing.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1
+                && (!narrow || map.Size.IsEqualApprox(menu.Size)), $"map {map} menu {menu}");
         await Shot(ctx, $"bottom_none_{at}");
 
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
@@ -165,6 +166,13 @@ public static class HudLayoutTest
             three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - bottom) < 1 && Mathf.Abs(three.Position.Y - vit.End.Y - HudTheme.PanelGap) < 1,
             $"here {three} vitals {vit}");
         await Shot(ctx, $"bottom_three_{at}");
+        main.Messages.Apply(new Dictionary { ["prompt"] = "In what direction?" });
+        await Settle(ctx);
+        Rect2 prompt = main.Messages.PromptRect();
+        ctx.Check($"layout {at}: the Core's prompt line sits PanelGap above the vitals",
+            prompt.HasArea() && Mathf.Abs(main.Vitals.ShownRect().Position.Y - prompt.End.Y - HudTheme.PanelGap) < 1,
+            $"prompt {prompt} vitals {main.Vitals.ShownRect()}");
+        main.Messages.Apply(new Dictionary { ["prompt"] = "" });
 
         var cmds = new List<Dictionary>();
         foreach (string l in new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" })

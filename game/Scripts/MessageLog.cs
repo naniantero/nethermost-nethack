@@ -47,6 +47,19 @@ public partial class MessageLog : CanvasLayer
         _lines.OffsetLeft = -_right; // grows leftward to its widest line
     }
 
+    /// <summary>The prompt line's bottom, `fromBottom` pixels above the screen's bottom (over the vitals; Main.LayoutBottom).</summary>
+    public void SetPromptBottom(float fromBottom)
+    {
+        _promptBottom = fromBottom;
+        if (_prompt != null)
+            _prompt.OffsetBottom = -fromBottom;
+    }
+
+    private float _promptBottom = 152;
+
+    /// <summary>The prompt line on screen, for tests (empty while hidden).</summary>
+    public Rect2 PromptRect() => _prompt.Visible ? _prompt.GetGlobalRect() : new Rect2();
+
     /// <summary>The lines' box on screen, for tests.</summary>
     public Rect2 LinesRect() => _lines.GetGlobalRect();
 
@@ -63,7 +76,7 @@ public partial class MessageLog : CanvasLayer
         _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
         _prompt.GrowHorizontal = Control.GrowDirection.Both;
         _prompt.GrowVertical = Control.GrowDirection.Begin;
-        _prompt.OffsetBottom = -152;
+        _prompt.OffsetBottom = -_promptBottom;
         _prompt.HorizontalAlignment = HorizontalAlignment.Center;
         Style(_prompt, HudTheme.TextTitle, HudTheme.GoldAccent);
         _prompt.Hide();

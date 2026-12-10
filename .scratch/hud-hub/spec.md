@@ -110,7 +110,7 @@ Pad Back stops opening it (Back opens Settings); it is reached through the Hub (
 - A short list of starred items and spells. Every learned spell is starred automatically; items
   are starred by hand (Items view). Unstarring an auto-starred spell sticks.
 - Opens with one input: pad D-pad ↑ on the map, the ★ button, or the keys `~` and F1.
-- A popover above the ★ button, not full screen: rows with the letter as a keycap, glyph or spell
+- A popover under the ★ button (top left), not full screen: rows with the letter as a keycap, glyph or spell
   icon, and name; items first, then spells.
 - Picking an item row opens its verbs (the Context list); picking a spell casts it. Typing the
   letter picks the row. Esc / B closes.
