@@ -50,7 +50,7 @@ Title, Subtitle and Heading are in `HudButton.DisplayFont`: Cinzel Bold, weight 
 | `ItemName` | `TextBody` | parchment | an item's name on an item tile or a Here row |
 | `Hint` | `TextBody` | muted sepia | footer key hints, "3 more…", "0 of 8 hints seen". A footer naming keys is `HudText.KeyHint`: centred (left beside a footer's buttons, as in menus), its keys in `GoldAccent` (`{Enter}` in its text is a key; developer's choice 2026-12-10) |
 | `SlotLabel` | `TextSmall` | parchment | an item's name in a doll slot (shrinks to fit) |
-| `Caption` | `TextSmall` | muted sepia | item letters, page numbers, LevelInfo tile names (TURN, GOLD…, letter-spaced capitals) |
+| `Caption` | `TextSmall` | muted sepia | item letters, page numbers, LevelInfo tile names (TURN, GOLD…, in the heading face `HudButton.DisplayFont`, letter-spaced, centred over their centred values; developer's choice 2026-12-10) |
 | `Count` | `TextSmall` | parchment | ×3 on an item tile |
 
 **Outline:** text inside a panel has none; the panel is its background. Only text straight over the 3D view (message log, HP/Pw bar text, the Lvl diamond, radial menu labels, the drag ghost's "✕ Unpin") is outlined, always 4 px: that's `Vitals.TextLabel`. Every other label is `HudText.Make` or `HudText.Glyph`. One font: `HudButton.SerifFont`.

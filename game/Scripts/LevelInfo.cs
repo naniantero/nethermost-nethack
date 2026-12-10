@@ -6,7 +6,7 @@ namespace NetHack3D;
 /// <summary>
 /// How the Hero stands, a panel of three tiles in the top-left corner beside the Menu button:
 /// Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
-/// in small capitals over a large number. The depth shows over the bottom HUD (Vitals), not here.
+/// in the heading face's capitals over a large number, both centred (developer's choice 2026-12-10). The depth shows over the bottom HUD (Vitals), not here.
 /// </summary>
 [GlobalClass]
 public partial class LevelInfo : PanelContainer
@@ -26,8 +26,8 @@ public partial class LevelInfo : PanelContainer
 
     private static readonly FontVariation CapsFont = new()
     {
-        BaseFont = HudButton.SerifFont,
-        SpacingGlyph = 2,
+        BaseFont = HudButton.DisplayFont,
+        SpacingGlyph = 1,
     };
 
     public LevelInfo()
@@ -57,7 +57,7 @@ public partial class LevelInfo : PanelContainer
             MouseFilter = MouseFilterEnum.Pass,
         };
         margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddThemeConstantOverride("margin_right", HudTheme.SpaceS);
+        margin.AddThemeConstantOverride("margin_right", 10);
         margin.AddThemeConstantOverride("margin_top", 7);
         margin.AddThemeConstantOverride("margin_bottom", 6);
         row.AddChild(margin);
@@ -68,19 +68,17 @@ public partial class LevelInfo : PanelContainer
         var key = HudText.Make(TextRole.Caption);
         key.AddThemeFontOverride("font", CapsFont);
         key.Text = name.ToUpperInvariant();
+        key.HorizontalAlignment = HorizontalAlignment.Center;
         col.AddChild(key);
 
-        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         box.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         if (icon != null)
         {
             icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             box.AddChild(icon);
         }
-        var value = HudText.Make(TextRole.Figure, color: color);
-        value.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        value.ClipText = true;
-        value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var value = HudText.Make(TextRole.Figure, color: color); // unclipped: a longer number widens its tile
         box.AddChild(value);
         col.AddChild(box);
         return value;
