@@ -428,7 +428,8 @@ public partial class ItemsView : CanvasLayer
         foreach (var t in _classTabs)
         {
             var tab = t;
-            var b = HudButton.Make(ButtonKind.Row, ClassName(t), HudTheme.TextLarge);
+            var b = HudButton.Make(ButtonKind.Row, ClassName(t));
+            HudButton.TabFace(b);
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = Control.FocusModeEnum.None; // LT/RT and [ ] reach them
             b.Pressed += () => SetClass(tab);

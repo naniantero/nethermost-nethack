@@ -136,6 +136,17 @@ public static class HudButton
     }
 
     /// <summary>A Row that is the current one of its group (the open tab): a gold bar on its left, gold text, kept under hover.</summary>
+    /// <summary>
+    /// A tab (a Row in a tab row or column: the views' tabs, the Items view's classes, message
+    /// history): the Heading role's face and size, Cinzel capitals at TextBody (developer's choice
+    /// 2026-12-10). Style and SetSelected keep it.
+    /// </summary>
+    public static void TabFace(Button b)
+    {
+        b.AddThemeFontOverride("font", DisplayFont);
+        b.AddThemeFontSizeOverride("font_size", HudTheme.TextBody);
+    }
+
     public static void SetSelected(Button b, bool selected)
     {
         var keep = b.GetThemeStylebox("normal") as StyleBoxFlat; // a tight Row (SetPadding) keeps its padding

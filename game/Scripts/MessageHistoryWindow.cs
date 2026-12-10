@@ -54,6 +54,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         {
             var b = new Button { Text = Tabs[i].Label, FocusMode = Control.FocusModeEnum.None };
             HudButton.Style(b, ButtonKind.Row);
+            HudButton.TabFace(b);
             int n = i;
             b.Pressed += () => SetTab(n);
             tabs.AddChild(b);

@@ -82,8 +82,8 @@ public partial class ViewTabs : CanvasLayer
         foreach (var t in System.Enum.GetValues<HubTab>())
         {
             var tab = t;
-            var b = HudButton.Make(ButtonKind.Row, Names[t], HudTheme.TextBody);
-            b.AddThemeFontOverride("font", HudButton.DisplayFont); // in the Heading role's face and size (developer's choice 2026-12-10)
+            var b = HudButton.Make(ButtonKind.Row, Names[t]);
+            HudButton.TabFace(b);
             b.FocusMode = Control.FocusModeEnum.None; // LB/RB and Tab reach them
             b.Pressed += () => Picked?.Invoke(tab);
             _row.AddChild(b);
