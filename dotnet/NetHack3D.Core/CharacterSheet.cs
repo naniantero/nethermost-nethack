@@ -50,6 +50,15 @@ public sealed class CharacterSheet
     /// <summary>The Ctrl-X text without its "...'s attributes:" title (the sheet has its own).</summary>
     public IReadOnlyList<AttributeLine> Attributes { get; private init; } = Array.Empty<AttributeLine>();
 
+    /// <summary>Whether <paramref name="other"/> shows exactly this: every slot, stat and line equal (the open sheet skips
+    /// a rebuild for a Snapshot that changes none of them). A new shown property goes here too.</summary>
+    public bool SameAs(CharacterSheet other) =>
+        Slots.SequenceEqual(other.Slots)
+        && Abilities.SequenceEqual(other.Abilities)
+        && (Title, Ac, Level, Experience, Alignment, Hunger) == (other.Title, other.Ac, other.Level, other.Experience, other.Alignment, other.Hunger)
+        && Conditions.SequenceEqual(other.Conditions)
+        && Attributes.SequenceEqual(other.Attributes);
+
     public static CharacterSheet Build(Snapshot s, IReadOnlyList<string> attributeLines)
     {
         string Field(string key) => StatusLine.Field(s, key);

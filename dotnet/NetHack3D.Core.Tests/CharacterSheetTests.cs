@@ -149,4 +149,26 @@ public class CharacterSheetTests
         Assert.False(CharacterSheet.IsAttributesText(pick));
         Assert.False(CharacterSheet.IsAttributesText(new MenuData(MenuHow.None, "", new MenuLine[0])));
     }
+
+    [Fact]
+    public void Two_sheets_from_the_same_state_are_the_same_and_a_changed_field_or_item_is_not()
+    {
+        var spear = Fixtures.Item("a", name: "a +1 spear (weapon in hand)", slot: "weapon");
+        Snapshot With(string ac, params InventoryItem[] invent) => WithStr(ac, "16", invent);
+        Snapshot WithStr(string ac, string str, params InventoryItem[] invent) => new()
+        {
+            Status = new Dictionary<string, string> { ["ac"] = "AC:" + ac, ["str"] = "St:" + str },
+            Invent = invent,
+            Conditions = new[] { "Blind" },
+        };
+        var lines = new List<string> { "Background:", " You are a warrior." };
+        var sheet = CharacterSheet.Build(With("6", spear), lines);
+
+        Assert.True(sheet.SameAs(CharacterSheet.Build(With("6", spear with { }), lines)));
+        Assert.False(sheet.SameAs(CharacterSheet.Build(With("5", spear), lines)));
+        Assert.False(sheet.SameAs(CharacterSheet.Build(WithStr("6", "17", spear), lines)));
+        Assert.False(sheet.SameAs(CharacterSheet.Build(With("6", spear with { Name = "a +2 spear (weapon in hand)" }), lines)));
+        Assert.False(sheet.SameAs(CharacterSheet.Build(With("6", spear), new List<string> { "Background:", " You are a priest." })));
+        Assert.False(sheet.SameAs(CharacterSheet.Build(new Snapshot { Status = With("6").Status, Invent = new[] { spear } }, lines)));
+    }
 }

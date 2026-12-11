@@ -169,11 +169,12 @@ public partial class SpellsView : CanvasLayer
 
     public bool Asking() => Visible && _ask != null;
 
-    /// <summary>The spell list, from a Snapshot that carries it; the open view follows.</summary>
+    /// <summary>The spell list, from a Snapshot that carries it; the open view follows when it changed.</summary>
     public void Apply(IReadOnlyList<SpellEntry> spells)
     {
+        bool rebuild = Visible && !spells.SequenceEqual(_spells); // records: equal by value
         _spells = spells;
-        if (Visible)
+        if (rebuild)
             Build(keep: true);
     }
 
@@ -193,7 +194,6 @@ public partial class SpellsView : CanvasLayer
         _ask = null;
         Visible = true;
         Build(keep: true);
-        Layout();
     }
 
     /// <summary>The Core's `Z` Menu: opens in prompt mode.</summary>
@@ -204,7 +204,6 @@ public partial class SpellsView : CanvasLayer
         _cursor = 0;
         Visible = true;
         Build(keep: false);
-        Layout();
     }
 
     /// <summary>The question is over (answered, cancelled or gone): the prompt-mode view closes.</summary>

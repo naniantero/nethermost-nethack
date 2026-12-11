@@ -294,10 +294,14 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>A slot's rect on screen (for input and tests).</summary>
     public Rect2 SlotRect(string id) => _slots.TryGetValue(id, out var c) ? c.GetGlobalRect() : default;
 
-    /// <summary>Refreshes the doll and stats from a newer Snapshot; the attributes text stays.</summary>
+    /// <summary>Refreshes the doll and stats from a newer Snapshot; the attributes text stays. An open sheet that would
+    /// show the same keeps its tiles.</summary>
     public void Apply(Snapshot s)
     {
-        _sheet = CharacterSheet.Build(s, _lines);
+        var sheet = CharacterSheet.Build(s, _lines);
+        if (Visible && _sheet != null && sheet.SameAs(_sheet))
+            return;
+        _sheet = sheet;
         _title.Text = _sheet.Title != "" ? _sheet.Title : "Character";
 
         HudTheme.Clear(_body);

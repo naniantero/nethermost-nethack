@@ -163,11 +163,12 @@ public partial class ItemsView : CanvasLayer
 
     public bool Asking() => Visible && _ask != null;
 
-    /// <summary>The pack, from a Snapshot that carries it; the open view follows.</summary>
+    /// <summary>The pack, from a Snapshot that carries it; the open view follows when it changed.</summary>
     public void Apply(IReadOnlyList<InventoryItem> pack)
     {
+        bool rebuild = Visible && !pack.SequenceEqual(_pack); // records: equal by value
         _pack = pack;
-        if (Visible)
+        if (rebuild)
             Build(keep: true);
     }
 
@@ -180,7 +181,6 @@ public partial class ItemsView : CanvasLayer
         _onClasses = false;
         Visible = true;
         Build(keep: false);
-        Layout();
     }
 
     /// <summary>The Core asks for one pack item: opens in prompt mode on All, the offered items first.</summary>
@@ -193,7 +193,6 @@ public partial class ItemsView : CanvasLayer
         _verb = -1;
         Visible = true;
         Build(keep: false);
-        Layout();
     }
 
     /// <summary>The question is over (answered, cancelled or gone): the prompt-mode view closes.</summary>
