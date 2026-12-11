@@ -80,14 +80,6 @@ public static class LevelViewTests
     public static async Task RunCorridor(TestContext ctx)
     {
         const int C = MapConstants.Cols;
-        var known = TestContext.FilledBytes((byte)TerrainKind.None);
-        var terrain = TestContext.FilledBytes((byte)TerrainKind.None);
-        known[5] = (byte)TerrainKind.Corridor;
-        ctx.Check("merge keeps known under none", LevelView.MergeTerrain(known, terrain)[5] == (byte)TerrainKind.Corridor);
-        terrain[5] = (byte)TerrainKind.Doorway;
-        ctx.Check("merge takes new terrain", LevelView.MergeTerrain(known, terrain)[5] == (byte)TerrainKind.Doorway);
-        ctx.Check("never seen stays none", LevelView.MergeTerrain(known, terrain)[6] == (byte)TerrainKind.None);
-
         var view = new LevelView();
         ctx.Root.AddChild(view);
         await ctx.WaitFrame();
@@ -100,10 +92,6 @@ public static class LevelViewTests
         t2[idx] = (byte)TerrainKind.None;
         view.Apply(TestContext.MakeSnap(terrain: t2));
         ctx.Check("apply remembers", view.KnownTerrain[idx] == (byte)TerrainKind.Corridor);
-        view.Apply(TestContext.MakeSnap(terrain: t2, depth: 2));
-        ctx.Check("level change resets known", view.KnownTerrain[idx] == (byte)TerrainKind.None);
-        view.Apply(TestContext.MakeSnap(terrain: t2, depth: 1));
-        ctx.Check("coming back remembers the Level", view.KnownTerrain[idx] == (byte)TerrainKind.Corridor);
         view.Reset();
         view.Apply(TestContext.MakeSnap(terrain: t2, depth: 1));
         ctx.Check("reset forgets Levels", view.KnownTerrain[idx] == (byte)TerrainKind.None && view.FogBlend == 1.0f);

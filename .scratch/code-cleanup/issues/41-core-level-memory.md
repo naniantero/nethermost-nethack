@@ -1,6 +1,6 @@
 # 41 — Core: Level memory, terrain shapes, torch sight
 
-Status: ready-for-agent
+Status: claimed
 Category: core (test-first)
 Blocked by: 24, 34
 Risk: medium. T/LevelViewTests.cs:88-129 and T/MeshAndFogTests (`RockKind` ×4, `MergeTerrain` ×3) move to xUnit; `HasTorchSight`, `DyingModel`, debris and `IsFrontDoor` have no test today: write theirs from the code's behaviour first.
@@ -21,3 +21,6 @@ S/LevelView.cs:1711-1722 `MergeTerrain`, :1652-1657 `ClearHeroTile`, :1724-1732 
 
 ## Proof
 Core facts; `-- level`, `-- mesh` (minus the moved checks, listed under Comments); screenshot of one corridor: debris in the same places.
+
+## Comments
+- 41a: Core `LevelMemory` (C/LevelMemory.cs): `Note(Snapshot)` → Level changed (named as the Core's other per-Snapshot trackers, LockedDoors and SkillAdvance, not the ticket's `Update`), `Known`, `FeatureAt`, `Clear`, static `Merge`. One `Memory` (terrain plus features) per Level instead of two parallel stores. LevelView's MergeTerrain, LevelChanged, ClearHeroTile, RememberFeatures, FeatureAt and the stores are gone. The merge now runs at the top of Apply, before ForgetEffects/PoolMist.Clear/TakeDying, none of which reads them. Moved to xUnit from `-- level`: "merge keeps known under none", "merge takes new terrain", "never seen stays none", "level change resets known", "coming back remembers the Level" (level 160 → 155); "apply remembers" and "reset forgets Levels" stay as the view's wiring.

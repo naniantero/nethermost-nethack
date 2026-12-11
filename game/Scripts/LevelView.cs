@@ -1061,7 +1061,7 @@ void fragment() {
     public AnimationPlayer? HeroAnim => _heroAnim;
     public Vector2I HeroTile => _heroTile;
     public float FogBlend => _fogBlend;
-    public byte[] KnownTerrain => _known;
+    public byte[] KnownTerrain => _memory.Known;
     public float GetLightBaseEnergy(int index) => _lightStates[index].BaseEnergy;
     public float GetLightUp(int index) => _lightStates[index].Up;
 
@@ -1144,11 +1144,7 @@ void fragment() {
     private Image? _fogImg;
     private float _fogBlend = 1.0f;
     private ImageTexture? _visMask;
-    private Vector2I _level = new(-1, -1);
-    private byte[] _known = Array.Empty<byte>();
-    private readonly Dictionary<Vector2I, byte[]> _knownByLevel = new();
-    private readonly Dictionary<Vector2I, Dictionary<int, int>> _featureCharsByLevel = new();
-    private Dictionary<int, int> _featureChars = new();
+    private readonly LevelMemory _memory = new(); // each Level's known terrain and features
     private bool _sameLevel;
     private readonly Dictionary<Vector2I, Node3D> _tileModels = new();
     private readonly HashSet<Vector2I> _corpseTiles = new();
@@ -1302,11 +1298,11 @@ void fragment() {
 
     public void Apply(Snapshot s, float stepTime = HeroStep)
     {
-        var terrain = s.Terrain;
         var flags = s.Flags;
         _heroTile = new Vector2I(s.Hero.X, s.Hero.Y);
-        bool changed = LevelChanged(s);
+        bool changed = _memory.Note(s);
         _sameLevel = !changed;
+        var known = _memory.Known;
 
         var events = s.Events;
         if (changed)
@@ -1319,19 +1315,11 @@ void fragment() {
             TakeDying(events, s.Monsters);
         }
 
-        byte[] prevKnown = changed
-            ? (_knownByLevel.TryGetValue(_level, out var saved) ? saved : Array.Empty<byte>())
-            : _known;
-        _known = MergeTerrain(prevKnown, terrain);
-        ClearHeroTile();
-        _knownByLevel[_level] = _known;
-
-        RememberFeatures(s, changed);
-        BuildBlocks(_known, flags);
-        _poolMist.Rebuild(_known, flags, WaterCenterY + WaterThickness / 2f);
-        ApplyFog(_known, flags, changed);
+        BuildBlocks(known, flags);
+        _poolMist.Rebuild(known, flags, WaterCenterY + WaterThickness / 2f);
+        ApplyFog(known, flags, changed);
         BuildCards(s, events);
-        BuildLights(_known, flags, s.Lights);
+        BuildLights(known, flags, s.Lights);
         PlaceHero(changed, stepTime);
         if (changed)
             _heroLight.LightEnergy = HeroLightEnergy;
@@ -1639,7 +1627,7 @@ void fragment() {
                         break;
                     case TerrainKind.Feature:
                         _blockTransforms["floor"].Add(rotated);
-                        var feature = FeatureAt(y * MapConstants.Cols + x);
+                        var feature = _memory.FeatureAt(y * MapConstants.Cols + x);
                         _blockTransforms[FeatureBlock(feature)].Add(at);
                         if (feature == FeatureKind.Fountain)
                         {
@@ -1690,13 +1678,6 @@ void fragment() {
         }
     }
 
-    private void ClearHeroTile()
-    {
-        var h = new TilePos(_heroTile.X, _heroTile.Y);
-        if (h.InBounds && (TerrainKind)_known[h.Index] == TerrainKind.Stone)
-            _known[h.Index] = (byte)TerrainKind.None;
-    }
-
     public void Reset()
     {
         ForgetEffects();
@@ -1705,41 +1686,9 @@ void fragment() {
         var rot = _heroBody.Rotation;
         rot.Z = 0.0f;
         _heroBody.Rotation = rot;
-        _level = new Vector2I(-1, -1);
-        _known = Array.Empty<byte>();
+        _memory.Clear();
         _heroLight.LightEnergy = HeroLightEnergy;
-        _knownByLevel.Clear();
-        _featureCharsByLevel.Clear();
-        _featureChars = new Dictionary<int, int>();
     }
-
-    /// <summary>
-    /// Feature symbols (FeatureKinds.Of) per Tile of this Level, kept
-    /// from when the Tile last showed its terrain, so an object dropped on an altar keeps it an altar.
-    /// </summary>
-    private void RememberFeatures(Snapshot s, bool changed)
-    {
-        if (changed || !_featureCharsByLevel.ContainsKey(_level))
-        {
-            if (!_featureCharsByLevel.TryGetValue(_level, out var d))
-            {
-                d = new Dictionary<int, int>();
-                _featureCharsByLevel[_level] = d;
-            }
-            _featureChars = d;
-        }
-        var terrain = s.Terrain;
-        var gclass = s.GClass;
-        var chars = s.Chars;
-        for (int i = 0; i < terrain.Length && i < chars.Length; i++)
-        {
-            if ((TerrainKind)terrain[i] == TerrainKind.Feature && (GlyphClass)gclass[i] == GlyphClass.Terrain)
-                _featureChars[i] = chars[i];
-        }
-    }
-
-    /// <summary>The feature remembered at a Tile; an altar until its symbol is known.</summary>
-    private FeatureKind FeatureAt(int i) => _featureChars.TryGetValue(i, out int ch) ? FeatureKinds.Of(ch) : FeatureKind.Altar;
 
     private static string FeatureBlock(FeatureKind kind) => kind switch
     {
@@ -1749,27 +1698,6 @@ void fragment() {
         FeatureKind.Grave => "grave",
         _ => "feature",
     };
-
-    public static byte[] MergeTerrain(byte[] known, byte[] terrain)
-    {
-        var outArr = (byte[])terrain.Clone();
-        if (known.Length != terrain.Length)
-            return outArr;
-        for (int i = 0; i < outArr.Length; i++)
-        {
-            if (outArr[i] == (byte)TerrainKind.None)
-                outArr[i] = known[i];
-        }
-        return outArr;
-    }
-
-    private bool LevelChanged(Snapshot s)
-    {
-        var key = new Vector2I(s.Dnum, s.Depth);
-        bool changed = key != _level;
-        _level = key;
-        return changed;
-    }
 
     private void ApplyFog(byte[] terrain, byte[] flags, bool changed)
     {
@@ -2241,7 +2169,7 @@ void fragment() {
         // altar candles: a small warm light over each known altar, no shadows
         for (int i = 0; i < terrain.Length; i++)
         {
-            if ((TerrainKind)terrain[i] != TerrainKind.Feature || FeatureAt(i) != FeatureKind.Altar)
+            if ((TerrainKind)terrain[i] != TerrainKind.Feature || _memory.FeatureAt(i) != FeatureKind.Altar)
                 continue;
             int idx = used++;
             EnsureLight(idx);
@@ -2324,7 +2252,7 @@ void fragment() {
 
     private float HeroLightTarget()
     {
-        if (_known.Length == 0)
+        if (_memory.Known.Length == 0)
             return HeroLightEnergy;
 
         var drawn = _hero.Position;
@@ -2370,7 +2298,7 @@ void fragment() {
         return true;
     }
 
-    private bool BlocksTorch(int x, int z) => MapConstants.TerrainAt(_known, x, z) is
+    private bool BlocksTorch(int x, int z) => MapConstants.TerrainAt(_memory.Known, x, z) is
         TerrainKind.None or TerrainKind.Stone or TerrainKind.Wall or TerrainKind.DoorClosed or TerrainKind.Tree;
 
     private void EnsureLight(int i)

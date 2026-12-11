@@ -106,7 +106,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 38 | Core: ItemsFocus | core | resolved |
 | 39 | Core: MenuCursor | core | resolved |
 | 40 | Core: Conditions | core | resolved |
-| 41 | Core: LevelMemory, TerrainShapes | core | ready-for-agent |
+| 41 | Core: LevelMemory, TerrainShapes | core | claimed |
 | 42 | Core: PendingReplies, routing, Run(CommandEntry) | core | ready-for-agent |
 | 43 | Bridge constants | dup (native) | ready-for-agent |
 | 44 | Main: Modal Top() | split | ready-for-agent |
