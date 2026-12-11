@@ -31,16 +31,7 @@ public partial class ItemShowcase : SceneTree
         main.GetNode("Bridge").ProcessMode = Node.ProcessModeEnum.Disabled; // no more real Snapshots
 
         const int C = MapConstants.Cols;
-        var terrain = TestContext.FilledBytes((byte)TerrainKind.Stone);
-        var flags = new byte[MapConstants.TileCount];
-        const byte lit = (byte)(TileFlags.CanSee | TileFlags.Lit | TileFlags.Seen);
-        for (int y = 5; y <= 13; y++)
-            for (int x = 30; x <= 44; x++)
-            {
-                int i = y * C + x;
-                terrain[i] = (byte)(y == 5 || y == 13 || x == 30 || x == 44 ? TerrainKind.Wall : TerrainKind.Floor);
-                flags[i] = lit;
-            }
+        var (terrain, flags) = TestContext.Room(30, 5, 44, 13);
         var hero = new Vector2I(37, 11);
         var s = TestContext.MakeSnap(terrain, flags, hero);
         var chars = new int[MapConstants.TileCount];

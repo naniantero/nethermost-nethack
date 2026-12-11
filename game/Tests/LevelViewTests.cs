@@ -134,19 +134,7 @@ public static class LevelViewTests
     public static async Task RunLevelLights(TestContext ctx)
     {
         const int C = MapConstants.Cols;
-        Dictionary RoomSnap(Vector2I hero, int depth = 1)
-        {
-            var t = TestContext.FilledBytes((byte)TerrainKind.Stone);
-            var f = new byte[MapConstants.TileCount];
-            for (int y = 2; y < 19; y++)
-                for (int x = 5; x < 46; x++)
-                {
-                    bool edge = y == 2 || y == 18 || x == 5 || x == 45;
-                    t[y * C + x] = (byte)(edge ? TerrainKind.Wall : TerrainKind.Floor);
-                    f[y * C + x] = (byte)(TileFlags.Seen | TileFlags.CanSee | TileFlags.Lit);
-                }
-            return TestContext.MakeSnap(terrain: t, flags: f, hero: hero, depth: depth);
-        }
+        Dictionary RoomSnap(Vector2I hero, int depth = 1) => TestContext.RoomSnap(5, 2, 45, 18, hero, depth);
 
         var view = new LevelView();
         ctx.Root.AddChild(view);

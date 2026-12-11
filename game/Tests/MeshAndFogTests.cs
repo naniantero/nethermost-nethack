@@ -1,13 +1,22 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
 
 public static class MeshAndFogTests
 {
+    /// <summary>Wall and environment meshes stay under this many triangles: they are MultiMeshed across the whole map.</summary>
+    private const int MaxEnvTris = 1500;
+
+    /// <summary>Item meshes stay under this many triangles: smooth lathes, a few per screen, MultiMeshed.</summary>
+    private const int MaxItemTris = 800;
+
+    /// <summary>A wall has more than this many triangles: masonry courses with bevelled stones, not a box.</summary>
+    private const int MinWallTris = 101;
+
     public static async Task RunAll(TestContext ctx)
     {
         await RunDashTrail(ctx);
@@ -47,13 +56,13 @@ public static class MeshAndFogTests
         CheckStoneIds(ctx, "floor", EnvMesh.Floor(), 4);
         CheckWallMesh(ctx, "wall", LevelView.WallH, 4);
         CheckWallMesh(ctx, "front_wall", LevelView.FrontWallH, 1);
-        CheckEnvMesh(ctx, "floor", EnvMesh.Floor(), 40, true);
-        CheckEnvMesh(ctx, "door", EnvMesh.Door(1.3f, 2), 100, true);
-        CheckEnvMesh(ctx, "front_door", EnvMesh.Door(LevelView.FrontWallH + 0.05f, 1), 80, true);
-        CheckEnvMesh(ctx, "stairs_up", EnvMesh.StairsUp(), 50, true);
-        CheckEnvMesh(ctx, "stairs_down", EnvMesh.StairsDown(), 60, true);
-        CheckEnvMesh(ctx, "bars", EnvMesh.Bars(LevelView.WallH), 40, false);
-        CheckEnvMesh(ctx, "feature", EnvMesh.Feature(), 40, true);
+        CheckEnvMesh(ctx, "floor", EnvMesh.Floor(), 40);
+        CheckEnvMesh(ctx, "door", EnvMesh.Door(1.3f, 2), 100);
+        CheckEnvMesh(ctx, "front_door", EnvMesh.Door(LevelView.FrontWallH + 0.05f, 1), 80);
+        CheckEnvMesh(ctx, "stairs_up", EnvMesh.StairsUp(), 50);
+        CheckEnvMesh(ctx, "stairs_down", EnvMesh.StairsDown(), 60);
+        CheckMesh(ctx, "bars", EnvMesh.Bars(LevelView.WallH), 40, MaxEnvTris);
+        CheckEnvMesh(ctx, "feature", EnvMesh.Feature(), 40);
 
         var view = new LevelView();
         ctx.Root.AddChild(view);
@@ -64,28 +73,36 @@ public static class MeshAndFogTests
         view.QueueFree();
     }
 
-    private static void CheckWallMesh(TestContext ctx, string label, float height, int courses)
+    /// <summary>
+    /// What every generated mesh must be: one surface, at least <paramref name="minTris"/> and under
+    /// <paramref name="maxTris"/> triangles, vertex, normal and colour arrays of one length, unit normals. Returns the
+    /// normals and colours for the kind's own checks.
+    /// </summary>
+    private static (Vector3[] Norms, Color[] Colors) CheckMesh(TestContext ctx, string label, ArrayMesh mesh,
+        int minTris, int maxTris)
     {
-        var mesh = WallMesh.Build(height, courses);
         ctx.Check($"{label} has surface", mesh.GetSurfaceCount() == 1);
         var arrays = mesh.SurfaceGetArrays(0);
         var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
         var cols = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
         int tris = verts.Length / 3;
-        ctx.Check($"{label} polygon count", tris > 100 && tris < 1500, $"{tris} tris");
+        ctx.Check($"{label} polygon count", tris >= minTris && tris < maxTris, $"{tris} tris");
         ctx.Check($"{label} arrays aligned", verts.Length == norms.Length && verts.Length == cols.Length);
+        ctx.Check($"{label} unit normals", norms.All(n => Mathf.IsEqualApprox(n.Length(), 1.0f)));
+        return (norms, cols);
+    }
 
-        bool unitOk = true;
-        int angled = 0, mortar = 0, stone = 0;
-        for (int i = 0; i < verts.Length; i++)
-        {
-            var n = norms[i];
-            if (!Mathf.IsEqualApprox(n.Length(), 1.0f)) unitOk = false;
-            if (Mathf.Abs(n.X) < 0.99f && Mathf.Abs(n.Y) < 0.99f && Mathf.Abs(n.Z) < 0.99f) angled++;
-            if (cols[i].R < 0.5f) mortar++; else stone++;
-        }
-        ctx.Check($"{label} unit normals", unitOk);
+    /// <summary>A normal along no axis: a bevel or facet, not a box face.</summary>
+    private static bool Angled(Vector3 n) => Mathf.Abs(n.X) < 0.99f && Mathf.Abs(n.Y) < 0.99f && Mathf.Abs(n.Z) < 0.99f;
+
+    private static void CheckWallMesh(TestContext ctx, string label, float height, int courses)
+    {
+        var mesh = WallMesh.Build(height, courses);
+        var (norms, cols) = CheckMesh(ctx, label, mesh, MinWallTris, MaxEnvTris);
+        int angled = norms.Count(Angled);
+        int mortar = cols.Count(c => c.R < 0.5f);
+        int stone = cols.Length - mortar;
         ctx.Check($"{label} has angled bevel/facet normals", angled > 50, $"{angled} verts");
         ctx.Check($"{label} has mortar and stone", mortar > 0 && stone > mortar, $"{mortar} mortar, {stone} stone");
 
@@ -96,26 +113,11 @@ public static class MeshAndFogTests
             aabb.Position.Y >= -height * 0.5f - 0.01f && aabb.End.Y <= height * 0.5f + 0.1f, aabb.ToString());
     }
 
-    private static void CheckEnvMesh(TestContext ctx, string label, ArrayMesh mesh, int minTris, bool wantAngled)
+    private static void CheckEnvMesh(TestContext ctx, string label, ArrayMesh mesh, int minTris)
     {
-        ctx.Check($"{label} has surface", mesh.GetSurfaceCount() == 1);
-        var arrays = mesh.SurfaceGetArrays(0);
-        var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-        var cols = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-        int tris = verts.Length / 3;
-        ctx.Check($"{label} polygon count", tris >= minTris && tris < 1500, $"{tris} tris");
-        bool unitOk = true;
-        int angled = 0;
-        for (int i = 0; i < verts.Length; i++)
-        {
-            if (!Mathf.IsEqualApprox(norms[i].Length(), 1.0f)) unitOk = false;
-            if (Mathf.Abs(norms[i].X) < 0.99f && Mathf.Abs(norms[i].Y) < 0.99f && Mathf.Abs(norms[i].Z) < 0.99f) angled++;
-        }
-        ctx.Check($"{label} unit normals", unitOk);
-        ctx.Check($"{label} colors aligned", cols.Length == verts.Length);
-        if (wantAngled)
-            ctx.Check($"{label} has angled bevel normals", angled > 12, $"{angled} verts");
+        var (norms, _) = CheckMesh(ctx, label, mesh, minTris, MaxEnvTris);
+        int angled = norms.Count(Angled);
+        ctx.Check($"{label} has angled bevel normals", angled > 12, $"{angled} verts");
     }
 
     private static void CheckStoneIds(TestContext ctx, string label, ArrayMesh mesh, int minIds)
@@ -140,22 +142,8 @@ public static class MeshAndFogTests
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
             var mesh = ItemMesh.Build(kind);
-            ctx.Check($"{kind} has surface", mesh.GetSurfaceCount() == 1);
-            var arrays = mesh.SurfaceGetArrays(0);
-            var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var cols = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-            int tris = verts.Length / 3;
-            ctx.Check($"{kind} polygon count", tris >= 16 && tris < 800, $"{tris} tris"); // smooth lathes; a few per screen, MultiMeshed
-            ctx.Check($"{kind} arrays aligned", verts.Length == norms.Length && verts.Length == cols.Length);
-            bool unitOk = true;
-            int tinted = 0;
-            for (int i = 0; i < verts.Length; i++)
-            {
-                if (!Mathf.IsEqualApprox(norms[i].Length(), 1.0f)) unitOk = false;
-                if (cols[i].R > 0.5f) tinted++;
-            }
-            ctx.Check($"{kind} unit normals", unitOk);
+            var (_, cols) = CheckMesh(ctx, kind, mesh, 16, MaxItemTris);
+            int tinted = cols.Count(c => c.R > 0.5f);
             ctx.Check($"{kind} has tinted vertices", tinted > 0, $"{tinted} verts");
             var aabb = mesh.GetAabb();
             ctx.Check($"{kind} grounded on y=0", Mathf.Abs(aabb.Position.Y) < 0.01f, $"min_y={aabb.Position.Y:F3}");
@@ -167,12 +155,11 @@ public static class MeshAndFogTests
         ctx.Root.AddChild(v);
         await ctx.WaitFrame();
 
-        var terrain = TestContext.FilledBytes((byte)TerrainKind.Floor);
-        var flags = TestContext.FilledBytes((byte)(TileFlags.CanSee | TileFlags.Lit | TileFlags.Seen));
+        var snap = TestContext.MakeSnap(hero: new Vector2I(8, 5));
+        var flags = snap["flags"].AsByteArray();
         var gclass = TestContext.FilledBytes((byte)GlyphClass.Terrain);
         var color = TestContext.FilledBytes(7);
-        var chars = TestContext.FilledInts(46);
-        var mons = TestContext.FilledInts(-1);
+        var chars = TestContext.FilledInts('.');
 
         (int X, int Y, int Ch, byte Col, byte Fl)[] items =
         {
@@ -203,12 +190,11 @@ public static class MeshAndFogTests
             flags[idx] = it.Fl;
         }
 
-        v.Apply(new Dictionary
-        {
-            ["terrain"] = terrain, ["flags"] = flags, ["gclass"] = gclass, ["color"] = color,
-            ["chars"] = chars, ["monsters"] = mons, ["lights"] = new Godot.Collections.Array(),
-            ["hero"] = new Vector2I(8, 5), ["depth"] = 1, ["dnum"] = 0,
-        });
+        snap["flags"] = flags; // Variant copies arrays: fill first, then store
+        snap["gclass"] = gclass;
+        snap["color"] = color;
+        snap["chars"] = chars;
+        v.Apply(snap);
 
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
@@ -233,49 +219,25 @@ public static class MeshAndFogTests
         v.QueueFree();
     }
 
+    /// <summary>
+    /// What the Image wrapper adds over <c>FogMaskLogic</c> (its rules: Core.Tests FogAndLightTests): the image size and
+    /// format, and <c>AtTile</c>/<c>VisAtTile</c> reading the pixel of the Tile asked for.
+    /// </summary>
     public static void RunFogMask(TestContext ctx)
     {
         const int C = MapConstants.Cols;
         const int R = MapConstants.Rows;
-        var t = TestContext.FilledBytes((byte)TerrainKind.Floor);
-        var f = TestContext.FilledBytes((byte)TileFlags.Seen);
-        for (int y = 5; y < 15; y++)
-            for (int x = 10; x < 30; x++)
-                f[y * C + x] |= (byte)TileFlags.CanSee;
+        var (t, f) = TestContext.Room(10, 4, 30, 16, TileFlags.Seen | TileFlags.CanSee);
 
         var img = FogMask.Build(t, f);
         ctx.Check("fog size", img.GetWidth() == C * FogMask.Res && img.GetHeight() == R * FogMask.Res && img.GetFormat() == Image.Format.Rgba8);
         var inside = FogMask.AtTile(img, new Vector2I(20, 10));
-        ctx.Check("fog deep in view", inside.R >= 0.99f, inside.R.ToString());
-        ctx.Check("fog deep remembered", FogMask.AtTile(img, new Vector2I(50, 10)).R <= 0.01f);
-        ctx.Check("fog reserved channels", inside.B <= 0.01f && inside.A >= 0.99f);
+        ctx.Check("fog reads a Tile in view", inside.R >= 0.99f, inside.R.ToString());
+        ctx.Check("fog reads a Tile out of view", FogMask.AtTile(img, new Vector2I(50, 10)).R <= 0.01f);
 
-        ulong t0 = Time.GetTicksUsec();
-        for (int i = 0; i < 20; i++)
-            FogMask.Build(t, f);
-        double avg = (Time.GetTicksUsec() - t0) / 20.0;
-        ctx.Check("fog fast enough", avg < 5000.0, $"{avg:F0} us");
-
-        var vt = TestContext.FilledBytes((byte)TerrainKind.Stone);
-        var vf = new byte[C * R];
-        for (int y = 5; y < 10; y++)
-            for (int x = 10; x < 16; x++)
-            {
-                bool edge = y == 5 || y == 9 || x == 10 || x == 15;
-                vt[y * C + x] = (byte)(edge ? TerrainKind.Wall : TerrainKind.Floor);
-                vf[y * C + x] = (byte)(TileFlags.Seen | TileFlags.CanSee);
-            }
-        vt[9 * C + 12] = (byte)TerrainKind.DoorClosed;
-        vt[7 * C + 10] = (byte)TerrainKind.DoorClosed;
-        vt[7 * C + 15] = (byte)TerrainKind.DoorOpen;
-        var vimg = FogMask.BuildVisibility(vt, vf);
+        var vimg = FogMask.BuildVisibility(t, f);
         ctx.Check("vis size", vimg.GetWidth() == C && vimg.GetHeight() == R);
-        ctx.Check("vis floor open", FogMask.VisAtTile(vimg, new Vector2I(12, 7)).R >= 0.99f);
-        ctx.Check("vis wall closed", FogMask.VisAtTile(vimg, new Vector2I(12, 5)).R <= 0.01f);
-        ctx.Check("vis unseen stone unexplored", FogMask.VisAtTile(vimg, new Vector2I(1, 1)).B >= 0.99f);
-        var dx = FogMask.VisAtTile(vimg, new Vector2I(12, 9));
-        ctx.Check("vis closed door along X", dx.R <= 0.01f && dx.G > 0.4f && dx.G < 0.6f, dx.ToString());
-        var dz = FogMask.VisAtTile(vimg, new Vector2I(10, 7));
-        ctx.Check("vis closed door along Z", dz.R <= 0.01f && dz.G >= 0.99f, dz.ToString());
+        ctx.Check("vis floor open", FogMask.VisAtTile(vimg, new Vector2I(20, 10)).R >= 0.99f);
+        ctx.Check("vis wall closed", FogMask.VisAtTile(vimg, new Vector2I(20, 4)).R <= 0.01f);
     }
 }

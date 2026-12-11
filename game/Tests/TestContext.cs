@@ -237,6 +237,34 @@ public sealed class TestContext
         return arr;
     }
 
+    /// <summary>
+    /// Stone with one room carved in: walls on the edge of <paramref name="x0"/>..<paramref name="x1"/> ×
+    /// <paramref name="y0"/>..<paramref name="y1"/> (inclusive), floor inside, every room Tile flagged <paramref name="flags"/>
+    /// (seen, in view and lit by default), every other Tile none.
+    /// </summary>
+    public static (byte[] Terrain, byte[] Flags) Room(int x0, int y0, int x1, int y1,
+        TileFlags flags = TileFlags.Seen | TileFlags.CanSee | TileFlags.Lit)
+    {
+        var terrain = FilledBytes((byte)TerrainKind.Stone);
+        var flagBytes = FilledBytes(0);
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                bool edge = y == y0 || y == y1 || x == x0 || x == x1;
+                int i = new TilePos(x, y).Index;
+                terrain[i] = (byte)(edge ? TerrainKind.Wall : TerrainKind.Floor);
+                flagBytes[i] = (byte)flags;
+            }
+        return (terrain, flagBytes);
+    }
+
+    /// <summary><see cref="MakeSnap"/> of a <see cref="Room"/>, seen, in view and lit.</summary>
+    public static Dictionary RoomSnap(int x0, int y0, int x1, int y1, Vector2I hero, int depth = 1)
+    {
+        var (terrain, flags) = Room(x0, y0, x1, y1);
+        return MakeSnap(terrain, flags, hero, depth);
+    }
+
     public static Dictionary MakeSnap(
         byte[]? terrain = null,
         byte[]? flags = null,

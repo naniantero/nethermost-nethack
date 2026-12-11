@@ -1,6 +1,6 @@
 # 11 — Tests read views through queries, and the parser gets a test
 
-Status: ready-for-agent
+Status: claimed
 Category: tests
 Blocked by: 09
 Risk: low per site; do it before tickets 34, 46-48: these are the tests a LevelView/CombatFx split breaks without a behaviour change
@@ -20,3 +20,17 @@ A small read-only query on the view, commented "for tests": `Vitals.IconTile`, `
 
 ## Proof
 `-- mesh`, `-- level` green with at least the same behaviours named (the check count may change: list removed/added names under Comments); `-- layout`, `-- skill`, `-- hints`.
+
+## Comments
+
+Done in lettered steps: 11a mesh/fog tests and room fixtures, 11b LevelView/CombatFx test queries, 11c SnapshotParser
+suite, 11d HudLayout Bridge off and Skill/Hints pixels.
+
+11a (`-- mesh` 209 → 204 checks):
+- Removed (covered by CT/FogAndLightTests.cs `FogMask_BaseAndCorridorAndVisibility`, or wall-clock): `fog reserved channels`,
+  `fog fast enough` (B5), `vis unseen stone unexplored`, `vis closed door along X`, `vis closed door along Z`.
+- Renamed: `fog deep in view` → `fog reads a Tile in view`, `fog deep remembered` → `fog reads a Tile out of view`; env
+  meshes' `<label> colors aligned` → the shared `<label> arrays aligned` (now also normals).
+- `TestContext.Room` / `RoomSnap` (U9) replace the rooms in LevelViewTests, ItemShowcase, MeshAndFogTests.
+- Kept: MeshAndFogTests.cs:61 block names as strings: they are LevelView's own block vocabulary (`Blocks` keys); a name
+  table for them is ticket 31/47 work.
