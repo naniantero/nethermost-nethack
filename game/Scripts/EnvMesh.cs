@@ -19,6 +19,7 @@ public static class EnvMesh
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
+        st.SetUV(Vector2.Zero);
         const float bedY0 = -0.05f;
         const float bedY1 = 0.032f;
         var mortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
@@ -909,6 +910,7 @@ public static class EnvMesh
     private static void AddFlagstone(SurfaceTool st, float x0, float x1, float z0, float z1,
         float baseY, float mortar, float bevel, float minH, float maxH, int seed)
     {
+        st.SetUV(new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f));
         float h0 = MeshKit.Hash3(seed, 17, 3);
         float h1 = MeshKit.Hash3(seed, 43, 19);
         float h2 = MeshKit.Hash3(seed, 79, 29);

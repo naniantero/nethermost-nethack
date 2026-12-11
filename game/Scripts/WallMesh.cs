@@ -32,6 +32,8 @@ public static class WallMesh
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
+        st.SetUV(Vector2.Zero);
+        st.SetUV2(Vector2.Zero);
         float halfH = height * 0.5f;
         float coreTop = halfH - CapRecess;
         AddCore(st, -halfH, coreTop);
@@ -81,6 +83,8 @@ public static class WallMesh
     private static void AddSideStone(SurfaceTool st, Vector3 n, Vector3 t, float u0, float u1,
         float y0, float y1, bool flushLeft, bool flushRight, int sideIdx, int row, int colIdx)
     {
+        st.SetUV(new Vector2((u0 + u1) * 0.5f, (y0 + y1) * 0.5f));
+        st.SetUV2(new Vector2(t.X, t.Z));
         float h0 = MeshKit.Hash3(sideIdx, row, colIdx);
         float h1 = MeshKit.Hash3(sideIdx + 17, row + 31, colIdx + 7);
         float h2 = MeshKit.Hash3(sideIdx + 53, row + 11, colIdx + 29);
@@ -169,6 +173,8 @@ public static class WallMesh
     private static void AddCapStone(SurfaceTool st, float x0, float x1, float z0, float z1,
         float baseY, int ix, int iz)
     {
+        st.SetUV(new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f));
+        st.SetUV2(Vector2.Zero);
         float h0 = MeshKit.Hash3(99, ix, iz);
         float h1 = MeshKit.Hash3(131, ix + 5, iz + 19);
         float h2 = MeshKit.Hash3(173, ix + 13, iz + 3);

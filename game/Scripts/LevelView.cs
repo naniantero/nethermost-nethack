@@ -190,15 +190,28 @@ varying float local_y;
 varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
 
 {{NoiseCode}}
-// Sporadic hairline cracks from domain-warped ridged noise.
-float crack_mask(vec3 wp) {
-	vec2 p = wp.xz + vec2(wp.y * 1.13, -wp.y * 0.87);
-	float region = noise(p * 0.85 + vec2(3.1, 7.4));
-	if (region < 0.52) return 0.0;
-	vec2 warp = vec2(noise(p * 4.5), noise(p * 4.5 + vec2(5.2, 1.3))) * 0.45;
-	float ridge = abs(noise((p + warp) * 2.8) - 0.5) * 2.0;
-	float line = 1.0 - smoothstep(0.012, 0.055, ridge);
-	return line * smoothstep(0.52, 0.72, region);
+// A displaced fracture plane in the stone face. Linear spans leave sharp changes of
+// direction; one shorter fissure opens at a bend and tapers into the stone.
+float crack_mask(vec2 p, float seed) {
+	if (seed > 0.38) return 0.0;
+	vec2 key = vec2(seed * 83.0, 7.1);
+	float angle = hash(key) * 6.283185;
+	vec2 along = vec2(cos(angle), sin(angle));
+	float x = dot(p, along);
+	float y = dot(p, vec2(-along.y, along.x));
+	float bend = (hash(key + 1.0) - 0.5) * 0.14;
+	float kink = (hash(key + 2.0) - 0.5) * 0.09;
+	float offset = (hash(key + 3.0) - 0.5) * 0.15;
+	float path = offset + kink * clamp((x - bend + 0.10) / 0.10, 0.0, 1.0)
+		- kink * clamp((x - bend) / 0.16, 0.0, 1.0);
+	float width = mix(0.011, 0.002, smoothstep(bend - 0.08, bend + 0.19, x));
+	float main_cut = (1.0 - smoothstep(width * 0.3, width, abs(y - path)))
+		* (1.0 - smoothstep(bend + 0.14, bend + 0.23, x));
+	float branch_t = clamp((x - bend) / 0.12, 0.0, 1.0);
+	float branch_y = offset + kink + sign(kink) * branch_t * 0.072;
+	float branch = (1.0 - smoothstep(0.0, mix(0.007, 0.001, branch_t), abs(y - branch_y)))
+		* step(bend, x) * (1.0 - branch_t);
+	return max(main_cut, branch);
 }
 
 // Patchy damp moss/mold in crevices, lower walls, and occasional floor spots.
@@ -217,7 +230,7 @@ float wet_at(vec3 wp) {
 
 // 0..1 per stone: the mesh's stone id (vertex alpha) on this Tile.
 float stone_hash(vec4 vc) {
-	return hash(tile_c * vec2(1.31, 2.17) + vec2(vc.a * 97.0, vc.a * 53.0));
+	return hash(tile_c * vec2(1.31, 2.17) + (round(vc.a * 255.0) / 255.0) * vec2(97.0, 53.0));
 }
 
 // Subtle warm/cool mineral tint per stone.
@@ -245,10 +258,10 @@ vec2 surf_rock(vec3 p, vec3 n) {
 }
 
 // Returns (shade, bump_height, grain).
-vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+vec3 surf_floor(vec3 wp, vec2 stone_uv, vec4 vc, out float crack, out float mold, out float cell_h) {
 	float grain = noise(wp.xz * 9.5) * 0.6 + noise(wp.xz * 23.0 + vec2(4.1, 1.7)) * 0.4;
 	cell_h = stone_hash(vc);
-	crack = crack_mask(wp) * vc.r;
+	crack = crack_mask(stone_uv, cell_h) * vc.r;
 	mold = mold_mask(wp, vc.g, false);
 	float stone_shade = mix(vc.b, 0.8 + 0.36 * cell_h, 0.45) * vc.g * (0.86 + 0.28 * grain);
 	float mortar_shade = 0.28 * (0.85 + 0.3 * grain);
@@ -267,10 +280,10 @@ vec3 surf_floor(vec3 wp, vec4 vc, out float crack, out float mold, out float cel
 	return vec3(f, h, grain);
 }
 
-vec3 surf_wall(bool top, vec3 wp, vec4 vc, out float crack, out float mold, out float cell_h) {
+vec3 surf_wall(bool top, vec3 wp, vec2 stone_uv, vec4 vc, out float crack, out float mold, out float cell_h) {
 	float grain = noise(wp.xz * 10.0 + wp.y * 6.3) * 0.6 + noise(wp.xy * 21.0 + wp.z * 13.7) * 0.4;
 	cell_h = stone_hash(vc);
-	crack = crack_mask(wp) * vc.r;
+	crack = crack_mask(stone_uv, cell_h) * vc.r;
 	mold = mold_mask(wp, vc.g, !top);
 	float stone_shade = mix(vc.b, 0.78 + 0.4 * cell_h, 0.45) * vc.g * (0.85 + 0.3 * grain);
 	float mortar_shade = 0.30 * (0.85 + 0.3 * grain);
@@ -643,6 +656,12 @@ vec3 grime(vec3 c, vec3 wp, bool top) {
 
 void vertex() {
 	local_y = VERTEX.y;
+	// Mesh UV stores the stone centre, UV2 the side tangent (zero for a top face).
+	if (surface == SURF_FLOOR || surface == SURF_WALL) {
+		vec2 face = surface == SURF_WALL && dot(UV2, UV2) > 0.5
+			? vec2(dot(VERTEX.xz, UV2), VERTEX.y) : VERTEX.xz;
+		UV = face - UV;
+	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tile_c = MODEL_MATRIX[3].xz;
@@ -701,8 +720,8 @@ void fragment() {
 		float mold = 0.0;
 		float cell_h = 0.5;
 		float water_fine = 0.5;
-		if (surface == SURF_FLOOR) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
-		else if (surface == SURF_WALL) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
+		if (surface == SURF_FLOOR) fhg = surf_floor(wpos, UV, COLOR, crack, mold, cell_h);
+		else if (surface == SURF_WALL) fhg = surf_wall(top, wpos, UV, COLOR, crack, mold, cell_h);
 		else if (surface == SURF_CORRIDOR) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
 		else if (surface == SURF_DOOR) {
 			fhg = surf_door(uv, wpos, COLOR, mold);
