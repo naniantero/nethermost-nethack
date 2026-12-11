@@ -13,6 +13,8 @@ public static class ItemTile
     public const float Height = 44;
     private const float Pad = HudTheme.TilePad - 2; // the well sits just inside the ~2 px frame
     private const float Well = 24;
+    private const int NameLineSpacing = -2; // a two-line name's lines drawn close
+    private static readonly Color WellFill = new(HudTheme.ObsidianDeep, 0.72f); // the icon's well, darker than the tile
     /// <summary>The letter keycap's node name.</summary>
     private const string KeycapName = "Keycap";
 
@@ -28,7 +30,7 @@ public static class ItemTile
     {
         var well = new ColorRect
         {
-            Color = new Color(HudTheme.ObsidianDeep, 0.72f),
+            Color = WellFill,
             Position = new Vector2(Pad, Pad),
             Size = new Vector2(Well, size.Y - 2 * Pad),
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -58,7 +60,7 @@ public static class ItemTile
         nm.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         nm.MaxLinesVisible = 2;
         nm.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        nm.AddThemeConstantOverride("line_spacing", -2);
+        nm.AddThemeConstantOverride("line_spacing", NameLineSpacing);
         nm.VerticalAlignment = VerticalAlignment.Center;
         nm.ClipText = true; // before Size
         nm.Position = new Vector2(nameX, 0);

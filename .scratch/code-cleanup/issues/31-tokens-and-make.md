@@ -35,3 +35,19 @@ docs/design-system.md: sizes `HudTheme.Text*`/`Glyph*`, spacing `HudTheme.Space*
   OverViewOutline's colour, so it stays local (`LabelOutlineSize`, `LabelOutline`), added to decision 4 in ticket 52.
 - Proof 31a: every swap checked value for value (reviewer and by hand); build 0 errors, fast suites green, layout 77,
   hub 69, settings 55, getpos 17, favs 29, sheet 31, text 33, minimap 7, hints 16.
+- 31b (colours and numbers, one commit: the two steps share files): HudTheme tokens for the shared kinds
+  (`StatusDeadly/Bad/Note`, `Hp/Pw/Xp` fills and troughs, `BarFigures`, `LogCombat/LogItem`, `HistoryCombat/HistoryItem`;
+  docs/design-system.md names them); single-use colours as named statics at the top of their file (MessageLog's line
+  outline/shadow, TextPrompt's keys, LevelInfo's and the sheet's AC, the sheet's empty slot, ItemTile's well,
+  Minimap's feature shade, HeroHpBar's back, Vitals' pulse targets). `Vitals.KindColors` private (the sheet uses
+  `StatusBad`). Not moved: the Minimap palette and HeroHpBar's GREEN/YELLOW/RED were already named statics with one
+  user each. Ticket 52's decision 4 now cites the new names.
+- Numbers: Vitals (bar, diamond, mark, level label, XP bar, LowHpShare), RadialMenu (labels, pop), HintView's arrow,
+  `NetHackPalette.Gray`, MapScreen, LevelInfo's paddings, TextPrompt's sizes, `ListRow.PageRows`/`CapAir`
+  (GlyphColumn's `+ 4` is `SpaceS`), MessageLog `FADE_IN`, CharacterSheetView, HubView (`HubDead`, `HubReach`, …),
+  ItemTile. Left: MessageLog's Style outline/shadow sizes and Vitals' status icon 20 px (not in the audit's lists).
+- World (world3d 4.7) not done here: LevelView.cs carries another session's uncommitted debug lines; it goes with
+  ticket 46/47's split of LevelView, or a 31c once the file is free.
+- Proof 31b: every swap checked value for value and type (reviewer and by hand); build 0 errors, fast suites green,
+  layout 77, hub 69, settings 55, text 33, sheet 31, spells 20, hints 16, skill 9, getpos 17, favs 29 (a spell-cast
+  flake once, green twice alone).

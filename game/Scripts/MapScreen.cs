@@ -146,6 +146,9 @@ public partial class MapScreen : CanvasLayer
 
     /// <summary>How long the pad cursor rests on a tile before its tip shows.</summary>
     public const double TipDelay = 0.5;
+    private const float TipPastGlow = 4; // the tip clears the pad cursor's glow by this much
+    private const float MinMapWidth = 60; // the map's least size, on the smallest window
+    private const float MinMapHeight = 40;
 
     /// <summary>Doors the Hero found locked: their tips say so.</summary>
     public LockedDoors? Doors { get; set; }
@@ -194,7 +197,7 @@ public partial class MapScreen : CanvasLayer
         if (_tip == null)
             return;
         var c = View.PointOf(t);
-        float half = View.Size.Y / MapConstants.Rows / 2 + 4; // past the glow
+        float half = View.Size.Y / MapConstants.Rows / 2 + TipPastGlow;
         HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size);
     }
 
@@ -214,9 +217,9 @@ public partial class MapScreen : CanvasLayer
         // Room for the map: the frame's padding, the title, the divider and the legend take the rest.
         float pad = 2 * HudTheme.DialogPad;
         float chrome = _title.GetCombinedMinimumSize().Y + _legend.GetCombinedMinimumSize().Y + 3 * HudTheme.SectionGap + 1;
-        float w = Mathf.Max(r.Size.X - pad, 60);
+        float w = Mathf.Max(r.Size.X - pad, MinMapWidth);
         float h = w * MapConstants.Rows / MapConstants.Cols;
-        float room = Mathf.Max(r.Size.Y - pad - chrome, 40);
+        float room = Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight);
         if (h > room)
         {
             h = room;

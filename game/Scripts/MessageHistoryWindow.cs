@@ -17,8 +17,6 @@ public partial class MessageHistoryWindow : CanvasLayer
     private const int LineStep = 40; // px an arrow key scrolls
     private const double PageStep = 0.9; // of a page PgUp/PgDn scrolls: a line of the last page stays
 
-    private static readonly Color CombatColor = new(1.0f, 0.55f, 0.45f);
-    private static readonly Color ItemColor = new(0.95f, 0.82f, 0.45f);
     private static readonly (string Label, MessageKind? Kind)[] Tabs =
     {
         ("All", null), ("Combat", MessageKind.Combat), ("Items", MessageKind.Item), ("System", MessageKind.System),
@@ -33,8 +31,8 @@ public partial class MessageHistoryWindow : CanvasLayer
 
     public static Color KindColor(MessageKind k) => k switch
     {
-        MessageKind.Combat => CombatColor,
-        MessageKind.Item => ItemColor,
+        MessageKind.Combat => HudTheme.HistoryCombat,
+        MessageKind.Item => HudTheme.HistoryItem,
         _ => HudTheme.ParchmentText,
     };
 

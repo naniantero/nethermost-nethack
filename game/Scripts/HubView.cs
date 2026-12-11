@@ -20,6 +20,11 @@ public partial class HubView : CanvasLayer
     private static readonly Vector2 ChoiceSize = new(140, 88); // a 40 px icon, SpaceS, a TextTitle line (measured 86)
     private const float NameGap = HudTheme.SpaceL; // a point's tip to its name
     private const float MinRadius = 60;
+    private const float HubDead = 0.12f; // of the radius: a pointer this near the centre picks nothing
+    private const float HubReach = 1.1f; // of the radius: a pointer past this is beside the rose (a press goes back)
+    private const float SpinFrom = -0.5f; // the rose's turn as it opens, to 0
+    private const float SettleTimes = 1.6f; // the turn and the stage's scale take this many OpenTimes
+    private const float StageFrom = 0.94f; // the stage scales up from this
     private const float GlowRoom = 48; // the stage reaches past the names for the glow behind them; not in the layout's height
     private const float OpenTime = HudTheme.BlurInTime;
     private const float LightTime = 0.14f;
@@ -154,7 +159,7 @@ public partial class HubView : CanvasLayer
             return;
         Vector2 v = m.Position - _stage.Size / 2;
         float len = v.Length();
-        HubTab? t = len < 0.12f * _r || len > 1.1f * _r ? null : HubNav.At(v.X, v.Y);
+        HubTab? t = len < HubDead * _r || len > HubReach * _r ? null : HubNav.At(v.X, v.Y);
         _roseRect.MouseDefaultCursorShape =
             t == null ? Control.CursorShape.Arrow : Control.CursorShape.PointingHand;
         switch (e)
@@ -164,7 +169,7 @@ public partial class HubView : CanvasLayer
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 _pressedOn = t;
-                if (len > 1.1f * _r)
+                if (len > HubReach * _r)
                     Close();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
@@ -214,12 +219,12 @@ public partial class HubView : CanvasLayer
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
         HudTheme.FadeBlur(_blur, _openTween, 0f);
-        _openTween.TweenMethod(Callable.From<float>(a => _rose.SetShaderParameter("spin", a)), -0.5f, 0f, OpenTime * 1.6f)
+        _openTween.TweenMethod(Callable.From<float>(a => _rose.SetShaderParameter("spin", a)), SpinFrom, 0f, OpenTime * SettleTimes)
             .SetTrans(Tween.TransitionType.Back);
         _stage.Modulate = new Color(1, 1, 1, 0);
-        _stage.Scale = new Vector2(0.94f, 0.94f);
+        _stage.Scale = new Vector2(StageFrom, StageFrom);
         _openTween.TweenProperty(_stage, "modulate:a", 1f, OpenTime);
-        _openTween.TweenProperty(_stage, "scale", Vector2.One, OpenTime * 1.6f).SetTrans(Tween.TransitionType.Back);
+        _openTween.TweenProperty(_stage, "scale", Vector2.One, OpenTime * SettleTimes).SetTrans(Tween.TransitionType.Back);
     }
 
     public void Close() => Visible = false;

@@ -324,8 +324,8 @@ public partial class SpellsView : CanvasLayer
         {
             case Godot.Key.Up: Move(-1); return;
             case Godot.Key.Down: Move(1); return;
-            case Godot.Key.Pageup: Move(-8); return;
-            case Godot.Key.Pagedown: Move(8); return;
+            case Godot.Key.Pageup: Move(-ListRow.PageRows); return;
+            case Godot.Key.Pagedown: Move(ListRow.PageRows); return;
             case Godot.Key.Enter or Godot.Key.KpEnter: Accept(); return;
             case Godot.Key.Escape: Back(); return;
         }

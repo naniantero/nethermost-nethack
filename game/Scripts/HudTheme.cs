@@ -28,6 +28,29 @@ public static class HudTheme
     public static readonly Color WarnAmber = new(0.95f, 0.62f, 0.28f, 1.0f);  // a number that is chancy (a spell's failure %)
     public static readonly Color DangerRed = new(1.0f, 0.38f, 0.34f, 1.0f);   // a number that is bad (likely to fail, too little Pw)
 
+    // Status icons by kind (Vitals' row; the sheet's conditions are "bad")
+    public static readonly Color StatusDeadly = new(1.0f, 0.35f, 0.28f, 1.0f);
+    public static readonly Color StatusBad = new(0.85f, 0.4f, 0.9f, 1.0f);
+    public static readonly Color StatusNote = new(0.9f, 0.75f, 0.45f, 1.0f);
+
+    // The vitals' bars (fill top, fill bottom, trough) and their figures
+    public static readonly Color HpFillTop = new(0.88f, 0.21f, 0.16f, 1.0f);
+    public static readonly Color HpFillBottom = new(0.42f, 0.05f, 0.05f, 1.0f);
+    public static readonly Color HpTrough = new(0.06f, 0.025f, 0.025f, 0.92f);
+    public static readonly Color PwFillTop = new(0.32f, 0.56f, 0.98f, 1.0f);
+    public static readonly Color PwFillBottom = new(0.07f, 0.15f, 0.48f, 1.0f);
+    public static readonly Color PwTrough = new(0.025f, 0.03f, 0.075f, 0.92f);
+    public static readonly Color XpFillTop = new(0.98f, 0.82f, 0.36f, 1.0f);
+    public static readonly Color XpFillBottom = new(0.62f, 0.44f, 0.14f, 1.0f);
+    public static readonly Color XpTrough = new(0.10f, 0.08f, 0.05f, 0.9f);
+    public static readonly Color BarFigures = new(1.0f, 0.95f, 0.88f, 1.0f); // "12(16)" on the HP and Pw bars
+
+    // Message kinds: the fading log's tints and the history window's (two sets: ticket 52, decision 6)
+    public static readonly Color LogCombat = new(0.98f, 0.82f, 0.72f, 1.0f);
+    public static readonly Color LogItem = new(0.96f, 0.88f, 0.64f, 1.0f);
+    public static readonly Color HistoryCombat = new(1.0f, 0.55f, 0.45f, 1.0f);
+    public static readonly Color HistoryItem = new(0.95f, 0.82f, 0.45f, 1.0f);
+
     /// <summary>A spell school's colour: its star in the Spells view and its spell slots.</summary>
     private static readonly System.Collections.Generic.Dictionary<string, Color> SchoolColors = new()
     {

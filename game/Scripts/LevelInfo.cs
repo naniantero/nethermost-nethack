@@ -24,6 +24,12 @@ public partial class LevelInfo : PanelContainer
 
     /// <summary>A tile's least width: room for a five-digit turn count.</summary>
     private const float TILE_W = 84;
+    private const int TileSidePad = 10; // a tile's words in from its sides
+    private const int TileTopPad = 7; // from its top: a pixel more than the bottom, as the caps' line sits high
+    private const int TileBottomPad = 6;
+    private const int TileLineGap = 1; // between a tile's caption and its figure
+    private static readonly Color AcIcon = new(0.78f, 0.84f, 0.92f); // near each other and the sheet's AC (ticket 52, decision 4)
+    private static readonly Color AcText = new(0.86f, 0.88f, 0.92f);
 
     private static readonly FontVariation CapsFont = new()
     {
@@ -45,7 +51,7 @@ public partial class LevelInfo : PanelContainer
             HudTheme.MakeIconRect("stat_gold", HudTheme.IconBadgeSize, HudTheme.GoldAccent), HudTheme.GoldAccent);
         AddDivider(row);
         _labels["ac"] = AddTile(row, "Armor", "Armor class: lower is better",
-            HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, new Color(0.78f, 0.84f, 0.92f)), new Color(0.86f, 0.88f, 0.92f));
+            HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, AcIcon), AcText);
     }
 
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)
@@ -57,13 +63,13 @@ public partial class LevelInfo : PanelContainer
             TooltipText = tip,
             MouseFilter = MouseFilterEnum.Pass,
         };
-        margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddThemeConstantOverride("margin_right", 10);
-        margin.AddThemeConstantOverride("margin_top", 7);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
+        margin.AddThemeConstantOverride("margin_left", TileSidePad);
+        margin.AddThemeConstantOverride("margin_right", TileSidePad);
+        margin.AddThemeConstantOverride("margin_top", TileTopPad);
+        margin.AddThemeConstantOverride("margin_bottom", TileBottomPad);
         row.AddChild(margin);
         var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", 1);
+        col.AddThemeConstantOverride("separation", TileLineGap);
         margin.AddChild(col);
 
         var key = HudText.Make(TextRole.Caption);

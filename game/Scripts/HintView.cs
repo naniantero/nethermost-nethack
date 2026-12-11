@@ -18,6 +18,10 @@ public partial class HintView : CanvasLayer
     private const float NoteWidth = 380;
     private const float Gap = 60;
     private const float ScreenMargin = 8; // how near a screen edge the card may sit
+    private const float ArrowInset = 20; // the arrow's foot, in from the card's near corner
+    private const float ArrowHalf = 10; // half the arrow's foot
+    private const float ArrowDrop = 2; // the foot below the card's top edge, under its frame
+    private const float ArrowReach = 14; // the arrow's tip stops this short of the Tile, on the line to its foot
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
@@ -215,8 +219,8 @@ public partial class HintView : CanvasLayer
         float y = p.Y + Gap / 2;
         (x, y) = HudTip.KeepOnScreen(new Vector2(x, y), size, view, ScreenMargin);
         _panel.Position = new Vector2(x, y);
-        float ex = right ? x + 20 : x + size.X - 20;
-        _arrow.Polygon = new[] { new Vector2(ex - 10, y + 2), new Vector2(ex + 10, y + 2), p + (new Vector2(ex, y) - p).Normalized() * 14 };
+        float ex = right ? x + ArrowInset : x + size.X - ArrowInset;
+        _arrow.Polygon = new[] { new Vector2(ex - ArrowHalf, y + ArrowDrop), new Vector2(ex + ArrowHalf, y + ArrowDrop), p + (new Vector2(ex, y) - p).Normalized() * ArrowReach };
         _arrow.Show();
     }
 }

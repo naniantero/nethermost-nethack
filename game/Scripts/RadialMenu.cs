@@ -35,6 +35,14 @@ public partial class RadialMenu : CanvasLayer
     private const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
     private const int LabelOutlineSize = 4;
+    private const float LabelWidth = 104.0f; // a segment's label room: the keycap and the words
+    private const float LabelIconSize = 18.0f; // a segment's icon over its words
+    private const float LabelIconRise = 17.0f; // the icon's top above the label point
+    private const float BaselineDrop = 5.0f; // the words' baseline below a point (a segment's, or the centre's title)
+    private const float BaselineUnderIcon = 15.0f; // the same, when an icon sits above the words
+    private const float HoverPush = 3.0f; // a hovered segment's label moves out by this much
+    private const float CentrePad = 8.0f; // the centre title keeps this far inside INNER, each side
+    private const float PopFromScale = 0.86f; // the ring grows from this as it opens
     private static readonly Color LabelOutline = new(0.02f, 0.015f, 0.01f, 0.92f); // near HudTheme.OverViewOutlineColor, not it: ticket 52, decision 4
 
     private const float RING_PAD = 24.0f;
@@ -210,7 +218,7 @@ public partial class RadialMenu : CanvasLayer
         _popTween?.Kill();
         if (!IsInsideTree())
             return;
-        _ringRoot.Scale = new Vector2(0.86f, 0.86f);
+        _ringRoot.Scale = new Vector2(PopFromScale, PopFromScale);
         _ringRoot.Modulate = new Color(1, 1, 1, 0.0f);
         _popTween = CreateTween().SetParallel(true);
         _popTween.TweenProperty(_ringRoot, "scale", Vector2.One, 0.14)
@@ -460,23 +468,21 @@ public partial class RadialMenu : CanvasLayer
             bool hov = k == _hover;
             string label = LabelOf(k);
             Vector2 dir = Vector2.FromAngle(AngleOf(k));
-            Vector2 at = midPt + dir * (MidRadius + (hov ? 3.0f : 0.0f));
+            Vector2 at = midPt + dir * (MidRadius + (hov ? HoverPush : 0.0f));
             Color fg = hov ? HudTheme.GoldAccent : HudTheme.ParchmentText;
 
             var icon = IconFor(label);
-            const float w = 104.0f;
             string? cap = CapOf(k);
             float capRoom = cap == null ? 0 : HudButton.KeycapWidth(cap) + HudTheme.SpaceS;
-            var (shown, fontSize) = Fit(label, w - capRoom);
+            var (shown, fontSize) = Fit(label, LabelWidth - capRoom);
             float textW = HudButton.SerifFont.GetStringSize(shown, HorizontalAlignment.Left, -1, fontSize).X;
             float left = at.X - (capRoom + textW) * 0.5f; // the cap and the words centred as one label
             if (icon != null)
             {
-                const float iconSz = 18.0f;
-                var iconRect = new Rect2(at.X - iconSz * 0.5f, at.Y - 17.0f, iconSz, iconSz);
+                var iconRect = new Rect2(at.X - LabelIconSize * 0.5f, at.Y - LabelIconRise, LabelIconSize, LabelIconSize);
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
             }
-            Vector2 textPos = new(left + capRoom, at.Y + (icon != null ? 15.0f : 5.0f));
+            Vector2 textPos = new(left + capRoom, at.Y + (icon != null ? BaselineUnderIcon : BaselineDrop));
             _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, LabelOutlineSize, LabelOutline);
             _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, fg);
             if (cap != null)
@@ -489,8 +495,8 @@ public partial class RadialMenu : CanvasLayer
         string mid = _stack.Count == 0 ? _title : "‹ " + _title;
         if (!string.IsNullOrEmpty(mid))
         {
-            float cw = (INNER - 8.0f) * 2.0f;
-            Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + 5.0f);
+            float cw = (INNER - CentrePad) * 2.0f;
+            Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + BaselineDrop);
             Color cCol = _stack.Count > 0 ? HudTheme.GoldAccent : HudTheme.BronzeBright;
             var (cText, cSize) = Fit(mid, cw);
             _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, LabelOutlineSize, LabelOutline);

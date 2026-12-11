@@ -15,5 +15,8 @@ public static class NetHackPalette
         new(0.45f, 0.6f, 1.0f),   new(1.0f, 0.45f, 1.0f),  new(0.45f, 1.0f, 1.0f), new(1.0f, 1.0f, 1.0f),
     };
 
+    /// <summary>NetHack's CLR_GRAY (7): the colour a menu glyph takes when the Core sends none.</summary>
+    public const int Gray = 7;
+
     public static Color At(int index) => Colors[index & 15];
 }

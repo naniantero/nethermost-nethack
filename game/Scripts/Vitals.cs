@@ -14,19 +14,34 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class Vitals : Control
 {
-    public static readonly Vector2 BAR = new(250, 20);
+    private const float BarLength = 250.0f;
+    private const float BarHeight = 20.0f;
+    public static readonly Vector2 BAR = new(BarLength, BarHeight);
     private const float Tuck = 8.0f; // a bar's inner end is Tuck + 3 from the diamond's centre: wholly under the diamond
-    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (25.5) covers the bars' rounded inner ends
-    public const float WIDTH = 2.0f * (250.0f + 3.0f + Tuck); // the two bars, meeting under the diamond (3: where their old frames were)
+    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (DiamondReach) covers the bars' rounded inner ends
+    public const float WIDTH = 2.0f * (BarLength + 3.0f + Tuck); // the two bars, meeting under the diamond (3: where their old frames were)
     public const float ICON = 34.0f;
-    private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (centre 8 below, 25.5 up)
-    public const float HEIGHT = BarsY + 20.0f + 20.0f; // the diamond's tip to just under the XP bar
+    private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (DiamondCentreY below, DiamondReach up)
+    private const float XpRoom = 20.0f; // under the bars: the XP bar's frame (XpTop + XpHeight + 2 XpFrame - BarHeight) and 3 px of air
+    public const float HEIGHT = BarsY + BarHeight + XpRoom; // the diamond's tip to just under the XP bar
+    private const float DiamondCentreY = 8.0f; // the diamond's centre below the bars' top
+    private const float DiamondReach = 25.5f; // the diamond's half-diagonal: its tip above (and below) its centre
+    private const float MarkX = 9.0f; // the enhance mark's left edge, right of the diamond's centre
+    private const float LevelLabelHeight = 32.0f;
+    private const float XpWidth = 110.0f; // the XP bar, under the bars' inner ends
+    private const float XpHeight = 4.0f;
+    private const float XpTop = 29.0f; // the XP bar's frame below the bars' top
+    private const float XpFrame = 2.0f; // the frame round the XP bar
+    private const float LowHpShare = 0.30f; // HP at or under this share of its max pulses the bar
 
-    public static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
+    private static readonly Color MarkPulseLow = new(1, 1, 1, 0.55f); // the ▲ enhance mark's pulse, at its faintest
+    private static readonly Color DeadlyPulseHigh = new(1.18f, 0.88f, 0.88f, 1.0f); // a deadly icon's pulse, at its reddest
+
+    private static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
     {
-        ["deadly"] = new Color(1.0f, 0.35f, 0.28f),
-        ["bad"] = new Color(0.85f, 0.4f, 0.9f),
-        ["info"] = new Color(0.9f, 0.75f, 0.45f),
+        ["deadly"] = HudTheme.StatusDeadly,
+        ["bad"] = HudTheme.StatusBad,
+        ["info"] = HudTheme.StatusNote,
     };
 
     /// <summary>
@@ -148,7 +163,7 @@ public partial class Vitals : Control
     /// <summary>How far the vitals reach left of the screen's centre: half the bars and the six status icons' room.</summary>
     public const float LeftReach = WIDTH / 2.0f - IconRowRight + IconRowWidth;
     private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap (and 3) before the HP bar
-    private const float IconY = BarsY + 10.0f - ICON / 2.0f; // centred on the bars
+    private const float IconY = BarsY + BarHeight / 2.0f - ICON / 2.0f; // centred on the bars
 
     private const float MarkSize = 18.0f;
     private readonly TipPanel _diamond;
@@ -183,7 +198,7 @@ public partial class Vitals : Control
         if (on && _enhanceMark.IsInsideTree())
         {
             _markPulse = _enhanceMark.CreateTween().SetLoops();
-            _markPulse.TweenProperty(_enhanceMark, "modulate", new Color(1, 1, 1, 0.55f), 0.8)
+            _markPulse.TweenProperty(_enhanceMark, "modulate", MarkPulseLow, 0.8)
                 .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
             _markPulse.TweenProperty(_enhanceMark, "modulate", Colors.White, 0.8)
                 .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
@@ -212,11 +227,9 @@ public partial class Vitals : Control
         AddChild(_iconRow);
 
         float y = BarsY;
-        var (hpMat, hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.025f, 0.025f, 0.92f),
-            new Color(0.88f, 0.21f, 0.16f), new Color(0.42f, 0.05f, 0.05f), mirrorX: false);
+        var (hpMat, hpLabel) = MakeBar(new Vector2(0, y), HudTheme.HpTrough, HudTheme.HpFillTop, HudTheme.HpFillBottom, mirrorX: false);
         _hpBar = new Bar(hpMat, hpLabel, healFlash: 0.75f);
-        var (pwMat, pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),
-            new Color(0.32f, 0.56f, 0.98f), new Color(0.07f, 0.15f, 0.48f), mirrorX: true);
+        var (pwMat, pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), HudTheme.PwTrough, HudTheme.PwFillTop, HudTheme.PwFillBottom, mirrorX: true);
         _pwBar = new Bar(pwMat, pwLabel, healFlash: 0.65f);
 
         _diamond = new TipPanel
@@ -224,7 +237,7 @@ public partial class Vitals : Control
             Size = new Vector2(Diamond, Diamond),
             PivotOffset = new Vector2(Diamond / 2.0f, Diamond / 2.0f),
             Rotation = Mathf.Pi / 4.0f,
-            Position = new Vector2((WIDTH - Diamond) / 2.0f, y + 8.0f - Diamond / 2.0f),
+            Position = new Vector2((WIDTH - Diamond) / 2.0f, y + DiamondCentreY - Diamond / 2.0f),
             MouseFilter = MouseFilterEnum.Ignore,
             ZIndex = 1, // over the bars' inner ends
         };
@@ -243,7 +256,7 @@ public partial class Vitals : Control
         _enhanceMark = new Panel
         {
             Size = new Vector2(MarkSize, MarkSize),
-            Position = new Vector2(WIDTH / 2.0f + 9.0f, y + 8.0f - 25.5f - 2.0f),
+            Position = new Vector2(WIDTH / 2.0f + MarkX, y + DiamondCentreY - DiamondReach - 2.0f), // its top 2 px over the diamond's tip
             MouseFilter = MouseFilterEnum.Ignore,
             ZIndex = 2,
             Visible = false,
@@ -265,33 +278,32 @@ public partial class Vitals : Control
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
         // The line box centres ascent + descent; the digits have no descent, so 2 px down puts them on the diamond's centre.
-        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y - 8.0f + 2.0f);
-        _levelLabel.Size = new Vector2(Diamond, 32);
+        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y + DiamondCentreY - LevelLabelHeight / 2.0f + 2.0f);
+        _levelLabel.Size = new Vector2(Diamond, LevelLabelHeight);
         _levelLabel.ZIndex = 1;
         AddChild(_levelLabel);
 
-        const float xw = 110.0f; // under the bars' inner ends
         var xpFrame = new Panel
         {
-            Position = new Vector2((WIDTH - xw) / 2.0f - 2.0f, y + 29.0f),
-            Size = new Vector2(xw + 4.0f, 8.0f),
+            Position = new Vector2((WIDTH - XpWidth) / 2.0f - XpFrame, y + XpTop),
+            Size = new Vector2(XpWidth + 2 * XpFrame, XpHeight + 2 * XpFrame),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         HudTheme.ApplyPanelShader(xpFrame, HudTheme.ObsidianDeep, borderPx: 1.0f, cornerRadius: 2.0f, cornerAccent: 0.0f, margin: 0);
         AddChild(xpFrame);
 
         _xpMat = HudTheme.MakeBarMaterial(
-            new Vector2(xw, 4.0f),
-            new Color(0.98f, 0.82f, 0.36f),
-            new Color(0.62f, 0.44f, 0.14f),
-            new Color(0.10f, 0.08f, 0.05f, 0.9f),
+            new Vector2(XpWidth, XpHeight),
+            HudTheme.XpFillTop,
+            HudTheme.XpFillBottom,
+            HudTheme.XpTrough,
             mirrorX: false);
         _xpMat.SetShaderParameter("fill_ratio", 0.0f);
         _xpMat.SetShaderParameter("lag_ratio", 0.0f);
         var xpRect = new ColorRect
         {
-            Position = new Vector2((WIDTH - xw) / 2.0f, y + 31.0f),
-            Size = new Vector2(xw, 4.0f),
+            Position = new Vector2((WIDTH - XpWidth) / 2.0f, y + XpTop + XpFrame),
+            Size = new Vector2(XpWidth, XpHeight),
             Material = _xpMat,
             MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -333,11 +345,11 @@ public partial class Vitals : Control
         };
         AddChild(fill);
 
-        var l = TextLabel(HudTheme.TextBody, new Color(1.0f, 0.95f, 0.88f));
+        var l = TextLabel(HudTheme.TextBody, HudTheme.BarFigures);
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;
         l.Position = pos + new Vector2(0, -1);
-        l.Size = new Vector2(BAR.X, BAR.Y);
+        l.Size = BAR;
         AddChild(l);
         return (mat, l);
     }
@@ -407,7 +419,7 @@ public partial class Vitals : Control
             SetProcess(true);
 
         _hpBar.Show(hpFrac, HpText());
-        _hpBar.Pulse(hpFrac > 0f && hpFrac <= 0.30f);
+        _hpBar.Pulse(hpFrac > 0f && hpFrac <= LowHpShare);
         _pwBar.Show(pwFrac, PwText());
 
         _levelLabel.Text = _level.ToString();
@@ -464,7 +476,7 @@ public partial class Vitals : Control
             tile.TreeEntered += () =>
             {
                 var tw = tile.CreateTween().SetLoops();
-                tw.TweenProperty(tile, "modulate", new Color(1.18f, 0.88f, 0.88f, 1.0f), 0.45)
+                tw.TweenProperty(tile, "modulate", DeadlyPulseHigh, 0.45)
                     .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
                 tw.TweenProperty(tile, "modulate", Colors.White, 0.45)
                     .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);

@@ -16,6 +16,10 @@ public partial class MessageLog : CanvasLayer
     public const int MAX_LINES = 6;
     private const float HOLD = 6.0f; // seconds a message stays fully readable
     private const float FADE = 3.0f; // seconds it then takes to fade away
+    private const float FADE_IN = 0.14f; // seconds a new message takes to appear
+    // The log's own outlined line, not Vitals.TextLabel's look (ticket 52, decision 4).
+    private static readonly Color LineOutline = new(0.02f, 0.015f, 0.01f, 0.94f);
+    private static readonly Color LineShadow = new(0, 0, 0, 0.65f);
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
@@ -71,7 +75,7 @@ public partial class MessageLog : CanvasLayer
         PlacePrompt();
     }
 
-    private float _promptBottom = 152;
+    private float _promptBottom = 152; // until Main places it (SetPromptBottom)
 
     /// <summary>
     /// The prompt line beside `ring`, a prompt's ring on screen (null: back over the bottom stack): `PanelGap`
@@ -182,9 +186,9 @@ public partial class MessageLog : CanvasLayer
         History.Add(new[] { text });
         var l = new Label { Text = text };
         Color tint = text.Contains("hit") || text.Contains("miss") || text.Contains("kill") || text.Contains("bite")
-            ? new Color(0.98f, 0.82f, 0.72f)
+            ? HudTheme.LogCombat
             : (text.StartsWith("You see here") || (text.Length > 4 && text[1] == ' ' && text[2] == '-')
-                ? new Color(0.96f, 0.88f, 0.64f)
+                ? HudTheme.LogItem
                 : HudTheme.ParchmentText);
         Style(l, HudTheme.TextLarge, tint);
         l.HorizontalAlignment = HorizontalAlignment.Right;
@@ -210,7 +214,7 @@ public partial class MessageLog : CanvasLayer
             var (l, age) = _entries[i];
             age += dt;
             _entries[i] = (l, age);
-            float fadeIn = Mathf.Clamp(age / 0.14f, 0.0f, 1.0f);
+            float fadeIn = Mathf.Clamp(age / FADE_IN, 0.0f, 1.0f);
             float fadeOut = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
             float a = Mathf.Min(fadeIn, fadeOut);
             var mod = l.Modulate;
@@ -231,9 +235,9 @@ public partial class MessageLog : CanvasLayer
         l.AddThemeFontOverride("font", HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);
-        l.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.015f, 0.01f, 0.94f));
+        l.AddThemeColorOverride("font_outline_color", LineOutline);
         l.AddThemeConstantOverride("outline_size", 4);
-        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.65f));
+        l.AddThemeColorOverride("font_shadow_color", LineShadow);
         l.AddThemeConstantOverride("shadow_offset_x", 1);
         l.AddThemeConstantOverride("shadow_offset_y", 2);
     }

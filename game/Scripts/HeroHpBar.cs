@@ -15,6 +15,7 @@ public partial class HeroHpBar : Control
     private static readonly Color GREEN = new(0.3f, 0.85f, 0.3f);
     private static readonly Color YELLOW = new(0.95f, 0.85f, 0.2f);
     private static readonly Color RED = new(0.9f, 0.2f, 0.15f);
+    private static readonly Color Back = new(0, 0, 0, 0.7f); // the dark frame round the bar
 
     private readonly ColorRect _fill;
 
@@ -24,7 +25,7 @@ public partial class HeroHpBar : Control
         Size = new Vector2(WIDTH, HEIGHT);
         var back = new ColorRect
         {
-            Color = new Color(0, 0, 0, 0.7f),
+            Color = Back,
             Size = new Vector2(WIDTH + 2, HEIGHT + 2),
             Position = new Vector2(-1, -1),
             MouseFilter = MouseFilterEnum.Ignore,

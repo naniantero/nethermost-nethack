@@ -24,6 +24,7 @@ public partial class MinimapView : Control
     private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     private static readonly Color Hero = new(1f, 0.95f, 0.75f);
+    private static readonly Color FeatureShade = new(0, 0, 0, 0.6f); // under a feature's glyph on the large map
 
     public MinimapModel? Model { get; private set; }
     public TilePos? Cursor { get; set; }
@@ -142,7 +143,7 @@ public partial class MinimapView : Control
                     var box = new Rect2(ctr - new Vector2(m, m) / 2, new Vector2(m, m));
                     if (large)
                     {
-                        DrawRect(box, new Color(0, 0, 0, 0.6f));
+                        DrawRect(box, FeatureShade);
                         DrawString(font, ctr + new Vector2(-m * 0.3f, m * 0.35f), ch, HorizontalAlignment.Left, -1, (int)(m * 0.9f), col);
                     }
                     else

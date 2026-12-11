@@ -16,6 +16,19 @@ public partial class CharacterSheetView : CanvasLayer
     public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
 
     private static readonly Color Faded = new(HudTheme.ParchmentText, 0.35f);
+    private static readonly Color EmptySlot = new(HudTheme.MutedSepia, 0.28f); // an empty slot's icon or glyph
+    private static readonly Color AcColor = new(0.84f, 0.88f, 0.94f); // near LevelInfo's two AC colours (ticket 52, decision 4)
+    private const float BodySlot = 64; // a doll slot's side
+    private const float WeaponSlot = 58; // a weapon row slot's side
+    private const float CaptionOverhang = 24; // a slot's caption may run this much wider than the slot
+    private const float FilledGlow = 0.25f; // a filled slot's resting glow (the slot shader's active_t)
+    private const float HeadingGap = 10; // air above a heading in the attributes text
+    private const float AbilityWidth = 72; // a Str..Cha box's least width
+    private const int AbilityLineGap = -2; // the label and its figure drawn close
+    private const int AbilityPadX = 8; // a Str..Cha box's frame to its words
+    private const int AbilityPadTop = 5;
+    private const int AbilityPadBottom = 6;
+    private const int TextLineGap = 1; // between the attributes text's lines
 
     /// <summary>The body-shaped grid, 3 columns; "" leaves a cell empty.</summary>
     private static readonly string[] BodyGrid =
@@ -121,7 +134,7 @@ public partial class CharacterSheetView : CanvasLayer
         };
         right.AddChild(_scroll);
         _text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        _text.AddThemeConstantOverride("separation", 1);
+        _text.AddThemeConstantOverride("separation", TextLineGap);
         _scroll.AddChild(_text);
         _hint = HudText.KeyHint();
         right.AddChild(_hint);
@@ -291,9 +304,9 @@ public partial class CharacterSheetView : CanvasLayer
         HudTheme.Clear(_weapons);
         _slots.Clear();
         foreach (string id in BodyGrid)
-            _body.AddChild(id == "" ? new Control() : SlotTile(Slot(id), 64));
+            _body.AddChild(id == "" ? new Control() : SlotTile(Slot(id), BodySlot));
         foreach (string id in WeaponRow)
-            _weapons.AddChild(SlotTile(Slot(id), 58));
+            _weapons.AddChild(SlotTile(Slot(id), WeaponSlot));
         _rows.Clear();
         for (int r = 0; r < BodyGrid.Length; r += 3)
             _rows.Add(BodyGrid.Skip(r).Take(3).Where(id => id != "").ToArray());
@@ -305,7 +318,7 @@ public partial class CharacterSheetView : CanvasLayer
             _abilities.AddChild(AbilityBox(label, value));
 
         HudTheme.Clear(_info);
-        AddInfoIcon("stat_ac", "AC " + _sheet.Ac, new Color(0.84f, 0.88f, 0.94f));
+        AddInfoIcon("stat_ac", "AC " + _sheet.Ac, AcColor);
         AddInfo("Lvl " + _sheet.Level, HudTheme.GoldAccent);
         if (_sheet.Experience != "")
             AddInfo("XP " + _sheet.Experience, HudTheme.ParchmentText);
@@ -314,13 +327,13 @@ public partial class CharacterSheetView : CanvasLayer
         if (_sheet.Conditions.Count == 0)
             AddInfo("No conditions", Faded);
         else
-            AddInfo(string.Join(" · ", _sheet.Conditions), Vitals.KindColors["bad"]);
+            AddInfo(string.Join(" · ", _sheet.Conditions), HudTheme.StatusBad);
 
         HudTheme.Clear(_text);
         foreach (var line in _sheet.Attributes)
         {
             if (line.IsHeading && _text.GetChildCount() > 0)
-                _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+                _text.AddChild(new Control { CustomMinimumSize = new Vector2(0, HeadingGap) });
             var l = HudText.Make(line.IsHeading ? TextRole.Heading : TextRole.Body);
             l.Text = line.Text;
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -365,7 +378,7 @@ public partial class CharacterSheetView : CanvasLayer
             borderPx: it != null ? HudTheme.SlotBorderStrong : HudTheme.SlotBorderFaint,
             cornerRadius: HudTheme.SlotRadius);
         if (it != null)
-            mat.SetShaderParameter("active_t", 0.25f);
+            mat.SetShaderParameter("active_t", FilledGlow);
         HudTheme.AttachSlotJuice(tile, mat);
         string id = slot.Id;
         tile.GuiInput += e =>
@@ -379,10 +392,9 @@ public partial class CharacterSheetView : CanvasLayer
             }
         };
         // What is worn there: its icon in gold (the glyph for Other); empty, the slot's icon faded.
-        var empty = new Color(HudTheme.MutedSepia, 0.28f);
         var g = it != null
             ? ItemText.Mark(it, HudTheme.IconCommand, HudTheme.GoldAccent, HudTheme.GlyphDoll)
-            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), HudTheme.IconCommand, empty, EmptyGlyph[slot.Id], empty, HudTheme.GlyphDoll);
+            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), HudTheme.IconCommand, EmptySlot, EmptyGlyph[slot.Id], EmptySlot, HudTheme.GlyphDoll);
         g.MouseFilter = Control.MouseFilterEnum.Ignore;
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.AddChild(g);
@@ -393,7 +405,7 @@ public partial class CharacterSheetView : CanvasLayer
         var caption = HudText.Make(TextRole.SlotLabel, color: it != null ? HudTheme.ParchmentText : Faded);
         caption.Text = it != null ? ItemsList.ShortName(it.Name) : slot.Name;
         caption.HorizontalAlignment = HorizontalAlignment.Center;
-        caption.CustomMinimumSize = new Vector2(size + 24, 0);
+        caption.CustomMinimumSize = new Vector2(size + CaptionOverhang, 0);
         caption.ClipText = true;
         caption.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         col.AddChild(caption);
@@ -402,11 +414,11 @@ public partial class CharacterSheetView : CanvasLayer
 
     private static Control AbilityBox(string label, string value)
     {
-        var p = new PanelContainer { CustomMinimumSize = new Vector2(72, 0) };
+        var p = new PanelContainer { CustomMinimumSize = new Vector2(AbilityWidth, 0) };
         HudTheme.ApplySlotShader(p, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
-        p.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(8, 5, 8, 6));
+        p.AddThemeStyleboxOverride("panel", HudTheme.TexturedBox(AbilityPadX, AbilityPadTop, AbilityPadX, AbilityPadBottom));
         var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", -2);
+        v.AddThemeConstantOverride("separation", AbilityLineGap);
         var a = HudText.Make(TextRole.Caption, color: HudTheme.BronzeBright);
         a.Text = label;
         a.HorizontalAlignment = HorizontalAlignment.Center;

@@ -16,6 +16,7 @@ namespace NetHack3D;
 public partial class TextPrompt : CanvasLayer
 {
     public const int MAX_SHOWN = 8;
+    private const float PanelWidth = 600;
 
     /// <summary>The typed answer: a line of text, or a `#` command's name.</summary>
     public event Action<string>? Submitted;
@@ -44,7 +45,7 @@ public partial class TextPrompt : CanvasLayer
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(600, 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(PanelWidth, 0) };
         HudTheme.ApplyDialogFrame(panel);
         center.AddChild(panel);
 
@@ -245,11 +246,18 @@ public partial class TextPrompt : CanvasLayer
             var h = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             h.AddThemeConstantOverride("separation", HudTheme.SpaceS);
             for (int i = 0; i < rows[r].Count; i++)
-                h.AddChild(KeyCap(rows[r][i], bottom ? 105 : 50, bottom, _kb.Hot == (r, i)));
+                h.AddChild(KeyCap(rows[r][i], bottom ? WideKeyWidth : KeyWidth, bottom, _kb.Hot == (r, i)));
             _keys.AddChild(h);
         }
     }
 
+    // The on-screen keyboard's keys (the bottom row's are wider: space, ⌫, OK); the hot one (where the keys or pad are) is its own cursor look (ticket 52, decision 4).
+    private const int KeyWidth = 50;
+    private const int WideKeyWidth = 105;
+    private const float KeyHeight = 40;
+    private static readonly Color KeyFill = new(0.07f, 0.058f, 0.045f, 0.98f);
+    private static readonly Color HotKeyFill = new(0.20f, 0.15f, 0.07f, 1f);
+    private static readonly Color HotKeyGlow = new(1f, 0.8f, 0.35f, 0.55f);
     private static readonly StyleBoxFlat KeyBox = MakeKeyBox(false);
     private static readonly StyleBoxFlat HotKeyBox = MakeKeyBox(true);
 
@@ -257,7 +265,7 @@ public partial class TextPrompt : CanvasLayer
     {
         var b = new StyleBoxFlat
         {
-            BgColor = hot ? new Color(0.20f, 0.15f, 0.07f, 1f) : new Color(0.07f, 0.058f, 0.045f, 0.98f),
+            BgColor = hot ? HotKeyFill : KeyFill,
             BorderColor = hot ? HudTheme.GoldAccent : HudTheme.BronzeDark,
         };
         b.SetBorderWidthAll(hot ? 2 : 1);
@@ -265,7 +273,7 @@ public partial class TextPrompt : CanvasLayer
         b.SetContentMarginAll(HudTheme.SpaceXs);
         if (hot)
         {
-            b.ShadowColor = new Color(1f, 0.8f, 0.35f, 0.55f);
+            b.ShadowColor = HotKeyGlow;
             b.ShadowSize = 6;
         }
         return b;
@@ -273,7 +281,7 @@ public partial class TextPrompt : CanvasLayer
 
     private Control KeyCap(string label, int width, bool special, bool hot)
     {
-        var p = new PanelContainer { CustomMinimumSize = new Vector2(width, 40), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var p = new PanelContainer { CustomMinimumSize = new Vector2(width, KeyHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", hot ? HotKeyBox : KeyBox);
         var l = HudText.Make(TextRole.Figure, color: hot ? HudTheme.GoldAccent
             : label == "OK" ? HudTheme.GoldAccent

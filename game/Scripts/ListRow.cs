@@ -12,12 +12,15 @@ public static class ListRow
     public const float InfoWidth = 320;
     /// <summary>An Items or Spells row's height.</summary>
     public const float RowHeight = HudTheme.ButtonLarge;
+    private const float CapAir = 6; // beside a row's keycap
     /// <summary>A row's letter keycap column, centred; none when keys are hidden.</summary>
-    public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + 6 : 0;
+    public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + CapAir : 0;
     /// <summary>A row's item icon column: the icon and a little air.</summary>
     public const float IconColumn = HudTheme.IconCommand + HudTheme.SpaceS;
     /// <summary>A row's glyph or school star column (Spells, Favourites).</summary>
-    public const float GlyphColumn = HudTheme.GlyphRow + 4;
+    public const float GlyphColumn = HudTheme.GlyphRow + HudTheme.SpaceS;
+    /// <summary>Rows PgUp/PgDn move in the Items and Spells views.</summary>
+    public const int PageRows = 8;
     /// <summary>The rows' column when the names are short.</summary>
     public const float MinListWidth = 400;
 

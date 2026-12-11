@@ -455,7 +455,7 @@ public partial class MenuOverlay : CanvasLayer
         string text = it["text"].AsString();
         string letterText = it["letter"].AsString();
         string glyphCh = it.TryGetValue("glyph_ch", out var gchVar) ? gchVar.AsString() : "";
-        int glyphColor = it.TryGetValue("glyph_color", out var gcVar) ? gcVar.AsInt32() : 7;
+        int glyphColor = it.TryGetValue("glyph_color", out var gcVar) ? gcVar.AsInt32() : NetHackPalette.Gray;
 
         int idx = i;
         var t = new TipPanel

@@ -433,8 +433,8 @@ public partial class ItemsView : CanvasLayer
                 var d = PadInput.Dir(k.Keycode);
                 Move(d.X, d.Y);
                 return;
-            case Godot.Key.Pageup: Move(0, -8); return;
-            case Godot.Key.Pagedown: Move(0, 8); return;
+            case Godot.Key.Pageup: Move(0, -ListRow.PageRows); return;
+            case Godot.Key.Pagedown: Move(0, ListRow.PageRows); return;
             case Godot.Key.Enter or Godot.Key.KpEnter: Accept(); return;
             case Godot.Key.Escape: Back(); return;
         }
