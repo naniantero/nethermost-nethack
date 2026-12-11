@@ -112,7 +112,6 @@ public partial class CharacterSheetView : CanvasLayer
         // The doll scrolls in a short window (a phone); the keys' cursor brings its slot into view.
         _dollScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _dollScroll.AddChild(doll);
-        _dollScroll.GetVScrollBar().ValueChanged += _ => _glow.QueueRedraw();
         row.AddChild(_dollScroll);
         _title = HudText.Make(TextRole.Title);
         doll.AddChild(_title);
@@ -162,6 +161,7 @@ public partial class CharacterSheetView : CanvasLayer
             }
         };
         _root.AddChild(_glow);
+        _dollScroll.GetVScrollBar().ValueChanged += _ => _glow.QueueRedraw(); // the frame follows its slot as the doll scrolls
         _verbs = new ContextList();
         _verbs.chosen += e =>
         {
