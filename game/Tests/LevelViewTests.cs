@@ -428,6 +428,15 @@ public static class LevelViewTests
         ctx.Check("combat: killed monster freed after sink", !GodotObject.IsInstanceValid(jm));
         ctx.Check("combat: kill leaves blood", view.Fx.BloodShown() == 1);
 
+        // The Core reports the kill two Tiles on from where the jackal was last drawn: that model dies there.
+        var back = new Vector2I(22, 10);
+        var ahead = new Vector2I(24, 10);
+        view.Apply(CombatSnap(new[] { back }));
+        var left = view.ModelAt(back);
+        view.Apply(CombatSnap(System.Array.Empty<Vector2I>(), new Godot.Collections.Array { Ev("kill", ahead, ahead) }));
+        ctx.Check("combat: a kill takes the model left behind", left != null && view.ModelAt(ahead) == left
+            && left.Position.IsEqualApprox(LevelView.TileCentre(ahead)));
+
         view.Apply(CombatSnap(System.Array.Empty<Vector2I>(), null, depth: 2));
         await ctx.WaitFrame();
         ctx.Check("combat: level change clears blood", view.Fx.BloodShown() == 0);

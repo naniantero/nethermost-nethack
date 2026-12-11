@@ -106,7 +106,6 @@ public partial class LevelView : Node3D
     public const float ItemOrbRadius = 0.30f;
 
     public const float DashMaxDist = 14.0f;
-    public const float DyingReach = 3.0f;
     public const float VanishTrailLen = 1.4f;
     public static readonly Color VanishTrailColor = new(0.62f, 0.80f, 1.0f);
 
@@ -1158,6 +1157,7 @@ void fragment() {
 
     // Reusable per-apply scratch collections
     private readonly Dictionary<string, List<Transform3D>> _blockTransforms = new();
+    private readonly List<(TilePos Tile, int Mon)> _dyingTiles = new(); // scratch for DyingTile: each model's Tile and monster
     private readonly Dictionary<string, List<ItemSpot>> _itemSpots = new();
     private readonly List<ItemSpot> _orbSpots = new();
     private readonly Dictionary<string, int> _modelsUsed = new();
@@ -1394,24 +1394,12 @@ void fragment() {
             if (e.Kind != CombatEvent.Kill)
                 continue;
             var tile = new Vector2I(e.X, e.Y);
-            var m = DyingModel(tile, e.Mon, monsters);
-            if (m == null)
+            if (DyingTile(tile, e.Mon, monsters) is not { } at)
                 continue;
-
+            var m = _tileModels[at];
+            _tileModels.Remove(at);
             foreach (var pool in Models.Values)
                 pool.Remove(m);
-
-            Vector2I? foundKey = null;
-            foreach (var kv in _tileModels)
-            {
-                if (kv.Value == m)
-                {
-                    foundKey = kv.Key;
-                    break;
-                }
-            }
-            if (foundKey.HasValue)
-                _tileModels.Remove(foundKey.Value);
 
             CombatFx.KillMetaTween(m, CombatFx.WalkTweenMeta);
 
@@ -1425,27 +1413,13 @@ void fragment() {
         }
     }
 
-    private Node3D? DyingModel(Vector2I tile, int mon, int[] monsters)
+    /// <summary>The Tile (a key of _tileModels) of the model a kill on `tile` takes, or null.</summary>
+    private Vector2I? DyingTile(Vector2I tile, int mon, int[] monsters)
     {
-        if (_tileModels.TryGetValue(tile, out var m) && (mon < 0 || m.GetMeta(MonMeta, -1).AsInt32() == mon))
-            return m;
-        Node3D? best = null;
-        float bestD = DyingReach + 0.01f;
-        var tileV = new Vector2(tile.X, tile.Y);
+        _dyingTiles.Clear();
         foreach (var kv in _tileModels)
-        {
-            var t = kv.Key;
-            var c = kv.Value;
-            if (c.GetMeta(MonMeta, -1).AsInt32() != mon || monsters[t.Y * MapConstants.Cols + t.X] == mon)
-                continue;
-            float d = new Vector2(t.X, t.Y).DistanceTo(tileV);
-            if (d < bestD)
-            {
-                best = c;
-                bestD = d;
-            }
-        }
-        return best;
+            _dyingTiles.Add((new TilePos(kv.Key.X, kv.Key.Y), kv.Value.GetMeta(MonMeta, -1).AsInt32()));
+        return Kills.DyingModel(new TilePos(tile.X, tile.Y), mon, _dyingTiles, monsters) is { } t ? new Vector2I(t.X, t.Y) : null;
     }
 
     private void ForgetDying(Vector2I tile, Node3D m)
