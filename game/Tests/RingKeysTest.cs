@@ -68,9 +68,16 @@ public static class RingKeysTest
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '!', shift: true));
         ctx.Check("ring keys: Shift+1 is the game's !: closes, picks nothing", picked == "" && !ring.IsOpen(), picked);
 
-        ring.Open(new Vector2(640, 400), Entries("Yes", "No"), "Unlock it?", false, null, numbers: false);
+        ring.Open(new Vector2(640, 400), Entries("Yes", "No"), "Unlock it?", false, null, RingPurpose.Prompt);
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '1'));
         ctx.Check("ring keys: a prompt's ring takes no numbers: its answers keep their keys", picked == "" && !ring.IsOpen(), picked);
+
+        bool cancelled = false;
+        ring.cancelled += () => cancelled = ring.Purpose == RingPurpose.Prompt && !ring.AsksPrompt();
+        ring.Open(new Vector2(640, 400), Entries("Yes", "No"), "Unlock it?", false, null, RingPurpose.Prompt);
+        bool asked = ring.AsksPrompt();
+        ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Escape));
+        ctx.Check("ring keys: Esc cancels a prompt's ring, which still says it was one", asked && cancelled);
 
         ring.QueueFree();
         await ctx.WaitFrame();

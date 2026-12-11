@@ -4,6 +4,16 @@ using NetHack3D.Core;
 
 namespace NetHack3D;
 
+/// <summary>What a Command ring holds.</summary>
+public enum RingPurpose
+{
+    /// <summary>A Tile's Commands: 1…9 pick them.</summary>
+    Commands,
+
+    /// <summary>The Core's prompt's answers: they keep their own keys (y, n, a direction), and a cancel answers Esc.</summary>
+    Prompt,
+}
+
 /// <summary>
 /// The Command ring: entries in a circle round a point, picked by direction.
 /// Two ways to use it, both from the same press (right button or a long
@@ -15,7 +25,8 @@ namespace NetHack3D;
 /// too. Esc in a sub-ring goes back one ring. A ring may have a `center`
 /// entry, picked in the middle instead of closing. Any other key closes the
 /// ring and goes on to the game: the keyboard always works. 1…9 (the top row, not the keypad's
-/// moves) pick the entries in order, each shown with its number.
+/// moves) pick the entries in order, each shown with its number (a Commands ring; a prompt's answers keep their
+/// own keys).
 /// Entries are TileCommands' or PromptAnswers'.
 /// </summary>
 [GlobalClass]
@@ -90,7 +101,6 @@ public partial class RadialMenu : CanvasLayer
     private float _dwell;
     private Vector2 _pressedAt = Vector2.Zero; // near the screen edge the ring opens away from it
     private CommandEntry? _centerEntry;
-    private bool _numbers = true;
     private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
 
     public override void _Ready()
@@ -142,15 +152,21 @@ public partial class RadialMenu : CanvasLayer
 
     public bool IsOpen() => _canvas.Visible;
 
+    /// <summary>What the last ring opened holds; it stays after the ring closes (a cancel reads it).</summary>
+    public RingPurpose Purpose { get; private set; }
+
+    /// <summary>A prompt's ring is open: the Core waits on its question.</summary>
+    public bool AsksPrompt() => IsOpen() && Purpose == RingPurpose.Prompt;
+
     /// <summary>The ring's disc on screen, at its full size (the pop-in scales up to it).</summary>
     public Rect2 RingRect() => new(_center - new Vector2(OUTER, OUTER), new Vector2(2 * OUTER, 2 * OUTER));
 
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
-    /// <param name="numbers">1…9 pick the entries (a Command ring); false on a prompt's ring, whose answers keep their own keys.</param>
+    /// <param name="purpose">A Tile's Commands (1…9 pick them) or a prompt's answers (they keep their own keys).</param>
     public void Open(Vector2 at, IReadOnlyList<CommandEntry> entries, string title = "", bool held = true, CommandEntry? center = null,
-        bool numbers = true)
+        RingPurpose purpose = RingPurpose.Commands)
     {
-        _numbers = numbers;
+        Purpose = purpose;
         Vector2 size = _canvas.GetViewportRect().Size;
         _center = new Vector2(
             Mathf.Clamp(at.X, OUTER + HudTheme.Edge, Mathf.Max(OUTER + HudTheme.Edge, size.X - OUTER - HudTheme.Edge)),
@@ -257,7 +273,7 @@ public partial class RadialMenu : CanvasLayer
             }
             var code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode; // AZERTY's top row too
             int n = (int)(code - Key.Key0); // the top row only: the keypad's digits are moves
-            if (_numbers && n is >= 1 and <= 9 && !key.ShiftPressed && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
+            if (Purpose == RingPurpose.Commands && n is >= 1 and <= 9 && !key.ShiftPressed && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
             {
                 GetViewport().SetInputAsHandled();
                 if (n <= _entries.Count)
@@ -510,7 +526,7 @@ public partial class RadialMenu : CanvasLayer
     {
         if (HudButton.PadKeys() || !HudButton.KeysShown)
             return null;
-        if (_numbers)
+        if (Purpose == RingPurpose.Commands)
             return k < 9 ? (k + 1).ToString() : null;
         return _entries[k].Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
     }

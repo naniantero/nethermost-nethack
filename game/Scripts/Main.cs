@@ -109,7 +109,6 @@ public partial class Main : Node3D
     private IReadOnlyList<SpellEntry> KnownSpells => _snap?.Spells ?? System.Array.Empty<SpellEntry>();
     private IReadOnlyList<InventoryItem> Pack => _snap?.Invent ?? System.Array.Empty<InventoryItem>();
     private bool _pointer;
-    private bool _promptRing;
     private TouchState _touch;
     private Vector2? _hoverAt;
     private ulong _padNext;
@@ -507,7 +506,6 @@ public partial class Main : Node3D
     /// <summary>The Command ring of Tile `t`, drawn at `at` on screen; `held` while a button or touch keeps it open.</summary>
     private void OpenRingAt(TilePos t, Vector2 at, bool held)
     {
-        _promptRing = false;
         Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held);
     }
 
@@ -567,18 +565,16 @@ public partial class Main : Node3D
         var answers = route.Prompt;
         if (_pointer && answers != null)
         {
-            _promptRing = true;
             Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
                 answers.Entries,
                 answers.Title,
                 false,
                 answers.Center,
-                numbers: false); // its answers keep their own keys (y, n, a direction)
+                purpose: RingPurpose.Prompt); // its answers keep their own keys (y, n, a direction)
             Messages.PromptBeside(Ring.RingRect()); // the question stays readable, not under the ring (until it closes)
         }
-        else if (_promptRing)
+        else if (Ring.AsksPrompt())
         {
-            _promptRing = false;
             Ring.Close();
         }
         RefreshTip();
@@ -960,7 +956,6 @@ public partial class Main : Node3D
         MainMenu.HideForSettings();
         CloseViews();
         CloseRing();
-        _promptRing = false;
         Bridge.SaveAndStop();
         string save = System.IO.Path.Combine(ProjectSettings.GlobalizePath(RuntimeDir), "save");
         if (System.IO.Directory.Exists(save))
@@ -1283,7 +1278,7 @@ public partial class Main : Node3D
     private void ClickTile(TilePos t)
     {
         FlushSteps();
-        if (Staging() || Menu.IsOpen() || _promptRing)
+        if (Staging() || Menu.IsOpen() || Ring.AsksPrompt())
             return;
         _pointer = true;
         _awaiting = true;
@@ -1336,7 +1331,6 @@ public partial class Main : Node3D
     {
         FlushSteps();
         _pointer = true;
-        _promptRing = false;
         _replies.Expect(entry);
         if (entry.Travel is { } to)
         {
@@ -1356,11 +1350,8 @@ public partial class Main : Node3D
 
     private void OnRingCancelled()
     {
-        if (_promptRing)
-        {
-            _promptRing = false;
-            SendKey(KeyCodes.Esc);
-        }
+        if (Ring.Purpose == RingPurpose.Prompt)
+            SendKey(KeyCodes.Esc); // the prompt's ring cancelled: so is its question
     }
 
     private void OnMenuCancelled() => SendKey(KeyCodes.Esc);

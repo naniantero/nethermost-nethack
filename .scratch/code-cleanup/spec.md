@@ -107,7 +107,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 39 | Core: MenuCursor | core | resolved |
 | 40 | Core: Conditions | core | resolved |
 | 41 | Core: LevelMemory, TerrainShapes | core | resolved |
-| 42 | Core: PendingReplies, routing, Run(CommandEntry) | core | claimed |
+| 42 | Core: PendingReplies, routing, Run(CommandEntry) | core | resolved |
 | 43 | Bridge constants | dup (native) | ready-for-agent |
 | 44 | Main: Modal Top() | split | ready-for-agent |
 | 45 | Main: extractions | split | ready-for-agent |
