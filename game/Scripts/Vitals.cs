@@ -86,18 +86,10 @@ public partial class Vitals : Control
     private int _level;
     private float _xp; // progress to the next level, 0..1
     private bool _hasApplied;
-    private float _hpLag = 1.0f;
-    private float _pwLag = 1.0f;
-    private float _hpLagHold;
-    private float _pwLagHold;
-    private float _hpHealFlash;
-    private float _pwHealFlash;
     private readonly Array<Dictionary> _icons = new();
 
-    private readonly ShaderMaterial _hpMat;
-    private readonly Label _hpLabel;
-    private readonly ShaderMaterial _pwMat;
-    private readonly Label _pwLabel;
+    private readonly Bar _hpBar;
+    private readonly Bar _pwBar;
     private readonly Label _levelLabel;
     private readonly ShaderMaterial _xpMat;
     private readonly HBoxContainer _iconRow;
@@ -220,10 +212,12 @@ public partial class Vitals : Control
         AddChild(_iconRow);
 
         float y = BarsY;
-        (_hpMat, _hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.025f, 0.025f, 0.92f),
+        var (hpMat, hpLabel) = MakeBar(new Vector2(0, y), new Color(0.06f, 0.025f, 0.025f, 0.92f),
             new Color(0.88f, 0.21f, 0.16f), new Color(0.42f, 0.05f, 0.05f), mirrorX: false);
-        (_pwMat, _pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),
+        _hpBar = new Bar(hpMat, hpLabel, healFlash: 0.75f);
+        var (pwMat, pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), new Color(0.025f, 0.03f, 0.075f, 0.92f),
             new Color(0.32f, 0.56f, 0.98f), new Color(0.07f, 0.15f, 0.48f), mirrorX: true);
+        _pwBar = new Bar(pwMat, pwLabel, healFlash: 0.65f);
 
         _diamond = new TipPanel
         {
@@ -307,45 +301,9 @@ public partial class Vitals : Control
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        bool active = false;
-
-        float hpTarget = HpFraction();
-        if (_hpLag > hpTarget + 0.001f)
-        {
-            active = true;
-            if (_hpLagHold > 0f)
-                _hpLagHold = Mathf.Max(0f, _hpLagHold - dt);
-            else
-                _hpLag = Mathf.MoveToward(_hpLag, hpTarget, dt * 1.15f);
-            _hpMat.SetShaderParameter("lag_ratio", _hpLag);
-        }
-
-        float pwTarget = PwFraction();
-        if (_pwLag > pwTarget + 0.001f)
-        {
-            active = true;
-            if (_pwLagHold > 0f)
-                _pwLagHold = Mathf.Max(0f, _pwLagHold - dt);
-            else
-                _pwLag = Mathf.MoveToward(_pwLag, pwTarget, dt * 1.15f);
-            _pwMat.SetShaderParameter("lag_ratio", _pwLag);
-        }
-
-        if (_hpHealFlash > 0.001f)
-        {
-            active = true;
-            _hpHealFlash = Mathf.Max(0f, _hpHealFlash - dt * 2.8f);
-            _hpMat.SetShaderParameter("heal_flash", _hpHealFlash);
-        }
-
-        if (_pwHealFlash > 0.001f)
-        {
-            active = true;
-            _pwHealFlash = Mathf.Max(0f, _pwHealFlash - dt * 2.8f);
-            _pwMat.SetShaderParameter("heal_flash", _pwHealFlash);
-        }
-
-        if (!active)
+        bool hp = _hpBar.Tick(dt, HpFraction());
+        bool pw = _pwBar.Tick(dt, PwFraction());
+        if (!hp && !pw)
             SetProcess(false);
     }
 
@@ -442,47 +400,16 @@ public partial class Vitals : Control
         float hpFrac = HpFraction();
         float pwFrac = PwFraction();
 
-        if (!_hasApplied)
-        {
-            _hasApplied = true;
-            _hpLag = hpFrac;
-            _pwLag = pwFrac;
-        }
-        else
-        {
-            if (hpFrac < _hpLag - 0.001f)
-            {
-                _hpLagHold = 0.24f;
-                SetProcess(true);
-            }
-            else if (hpFrac > _hpLag + 0.001f)
-            {
-                _hpLag = hpFrac;
-                _hpHealFlash = 0.75f;
-                SetProcess(true);
-            }
+        bool first = !_hasApplied;
+        _hasApplied = true;
+        bool hpRuns = _hpBar.Set(hpFrac, first);
+        bool pwRuns = _pwBar.Set(pwFrac, first);
+        if (hpRuns || pwRuns)
+            SetProcess(true);
 
-            if (pwFrac < _pwLag - 0.001f)
-            {
-                _pwLagHold = 0.24f;
-                SetProcess(true);
-            }
-            else if (pwFrac > _pwLag + 0.001f)
-            {
-                _pwLag = pwFrac;
-                _pwHealFlash = 0.65f;
-                SetProcess(true);
-            }
-        }
-
-        _hpMat.SetShaderParameter("fill_ratio", hpFrac);
-        _hpMat.SetShaderParameter("lag_ratio", _hpLag);
-        _hpMat.SetShaderParameter("pulse_strength", hpFrac > 0f && hpFrac <= 0.30f ? 1.0f : 0.0f);
-        _hpLabel.Text = HpText();
-
-        _pwMat.SetShaderParameter("fill_ratio", pwFrac);
-        _pwMat.SetShaderParameter("lag_ratio", _pwLag);
-        _pwLabel.Text = PwText();
+        _hpBar.Show(hpFrac, HpText());
+        _hpBar.Pulse(hpFrac > 0f && hpFrac <= 0.30f);
+        _pwBar.Show(pwFrac, PwText());
 
         _levelLabel.Text = _level.ToString();
         _xpMat.SetShaderParameter("fill_ratio", _xp);
@@ -576,4 +503,84 @@ public partial class Vitals : Control
 
     private static string GetString(Dictionary d, string key) =>
         d.TryGetValue(key, out var v) ? v.AsString() : "";
+
+    /// <summary>
+    /// The HP or Pw bar: on a loss the lost part stays a moment, then drains behind the fill (the lag);
+    /// on a gain the bar fills at once and flashes.
+    /// </summary>
+    private sealed class Bar
+    {
+        private const float Epsilon = 0.001f; // a change smaller than this is no change
+        private const float LagHoldSeconds = 0.24f;
+        private const float LagDrainPerSecond = 1.15f;
+        private const float FlashFadePerSecond = 2.8f;
+
+        private readonly ShaderMaterial _mat;
+        private readonly Label _label;
+        private readonly float _healFlash;
+        private float _lag = 1.0f;
+        private float _hold;
+        private float _flash;
+
+        public Bar(ShaderMaterial mat, Label label, float healFlash)
+        {
+            _mat = mat;
+            _label = label;
+            _healFlash = healFlash;
+        }
+
+        /// <summary>A new fraction: true when the lag or flash now has to run (`first`: the bar starts there, still).</summary>
+        public bool Set(float frac, bool first)
+        {
+            if (first)
+            {
+                _lag = frac;
+                return false;
+            }
+            if (frac < _lag - Epsilon)
+            {
+                _hold = LagHoldSeconds;
+                return true;
+            }
+            if (frac > _lag + Epsilon)
+            {
+                _lag = frac;
+                _flash = _healFlash;
+                return true;
+            }
+            return false;
+        }
+
+        public void Show(float frac, string text)
+        {
+            _mat.SetShaderParameter("fill_ratio", frac);
+            _mat.SetShaderParameter("lag_ratio", _lag);
+            _label.Text = text;
+        }
+
+        /// <summary>The low-HP pulse on or off.</summary>
+        public void Pulse(bool on) => _mat.SetShaderParameter("pulse_strength", on ? 1.0f : 0.0f);
+
+        /// <summary>One frame of the lag and flash; false once both are done.</summary>
+        public bool Tick(float dt, float target)
+        {
+            bool active = false;
+            if (_lag > target + Epsilon)
+            {
+                active = true;
+                if (_hold > 0f)
+                    _hold = Mathf.Max(0f, _hold - dt);
+                else
+                    _lag = Mathf.MoveToward(_lag, target, dt * LagDrainPerSecond);
+                _mat.SetShaderParameter("lag_ratio", _lag);
+            }
+            if (_flash > Epsilon)
+            {
+                active = true;
+                _flash = Mathf.Max(0f, _flash - dt * FlashFadePerSecond);
+                _mat.SetShaderParameter("heal_flash", _flash);
+            }
+            return active;
+        }
+    }
 }

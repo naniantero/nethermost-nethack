@@ -148,16 +148,19 @@ public static class HudText
             if (words.Trim() == "")
             {
                 if (words.Length > 1) // a gap between two keys' hints
-                    box.AddChild(new Control { CustomMinimumSize = new Vector2(HudTheme.SpaceL - HudTheme.SpaceS, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+                    box.AddChild(HintGap());
                 continue;
             }
             var l = Make(TextRole.Hint, words.Trim());
             l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             box.AddChild(l);
             if (words.Length > words.TrimEnd().Length + 1) // "all   {-}": the gap after the words
-                box.AddChild(new Control { CustomMinimumSize = new Vector2(HudTheme.SpaceL - HudTheme.SpaceS, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+                box.AddChild(HintGap());
         }
     }
+
+    private static Control HintGap() =>
+        new() { CustomMinimumSize = new Vector2(HudTheme.SpaceL - HudTheme.SpaceS, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
 
     /// <summary>Gives an existing label `role`'s look.</summary>
     public static void Apply(Label l, TextRole role, Color? color = null)

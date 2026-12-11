@@ -1,5 +1,6 @@
 using Godot;
 using Godot.Collections;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -95,9 +96,9 @@ public partial class LevelInfo : PanelContainer
             return;
         var st = s["status"].AsGodotDictionary();
         string dlvl = GetString(st, "leveldesc").Replace(":", " ");
-        string gold = AfterColon(GetString(st, "gold"));
-        string turn = AfterColon(GetString(st, "time"));
-        string ac = AfterColon(GetString(st, "ac"));
+        string gold = CharacterSheet.FieldValue(GetString(st, "gold"));
+        string turn = CharacterSheet.FieldValue(GetString(st, "time"));
+        string ac = CharacterSheet.FieldValue(GetString(st, "ac"));
         _values = new Dictionary
         {
             ["dlvl"] = dlvl,
@@ -117,16 +118,4 @@ public partial class LevelInfo : PanelContainer
 
     private static string GetString(Dictionary d, string key) =>
         d.TryGetValue(key, out var v) ? v.AsString() : "";
-
-    /// <summary>
-    /// "AC:-3" -> "-3"; "" -> "".
-    /// </summary>
-    private static string AfterColon(string text)
-    {
-        int idx = text.IndexOf(':');
-        if (idx < 0)
-            return text;
-        int next = text.IndexOf(':', idx + 1);
-        return next >= 0 ? text.Substring(idx + 1, next - idx - 1) : text.Substring(idx + 1);
-    }
 }

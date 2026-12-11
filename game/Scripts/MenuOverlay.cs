@@ -32,6 +32,7 @@ public partial class MenuOverlay : CanvasLayer
 
     public static readonly Vector2 TILE = new(232, ItemTile.Height);
     public const int TILE_GAP = HudTheme.TileGap;
+    private const float PageStep = 0.8f; // of the list's height PgUp/PgDn scrolls
 
     private int _how = -1; // PICK_*; -1 while closed
     private Godot.Collections.Array _items = new();
@@ -434,10 +435,10 @@ public partial class MenuOverlay : CanvasLayer
                 MoveCursor(new Vector2I(e.Keycode == Key.Right ? 1 : -1, 0));
                 return;
             case Key.Pagedown:
-                _scroll.ScrollVertical += (int)(_scroll.Size.Y * 0.8f);
+                _scroll.ScrollVertical += (int)(_scroll.Size.Y * PageStep);
                 return;
             case Key.Pageup:
-                _scroll.ScrollVertical -= (int)(_scroll.Size.Y * 0.8f);
+                _scroll.ScrollVertical -= (int)(_scroll.Size.Y * PageStep);
                 return;
         }
 

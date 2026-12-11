@@ -123,7 +123,9 @@ public partial class MainMenuView : CanvasLayer
     /// <summary>The highlighted choice (New game while its question is up).</summary>
     public Choice Highlighted() => _asking ? Choice.NewGame : Choices[_hi].Choice;
 
-    public Button ChoiceButton(Choice c) => _buttons[Array.FindIndex(Choices, x => x.Choice == c)];
+    public Button ChoiceButton(Choice c) => _buttons[IndexOf(c)];
+
+    private static int IndexOf(Choice c) => Array.FindIndex(Choices, x => x.Choice == c);
 
     /// <summary>New game's question ("Abandon this game?") is up in the list's place.</summary>
     public bool Asking() => _asking;
@@ -142,7 +144,7 @@ public partial class MainMenuView : CanvasLayer
         Visible = true;
         _stick = Vector2I.Zero;
         ShowList();
-        Highlight(Array.FindIndex(Choices, x => x.Choice == on), force: true);
+        Highlight(IndexOf(on), force: true);
         ShowHint();
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
@@ -171,7 +173,7 @@ public partial class MainMenuView : CanvasLayer
             return;
         }
         ShowList();
-        Highlight(Array.FindIndex(Choices, x => x.Choice == Choice.NewGame), force: true);
+        Highlight(IndexOf(Choice.NewGame), force: true);
     }
 
     /// <summary>Hides it without sending Closed: on the way to Settings, a new game, or Save and quit.</summary>

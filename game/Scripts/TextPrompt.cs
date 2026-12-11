@@ -135,13 +135,10 @@ public partial class TextPrompt : CanvasLayer
         switch (k.Keycode)
         {
             case Key.Escape:
-                Close();
-                Cancelled?.Invoke();
+                Cancel();
                 break;
             case Key.Tab when ext:
-                _field.Text = ExtCommandMatcher.Complete(_request!.Commands, _field.Text);
-                _field.CaretColumn = _field.Text.Length;
-                Refilter();
+                Complete();
                 break;
             case Key.Up when ext:
                 MoveHot(-1);
@@ -191,7 +188,14 @@ public partial class TextPrompt : CanvasLayer
             Submit();
     }
 
-    /// <summary>Tab for the pad (RT): complete the `#` field.</summary>
+    /// <summary>Esc, or B on the pad: the prompt closes and the Core's question is cancelled.</summary>
+    public void Cancel()
+    {
+        Close();
+        Cancelled?.Invoke();
+    }
+
+    /// <summary>Tab, or RT on the pad: complete the `#` field.</summary>
     public void Complete()
     {
         if (_request?.Kind != "ext_cmd")

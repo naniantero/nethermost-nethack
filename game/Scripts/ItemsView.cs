@@ -259,13 +259,7 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Selects a letter's row (switching to All when the tab hides it); true if the pack has it.</summary>
     public bool SelectLetter(string letter)
     {
-        int i = _lines.FindIndex(l => l.Letter == letter);
-        if (i < 0 && _class != ItemClassTab.All && _pack.Any(p => p.Letter == letter))
-        {
-            _class = ItemClassTab.All;
-            Build(keep: false);
-            i = _lines.FindIndex(l => l.Letter == letter);
-        }
+        int i = RowOf(letter);
         if (i < 0)
             return false;
         _verb = -1;
@@ -292,6 +286,14 @@ public partial class ItemsView : CanvasLayer
 
     public void ActivateLetter(string letter)
     {
+        int i = RowOf(letter);
+        if (i >= 0)
+            Activate(i);
+    }
+
+    /// <summary>A letter's row, switching to All when the tab hides it; -1 when the pack hasn't it.</summary>
+    private int RowOf(string letter)
+    {
         int i = _lines.FindIndex(l => l.Letter == letter);
         if (i < 0 && _class != ItemClassTab.All && _pack.Any(p => p.Letter == letter))
         {
@@ -299,8 +301,7 @@ public partial class ItemsView : CanvasLayer
             Build(keep: false);
             i = _lines.FindIndex(l => l.Letter == letter);
         }
-        if (i >= 0)
-            Activate(i);
+        return i;
     }
 
     /// <summary>Picks verb i of the selected item: its keys go out through VerbChosen.</summary>
@@ -314,16 +315,22 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Pad Y, `*`, the Star button: the selected item into Favourites, or out.</summary>
     public void ToggleStar()
     {
-        if (_ask != null || Stars == null || (_cursor < _lines.Count ? _lines[_cursor].Item : null) is not { } it)
+        if (_ask != null || Stars == null || SelectedItem is not { } it)
             return;
         Stars.Toggle(it);
         Build(keep: true);
     }
 
+    /// <summary>Where the shown class is among the tabs (the first when it has none).</summary>
+    private int ClassIndex() => Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
+
+    /// <summary>The item on the cursor's row; null on an extra (bare hands) or with no rows.</summary>
+    private InventoryItem? SelectedItem => _cursor < _lines.Count ? _lines[_cursor].Item : null;
+
     /// <summary>LT/RT, `[` / `]`: the previous or next class tab, wrapping.</summary>
     public void StepClass(int step)
     {
-        int at = Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
+        int at = ClassIndex();
         SetClass(_classTabs[Mathf.PosMod(at + System.Math.Sign(step), _classTabs.Count)]);
     }
 
@@ -349,7 +356,7 @@ public partial class ItemsView : CanvasLayer
                 LeaveClasses();
             else if (dy != 0)
             {
-                int at = Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
+                int at = ClassIndex();
                 int to = Mathf.Clamp(at + System.Math.Sign(dy), 0, _classTabs.Count - 1);
                 if (to != at)
                     SetClass(_classTabs[to]);
@@ -678,7 +685,7 @@ public partial class ItemsView : CanvasLayer
         _verbs.Clear();
         _verbEntries.Clear();
         _verbKeys.Clear();
-        var it = _cursor < _lines.Count ? _lines[_cursor].Item : null;
+        var it = SelectedItem;
         _infoPane.Modulate = it == null ? Colors.Transparent : Colors.White;
         if (it == null || _ask != null)
             return;
@@ -763,7 +770,7 @@ public partial class ItemsView : CanvasLayer
     {
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(_cancel, HudButton.BackKey());
-        if (_ask == null && _cursor < _lines.Count && _lines[_cursor].Item is { } starIt)
+        if (_ask == null && SelectedItem is { } starIt)
             ShowStar(_star, Stars?.IsStarred(starIt) == true);
         string hint;
         if (_ask != null)

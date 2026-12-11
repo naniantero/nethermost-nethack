@@ -149,4 +149,15 @@ public class CharacterSheetTests
         Assert.False(CharacterSheet.IsAttributesText(pick));
         Assert.False(CharacterSheet.IsAttributesText(new MenuData(0, "", new MenuLine[0])));
     }
+
+    [Fact]
+    public void A_status_fields_value_is_what_follows_its_prefix()
+    {
+        // LevelInfo shows AC, gold and turns this way too.
+        Assert.Equal("-3", CharacterSheet.FieldValue("AC:-3"));
+        Assert.Equal("40", CharacterSheet.FieldValue("$:40"));
+        Assert.Equal("1234", CharacterSheet.FieldValue("T:1234"));
+        Assert.Equal("Neutral", CharacterSheet.FieldValue("Neutral"));
+        Assert.Equal("", CharacterSheet.FieldValue(""));
+    }
 }

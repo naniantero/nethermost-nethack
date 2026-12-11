@@ -30,6 +30,7 @@ public partial class RadialMenu : CanvasLayer
 
     private const float INNER = 46.0f;
     private const float OUTER = 150.0f;
+    private const float MidRadius = (INNER + OUTER) / 2.0f; // where the labels sit and pads aim
     private const float GAP = 0.03f; // radians between segments
     private const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
@@ -168,7 +169,7 @@ public partial class RadialMenu : CanvasLayer
     {
         var result = new Godot.Collections.Array();
         for (int i = 0; i < _entries.Count; i++)
-            result.Add(_entries[i].AsGodotDictionary()["label"].AsString());
+            result.Add(LabelOf(i));
         return result;
     }
 
@@ -208,7 +209,7 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>Screen point in the middle of entry `k`: tests and gamepads aim there.</summary>
     public Vector2 EntryPoint(int k) =>
-        _center + Vector2.FromAngle(AngleOf(k)) * ((INNER + OUTER) / 2.0f);
+        _center + Vector2.FromAngle(AngleOf(k)) * MidRadius;
 
     private float AngleOf(int k) => -Mathf.Pi / 2.0f + Mathf.Tau * k / _entries.Count;
 
@@ -250,10 +251,7 @@ public partial class RadialMenu : CanvasLayer
                 return;
             }
             GetViewport().SetInputAsHandled();
-            if (_stack.Count == 0)
-                Dismiss();
-            else
-                Back();
+            BackOrDismiss();
             return;
         }
 
@@ -278,13 +276,10 @@ public partial class RadialMenu : CanvasLayer
                   || (e is InputEventScreenTouch stRel && !stRel.Pressed)) && _held)
         {
             Vector2 pos = e is InputEventMouseButton mb ? mb.Position : ((InputEventScreenTouch)e).Position;
-            _held = false;
-            SetProcess(false);
             _hover = pos.DistanceTo(_pressedAt) < STILL ? -1 : IndexAt(pos);
             SyncShader();
             _labelsLayer.QueueRedraw();
-            if (_hover >= 0)
-                Pick(_hover);
+            ReleasePick();
         }
         else if (((e is InputEventMouseButton mbPr && mbPr.Pressed)
                   || (e is InputEventScreenTouch stPr && stPr.Pressed)) && !_held)
@@ -299,8 +294,7 @@ public partial class RadialMenu : CanvasLayer
             }
             else if (left && middle && _centerEntry.Count > 0 && _stack.Count == 0)
             {
-                Close();
-                EmitSignal(SignalName.chosen, _centerEntry);
+                PickCenter();
             }
             else if (left && middle && _stack.Count > 0)
             {
@@ -324,10 +318,7 @@ public partial class RadialMenu : CanvasLayer
         {
             if (jb.ButtonIndex == JoyButton.RightShoulder && !jb.Pressed && _held)
             {
-                _held = false;
-                SetProcess(false);
-                if (_hover >= 0)
-                    Pick(_hover);
+                ReleasePick();
                 return;
             }
             if (jb.Pressed && jb.ButtonIndex == JoyButton.A)
@@ -338,17 +329,13 @@ public partial class RadialMenu : CanvasLayer
                 }
                 else if (_centerEntry.Count > 0 && _stack.Count == 0)
                 {
-                    Close();
-                    EmitSignal(SignalName.chosen, _centerEntry);
+                    PickCenter();
                 }
                 return;
             }
             if (jb.Pressed && jb.ButtonIndex == JoyButton.B)
             {
-                if (_stack.Count == 0)
-                    Dismiss();
-                else
-                    Back();
+                BackOrDismiss();
                 return;
             }
         }
@@ -362,7 +349,7 @@ public partial class RadialMenu : CanvasLayer
             return;
         }
         if (v != Vector2.Zero)
-            Aim(_center + v.Normalized() * ((INNER + OUTER) / 2.0f));
+            Aim(_center + v.Normalized() * MidRadius);
     }
 
     private void Aim(Vector2 p)
@@ -376,6 +363,33 @@ public partial class RadialMenu : CanvasLayer
             _labelsLayer.QueueRedraw();
         }
     }
+
+    /// <summary>The held ring let go (right button, touch or RB): the aimed entry, if any, is picked.</summary>
+    private void ReleasePick()
+    {
+        _held = false;
+        SetProcess(false);
+        if (_hover >= 0)
+            Pick(_hover);
+    }
+
+    /// <summary>The middle entry (Self in a direction ring) picked.</summary>
+    private void PickCenter()
+    {
+        Close();
+        EmitSignal(SignalName.chosen, _centerEntry);
+    }
+
+    /// <summary>Esc or B: the ring this one opened from, or none.</summary>
+    private void BackOrDismiss()
+    {
+        if (_stack.Count == 0)
+            Dismiss();
+        else
+            Back();
+    }
+
+    private string LabelOf(int k) => _entries[k].AsGodotDictionary()["label"].AsString();
 
     private void Dismiss()
     {
@@ -434,15 +448,14 @@ public partial class RadialMenu : CanvasLayer
             return;
 
         Vector2 midPt = new(RING_R, RING_R);
-        float midR = (INNER + OUTER) * 0.5f;
         Color outline = new(0.02f, 0.015f, 0.01f, 0.92f);
 
         for (int k = 0; k < n; k++)
         {
             bool hov = k == _hover;
-            string label = _entries[k].AsGodotDictionary()["label"].AsString();
+            string label = LabelOf(k);
             Vector2 dir = Vector2.FromAngle(AngleOf(k));
-            Vector2 at = midPt + dir * (midR + (hov ? 3.0f : 0.0f));
+            Vector2 at = midPt + dir * (MidRadius + (hov ? 3.0f : 0.0f));
             Color fg = hov ? HudTheme.GoldAccent : HudTheme.ParchmentText;
 
             var icon = IconFor(label);

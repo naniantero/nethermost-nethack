@@ -14,6 +14,8 @@ namespace NetHack3D;
 public partial class MessageHistoryWindow : CanvasLayer
 {
     private const float WIDTH = 520;
+    private const int LineStep = 40; // px an arrow key scrolls
+    private const double PageStep = 0.9; // of a page PgUp/PgDn scrolls: a line of the last page stays
 
     private static readonly Color CombatColor = new(1.0f, 0.55f, 0.45f);
     private static readonly Color ItemColor = new(0.95f, 0.82f, 0.45f);
@@ -132,10 +134,10 @@ public partial class MessageHistoryWindow : CanvasLayer
             case Key.Escape: Close(); return true;
             case Key.Left: SetTab(_tab - 1); return true;
             case Key.Right: SetTab(_tab + 1); return true;
-            case Key.Up: _scroll.ScrollVertical -= 40; return true;
-            case Key.Down: _scroll.ScrollVertical += 40; return true;
-            case Key.Pageup: _scroll.ScrollVertical -= (int)(bar.Page * 0.9); return true;
-            case Key.Pagedown: _scroll.ScrollVertical += (int)(bar.Page * 0.9); return true;
+            case Key.Up: _scroll.ScrollVertical -= LineStep; return true;
+            case Key.Down: _scroll.ScrollVertical += LineStep; return true;
+            case Key.Pageup: _scroll.ScrollVertical -= (int)(bar.Page * PageStep); return true;
+            case Key.Pagedown: _scroll.ScrollVertical += (int)(bar.Page * PageStep); return true;
         }
         return false;
     }

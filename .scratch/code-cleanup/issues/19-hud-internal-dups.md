@@ -36,3 +36,14 @@ Audit: hud-views-a #27, #28, #35, #36, #40; hud-views-b §2
   resize handlers (:215, :385) aren't the same code as `BindSize` (no >1 guard; the compass sets `size` and `rose_r`); the
   four-state arrays (:174, :362) are other lists. Proof: core 154, build 0 errors, mesh 204, level 160, parser 26, menu 16,
   ring 8, hub 69, settings 55, layout 75, text 33, spells 20.
+- 19b (single-file duplicates): RadialMenu `PickCenter`, `BackOrDismiss`, `ReleasePick`, `MidRadius`, `LabelOf`; TextPrompt's
+  Esc and Tab call `Cancel()`/`Complete()`, Main's pad B calls `TextInput.Cancel()`; HudText `HintGap`; Vitals' HP and Pw
+  are two `Bar`s (proved by a throwaway probe: the bars' shader params through a drop, heal, Pw drop/heal and low-HP pulse,
+  30 frames each, identical before and after); ItemsView `RowOf`, `ClassIndex`, `SelectedItem`; MainMenuView `IndexOf`;
+  LevelInfo uses the Core's `CharacterSheet.FieldValue` (public, Core test; the bridge trims status fields and NetHack writes
+  one colon, so `AfterColon`'s second-colon case never came up); MenuOverlay and history page/line steps named (values kept).
+- Skipped in 19b: ShowStar's text/key split (ShowKeys also refreshes the text when called alone; SetKey returns early on an
+  unchanged key); SpellsView `Room()` at the header rebuild (that site leaves out the scrollbar width, so calling Room()
+  would change it while the bar shows).
+- 19b proof: core 155 (+1), build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, spells 20, settings 55,
+  text 33, smoke 24, layout 75, door 10.

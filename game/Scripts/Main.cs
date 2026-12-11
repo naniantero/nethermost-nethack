@@ -1743,10 +1743,7 @@ public partial class Main : Node3D
             case JoyButton.Start: TextInput.Pad(PadAction.Submit); break;
             case JoyButton.LeftShoulder: TextInput.MoveHot(-1); break;
             case JoyButton.RightShoulder: TextInput.MoveHot(1); break;
-            case JoyButton.B:
-                TextInput.Close();
-                SendKey(27);
-                break;
+            case JoyButton.B: TextInput.Cancel(); break;
         }
     }
 
