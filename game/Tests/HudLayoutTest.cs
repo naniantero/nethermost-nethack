@@ -69,9 +69,10 @@ public static class HudLayoutTest
         Rect2 tipR = main.HoverTip.ShownRect();
         ctx.Check("layout: a hovered ★ button shows its tip", main.HoverTip.Shown() == fav.TooltipText,
             $"'{main.HoverTip.Shown()}' vs '{fav.TooltipText}'");
-        ctx.Check("layout: the ★ button's hover tip sits beside it, right of the button",
-            !tipR.Intersects(fav.GetGlobalRect()) && tipR.Position.X >= fav.GetGlobalRect().End.X,
-            $"tip {tipR} button {fav.GetGlobalRect()}");
+        ctx.Check("layout: the ★ button's hover tip sits under it, off the button and LevelInfo",
+            !tipR.Intersects(fav.GetGlobalRect()) && !tipR.Intersects(main.LevelInfo.GetGlobalRect())
+                && tipR.Position.Y >= fav.GetGlobalRect().End.Y,
+            $"tip {tipR} button {fav.GetGlobalRect()} levelinfo {main.LevelInfo.GetGlobalRect()}");
         ctx.Hover(Vector2.Zero);
         await ctx.WaitFrame();
         await ctx.WaitFrame();
@@ -131,9 +132,12 @@ public static class HudLayoutTest
         Rect2 hub = main.HubButton.GetGlobalRect();
         ctx.Check($"layout {at}: the Hub button sits in the top-left corner",
             Mathf.Abs(hub.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(hub.Position.Y - HudTheme.Edge) < 1, $"hub {hub}");
-        ctx.Check($"layout {at}: the ★ button sits SpaceM under the Hub button, the same size",
-            Mathf.Abs(star.Position.X - hub.Position.X) < 1 && Mathf.Abs(star.Position.Y - hub.End.Y - HudTheme.SpaceM) < 1
-                && star.Size.IsEqualApprox(hub.Size), $"star {star} hub {hub}");
+        Rect2 lvl = main.LevelInfo.GetGlobalRect();
+        ctx.Check($"layout {at}: one top row: the Hub button, the ★ button SpaceM right of it (the same size), LevelInfo SpaceM right of that",
+            Mathf.Abs(star.Position.Y - hub.Position.Y) < 1 && Mathf.Abs(star.Position.X - hub.End.X - HudTheme.SpaceM) < 1
+                && star.Size.IsEqualApprox(hub.Size)
+                && Mathf.Abs(lvl.Position.Y - hub.Position.Y) < 1 && Mathf.Abs(lvl.Position.X - star.End.X - HudTheme.SpaceM) < 1,
+            $"hub {hub} star {star} levelinfo {lvl}");
         Rect2 log = main.Messages.LinesRect();
         ctx.Check($"layout {at}: the messages are right-aligned in the top-right corner",
             Mathf.Abs(log.End.X - (size.X - HudTheme.Edge)) < 1 && Mathf.Abs(log.Position.Y - HudTheme.Edge) < 1, $"log {log}");

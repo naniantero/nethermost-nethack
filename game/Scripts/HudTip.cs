@@ -27,24 +27,15 @@ public static class HudTip
     }
 
     /// <summary>
-    /// Puts `tip` (in a full-screen canvas) `TipGap` from `thing`, toward the middle of the screen:
-    /// left or right when `sideways`, else above or below, centred. Kept on screen.
+    /// Puts `tip` (in a full-screen canvas) `TipGap` from `thing`, toward the middle of the screen: above or
+    /// below, centred. Kept on screen.
     /// </summary>
-    public static void Place(Control tip, Rect2 thing, Vector2 view, bool sideways)
+    public static void Place(Control tip, Rect2 thing, Vector2 view)
     {
         var size = tip.GetCombinedMinimumSize();
-        Vector2 at;
-        if (sideways)
-        {
-            float x = thing.GetCenter().X > view.X / 2 ? thing.Position.X - size.X - HudTheme.TipGap : thing.End.X + HudTheme.TipGap;
-            at = new Vector2(x, thing.Position.Y);
-        }
-        else
-        {
-            float x = thing.GetCenter().X - size.X / 2;
-            float y = thing.GetCenter().Y > view.Y / 2 ? thing.Position.Y - size.Y - HudTheme.TipGap : thing.End.Y + HudTheme.TipGap;
-            at = new Vector2(x, y);
-        }
+        float x = thing.GetCenter().X - size.X / 2;
+        float y = thing.GetCenter().Y > view.Y / 2 ? thing.Position.Y - size.Y - HudTheme.TipGap : thing.End.Y + HudTheme.TipGap;
+        var at = new Vector2(x, y);
         tip.Size = size;
         tip.Position = KeepOnScreen(at, size, view, 0);
     }
@@ -57,16 +48,13 @@ public static class HudTip
 
 /// <summary>
 /// The mouse's hover tip. Godot's own tooltip places itself by the pointer and covers the thing it
-/// describes (and the HP numbers); this one rests `Delay`, then sits beside the
+/// describes (and the HP numbers); this one rests `Delay`, then sits over or under the
 /// hovered control like a pad tip (`HudTip.Place`). Godot's tooltips are off in project.godot
 /// (a delay no one waits out), so a control's `TooltipText` and `_MakeCustomTooltip` are only read here.
 /// </summary>
 public partial class HoverTip : CanvasLayer
 {
     public const double Delay = 0.5;
-
-    /// <summary>Per hovered control: whether its tip goes beside it (else above or below).</summary>
-    public System.Func<Control, bool> Sideways { get; set; } = _ => false;
 
     private readonly Control _canvas = new();
     private Control? _over;
@@ -174,7 +162,7 @@ public partial class HoverTip : CanvasLayer
             Close();
             return;
         }
-        HudTip.Place(_tip, _over.GetGlobalRect(), _canvas.GetViewportRect().Size, Sideways(_over));
+        HudTip.Place(_tip, _over.GetGlobalRect(), _canvas.GetViewportRect().Size);
     }
 }
 

@@ -217,6 +217,55 @@ public class NewcomerHintsTests : IDisposable
         Assert.Equal(at, card!.Target);
     }
 
+    /// <summary>Every card, from one Snapshot with everything in it.</summary>
+    private List<NewcomerHint> AllCards()
+    {
+        var h = new NewcomerHints(TempPath());
+        var s = Room(hp: 3, hpMax: 16, hunger: "Hungry");
+        Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
+        Put(s, new TilePos(20, 8), GlyphClass.Terrain, 5, TerrainKind.StairsDown);
+        Put(s, new TilePos(22, 8), GlyphClass.Terrain, 3, TerrainKind.Feature);
+        Put(s, new TilePos(24, 8), GlyphClass.Terrain, 4, TerrainKind.Feature);
+        Put(s, new TilePos(26, 8), GlyphClass.Terrain, 6, TerrainKind.DoorClosed);
+        var cards = new List<NewcomerHint>();
+        while (h.Next(s, Name, canEnhance: true) is { } card)
+            cards.Add(card);
+        Assert.Equal(NewcomerHints.Total, cards.Count);
+        return cards;
+    }
+
+    [Fact]
+    public void OnATouchScreen_NoHintNamesAMouseOrKeys()
+    {
+        string[] notTouch = { "click", "mouse", "arrow", "press", "type", "Ctrl", "(s", "(q", "(d", "(#", " e," };
+        var cards = AllCards();
+        foreach (var card in cards)
+            foreach (string w in notTouch)
+                Assert.False(card.TouchText.Contains(w, StringComparison.OrdinalIgnoreCase), $"{card.Id}: '{w}' in \"{card.TouchText}\"");
+        Assert.Contains("Tap", cards[0].TouchText);
+        Assert.DoesNotContain("Esc", NewcomerHints.OffNote(pad: false, keysShown: false));
+    }
+
+    [Fact]
+    public void NoHintNamesWhatIsGone_TheHotbar_ADPadWalk()
+    {
+        foreach (var card in AllCards())
+            foreach (string text in new[] { card.PadText, card.KeysText, card.TouchText })
+                foreach (string gone in new[] { "hotbar", "LB/RB", "D-pad" })
+                    Assert.DoesNotContain(gone, text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(false, true, "keys")]
+    [InlineData(true, true, "pad")]
+    [InlineData(false, false, "touch")]
+    [InlineData(true, false, "touch")] // a pad on a tablet: no keys shown, as the HUD's own hints
+    public void ACardSpeaksToTheDeviceInUse(bool pad, bool keysShown, string words)
+    {
+        var card = new NewcomerHint("x", "X", "pad", "keys", "touch", null);
+        Assert.Equal(words, card.TextFor(pad, keysShown));
+    }
+
     [Fact]
     public void TheDoorHint_GoesOnceTheDoorIsOpen()
     {

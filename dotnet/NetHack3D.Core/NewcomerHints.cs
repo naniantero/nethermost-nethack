@@ -1,8 +1,13 @@
 namespace NetHack3D.Core;
 
-/// <summary>One Newcomer hint: its words for a pad player and a keyboard/mouse player,
+/// <summary>One Newcomer hint: its words for a pad player, a keyboard/mouse player and a touch-screen player,
 /// and the Tile it is about (null: about nothing on the map).</summary>
-public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, TilePos? Target);
+public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, string TouchText, TilePos? Target)
+{
+    /// <summary>The words for the device in use: touch where no keys are shown (a phone or tablet, a pad
+    /// included, as the HUD's own hints), else the pad's after a pad input, else the keys and mouse.</summary>
+    public string TextFor(bool pad, bool keysShown) => !keysShown ? TouchText : pad ? PadText : KeysText;
+}
 
 /// <summary>
 /// The Newcomer hints: a NetHack tutorial layer, one short card the first time something happens.
@@ -50,6 +55,12 @@ public sealed class NewcomerHints
             return null;
         return Candidates(s, glyphName, false).FirstOrDefault(c => c.Id == shown.Id);
     }
+
+    /// <summary>The Off note's words: where Settings is, for the device in use (as <see cref="NewcomerHint.TextFor"/>).</summary>
+    public static string OffNote(bool pad, bool keysShown) =>
+        !keysShown ? "Turn them back on in Settings (the Hub's Main menu)."
+        : pad ? "Turn them back on in Settings (Select, Main menu)."
+        : "Turn them back on in Settings (Esc, Main menu).";
 
     public void TurnOff()
     {
@@ -114,15 +125,17 @@ public sealed class NewcomerHints
     private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName, bool canEnhance)
     {
         yield return new NewcomerHint("start", "Welcome to the dungeon",
-            "Move with the left stick or the D-pad. A opens the Command ring; LB/RB step to the hotbar and inventory.",
+            "Move with the left stick. Ⓐ shows your own Tile's commands; Start opens the Hub (your items, spells and the map).",
             "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring.",
+            "Tap a tile to walk there. Touch and hold a tile for its Command ring.",
             null);
 
         if (s.HpMax > 0 && s.Hp * 3 < s.HpMax)
         {
             yield return new NewcomerHint("low_hp", "You are badly hurt",
-                "Step back from fights and rest (Rest on the hotbar), or quaff a potion. When HP is very low, Pray can save you, but not often.",
-                "Step back from fights and rest (s or Rest on the hotbar), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
+                "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray can save you, but not often.",
+                "Step back from fights and rest (s), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
+                "Step back from fights and rest (touch and hold yourself, Search), or quaff a potion. When HP is very low, Pray in the same ring can save you, but not often.",
                 null);
         }
 
@@ -132,14 +145,16 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("monster", "A monster!",
                 "Walk into it to attack. Rest the cursor on it first to see what it is: some are best left alone.",
                 "Walk into it to attack, or click it. Rest the mouse on it first to see what it is: some are best left alone.",
+                "Walk into it to attack. Touch and hold it first to see what it is: some are best left alone.",
                 mon);
         }
 
         if (s.Status.TryGetValue("hunger", out var hunger) && hunger != "")
         {
             yield return new NewcomerHint("hungry", "You are hungry",
-                "Eat something soon: pick a food item in the inventory (RB to it, A, Eat). Starving kills.",
+                "Eat something soon: open Items in the Hub (Start), pick a food item, then Eat. Starving kills.",
                 "Eat something soon: e, then pick a food item, or click it in the inventory. Starving kills.",
+                "Eat something soon: open Items in the Hub (the compass, top left), tap a food item, then Eat. Starving kills.",
                 null);
         }
 
@@ -148,30 +163,36 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("enhance", "You can raise a skill",
                 "Skills never rise by themselves. Press Ⓐ and pick Enhance: it comes first while a skill can rise.",
                 "Skills never rise by themselves. Right-click yourself and pick Enhance (it comes first while a skill can rise), or type #enhance.",
+                "Skills never rise by themselves. Touch and hold yourself and pick Enhance (it comes first while a skill can rise), or tap the level diamond.",
                 null);
         }
 
         if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.StairsDown) is TilePos stairs)
         {
             yield return new NewcomerHint("stairs", "Stairs down",
-                "Stand on them and pick Go down in the Command ring (A). Deeper levels are harder, and richer.",
+                "Stand on them and press Ⓧ: Go down. Deeper levels are harder, and richer.",
                 "Stand on them and press > (or right-click yourself, Go down). Deeper levels are harder, and richer.",
+                "Stand on them, touch and hold yourself and pick Go down. Deeper levels are harder, and richer.",
                 stairs);
         }
 
         if (Nearest(s, i => FeatureIs(s, i, glyphName, "altar")) is TilePos altar)
         {
+            const string noKeys = "Drop items on it to learn whether they are blessed or cursed: a black flash means cursed.";
             yield return new NewcomerHint("altar", "An altar",
-                "Drop items on it to learn whether they are blessed or cursed: a black flash means cursed.",
+                noKeys,
                 "Drop items on it (d) to learn whether they are blessed or cursed: a black flash means cursed.",
+                noKeys,
                 altar);
         }
 
         if (Nearest(s, i => FeatureIs(s, i, glyphName, "fountain") || FeatureIs(s, i, glyphName, "sink")) is TilePos water)
         {
+            const string noKeys = "Quaffing or dipping here can bring wishes, but far more often water moccasins and curses. Best left alone at first.";
             yield return new NewcomerHint("fountain", "Fountains and sinks",
-                "Quaffing or dipping here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
+                noKeys,
                 "Quaffing (q) or dipping (#dip) here can bring wishes, but far more often water moccasins and curses. Best left alone at first.",
+                noKeys,
                 water);
         }
 
@@ -180,6 +201,7 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("door", "A closed door",
                 "Walk into it to open it. Locked? Kick it from the Command ring next to it, or find another way.",
                 "Walk into it or press o to open it. Locked? Kick it (Ctrl-D), or find another way.",
+                "Walk into it to open it. Locked? Stand next to it, touch and hold it and pick Kick, or find another way.",
                 door);
         }
     }

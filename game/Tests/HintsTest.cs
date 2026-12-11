@@ -43,7 +43,7 @@ public static class HintsTest
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
         ctx.Check("hints: A on the card does not open the Command ring", !main.Ring.IsOpen());
 
-        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", main.CurrentSnapshot!.Hero));
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", main.CurrentSnapshot!.Hero));
         await ctx.WaitFrame();
         var hero = main.Cam.UnprojectPosition(main.Level.HeroPosition());
         ctx.Check("hints: a card about a tile is a callout beside it",

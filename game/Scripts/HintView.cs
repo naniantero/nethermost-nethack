@@ -8,7 +8,7 @@ namespace NetHack3D;
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
 /// arrow on that Tile, or a banner in the bottom centre's stack (Main.LayoutBottom: over the Here panel, under
 /// the vitals) when it is about nothing on the map. It names
-/// the pad's buttons or the keys, after the device last used. "Got it" closes it; "No more hints"
+/// the pad's buttons, the keys, or touch (tap, touch and hold), as NewcomerHint.TextFor picks. "Got it" closes it; "No more hints"
 /// turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
@@ -156,14 +156,14 @@ public partial class HintView : CanvasLayer
     {
         if (_note)
         {
-            _body.Text = Pad ? "Turn them back on in Settings (Start)." : "Turn them back on in Settings (Esc).";
+            _body.Text = NewcomerHints.OffNote(Pad, HudButton.KeysShown);
             _gotIt.Text = "OK";
             HudButton.SetKey(_gotIt, HudButton.ConfirmKey());
             return;
         }
         if (_card == null)
             return;
-        _body.Text = Pad ? _card.PadText : _card.KeysText;
+        _body.Text = _card.TextFor(Pad, HudButton.KeysShown);
         _gotIt.Text = "Got it";
         _noMore.Text = "No more hints";
         HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "");

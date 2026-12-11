@@ -187,7 +187,7 @@ public partial class MapScreen : CanvasLayer
             return;
         var c = View.PointOf(t);
         float half = View.Size.Y / MapConstants.Rows / 2 + 4; // past the glow
-        HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size, false);
+        HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size);
     }
 
     public override void _Notification(int what)

@@ -112,7 +112,7 @@ A dead monster's model lying darkened on its side where the Core shows its corps
 _Avoid_: body, ragdoll
 
 **Newcomer hint**:
-A short one-time explainer the first time something happens (game start, a monster in view, low HP, stairs…), beside the Tile it is about or in the bottom centre, over the Here panel; one about a Tile closes when the Hero stands on it. On by default; "No more hints" turns them off and says in a small modal that the Settings menu turns them back on.
+A short one-time explainer the first time something happens (game start, a monster in view, low HP, stairs…), beside the Tile it is about or in the bottom centre, over the Here panel; one about a Tile closes when the Hero stands on it. Its words follow the device: the pad, keys and mouse, or touch (tap, touch and hold). On by default; "No more hints" turns them off and says in a small modal that the Settings menu turns them back on.
 _Avoid_: tutorial popup, hint card (a Card is a monster's tile)
 
 **Here panel**:

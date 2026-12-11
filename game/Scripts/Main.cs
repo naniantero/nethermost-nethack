@@ -220,7 +220,6 @@ public partial class Main : Node3D
         {
             Name = "HoverTip",
             Blocked = () => Here.OtherOpen() || Favs.IsOpen(),
-            Sideways = c => c == FavButton || c == HubButton, // corner buttons' tips go beside them, off ★ and the log
         };
         AddChild(HoverTip);
         _hints = new NewcomerHints(ProjectSettings.GlobalizePath(HintsPath));
@@ -1476,8 +1475,9 @@ public partial class Main : Node3D
     private void OnMenuCancelled() => SendKey(27);
 
     /// <summary>
-    /// The top corners: the Hub button with LevelInfo beside it and the ★ button under it (top left); the
-    /// messages right-aligned in the top right. The buttons are as tall as LevelInfo.
+    /// The top corners: one row in the top left, the Hub button, the ★ button and LevelInfo (nothing lower down
+    /// the left edge, where a phone's camera cutout sits in landscape); the messages right-aligned in the top
+    /// right. The buttons are as tall as LevelInfo.
     /// </summary>
     private void PlaceCorners()
     {
@@ -1491,9 +1491,9 @@ public partial class Main : Node3D
             b.Size = new Vector2(h, h);
         }
         HubButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
-        FavButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge + h + HudTheme.SpaceM);
-        LevelInfo.Position = new Vector2(HudTheme.Edge + h + HudTheme.SpaceM, HudTheme.Edge);
-        float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left column
+        FavButton.Position = new Vector2(HubButton.Position.X + h + HudTheme.SpaceM, HudTheme.Edge);
+        LevelInfo.Position = new Vector2(FavButton.Position.X + h + HudTheme.SpaceM, HudTheme.Edge);
+        float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left row
         Messages.SetTopRight(HudTheme.Edge, HudTheme.Edge, w - HudTheme.Edge - clear);
     }
 
