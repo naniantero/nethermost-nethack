@@ -56,8 +56,8 @@ public partial class MapScreen : CanvasLayer
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowLegend;
 
     private void ShowLegend() => HudText.SetKeyHint(_legend, HudButton.PadKeys()
-        ? "{Ⓐ}: travel there  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-        : "{Click} or {Arrows} and {Enter}: travel there  ·  {Tab}: next view  ·  {Ctrl-M} / {Esc}: back to the game");
+        ? HudText.JoinHints("{Ⓐ}: travel there", ViewTabs.HintTail(true))
+        : HudText.JoinHints("{Click} or {Arrows} and {Enter}: travel there", ViewTabs.HintTail(false, "Ctrl-M")));
 
     public bool IsOpen() => Visible;
 

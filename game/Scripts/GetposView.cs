@@ -70,7 +70,7 @@ public partial class GetposView : CanvasLayer
     {
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(ConfirmButton, pad ? "Ⓐ" : ".");
-        HudButton.SetKey(CancelButton, pad ? "Ⓑ" : "Esc");
+        HudButton.SetKey(CancelButton, HudButton.BackKey());
     }
 
     /// <summary>The frame on the 3D tile; hidden while the full-screen map shows the cursor.</summary>

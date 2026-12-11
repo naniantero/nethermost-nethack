@@ -76,7 +76,7 @@ public partial class SettingsView : CanvasLayer
         _cursor.Detach();
     }
 
-    private void Keys() => HudButton.SetKey(_back, HudButton.PadKeys() ? "Ⓑ" : "Esc");
+    private void Keys() => HudButton.SetKey(_back, HudButton.BackKey());
 
     public void Open()
     {

@@ -157,7 +157,7 @@ public partial class HintView : CanvasLayer
         {
             _body.Text = Pad ? "Turn them back on in Settings (Start)." : "Turn them back on in Settings (Esc).";
             _gotIt.Text = "OK";
-            HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "Enter");
+            HudButton.SetKey(_gotIt, HudButton.ConfirmKey());
             return;
         }
         if (_card == null)

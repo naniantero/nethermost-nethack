@@ -566,6 +566,15 @@ public static class HudButton
     /// <summary>Whether keycaps and hints name pad buttons (Ⓐ Ⓑ Ⓧ, Start) rather than keys: the pad was used last.</summary>
     public static bool PadKeys() => _padKeys;
 
+    /// <summary>The keycap of Back/Cancel for the device last used: Ⓑ or Esc.</summary>
+    public static string BackKey() => _padKeys ? "Ⓑ" : "Esc";
+
+    /// <summary>The keycap of Confirm for the device last used: Ⓐ or Enter.</summary>
+    public static string ConfirmKey() => _padKeys ? "Ⓐ" : "Enter";
+
+    /// <summary>The keycap of Star for the device last used: Ⓨ or *.</summary>
+    public static string StarKey() => _padKeys ? "Ⓨ" : "*";
+
     /// <summary>The device the player last used changed: surfaces set their keys again.</summary>
     public static event System.Action? PadKeysChanged;
 
@@ -580,7 +589,7 @@ public static class HudButton
     /// <summary>Notes the device behind an input (Main._Input sees them all); never takes the event.</summary>
     public static void NoteDevice(InputEvent e)
     {
-        bool pad = e is InputEventJoypadButton || (e is InputEventJoypadMotion m && Mathf.Abs(m.AxisValue) > 0.5f);
+        bool pad = e is InputEventJoypadButton || (e is InputEventJoypadMotion m && Mathf.Abs(m.AxisValue) > PadInput.TriggerHeldAt);
         bool other = e is InputEventKey || e is InputEventMouseButton;
         if ((pad || other) && pad != _padKeys)
         {

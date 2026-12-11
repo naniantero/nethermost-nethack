@@ -390,7 +390,7 @@ public partial class HerePanel : PanelContainer
         HudTheme.Clear(_buttons);
         if (OtherOpen())
         {
-            AddButton("Back", HudButton.PadKeys() ? "Ⓑ" : "Esc", ButtonKind.Secondary, CloseOther);
+            AddButton("Back", HudButton.BackKey(), ButtonKind.Secondary, CloseOther);
             if (_keys)
                 Cursor();
             return;

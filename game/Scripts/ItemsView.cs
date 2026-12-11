@@ -746,7 +746,7 @@ public partial class ItemsView : CanvasLayer
     public static void ShowStar(Button b, bool starred)
     {
         b.Text = starred ? "Unstar" : "Star";
-        HudButton.SetKey(b, HudButton.PadKeys() ? "Ⓨ" : "*");
+        HudButton.SetKey(b, HudButton.StarKey());
     }
 
     /// <summary>A row's star column: the gold star when it is in Favourites, empty room otherwise.</summary>
@@ -762,7 +762,7 @@ public partial class ItemsView : CanvasLayer
     private void ShowKeys()
     {
         bool pad = HudButton.PadKeys();
-        HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
+        HudButton.SetKey(_cancel, HudButton.BackKey());
         if (_ask == null && _cursor < _lines.Count && _lines[_cursor].Item is { } starIt)
             ShowStar(_star, Stars?.IsStarred(starIt) == true);
         string hint;
@@ -774,8 +774,8 @@ public partial class ItemsView : CanvasLayer
             hint = pad ? "{Ⓐ} does it  ·  {Ⓑ} back to the items" : "{Enter} does it  ·  {←} or {Esc}: back to the items";
         else
             hint = pad
-                ? "{Ⓐ} verbs  ·  {Ⓨ} star  ·  {LT/RT}: class  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-                : "Type a {letter} or {↑↓} to select  ·  {Enter}: verbs  ·  {*}: star  ·  {←} or {[ ]}: class  ·  {Tab}: next view  ·  {Esc}: back to the game";
+                ? HudText.JoinHints("{Ⓐ} verbs", "{Ⓨ} star", "{LT/RT}: class", ViewTabs.HintTail(pad))
+                : HudText.JoinHints("Type a {letter} or {↑↓} to select", "{Enter}: verbs", "{*}: star", "{←} or {[ ]}: class", ViewTabs.HintTail(pad));
         HudText.SetKeyHint(_hint, hint);
     }
 

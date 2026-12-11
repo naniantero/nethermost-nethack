@@ -61,8 +61,8 @@ public partial class CharacterSheetView : CanvasLayer
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
 
     private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
-        ? "{D-pad}: slot  ·  {Ⓐ} its verbs  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-        : "{Click} a slot for its verbs  ·  {Tab}: next view  ·  {Ctrl-X} / {Esc}: back to the game");
+        ? HudText.JoinHints("{D-pad}: slot", "{Ⓐ} its verbs", ViewTabs.HintTail(true))
+        : HudText.JoinHints("{Click} a slot for its verbs", ViewTabs.HintTail(false, "Ctrl-X")));
 
     public CharacterSheetView()
     {

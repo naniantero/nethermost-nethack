@@ -716,7 +716,7 @@ public partial class Main : Node3D
             else if (e is InputEventJoypadMotion tjm)
             {
                 TextInput.PadAxis(tjm.Axis, tjm.AxisValue); // acts only once the keyboard shows
-                if (Math.Abs(tjm.AxisValue) >= 0.5f)
+                if (Math.Abs(tjm.AxisValue) >= PadInput.TriggerHeldAt)
                     TextInput.ShowKeyboard();
             }
             GetViewport().SetInputAsHandled(); // the field has the keys

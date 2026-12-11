@@ -94,6 +94,9 @@ public static class HudText
         return l;
     }
 
+    /// <summary>A key hint's parts, with the hints' separator between them.</summary>
+    public static string JoinHints(params string[] parts) => string.Join("  ·  ", parts);
+
     /// <summary>Sets a KeyHint's text: each {key} in gold, the rest as written (no other BBCode). Hidden where keys aren't shown (<see cref="HudButton.KeysShown"/> off).</summary>
     public static void SetKeyHint(RichTextLabel l, string text)
     {

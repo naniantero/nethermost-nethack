@@ -205,7 +205,7 @@ public partial class TextPrompt : CanvasLayer
     /// Before the keyboard shows they only track what is held, so the first move just shows it.</summary>
     public void PadAxis(JoyAxis axis, float value)
     {
-        const float at = 0.5f;
+        const float at = PadInput.TriggerHeldAt;
         bool act = KeyboardShown();
         switch (axis)
         {

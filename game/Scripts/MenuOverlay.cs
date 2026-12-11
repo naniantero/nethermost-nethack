@@ -73,8 +73,8 @@ public partial class MenuOverlay : CanvasLayer
         if (_okButton == null || _cancelButton == null)
             return;
         bool pad = HudButton.PadKeys();
-        HudButton.SetKey(_okButton, _how == PICK_NONE ? (pad ? "Ⓑ" : "Esc") : (pad ? "Start" : "Enter"));
-        HudButton.SetKey(_cancelButton, pad ? "Ⓑ" : "Esc");
+        HudButton.SetKey(_okButton, _how == PICK_NONE ? HudButton.BackKey() : (pad ? "Start" : "Enter"));
+        HudButton.SetKey(_cancelButton, HudButton.BackKey());
     }
 
     /// <summary>

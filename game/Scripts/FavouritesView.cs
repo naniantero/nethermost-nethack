@@ -379,7 +379,7 @@ public partial class FavouritesView : CanvasLayer
     private void ShowKeys()
     {
         bool pad = HudButton.PadKeys();
-        HudButton.SetKey(_back, pad ? "Ⓑ" : "Esc");
+        HudButton.SetKey(_back, HudButton.BackKey());
         _empty.Text = pad ? "Star items in the Items view: Ⓨ" : "Star items with the Items view's Star button (*).";
         if (_item != null)
             HudText.SetKeyHint(_hint, pad ? "{Ⓐ} does it  ·  {Ⓑ} back" : "A verb's {key} or {Enter} does it  ·  {Esc}: back");

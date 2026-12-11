@@ -20,6 +20,14 @@ public partial class ViewTabs : CanvasLayer
     }
 
     /// <summary>
+    /// The end of every Hub view's key hint: the next view, and back to the game; `closeKey` is the view's
+    /// own key that also closes it (the Map's Ctrl-M), named before Esc.
+    /// </summary>
+    public static string HintTail(bool pad, string? closeKey = null) => pad
+        ? HudText.JoinHints("{LB/RB}: view", "{Ⓑ} back to the game")
+        : HudText.JoinHints("{Tab}: next view", (closeKey != null ? $"{{{closeKey}}} / " : "") + "{Esc}: back to the game");
+
+    /// <summary>
     /// Sizes a Hub view's panel to `r`'s height and only as wide as its columns need, centred in `r`:
     /// `flex` (the view's list) is given `want` px, as far as `r` leaves room (developer's choice
     /// 2026-12-10: the views narrow, wider when their text needs it).
@@ -118,7 +126,7 @@ public partial class ViewTabs : CanvasLayer
         _pad = HudButton.PadKeys();
         HudButton.SetKeycapKey(_prev, _pad ? "LB" : "⇧Tab");
         HudButton.SetKeycapKey(_next, _pad ? "RB" : "Tab");
-        HudButton.SetKey(_close, _pad ? "Ⓑ" : "Esc");
+        HudButton.SetKey(_close, HudButton.BackKey());
         foreach (var (t, b) in _tabs)
             HudButton.SetSelected(b, t == now, centred: true);
     }

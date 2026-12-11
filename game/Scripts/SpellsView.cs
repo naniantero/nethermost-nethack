@@ -521,18 +521,18 @@ public partial class SpellsView : CanvasLayer
     private void ShowKeys()
     {
         bool pad = HudButton.PadKeys();
-        HudButton.SetKey(_cancel, pad ? "Ⓑ" : "Esc");
-        HudButton.SetKey(_cast, pad ? "Ⓐ" : "Enter");
+        HudButton.SetKey(_cancel, HudButton.BackKey());
+        HudButton.SetKey(_cast, HudButton.ConfirmKey());
         if (_ask == null && _cursor < _lines.Count)
             ItemsView.ShowStar(_star, Stars?.IsStarred(_lines[_cursor]) == true);
         if (_ask != null)
             HudText.SetKeyHint(_hint, pad ? "{Ⓐ} casts  ·  {Ⓑ} cancels" : "A {letter} or {Enter} casts  ·  {Esc} cancels");
         else if (_lines.Count == 0)
-            HudText.SetKeyHint(_hint, pad ? "{LB/RB}: view  ·  {Ⓑ} back to the game" : "{Tab}: next view  ·  {Esc}: back to the game");
+            HudText.SetKeyHint(_hint, ViewTabs.HintTail(pad));
         else
             HudText.SetKeyHint(_hint, pad
-                ? "{Ⓐ} casts  ·  {Ⓨ} star  ·  {LB/RB}: view  ·  {Ⓑ} back to the game"
-                : "Type a {letter} or {↑↓} to select  ·  {Enter} casts  ·  {*}: star  ·  {Tab}: next view  ·  {Esc}: back to the game");
+                ? HudText.JoinHints("{Ⓐ} casts", "{Ⓨ} star", ViewTabs.HintTail(pad))
+                : HudText.JoinHints("Type a {letter} or {↑↓} to select", "{Enter} casts", "{*}: star", ViewTabs.HintTail(pad)));
     }
 
     private void Layout()

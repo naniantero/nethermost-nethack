@@ -10,7 +10,7 @@ namespace NetHack3D;
 public static class PadInput
 {
     public const double RepeatSeconds = PadDirection.RepeatSeconds;
-    /// <summary>How far a trigger goes down before it counts as held.</summary>
+    /// <summary>How far a trigger goes down, or a stick over, before it counts as held (and as the pad being used).</summary>
     public const float TriggerHeldAt = 0.5f;
 
     private static int Device()

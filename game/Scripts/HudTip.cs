@@ -99,7 +99,7 @@ public partial class HoverTip : CanvasLayer
             return;
         }
         if (e is InputEventMouseButton or InputEventKey or InputEventScreenTouch or InputEventJoypadButton
-            || (e is InputEventJoypadMotion j && Mathf.Abs(j.AxisValue) >= 0.5f))
+            || (e is InputEventJoypadMotion j && Mathf.Abs(j.AxisValue) >= PadInput.TriggerHeldAt))
         {
             _armed = false;
             Close();
