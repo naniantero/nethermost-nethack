@@ -501,6 +501,32 @@ int nhb_condition_names(long bits, const char **out, int max)
     return n;
 }
 
+/* The fork's pins (sys/libnh/libnhmain.c, src/calendar.c); 0 = off. */
+extern unsigned long libnh_fixed_seed;
+extern time_t libnh_fixed_now;
+
+/* Fixed local date for seeded runs: Tuesday 2026-03-10 12:00 (daytime, not
+ * Friday 13th). Moon phase checked with the Core's phase_of_the_moon()
+ * formula (src/calendar.c, tm_year 126, tm_yday 68) in a scratch program:
+ * phase 5 (waning gibbous), neither 0 (new) nor 4 (full). */
+static time_t fixed_date(void)
+{
+    struct tm t = {0};
+
+    t.tm_year = 2026 - 1900;
+    t.tm_mon = 2;
+    t.tm_mday = 10;
+    t.tm_hour = 12;
+    t.tm_isdst = -1;
+    return mktime(&t);
+}
+
+void nhb_set_seed(unsigned long seed)
+{
+    libnh_fixed_seed = seed;
+    libnh_fixed_now = seed ? fixed_date() : 0;
+}
+
 void nhb_test_blind(long turns)
 {
     make_blinded(turns, FALSE);

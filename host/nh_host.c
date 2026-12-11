@@ -15,7 +15,7 @@
  * A script that runs out of keys quits. Each input wait prints the combat
  * events the Core recorded since the last one ("event kind=... at=...").
  * Env NH_HOST_WIZARD=1 starts in wizard mode (-D; sysconf WIZARDS must allow);
- * NH_HOST_ROLE sets the role, NH_HOST_OPTIONS appends options. Each @Q/@S also
+ * NH_SEED pins the RNG seed and clock; NH_HOST_ROLE sets the role, NH_HOST_OPTIONS appends options. Each @Q/@S also
  * prints what the HUD reads: "invent ...", "spell ..." lines.
  *
  * Callback format string (see third_party/NetHack/sys/libnh/README.md):
@@ -281,6 +281,9 @@ int main(int argc, char **argv)
              more ? "," : "", more ? more : "");
     setenv("NETHACKOPTIONS", opts, 1);
     shim_graphics_set_callback(host_cb);
+    /* Env NH_SEED (decimal) pins the Core's RNG and clock: same seed, same game. */
+    const char *seed = getenv("NH_SEED");
+    if (seed) nhb_set_seed(strtoul(seed, NULL, 10));
 
     int ngames = argc > 2 ? argc - 2 : 1;
     for (int game = 1; game <= ngames; game++) {

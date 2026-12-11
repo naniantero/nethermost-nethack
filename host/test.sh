@@ -128,5 +128,15 @@ grep -qE '^conditions=(.* )?Blind( |$)' "$TMP/11.out" && grep -q '^conditions=' 
     && ! grep -qE '^conditions=.*Blind' "$TMP/7.out"
 check "conditions list: Blind when blinded, not otherwise" $? "$TMP/11.out"
 
+# 10: seeding. Same NH_SEED, same keys: identical output; another seed differs.
+seeded_run() { # $1 = name, $2 = seed
+    RT="$TMP/seed$1"; fresh_runtime "$RT"
+    NH_SEED="$2" "$HOST" "$RT" "llllj@Q" >"$TMP/seed$1.out" 2>&1
+}
+seeded_run a 42; seeded_run b 42; seeded_run c 43
+cmp -s "$TMP/seeda.out" "$TMP/seedb.out" && grep -q '^hero=' "$TMP/seeda.out"
+check "seeded runs repeat" $? "$TMP/seedb.out"
+! cmp -s "$TMP/seeda.out" "$TMP/seedc.out"; check "seeds differ" $? "$TMP/seedc.out"
+
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $fails
