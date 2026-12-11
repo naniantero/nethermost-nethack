@@ -42,4 +42,59 @@ public class MapConstantsTests
         Assert.True(MapConstants.IsFrontWall(t, 10, 5));
         Assert.False(MapConstants.IsFrontWall(t, 10, 3));
     }
+
+    [Fact]
+    public void FromIndex_IsTheInverseOfIndex()
+    {
+        Assert.Equal(new TilePos(0, 0), TilePos.FromIndex(0));
+        Assert.Equal(new TilePos(MapConstants.Cols - 1, 0), TilePos.FromIndex(MapConstants.Cols - 1));
+        Assert.Equal(new TilePos(3, 2), TilePos.FromIndex(2 * MapConstants.Cols + 3));
+        Assert.Equal(new TilePos(MapConstants.Cols - 1, MapConstants.Rows - 1), TilePos.FromIndex(MapConstants.TileCount - 1));
+    }
+
+    [Theory]
+    [InlineData(TerrainKind.Doorway, true)]
+    [InlineData(TerrainKind.DoorOpen, true)]
+    [InlineData(TerrainKind.DoorClosed, true)]
+    [InlineData(TerrainKind.Wall, false)]
+    [InlineData(TerrainKind.Floor, false)]
+    [InlineData(TerrainKind.None, false)]
+    public void IsDoor_TheThreeDoorKinds(TerrainKind t, bool door) => Assert.Equal(door, MapConstants.IsDoor(t));
+
+    [Fact]
+    public void DoorInRow_WhenAWallOrDoorIsBesideIt()
+    {
+        var t = BlankStone();
+        t[new TilePos(5, 5).Index] = (byte)TerrainKind.DoorClosed;
+        Assert.False(MapConstants.DoorInRow(t, 5, 5));
+        t[new TilePos(4, 5).Index] = (byte)TerrainKind.Wall;
+        Assert.True(MapConstants.DoorInRow(t, 5, 5));
+        t[new TilePos(4, 5).Index] = (byte)TerrainKind.Stone;
+        t[new TilePos(6, 5).Index] = (byte)TerrainKind.Doorway;
+        Assert.True(MapConstants.DoorInRow(t, 5, 5));
+        t[new TilePos(6, 5).Index] = (byte)TerrainKind.Stone;
+        t[new TilePos(5, 4).Index] = (byte)TerrainKind.Wall;
+        Assert.False(MapConstants.DoorInRow(t, 5, 5));
+        Assert.False(MapConstants.DoorInRow(t, 0, 0)); // the map's edge is no wall
+    }
+
+    [Theory]
+    [InlineData(TileFlags.None, false, false)]
+    [InlineData(TileFlags.CanSee, true, true)]
+    [InlineData(TileFlags.Seen, false, true)]
+    [InlineData(TileFlags.Lit, false, false)]
+    [InlineData(TileFlags.Seen | TileFlags.CanSee | TileFlags.Lit, true, true)]
+    public void CanSee_AndKnown_ReadTheFlags(TileFlags f, bool canSee, bool known)
+    {
+        var flags = new byte[] { 0, (byte)f };
+        Assert.Equal(canSee, MapConstants.CanSee(flags, 1));
+        Assert.Equal(known, MapConstants.Known(flags, 1));
+    }
+
+    [Theory]
+    [InlineData(5, 3, 2)]
+    [InlineData(-1, 3, 2)]
+    [InlineData(-3, 3, 0)]
+    [InlineData(-7, 3, 2)]
+    public void PosMod_IsNeverNegative(int a, int b, int m) => Assert.Equal(m, MapConstants.PosMod(a, b));
 }

@@ -228,7 +228,7 @@ public partial class RadialMenu : CanvasLayer
         if (v.Length() < INNER || _entries.Count == 0)
             return -1;
         float step = Mathf.Tau / _entries.Count;
-        return MapConstants.PosMod(Mathf.RoundToInt((v.Angle() + Mathf.Pi / 2.0f) / step), _entries.Count);
+        return Mathf.PosMod(Mathf.RoundToInt((v.Angle() + Mathf.Pi / 2.0f) / step), _entries.Count);
     }
 
     public override void _Input(InputEvent e)

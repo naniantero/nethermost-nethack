@@ -21,16 +21,11 @@ public static class TileCommands
 {
     public const int Esc = 27;
 
-    private static readonly Dictionary<TilePos, string> Dirs = new()
+    /// <summary>NetHack's eight move keys, clockwise from north: the step (up is -1), the key, the compass label.</summary>
+    public static readonly IReadOnlyList<(TilePos Step, char Key, string Label)> MoveKeys = new (TilePos, char, string)[]
     {
-        [new TilePos(-1, -1)] = "y",
-        [new TilePos(0, -1)] = "k",
-        [new TilePos(1, -1)] = "u",
-        [new TilePos(-1, 0)] = "h",
-        [new TilePos(1, 0)] = "l",
-        [new TilePos(-1, 1)] = "b",
-        [new TilePos(0, 1)] = "j",
-        [new TilePos(1, 1)] = "n",
+        (new(0, -1), 'k', "N"), (new(1, -1), 'u', "NE"), (new(1, 0), 'l', "E"), (new(1, 1), 'n', "SE"),
+        (new(0, 1), 'j', "S"), (new(-1, 1), 'b', "SW"), (new(-1, 0), 'h', "W"), (new(-1, -1), 'y', "NW"),
     };
 
     private static readonly HashSet<string> PlainNames = new(StringComparer.Ordinal)
@@ -47,13 +42,24 @@ public static class TileCommands
     /// <summary>The Tile offset a move key (hjklyubn, or a run's capital) aims at; null for any other key.</summary>
     public static TilePos? Step(int key)
     {
-        string k = char.ToLowerInvariant((char)key).ToString();
-        foreach (var (d, name) in Dirs)
+        char k = char.ToLowerInvariant((char)key);
+        foreach (var m in MoveKeys)
         {
-            if (name == k)
-                return d;
+            if (m.Key == k)
+                return m.Step;
         }
         return null;
+    }
+
+    /// <summary>The move key for a step to a neighbouring Tile.</summary>
+    private static string DirKey(TilePos d)
+    {
+        foreach (var m in MoveKeys)
+        {
+            if (m.Step == d)
+                return m.Key.ToString();
+        }
+        throw new ArgumentOutOfRangeException(nameof(d), d, "not a step to a neighbouring Tile");
     }
 
     /// <summary>Ctrl-&lt;letter&gt;.</summary>
@@ -112,11 +118,11 @@ public static class TileCommands
             bool monster = s.Monsters[i] >= 0 || g == GlyphClass.Monster;
             if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1 && !monster && locked?.IsLocked(s, tile) == true)
             {
-                LockedDoorRing(s, Dirs[d], list);
+                LockedDoorRing(s, DirKey(d), list);
             }
             else if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1)
             {
-                string dir = Dirs[d];
+                string dir = DirKey(d);
                 if (monster)
                 {
                     list.Add(KeysEntry("Attack", "F" + dir));

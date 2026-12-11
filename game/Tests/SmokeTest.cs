@@ -62,9 +62,9 @@ public static class SmokeTest
         int best = 0;
         for (int i = 0; i < g.Snap.Terrain.Length; i++)
         {
-            var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+            var p = TilePos.FromIndex(i);
             int d = Math.Abs(p.X - here.X) + Math.Abs(p.Y - here.Y);
-            if ((TerrainKind)g.Snap.Terrain[i] == TerrainKind.Floor && (g.Snap.Flags[i] & (byte)TileFlags.CanSee) != 0 && d > best)
+            if ((TerrainKind)g.Snap.Terrain[i] == TerrainKind.Floor && MapConstants.CanSee(g.Snap.Flags, i) && d > best)
             {
                 best = d;
                 target = p;

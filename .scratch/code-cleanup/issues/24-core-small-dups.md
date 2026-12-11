@@ -1,6 +1,6 @@
 # 24 — Core: one direction table, one of each grid helper
 
-Status: ready-for-agent
+Status: claimed
 Category: dup / core (test-first)
 Risk: low: every copy is pinned by a Core test today
 Audit: main-bridge-core 2.2, 2.4, 2.13; world3d 2.11-2.13, 3.3, 3.8
@@ -20,3 +20,16 @@ Audit: main-bridge-core 2.2, 2.4, 2.13; world3d 2.11-2.13, 3.3, 3.8
 
 ## Proof
 Core tests green (new facts for the table, `FromIndex`, `IsDoor`, `FeatureKinds.Of`); `-- level`, `-- mesh`, `-- minimap`, `-- hints`, `-- door`.
+
+## Comments
+- 24a: `TileCommands.MoveKeys` `(TilePos Step, char Key, string Label)` clockwise from north (not "Compass": that is
+  the Hub button's rose); `Step`, the ring's direction keys, PromptAnswers' compass and `PadDirection.DirKey`
+  (`MoveKeys[(k + 2) % 8]`) read it. Main's `DirKeys` stays: it binds Godot keys (arrows, keypad) to letters, ticket
+  27's ground. PadKeyboard's `Mod` → `MapConstants.PosMod`; views (MenuOverlay ×2, RadialMenu) → `Mathf.PosMod`.
+  `TilePos.InBounds` in MapConstants ×3 and LightLayout; `TilePos.FromIndex` (MinimapModel, NewcomerHints, LevelView's
+  candles, Smoke, TravelAnim); `MapConstants.CanSee`/`Known`, `IsDoor`, `DoorInRow` at every listed site plus the two
+  tests; the Cols/Rows re-exports gone (FogMaskLogic uses `TileCount`). FogMaskLogic `Dilate`'s per-axis early
+  `continue`s left as they are.
+- Proof 24a: core 168 → 190 (18 new facts here, 4 from another session's commit), build 0 errors, mesh 204, level 160,
+  parser 26, menu 16, ring 8, minimap 7, hints 16, door 10, pad 21 + 2 skipped, travel 13, smoke 26.
+

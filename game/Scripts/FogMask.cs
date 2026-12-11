@@ -11,14 +11,12 @@ namespace NetHack3D;
 public static class FogMask
 {
     public const int Res = FogMaskLogic.Res;
-    public const int Cols = FogMaskLogic.Cols;
-    public const int Rows = FogMaskLogic.Rows;
 
     public static Image Build(byte[] terrain, byte[] flags)
     {
         var data = FogMaskLogic.BuildBaseRgba8(terrain, flags);
-        var img = Image.CreateFromData(Cols, Rows, false, Image.Format.Rgba8, data);
-        img.Resize(Cols * Res, Rows * Res, Image.Interpolation.Cubic);
+        var img = Image.CreateFromData(MapConstants.Cols, MapConstants.Rows, false, Image.Format.Rgba8, data);
+        img.Resize(MapConstants.Cols * Res, MapConstants.Rows * Res, Image.Interpolation.Cubic);
         return img;
     }
 
@@ -35,7 +33,7 @@ public static class FogMask
     public static Image BuildVisibility(byte[] terrain, byte[] flags)
     {
         var data = FogMaskLogic.BuildVisibilityRgba8(terrain, flags);
-        return Image.CreateFromData(Cols, Rows, false, Image.Format.Rgba8, data);
+        return Image.CreateFromData(MapConstants.Cols, MapConstants.Rows, false, Image.Format.Rgba8, data);
     }
 
     public static Color VisAtTile(Image img, Vector2I tile) =>

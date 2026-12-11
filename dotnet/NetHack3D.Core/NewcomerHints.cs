@@ -221,9 +221,9 @@ public sealed class NewcomerHints
         int bestD = int.MaxValue;
         for (int i = 0; i < s.Flags.Length; i++)
         {
-            if ((s.Flags[i] & (byte)TileFlags.CanSee) == 0 || i == s.Hero.Index || !what(i))
+            if (!MapConstants.CanSee(s.Flags, i) || i == s.Hero.Index || !what(i))
                 continue;
-            var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+            var p = TilePos.FromIndex(i);
             int d = Math.Max(Math.Abs(p.X - s.Hero.X), Math.Abs(p.Y - s.Hero.Y));
             if (d < bestD)
             {

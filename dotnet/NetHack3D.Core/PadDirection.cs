@@ -8,8 +8,6 @@ public static class PadDirection
     public const float DeadZone = 0.5f;
     public const double RepeatSeconds = 0.18;
 
-    private const string DirKeys = "lnjbhyku"; // 0 east, clockwise on screen
-
     public static (float X, float Y) ApplyDeadZone(float x, float y) =>
         MathF.Sqrt(x * x + y * y) >= DeadZone ? (x, y) : (0f, 0f);
 
@@ -30,7 +28,7 @@ public static class PadDirection
         if (x == 0f && y == 0f)
             return 0;
         float angle = MathF.Atan2(y, x);
-        int k = MapConstants.PosMod((int)MathF.Round(angle / (MathF.PI / 4f)), 8);
-        return DirKeys[k];
+        int k = MapConstants.PosMod((int)MathF.Round(angle / (MathF.PI / 4f)), 8); // 0 east, clockwise on screen
+        return TileCommands.MoveKeys[(k + 2) % 8].Key; // MoveKeys start at north, two eighths before east
     }
 }

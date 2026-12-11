@@ -75,6 +75,22 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void Step_AndRing_AgreeOnAllEightKeys()
+    {
+        var keys = new Dictionary<char, TilePos>
+        {
+            ['y'] = new(-1, -1), ['k'] = new(0, -1), ['u'] = new(1, -1), ['h'] = new(-1, 0),
+            ['l'] = new(1, 0), ['b'] = new(-1, 1), ['j'] = new(0, 1), ['n'] = new(1, 1),
+        };
+        var s = FloorRoom();
+        foreach (var (key, d) in keys)
+        {
+            Assert.Equal(d, TileCommands.Step(key));
+            Assert.Equal(key.ToString(), KeysOf(TileCommands.ForTile(s, s.Hero + d), "Step"));
+        }
+    }
+
+    [Fact]
     public void Object_AdjacentAndFarTravelAndHints()
     {
         var s = FloorRoom();

@@ -497,7 +497,7 @@ public partial class MenuOverlay : CanvasLayer
         int i = _cursor;
         for (int k = 0; k < n; k++)
         {
-            i = i >= 0 ? MapConstants.PosMod(i + step, n) : (step > 0 ? 0 : n - 1);
+            i = i >= 0 ? Mathf.PosMod(i + step, n) : (step > 0 ? 0 : n - 1);
             if (_items[i].AsGodotDictionary()["selectable"].AsBool())
                 break;
         }
@@ -559,7 +559,7 @@ public partial class MenuOverlay : CanvasLayer
         if (stops.Count == 0)
             return;
         int at = _foot >= 0 ? lines + _foot : _cursor >= 0 ? stops.IndexOf(_cursor) : -1;
-        int to = at < 0 ? (d > 0 ? 0 : stops.Count - 1) : MapConstants.PosMod(at + d, stops.Count);
+        int to = at < 0 ? (d > 0 ? 0 : stops.Count - 1) : Mathf.PosMod(at + d, stops.Count);
         if (stops[to] >= 0)
             SetCursor(stops[to]);
         else

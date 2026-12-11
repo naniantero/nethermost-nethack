@@ -27,7 +27,7 @@ internal sealed class PoolMist(Node3D owner)
             for (int x = 0; x < MapConstants.Cols; x++)
             {
                 int tile = z * MapConstants.Cols + x;
-                byte wet = terrain[tile] == (byte)TerrainKind.Water && (flags[tile] & (byte)TileFlags.CanSee) != 0
+                byte wet = terrain[tile] == (byte)TerrainKind.Water && MapConstants.CanSee(flags, tile)
                     ? byte.MaxValue
                     : (byte)0;
                 int pixel = MaskIndex(x, z);

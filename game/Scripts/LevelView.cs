@@ -15,8 +15,6 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class LevelView : Node3D
 {
-    public const int Cols = MapConstants.Cols;
-    public const int Rows = MapConstants.Rows;
     public const float WallH = 1.6f;
     public const int WallCourses = 5;
     public const float FrontWallH = 0.25f;
@@ -1444,7 +1442,7 @@ void fragment() {
         {
             var t = kv.Key;
             var c = kv.Value;
-            if (c.GetMeta(MonMeta, -1).AsInt32() != mon || monsters[t.Y * Cols + t.X] == mon)
+            if (c.GetMeta(MonMeta, -1).AsInt32() != mon || monsters[t.Y * MapConstants.Cols + t.X] == mon)
                 continue;
             float d = new Vector2(t.X, t.Y).DistanceTo(tileV);
             if (d < bestD)
@@ -1599,11 +1597,11 @@ void fragment() {
         foreach (var list in _blockTransforms.Values)
             list.Clear();
 
-        for (int y = 0; y < Rows; y++)
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            for (int x = 0; x < Cols; x++)
+            for (int x = 0; x < MapConstants.Cols; x++)
             {
-                var t = (TerrainKind)terrain[y * Cols + x];
+                var t = (TerrainKind)terrain[y * MapConstants.Cols + x];
                 var at = new Transform3D(Basis.Identity, TileCentre(x, y));
                 long h = ((long)x * 73856093L) ^ ((long)y * 19349663L);
                 var tileRot = new Basis(Vector3.Up, (h & 3) * (Mathf.Pi * 0.5f));
@@ -1641,7 +1639,7 @@ void fragment() {
                         break;
                     case TerrainKind.Feature:
                         _blockTransforms["floor"].Add(rotated);
-                        string fk = FeatureBlock(_featureChars.GetValueOrDefault(y * Cols + x, '_'));
+                        string fk = FeatureBlock(_featureChars.GetValueOrDefault(y * MapConstants.Cols + x, '_'));
                         _blockTransforms[fk].Add(at);
                         if (fk == "fountain")
                         {
@@ -1653,7 +1651,7 @@ void fragment() {
                             _blockTransforms["sink_water"].Add(at);
                             _blockTransforms["fx_sink_stream"].Add(at);
                         }
-                        else if (_featureChars.GetValueOrDefault(y * Cols + x, '_') == '_')
+                        else if (_featureChars.GetValueOrDefault(y * MapConstants.Cols + x, '_') == '_')
                             _blockTransforms["fx_altar_flame"].Add(at);
                         break;
                     case TerrainKind.Tree:
@@ -1809,8 +1807,7 @@ void fragment() {
 
     private static Transform3D DoorTransform(byte[] terrain, int x, int y, bool open)
     {
-        bool inRowWall = MapConstants.IsWall(terrain, x - 1, y) || MapConstants.IsWall(terrain, x + 1, y);
-        bool alongX = inRowWall != open;
+        bool alongX = MapConstants.DoorInRow(terrain, x, y) != open;
         var b = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2.0f);
         var pos = TileCentre(x, y);
         if (open)
@@ -1824,7 +1821,7 @@ void fragment() {
     {
         if (MapConstants.TerrainAt(terrain, x, y) != TerrainKind.Stone)
             return "";
-        if (flags != null && flags.Length == Cols * Rows && (flags[y * Cols + x] & ((byte)TileFlags.Seen | (byte)TileFlags.CanSee)) == 0)
+        if (flags != null && flags.Length == MapConstants.TileCount && !MapConstants.Known(flags, new TilePos(x, y).Index))
             return "";
         bool near = false;
         for (int dy = -1; dy <= 1; dy++)
@@ -1889,11 +1886,11 @@ void fragment() {
         _tileModels.Clear();
         _corpseTiles.Clear();
 
-        for (int y = 0; y < Rows; y++)
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            for (int x = 0; x < Cols; x++)
+            for (int x = 0; x < MapConstants.Cols; x++)
             {
-                int i = y * Cols + x;
+                int i = y * MapConstants.Cols + x;
                 var g = (GlyphClass)gclass[i];
                 bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
                     || (g == GlyphClass.Terrain && chars[i] == 94); // stairs and features read as 3D; traps keep their Card
@@ -1909,7 +1906,7 @@ void fragment() {
                 {
                     int sp = NetHackBridgeClient.CorpseSpecies(glyphs[i]);
                     isCorpse = sp >= 0;
-                    if (isCorpse && PlaceCorpse(sp, x, y, (flags[i] & (byte)TileFlags.CanSee) != 0, _killedTiles.Contains(pos2)))
+                    if (isCorpse && PlaceCorpse(sp, x, y, MapConstants.CanSee(flags, i), _killedTiles.Contains(pos2)))
                         continue;
                 }
 
@@ -1917,7 +1914,7 @@ void fragment() {
                 {
                     if (ItemMesh.ItemChars.TryGetValue(chars[i], out var kind))
                     {
-                        var spot = new ItemSpot(x, y, colors[i], (flags[i] & (byte)TileFlags.CanSee) != 0);
+                        var spot = new ItemSpot(x, y, colors[i], MapConstants.CanSee(flags, i));
                         if (!_itemSpots.TryGetValue(kind, out var list))
                         {
                             list = new List<ItemSpot>();
@@ -1933,7 +1930,7 @@ void fragment() {
                 used++;
                 l.Text = char.ConvertFromUtf32(chars[i]);
                 var c = NetHackPalette.At(colors[i]);
-                l.Modulate = (flags[i] & (byte)TileFlags.CanSee) != 0 ? c : c.Darkened(0.6f);
+                l.Modulate = MapConstants.CanSee(flags, i) ? c : c.Darkened(0.6f);
                 l.Position = new Vector3(x, g != GlyphClass.Terrain ? 0.6f : 0.9f, y);
                 l.Visible = true;
             }
@@ -2218,7 +2215,7 @@ void fragment() {
             _torchEmbers[k].Emitting = true;
             int idx = used++;
             EnsureLight(idx);
-            bool litSideVisible = (flags[(w + d).Index] & (byte)TileFlags.CanSee) != 0;
+            bool litSideVisible = MapConstants.CanSee(flags, (w + d).Index);
             SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
                 TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
                 TorchFlame(k), litSideVisible);
@@ -2237,7 +2234,8 @@ void fragment() {
                 continue;
             int idx = used++;
             EnsureLight(idx);
-            SetLight(idx, new Vector3(i % Cols, CandleLightY, i / Cols - 0.1f), CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
+            var p = TilePos.FromIndex(i);
+            SetLight(idx, new Vector3(p.X, CandleLightY, p.Y - 0.1f), CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
         }
         for (int j = used; j < Lights.Count; j++)
         {

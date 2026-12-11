@@ -8,18 +8,16 @@ namespace NetHack3D.Core;
 public static class FogMaskLogic
 {
     public const int Res = 4;
-    public const int Cols = MapConstants.Cols;
-    public const int Rows = MapConstants.Rows;
 
     public static byte[] BuildBaseRgba8(ReadOnlySpan<byte> terrain, ReadOnlySpan<byte> flags)
     {
-        int n = Cols * Rows;
+        int n = MapConstants.TileCount;
         var view = new float[n];
         var lit = new float[n];
         for (int i = 0; i < n; i++)
         {
             byte f = flags[i];
-            view[i] = (f & (byte)TileFlags.CanSee) != 0 ? 1.0f : 0.0f;
+            view[i] = MapConstants.CanSee(flags, i) ? 1.0f : 0.0f;
             lit[i] = (f & (byte)TileFlags.Lit) != 0 && (f & (byte)TileFlags.Seen) != 0 ? 1.0f : 0.0f;
         }
 
@@ -38,15 +36,14 @@ public static class FogMaskLogic
 
     public static byte[] BuildVisibilityRgba8(ReadOnlySpan<byte> terrain, ReadOnlySpan<byte> flags)
     {
-        var data = new byte[Cols * Rows * 4];
-        for (int y = 0; y < Rows; y++)
+        var data = new byte[MapConstants.TileCount * 4];
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            for (int x = 0; x < Cols; x++)
+            for (int x = 0; x < MapConstants.Cols; x++)
             {
-                int i = y * Cols + x;
+                int i = y * MapConstants.Cols + x;
                 var t = (TerrainKind)terrain[i];
-                byte f = flags[i];
-                bool seen = (f & ((byte)TileFlags.Seen | (byte)TileFlags.CanSee)) != 0;
+                bool seen = MapConstants.Known(flags, i);
                 bool open = t != TerrainKind.Stone
                     && t != TerrainKind.Wall
                     && t != TerrainKind.DoorClosed
@@ -55,8 +52,7 @@ public static class FogMaskLogic
                 byte doorAxis = 0;
                 if (t == TerrainKind.DoorClosed)
                 {
-                    bool inRow = MapConstants.IsWall(terrain, x - 1, y) || MapConstants.IsWall(terrain, x + 1, y);
-                    doorAxis = inRow ? (byte)128 : (byte)255;
+                    doorAxis = MapConstants.DoorInRow(terrain, x, y) ? (byte)128 : (byte)255;
                 }
                 data[i * 4] = open ? (byte)255 : (byte)0;
                 data[i * 4 + 1] = doorAxis;
@@ -70,27 +66,27 @@ public static class FogMaskLogic
     private static float[] Dilate(float[] v, ReadOnlySpan<byte> terrain)
     {
         var result = (float[])v.Clone();
-        for (int y = 0; y < Rows; y++)
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            for (int x = 0; x < Cols; x++)
+            for (int x = 0; x < MapConstants.Cols; x++)
             {
-                var t = (TerrainKind)terrain[y * Cols + x];
+                var t = (TerrainKind)terrain[y * MapConstants.Cols + x];
                 if (t != TerrainKind.None && t != TerrainKind.Stone)
                     continue;
                 float m = 0.0f;
                 for (int dy = -1; dy <= 1; dy++)
                 {
                     int ny = y + dy;
-                    if (ny < 0 || ny >= Rows) continue;
+                    if (ny < 0 || ny >= MapConstants.Rows) continue;
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         int nx = x + dx;
-                        if (nx < 0 || nx >= Cols) continue;
-                        float nv = v[ny * Cols + nx];
+                        if (nx < 0 || nx >= MapConstants.Cols) continue;
+                        float nv = v[ny * MapConstants.Cols + nx];
                         if (nv > m) m = nv;
                     }
                 }
-                result[y * Cols + x] = m;
+                result[y * MapConstants.Cols + x] = m;
             }
         }
         return result;
@@ -98,25 +94,25 @@ public static class FogMaskLogic
 
     private static float[] Blur(float[] v)
     {
-        var h = new float[Cols * Rows];
-        for (int y = 0; y < Rows; y++)
+        var h = new float[MapConstants.TileCount];
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            int row = y * Cols;
-            for (int x = 0; x < Cols; x++)
+            int row = y * MapConstants.Cols;
+            for (int x = 0; x < MapConstants.Cols; x++)
             {
                 int xm = Math.Max(x - 1, 0);
-                int xp = Math.Min(x + 1, Cols - 1);
+                int xp = Math.Min(x + 1, MapConstants.Cols - 1);
                 h[row + x] = (v[row + xm] + 2.0f * v[row + x] + v[row + xp]) * 0.25f;
             }
         }
 
-        var result = new float[Cols * Rows];
-        for (int y = 0; y < Rows; y++)
+        var result = new float[MapConstants.TileCount];
+        for (int y = 0; y < MapConstants.Rows; y++)
         {
-            int ym = Math.Max(y - 1, 0) * Cols;
-            int y0 = y * Cols;
-            int yp = Math.Min(y + 1, Rows - 1) * Cols;
-            for (int x = 0; x < Cols; x++)
+            int ym = Math.Max(y - 1, 0) * MapConstants.Cols;
+            int y0 = y * MapConstants.Cols;
+            int yp = Math.Min(y + 1, MapConstants.Rows - 1) * MapConstants.Cols;
+            for (int x = 0; x < MapConstants.Cols; x++)
                 result[y0 + x] = (h[ym + x] + 2.0f * h[y0 + x] + h[yp + x]) * 0.25f;
         }
         return result;

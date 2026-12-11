@@ -51,6 +51,7 @@ public class ItemVerbsAndPromptsTests
         var dir = PromptAnswers.ForPrompt("In what direction?", "");
         Assert.NotNull(dir);
         Assert.Equal(new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }, Fixtures.Labels(dir!.Entries));
+        Assert.Equal("kulnjbhy", string.Concat(dir.Entries.Select(e => (char)e.Keys![0])));
         Assert.Equal("Self", dir.Center!.Label);
         Assert.Equal(new[] { (int)'.' }, dir.Center.Keys);
     }

@@ -12,12 +12,6 @@ public sealed record PromptRing(
 /// </summary>
 public static class PromptAnswers
 {
-    private static readonly (string Label, string Key)[] Compass =
-    {
-        ("N", "k"), ("NE", "u"), ("E", "l"), ("SE", "n"),
-        ("S", "j"), ("SW", "b"), ("W", "h"), ("NW", "y"),
-    };
-
     private static readonly Dictionary<char, string> Names = new()
     {
         ['y'] = "Yes",
@@ -50,9 +44,7 @@ public static class PromptAnswers
 
         if (prompt.Contains("direction", StringComparison.Ordinal))
         {
-            var entries = new CommandEntry[Compass.Length];
-            for (int i = 0; i < Compass.Length; i++)
-                entries[i] = new CommandEntry(Compass[i].Label, Keys: new[] { (int)Compass[i].Key[0] });
+            var entries = TileCommands.MoveKeys.Select(m => new CommandEntry(m.Label, Keys: new[] { (int)m.Key })).ToArray();
             var center = new CommandEntry("Self", Keys: new[] { (int)'.' });
             return new PromptRing(entries, "Self", center);
         }

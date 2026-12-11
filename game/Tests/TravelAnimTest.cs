@@ -26,10 +26,10 @@ public static class TravelAnimTest
             var target = new TilePos(-1, -1);
             for (int i = 0; i < s.Terrain.Length; i++)
             {
-                var p = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+                var p = TilePos.FromIndex(i);
                 int d = Math.Max(Math.Abs(p.X - from.X), Math.Abs(p.Y - from.Y));
                 if ((TerrainKind)s.Terrain[i] == TerrainKind.Floor
-                    && (s.Flags[i] & (byte)TileFlags.CanSee) != 0
+                    && MapConstants.CanSee(s.Flags, i)
                     && s.Monsters[i] < 0 && d > best)
                 {
                     best = d;

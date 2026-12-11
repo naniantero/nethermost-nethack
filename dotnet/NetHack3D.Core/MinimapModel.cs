@@ -52,16 +52,16 @@ public sealed class MinimapModel
             cells[i] = CellOf((TerrainKind)s.Terrain[i]);
         var inSight = new bool[MapConstants.TileCount];
         for (int i = 0; i < inSight.Length && i < s.Flags.Length; i++)
-            inSight[i] = (s.Flags[i] & (byte)TileFlags.CanSee) != 0;
+            inSight[i] = MapConstants.CanSee(s.Flags, i);
         var markers = new List<MinimapMarker>();
         for (int i = 0; i < cells.Length && i < s.Terrain.Length; i++)
         {
-            var at = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+            var at = TilePos.FromIndex(i);
             if (at == s.Hero)
                 continue;
             if (TerrainMarker(s, i) is MinimapMarkerKind terrain)
                 markers.Add(new MinimapMarker(at, terrain));
-            if (s.GClass[i] == (byte)GlyphClass.Monster && (s.Flags[i] & (byte)TileFlags.CanSee) != 0)
+            if (s.GClass[i] == (byte)GlyphClass.Monster && MapConstants.CanSee(s.Flags, i))
                 markers.Add(new MinimapMarker(at, MinimapMarkerKind.Monster));
         }
         markers.Add(new MinimapMarker(s.Hero, MinimapMarkerKind.Hero));
@@ -108,7 +108,7 @@ public sealed class MinimapModel
         TerrainKind.Stone => MinimapCell.Unexplored,
         TerrainKind.Wall => MinimapCell.Wall,
         TerrainKind.Corridor => MinimapCell.Corridor,
-        TerrainKind.Doorway or TerrainKind.DoorOpen or TerrainKind.DoorClosed => MinimapCell.Door,
+        _ when MapConstants.IsDoor(t) => MinimapCell.Door,
         TerrainKind.Water => MinimapCell.Water,
         TerrainKind.Lava => MinimapCell.Lava,
         TerrainKind.Tree => MinimapCell.Tree,

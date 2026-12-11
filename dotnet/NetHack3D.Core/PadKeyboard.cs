@@ -52,11 +52,9 @@ public sealed class PadKeyboard
     /// <summary>Move the highlight; it wraps round every edge.</summary>
     public void Move(int dx, int dy)
     {
-        _row = Mod(_row + dy, RowCount);
-        _x = OnBottom ? Mod(_x / 2 + dx, Bottom.Length) * 2 : Mod(_x + dx, Cols);
+        _row = MapConstants.PosMod(_row + dy, RowCount);
+        _x = OnBottom ? MapConstants.PosMod(_x / 2 + dx, Bottom.Length) * 2 : MapConstants.PosMod(_x + dx, Cols);
     }
-
-    private static int Mod(int a, int n) => ((a % n) + n) % n;
 
     public PadEdit Handle(PadAction action, string text) => action switch
     {

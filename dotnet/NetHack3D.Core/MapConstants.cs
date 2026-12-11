@@ -7,6 +7,9 @@ public readonly record struct TilePos(int X, int Y)
     public int Index => Y * MapConstants.Cols + X;
     public bool InBounds => X >= 0 && X < MapConstants.Cols && Y >= 0 && Y < MapConstants.Rows;
 
+    /// <summary>The Tile at a row-major map index (the inverse of <see cref="Index"/>).</summary>
+    public static TilePos FromIndex(int i) => new(i % MapConstants.Cols, i / MapConstants.Cols);
+
     public static TilePos operator +(TilePos a, TilePos b) => new(a.X + b.X, a.Y + b.Y);
     public static TilePos operator -(TilePos a, TilePos b) => new(a.X - b.X, a.Y - b.Y);
 }
@@ -62,7 +65,7 @@ public static class MapConstants
 
     public static TerrainKind TerrainAt(ReadOnlySpan<byte> terrain, int x, int y)
     {
-        if (x < 0 || x >= Cols || y < 0 || y >= Rows)
+        if (!new TilePos(x, y).InBounds)
             return TerrainKind.None;
         return (TerrainKind)terrain[y * Cols + x];
     }
@@ -73,7 +76,7 @@ public static class MapConstants
     /// </summary>
     private static bool IsGround(ReadOnlySpan<byte> terrain, int x, int y)
     {
-        if (x < 0 || x >= Cols || y < 0 || y >= Rows)
+        if (!new TilePos(x, y).InBounds)
             return false;
         var t = (TerrainKind)terrain[y * Cols + x];
         return t != TerrainKind.Stone && t != TerrainKind.Wall;
@@ -81,10 +84,10 @@ public static class MapConstants
 
     public static bool IsWall(ReadOnlySpan<byte> terrain, int x, int y)
     {
-        if (x < 0 || x >= Cols || y < 0 || y >= Rows)
+        if (!new TilePos(x, y).InBounds)
             return false;
         var t = (TerrainKind)terrain[y * Cols + x];
-        return t is TerrainKind.Wall or TerrainKind.DoorClosed or TerrainKind.DoorOpen or TerrainKind.Doorway;
+        return t == TerrainKind.Wall || IsDoor(t);
     }
 
     public static bool IsFrontWall(ReadOnlySpan<byte> terrain, int x, int y)
@@ -103,6 +106,21 @@ public static class MapConstants
         }
         return true;
     }
+
+    /// <summary>A doorway, open door or closed door: a gap in a wall.</summary>
+    public static bool IsDoor(TerrainKind t) =>
+        t is TerrainKind.Doorway or TerrainKind.DoorOpen or TerrainKind.DoorClosed;
+
+    /// <summary>A door in a wall that runs along the row: a wall or door to its west or east.</summary>
+    public static bool DoorInRow(ReadOnlySpan<byte> terrain, int x, int y) =>
+        IsWall(terrain, x - 1, y) || IsWall(terrain, x + 1, y);
+
+    /// <summary>The Tile is In view.</summary>
+    public static bool CanSee(ReadOnlySpan<byte> flags, int i) => (flags[i] & (byte)TileFlags.CanSee) != 0;
+
+    /// <summary>The Tile is In view or Remembered.</summary>
+    public static bool Known(ReadOnlySpan<byte> flags, int i) =>
+        (flags[i] & (byte)(TileFlags.Seen | TileFlags.CanSee)) != 0;
 
     public static int PosMod(int a, int b)
     {

@@ -66,11 +66,8 @@ public static class LightLayout
     {
         foreach (var d in Facings)
         {
-            int nx = x + d.X;
-            int ny = y + d.Y;
-            if (nx < 0 || nx >= MapConstants.Cols || ny < 0 || ny >= MapConstants.Rows)
-                continue;
-            if (LitGround(terrain, flags, ny * MapConstants.Cols + nx))
+            var n = new TilePos(x, y) + d;
+            if (n.InBounds && LitGround(terrain, flags, n.Index))
                 return d;
         }
         return TilePos.Zero;
@@ -82,8 +79,7 @@ public static class LightLayout
         {
             for (int dx = -1; dx <= 1; dx++)
             {
-                var t = MapConstants.TerrainAt(terrain, x + dx, y + dy);
-                if (t is TerrainKind.Doorway or TerrainKind.DoorOpen or TerrainKind.DoorClosed)
+                if (MapConstants.IsDoor(MapConstants.TerrainAt(terrain, x + dx, y + dy)))
                     return true;
             }
         }
