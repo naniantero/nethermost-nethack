@@ -68,14 +68,8 @@ void fragment() {
         return mi;
     }
 
-    public static Shader GetShader()
-    {
-        if (_shader == null)
-        {
-            _shader = new Shader { Code = StreakShader };
-        }
-        return _shader;
-    }
+    /// <summary>The streak's one Shader; LevelView finds live trails by it.</summary>
+    public static Shader GetShader() => _shader ??= new Shader { Code = StreakShader };
 
     /// <summary>
     /// Unit-length (z in [0, 1]) crossed horizontal + vertical tapered ribbon.

@@ -155,7 +155,8 @@ public static class HudButton
         b.AddThemeFontSizeOverride("font_size", HudTheme.TextBody);
     }
 
-    private static readonly Shader MarkShader = GD.Load<Shader>("res://Shaders/hud_tab.gdshader");
+    private static Shader? _markShader;
+    private static Shader MarkShader => _markShader ??= GD.Load<Shader>("res://Shaders/hud_tab.gdshader");
     private const string MarkName = "SelectedMark";
     private const string CursorMeta = "hud_cursor";
     private const string KeepLineMeta = "hud_mark_keep_line";

@@ -148,7 +148,8 @@ public static class HudTheme
         return r;
     }
 
-    private static readonly Shader BlurShader = GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
+    private static Shader? _blurShader;
+    private static Shader BlurShader => _blurShader ??= GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
 
     /// <summary>
     /// The Hub's and its views' backdrop: the world and HUD behind, blurred (hud_blur.gdshader), full

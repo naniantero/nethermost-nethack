@@ -44,6 +44,7 @@ public partial class RadialMenu : CanvasLayer
     private const float CentrePad = 8.0f; // the centre title keeps this far inside INNER, each side
     private const float PopFromScale = 0.86f; // the ring grows from this as it opens
     private static readonly Color LabelOutline = new(0.02f, 0.015f, 0.01f, 0.92f); // near HudTheme.OverViewOutlineColor, not it: ticket 52, decision 4
+    private static Shader? _ringShader;
 
     private const float RING_PAD = 24.0f;
     private const float RING_R = OUTER + RING_PAD;
@@ -111,8 +112,7 @@ public partial class RadialMenu : CanvasLayer
         };
         _canvas.AddChild(_ringRoot);
 
-        var shader = GD.Load<Shader>("res://Shaders/hud_radial.gdshader");
-        _ringMat = new ShaderMaterial { Shader = shader };
+        _ringMat = new ShaderMaterial { Shader = _ringShader ??= GD.Load<Shader>("res://Shaders/hud_radial.gdshader") };
         _ringMat.SetShaderParameter("radius_px", RING_R);
         _ringMat.SetShaderParameter("inner_r", INNER);
         _ringMat.SetShaderParameter("outer_r", OUTER);
