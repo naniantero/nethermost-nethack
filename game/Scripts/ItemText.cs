@@ -22,14 +22,14 @@ public static class ItemText
     /// <summary>The gold icon of a worn or wielded item's slot.</summary>
     private static readonly System.Collections.Generic.Dictionary<string, string> BadgeIcons = new()
     {
-        ["weapon"] = "badge_weapon",
-        ["offhand"] = "badge_shield",
-        ["alt_weapon"] = "badge_weapon",
-        ["quiver"] = "badge_quiver",
-        ["ring_left"] = "badge_ring",
-        ["ring_right"] = "badge_ring",
-        ["amulet"] = "badge_ring",
-        ["eyewear"] = "badge_eyewear",
+        [SlotId.Weapon] = "badge_weapon",
+        [SlotId.Offhand] = "badge_shield",
+        [SlotId.AltWeapon] = "badge_weapon",
+        [SlotId.Quiver] = "badge_quiver",
+        [SlotId.RingLeft] = "badge_ring",
+        [SlotId.RingRight] = "badge_ring",
+        [SlotId.Amulet] = "badge_ring",
+        [SlotId.Eyewear] = "badge_eyewear",
     };
 
     private static string BadgeIcon(string slot) => BadgeIcons.TryGetValue(slot, out var ik) ? ik : "badge_shield";
@@ -59,7 +59,7 @@ public static class ItemText
 
     /// <summary>The icon of what is (or would be) in `slot`: the quiver's or eyewear's badge there, else the class's.</summary>
     public static string SlotIcon(string slot, string itemClass) =>
-        slot is "quiver" or "eyewear" ? BadgeIcon(slot) : ClassIcon(itemClass);
+        slot is SlotId.Quiver or SlotId.Eyewear ? BadgeIcon(slot) : ClassIcon(itemClass);
 
     /// <summary>
     /// An item's mark where a row or a slot shows what it is: `icon` at `px` in `tint`, or, where there is

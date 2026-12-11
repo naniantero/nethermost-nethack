@@ -40,7 +40,7 @@ public static class SmokeTest
         ctx.Check("smoke: vitals show HP", main.Vitals.HpText() == $"{g.Snap.Hp} / {g.Snap.HpMax}", main.Vitals.HpText());
         ctx.Check("smoke: level info shows Dlvl 1", main.LevelInfo.Values()["dlvl"].AsString() == "Dlvl 1");
         ctx.Check("smoke: invent carries wielded spear",
-            g.Snap.Invent.Count > 0 && g.Snap.Invent[0].Letter == "a" && g.Snap.Invent[0].Slot == "weapon"
+            g.Snap.Invent.Count > 0 && g.Snap.Invent[0].Letter == "a" && g.Snap.Invent[0].Slot == SlotId.Weapon
             && g.Snap.Invent[0].Name.Contains("spear"));
 
         int jc = GlyphNamed("jackal corpse");
@@ -152,8 +152,8 @@ public static class SmokeTest
         ctx.Check("smoke: inventory Unwield works", g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == ""));
 
         Verb("a", "Wield");
-        await g.Until(() => g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
-        ctx.Check("smoke: inventory Wield works", g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == "weapon"));
+        await g.Until(() => g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == SlotId.Weapon));
+        ctx.Check("smoke: inventory Wield works", g.Snap.Invent.Any(it => it.Letter == "a" && it.Slot == SlotId.Weapon));
 
         main._UnhandledInput(TestContext.KeyEvent(Key.Escape, (char)KeyCodes.Esc));
         ctx.Check("smoke: Esc opens the Hub", main.Hub.IsOpen());

@@ -252,7 +252,7 @@ public static class HubTest
         await ctx.Key(Godot.Key.B);
         await g.NextSnap();
         var dagger = g.Snap.Invent.FirstOrDefault(it => it.Letter == "b");
-        ctx.Check("prompt: typing the letter answers", dagger?.Slot == "weapon" && !main.Items.IsOpen(), dagger?.Name ?? "-");
+        ctx.Check("prompt: typing the letter answers", dagger?.Slot == SlotId.Weapon && !main.Items.IsOpen(), dagger?.Name ?? "-");
 
         await g.End();
     }

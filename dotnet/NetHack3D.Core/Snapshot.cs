@@ -18,6 +18,25 @@ public readonly record struct MonsterVanish(int FromX, int FromY, int X, int Y, 
 
 public readonly record struct StatusFieldInfo(int Color, int Percent, int Change);
 
+/// <summary>The Bridge's slot ids (nhbridge.c worn_slot): where an item is worn or wielded, as <see cref="InventoryItem.Slot"/>.</summary>
+public static class SlotId
+{
+    public const string Weapon = "weapon";
+    public const string Offhand = "offhand";
+    public const string AltWeapon = "alt_weapon";
+    public const string Quiver = "quiver";
+    public const string Helmet = "helmet";
+    public const string Cloak = "cloak";
+    public const string Body = "body";
+    public const string Shirt = "shirt";
+    public const string Gloves = "gloves";
+    public const string Boots = "boots";
+    public const string Amulet = "amulet";
+    public const string RingLeft = "ring_left";
+    public const string RingRight = "ring_right";
+    public const string Eyewear = "eyewear";
+}
+
 /// <summary>What the Hero knows of an item's blessing: unknown until seen.</summary>
 public enum Buc { Unknown, Blessed, Uncursed, Cursed }
 
@@ -68,7 +87,16 @@ public sealed record MenuData(MenuHow How, string Prompt, IReadOnlyList<MenuLine
 /// A text question the Core waits on: "getlin" (its Prompt asks for a line of
 /// text) or "ext_cmd" (a `#` command name; Commands lists what can be typed).
 /// </summary>
-public sealed record TextInputRequest(string Kind, string Prompt, IReadOnlyList<ExtCommand> Commands);
+public sealed record TextInputRequest(string Kind, string Prompt, IReadOnlyList<ExtCommand> Commands)
+{
+    // The Kinds, as the Bridge names them (gdext/src/nethack_bridge.cpp, "input" kind).
+    /// <summary>A line of text, the Kind not IsExtCommand (for tests).</summary>
+    public const string GetLine = "getlin";
+    private const string ExtCommandKind = "ext_cmd";
+
+    /// <summary>It asks for a `#` command name, not a line of text.</summary>
+    public bool IsExtCommand => Kind == ExtCommandKind;
+}
 
 public sealed class Snapshot
 {

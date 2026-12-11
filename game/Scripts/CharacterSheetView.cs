@@ -34,21 +34,24 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>The body-shaped grid, 3 columns; "" leaves a cell empty.</summary>
     private static readonly string[] BodyGrid =
     {
-        "eyewear", "helmet", "amulet",
-        "cloak", "body", "shirt",
-        "ring_left", "gloves", "ring_right",
-        "", "boots", "",
+        SlotId.Eyewear, SlotId.Helmet, SlotId.Amulet,
+        SlotId.Cloak, SlotId.Body, SlotId.Shirt,
+        SlotId.RingLeft, SlotId.Gloves, SlotId.RingRight,
+        "", SlotId.Boots, "",
     };
 
-    private static readonly string[] WeaponRow = { "weapon", "offhand", "alt_weapon", "quiver" };
+    private static readonly string[] WeaponRow = { SlotId.Weapon, SlotId.Offhand, SlotId.AltWeapon, SlotId.Quiver };
 
     /// <summary>What an empty slot shows: the Glyph class of what goes there.</summary>
     private static readonly Dictionary<string, string> EmptyGlyph = new()
     {
-        ["weapon"] = ")", ["offhand"] = "[", ["alt_weapon"] = ")", ["quiver"] = ")", ["helmet"] = "[",
-        ["cloak"] = "[", ["body"] = "[", ["shirt"] = "[", ["gloves"] = "[", ["boots"] = "[",
-        ["amulet"] = "\"", ["ring_left"] = "=", ["ring_right"] = "=", ["eyewear"] = "(",
+        [SlotId.Weapon] = ")", [SlotId.Offhand] = "[", [SlotId.AltWeapon] = ")", [SlotId.Quiver] = ")", [SlotId.Helmet] = "[",
+        [SlotId.Cloak] = "[", [SlotId.Body] = "[", [SlotId.Shirt] = "[", [SlotId.Gloves] = "[", [SlotId.Boots] = "[",
+        [SlotId.Amulet] = "\"", [SlotId.RingLeft] = "=", [SlotId.RingRight] = "=", [SlotId.Eyewear] = "(",
     };
+
+    /// <summary>An empty slot's Glyph class; "" (no glyph, no icon) for a slot added to CharacterSheet.SlotOrder without a glyph here.</summary>
+    private static string EmptyGlyphOf(string id) => EmptyGlyph.TryGetValue(id, out var g) ? g : "";
 
     private readonly Control _root;
     private readonly PanelContainer _panel;
@@ -400,9 +403,10 @@ public partial class CharacterSheetView : CanvasLayer
         string id = slot.Id;
         HudTheme.TapOnRelease(tile, () => OpenSlotVerbs(id)); // like an inventory tile; a drag scrolls the doll
         // What is worn there: its icon in gold (the glyph for Other); empty, the slot's icon faded.
+        string empty = EmptyGlyphOf(slot.Id);
         var g = it != null
             ? ItemText.Mark(it, HudTheme.IconCommand, HudTheme.GoldAccent, HudTheme.GlyphDoll)
-            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), HudTheme.IconCommand, EmptySlot, EmptyGlyph[slot.Id], EmptySlot, HudTheme.GlyphDoll);
+            : ItemText.Mark(ItemText.SlotIcon(slot.Id, empty), HudTheme.IconCommand, EmptySlot, empty, EmptySlot, HudTheme.GlyphDoll);
         g.MouseFilter = Control.MouseFilterEnum.Ignore;
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.AddChild(g);

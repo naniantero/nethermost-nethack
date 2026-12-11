@@ -32,7 +32,7 @@ public static class DoorTest
             main.SendKey('#');
             await g.Until(() => g.Snap.TextInput != null);
             main.Bridge.SendText("wizloaddes");
-            await g.Until(() => g.Snap.TextInput is { Kind: "getlin" });
+            await g.Until(() => g.Snap.TextInput is { Kind: TextInputRequest.GetLine });
             main.Bridge.SendText("doortest");
             await ctx.WaitSeconds(0.5);
             main.SendKey(KeyCodes.Ctrl('f')); // the new level in view (the load doesn't redraw)

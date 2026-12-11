@@ -35,4 +35,11 @@ public class ExtCommandMatcherTests
     {
         Assert.Equal(completed, ExtCommandMatcher.Complete(Commands, typed));
     }
+
+    [Fact]
+    public void Only_the_ext_cmd_text_question_asks_for_a_hash_command()
+    {
+        Assert.True(new TextInputRequest("ext_cmd", "#", Commands).IsExtCommand);
+        Assert.False(new TextInputRequest("getlin", "What do you want to name this?", Commands).IsExtCommand);
+    }
 }

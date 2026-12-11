@@ -20,22 +20,22 @@ public static class ItemVerbs
             case ")":
                 switch (it.Slot)
                 {
-                    case "weapon":
+                    case SlotId.Weapon:
                         list.Add(Verb("Unwield", "w", "-"));
                         break;
-                    case "offhand":
+                    case SlotId.Offhand:
                         list.Add(TileCommands.KeysEntry("One weapon", "X"));
                         break;
-                    case "alt_weapon":
+                    case SlotId.AltWeapon:
                         list.Add(TileCommands.KeysEntry("Swap", "x"));
                         break;
-                    case "quiver":
+                    case SlotId.Quiver:
                         list.Add(Commands.Fire);
                         break;
                 }
-                if (it.Slot is not ("weapon" or "offhand"))
+                if (it.Slot is not (SlotId.Weapon or SlotId.Offhand))
                     list.Add(Verb("Wield", "w", it.Letter));
-                if (it.Slot != "quiver")
+                if (it.Slot != SlotId.Quiver)
                     list.Add(Verb("Quiver", "Q", it.Letter));
                 list.Add(Verb("Throw", "t", it.Letter));
                 break;

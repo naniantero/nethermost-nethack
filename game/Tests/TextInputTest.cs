@@ -49,7 +49,7 @@ public static class TextInputTest
         // `#` asks for an extended command: the list with autocomplete.
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.None, '#'));
         await g.NextSnap();
-        ctx.Check("text: # gives the ext_cmd input state", g.Snap.TextInput?.Kind == "ext_cmd", $"{g.Snap.TextInput}");
+        ctx.Check("text: # gives the ext_cmd input state", g.Snap.TextInput?.IsExtCommand == true, $"{g.Snap.TextInput}");
         ctx.Check("text: the Core's commands come with it",
             g.Snap.TextInput?.Commands.Any(c => c.Name == "enhance" && c.Description.Length > 0) == true);
         ctx.Check("text: the # list opens", main.TextInput.IsOpen());
@@ -71,7 +71,7 @@ public static class TextInputTest
         await Type("annotate");
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Enter));
         await g.NextSnap();
-        ctx.Check("text: #annotate gives a getlin state", g.Snap.TextInput?.Kind == "getlin", $"{g.Snap.TextInput}");
+        ctx.Check("text: #annotate gives a getlin state", g.Snap.TextInput?.Kind == TextInputRequest.GetLine, $"{g.Snap.TextInput}");
         ctx.Check("text: the text field opens with the Core's question",
             main.TextInput.IsOpen() && main.TextInput.PromptText().Length > 0, main.TextInput.PromptText());
         await Type("Sting");

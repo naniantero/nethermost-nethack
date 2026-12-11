@@ -139,7 +139,7 @@ public partial class TextPrompt : CanvasLayer
         if (IsOpen() && _request == request)
             return;
         _request = request;
-        bool ext = request.Kind == "ext_cmd";
+        bool ext = request.IsExtCommand;
         _title.Text = ext ? "Extended command" : request.Prompt;
         _hash.Visible = ext;
         HudText.SetKeyHint(_hint, ext ? "{Tab} complete" : "");
@@ -169,7 +169,7 @@ public partial class TextPrompt : CanvasLayer
     {
         if (!IsOpen() || e is not InputEventKey k || !k.Pressed)
             return;
-        bool ext = _request?.Kind == "ext_cmd";
+        bool ext = _request?.IsExtCommand == true;
         switch (k.Keycode)
         {
             case Key.Escape:
@@ -196,7 +196,7 @@ public partial class TextPrompt : CanvasLayer
         if (!IsOpen() || _keys.Visible)
             return;
         _keys.Visible = true;
-        HudText.SetKeyHint(_hint, _request?.Kind == "ext_cmd"
+        HudText.SetKeyHint(_hint, _request?.IsExtCommand == true
             ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete"
             : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift");
         HudButton.SetKey(_ok, "Start");
@@ -239,7 +239,7 @@ public partial class TextPrompt : CanvasLayer
     /// <summary>Tab, or RT on the pad: complete the `#` field.</summary>
     public void Complete()
     {
-        if (_request?.Kind != "ext_cmd")
+        if (_request?.IsExtCommand != true)
             return;
         _field.Text = ExtCommandMatcher.Complete(_request.Commands, _field.Text);
         _field.CaretColumn = _field.Text.Length;
@@ -326,7 +326,7 @@ public partial class TextPrompt : CanvasLayer
         var l = HudText.Make(TextRole.Figure, color: hot ? HudTheme.GoldAccent
             : label == "OK" ? HudTheme.GoldAccent
             : special ? HudTheme.MutedSepia : HudTheme.ParchmentText);
-        l.Text = label == "OK" && _request?.Kind == "ext_cmd" ? "Run" : label == "⇧" ? "⇧ Aa" : label;
+        l.Text = label == "OK" && _request?.IsExtCommand == true ? "Run" : label == "⇧" ? "⇧ Aa" : label;
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;
         p.AddChild(l);
@@ -349,7 +349,7 @@ public partial class TextPrompt : CanvasLayer
         if (!IsOpen())
             return;
         string answer = _field.Text;
-        if (_request?.Kind == "ext_cmd")
+        if (_request?.IsExtCommand == true)
         {
             if (_matches.Count == 0)
                 return; // nothing to run: keep typing or Esc
@@ -362,7 +362,7 @@ public partial class TextPrompt : CanvasLayer
     private void Refilter()
     {
         _hot = 0;
-        _matches = _request?.Kind == "ext_cmd"
+        _matches = _request?.IsExtCommand == true
             ? ExtCommandMatcher.Match(_request.Commands, _field.Text)
             : Array.Empty<ExtCommand>();
         ShowList();

@@ -20,10 +20,10 @@ public sealed class CharacterSheet
     /// <summary>The Bridge's slot ids (nhbridge.c worn_slot) in the sheet's order, with their names.</summary>
     public static readonly IReadOnlyList<(string Id, string Name)> SlotOrder = new[]
     {
-        ("weapon", "Weapon"), ("offhand", "Off-hand"), ("alt_weapon", "Alt weapon"), ("quiver", "Quiver"),
-        ("helmet", "Helmet"), ("cloak", "Cloak"), ("body", "Body armour"), ("shirt", "Shirt"),
-        ("gloves", "Gloves"), ("boots", "Boots"), ("amulet", "Amulet"), ("ring_left", "Left ring"),
-        ("ring_right", "Right ring"), ("eyewear", "Eyewear"),
+        (SlotId.Weapon, "Weapon"), (SlotId.Offhand, "Off-hand"), (SlotId.AltWeapon, "Alt weapon"), (SlotId.Quiver, "Quiver"),
+        (SlotId.Helmet, "Helmet"), (SlotId.Cloak, "Cloak"), (SlotId.Body, "Body armour"), (SlotId.Shirt, "Shirt"),
+        (SlotId.Gloves, "Gloves"), (SlotId.Boots, "Boots"), (SlotId.Amulet, "Amulet"), (SlotId.RingLeft, "Left ring"),
+        (SlotId.RingRight, "Right ring"), (SlotId.Eyewear, "Eyewear"),
     };
 
     private static readonly (string Key, string Label)[] AbilityKeys =
