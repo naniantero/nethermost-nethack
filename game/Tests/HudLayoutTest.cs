@@ -144,7 +144,7 @@ public static class HudLayoutTest
         if (size.X == 1024)
         {
             string longLine = "You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs at a pile of rotting corpses.";
-            main.Messages.Apply(new Dictionary { ["messages"] = new string[] { longLine } });
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = new[] { longLine } });
             await ctx.Settle();
             Rect2 info = main.LevelInfo.GetGlobalRect();
             log = main.Messages.LinesRect();
@@ -185,13 +185,13 @@ public static class HudLayoutTest
             three.Size.Y > here.Size.Y && Mathf.Abs(three.End.Y - here.End.Y) < 1 && Mathf.Abs(vit.End.Y - bottom) < 1,
             $"here {three} vitals {vit}");
         await ctx.Shot($"bottom_three_{at}");
-        main.Messages.Apply(new Dictionary { ["prompt"] = "In what direction?" });
+        main.Messages.Apply(new NetHack3D.Core.Snapshot { Prompt = "In what direction?" });
         await ctx.Settle();
         Rect2 prompt = main.Messages.PromptRect();
         ctx.Check($"layout {at}: the Core's prompt line sits PanelGap above the Here panel",
             prompt.HasArea() && Mathf.Abs(three.Position.Y - prompt.End.Y - HudTheme.PanelGap) < 1,
             $"prompt {prompt} here {three}");
-        main.Messages.Apply(new Dictionary { ["prompt"] = "" });
+        main.Messages.Apply(new NetHack3D.Core.Snapshot());
 
         var cmds = new List<Dictionary>();
         foreach (string l in new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" })

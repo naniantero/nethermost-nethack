@@ -413,7 +413,7 @@ public partial class Main : Node3D
         {
             if (snap.Step)
             {
-                Messages.Apply(raw);
+                Messages.Apply(snap);
                 return;
             }
             ApplySnapshot(snap, raw, false);
@@ -442,7 +442,7 @@ public partial class Main : Node3D
             return;
         }
         while (_stepQueue.Count > 1)
-            Messages.Apply(_stepQueue.Dequeue().Raw);
+            Messages.Apply(_stepQueue.Dequeue().Snap);
         var last = _stepQueue.Dequeue();
         _stepTimer = 0.0;
         ApplySnapshot(last.Snap, last.Raw, false);
@@ -488,7 +488,7 @@ public partial class Main : Node3D
         Here.Apply(snap);
         if (snap.Step)
         {
-            Messages.Apply(raw);
+            Messages.Apply(snap);
             return;
         }
         OfferHint(snap);
@@ -579,7 +579,7 @@ public partial class Main : Node3D
 
     private void ShowQuestions(Snapshot snap, Dictionary raw)
     {
-        Messages.Apply(raw);
+        Messages.Apply(snap);
         if (snap.TextInput != null)
             TextInput.Open(snap.TextInput);
         else if (TextInput.IsOpen())

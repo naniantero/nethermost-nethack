@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -154,16 +153,12 @@ public partial class MessageLog : CanvasLayer
     /// <summary>
     /// Show a Snapshot's new messages and its prompt, if any.
     /// </summary>
-    public void Apply(Dictionary s)
+    public void Apply(Snapshot s)
     {
-        if (s.TryGetValue("messages", out var msgsVar))
-        {
-            foreach (string m in msgsVar.AsStringArray())
-                AddMessage(m);
-        }
-        string prompt = s.TryGetValue("prompt", out var pVar) ? pVar.AsString() : "";
-        _prompt.Text = prompt;
-        _prompt.Visible = prompt != "";
+        foreach (string m in s.Messages)
+            AddMessage(m);
+        _prompt.Text = s.Prompt;
+        _prompt.Visible = s.Prompt != "";
         PlacePrompt();
     }
 

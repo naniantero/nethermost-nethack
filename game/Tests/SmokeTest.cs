@@ -116,13 +116,13 @@ public static class SmokeTest
         main.SendKey(KeyCodes.Esc);
         await g.Until(() => g.Snap.Prompt == "");
         main.Messages.PromptBeside(new Rect2(ctx.Root.Size.X - 320, 200, 300, 300)); // a ring at the right edge
-        main.Messages.Apply(new Godot.Collections.Dictionary { ["prompt"] = "In what direction?" });
+        main.Messages.Apply(new Snapshot { Prompt = "In what direction?" });
         await ctx.WaitFrame();
         promptR = main.Messages.PromptRect();
         ctx.Check("smoke: with no room right of the ring, the question sits PanelGap left of it",
             Mathf.Abs(promptR.End.X - (ctx.Root.Size.X - 320 - HudTheme.PanelGap)) < 1, $"prompt {promptR}");
         main.Messages.PromptBeside(null);
-        main.Messages.Apply(new Godot.Collections.Dictionary { ["prompt"] = "" });
+        main.Messages.Apply(new Snapshot());
 
         var col = main.Items;
         void Verb(string letter, string verb)
