@@ -31,6 +31,7 @@ public partial class TestRunner : SceneTree
         ("minimap", MinimapTest.Run),
         ("layout", HudLayoutTest.Run),
         ("restart", RestartTest.Run),
+        ("seed", SeedTest.Run),
         ("settings", SettingsTest.Run),
         ("hub", HubTest.Run),
         ("menu", MenuKeysTest.Run),

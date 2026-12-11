@@ -13,6 +13,7 @@ public sealed class NetHackBridgeClient
     /// <summary>The native class's name; internal for tests (its bound constants).</summary>
     internal static readonly StringName ClassName = new("NetHackBridge");
     private static readonly StringName MethodStartGame = new("start_game");
+    private static readonly StringName MethodSetSeed = new("set_seed");
     private static readonly StringName MethodIsRunning = new("is_running");
     private static readonly StringName MethodMonsterName = new("monster_name");
     private static readonly StringName MethodGlyphName = new("glyph_name");
@@ -44,6 +45,9 @@ public sealed class NetHackBridgeClient
         PinPack();
         return _node.Call(MethodStartGame, runtimeDir).AsBool();
     }
+
+    /// <summary>Seeds the next game: the same seed makes the same dungeon and rolls; 0 is random.</summary>
+    public void SetSeed(ulong seed) => _node.Call(MethodSetSeed, (long)seed);
 
     private static bool _packPinned;
 

@@ -586,6 +586,7 @@ NetHackBridge::~NetHackBridge() { save_and_stop(); }
 
 void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start_game", "runtime_dir"), &NetHackBridge::start_game);
+    ClassDB::bind_method(D_METHOD("set_seed", "seed"), &NetHackBridge::set_seed);
     ClassDB::bind_method(D_METHOD("is_running"), &NetHackBridge::is_running);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("monster_name", "mon"), &NetHackBridge::monster_name);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("glyph_name", "glyph"), &NetHackBridge::glyph_name);
@@ -633,6 +634,10 @@ void NetHackBridge::_bind_methods() {
 void NetHackBridge::_notification(int what) {
     if (what == NOTIFICATION_WM_CLOSE_REQUEST || what == NOTIFICATION_EXIT_TREE)
         save_and_stop();
+}
+
+void NetHackBridge::set_seed(int64_t seed) {
+    nhb_set_seed((unsigned long) seed);
 }
 
 bool NetHackBridge::start_game(const String &runtime_dir) {
