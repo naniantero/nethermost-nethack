@@ -54,21 +54,4 @@ public class ItemVerbsAndPromptsTests
         Assert.Equal("Self", dir.Center!.Label);
         Assert.Equal(new[] { (int)'.' }, dir.Center.Keys);
     }
-
-    [Fact]
-    public void PadDirection_MapsEightWaysAndDeadZone()
-    {
-        Assert.Equal((0f, 0f), PadDirection.ApplyDeadZone(0.2f, 0.2f));
-        Assert.Equal((1f, 0f), PadDirection.ApplyDeadZone(1f, 0f));
-
-        Assert.Equal(0, PadDirection.DirKey(0f, 0f));
-        Assert.Equal('l', PadDirection.DirKey(1f, 0f));
-        Assert.Equal('h', PadDirection.DirKey(-1f, 0f));
-        Assert.Equal('j', PadDirection.DirKey(0f, 1f));
-        Assert.Equal('k', PadDirection.DirKey(0f, -1f));
-        Assert.Equal('u', PadDirection.DirKey(1f, -1f));
-        Assert.Equal('y', PadDirection.DirKey(-1f, -1f));
-        Assert.Equal('n', PadDirection.DirKey(1f, 1f));
-        Assert.Equal('b', PadDirection.DirKey(-1f, 1f));
-    }
 }

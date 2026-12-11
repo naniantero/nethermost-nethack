@@ -56,6 +56,13 @@ public static class HudText
         _ => HudTheme.ParchmentText,
     };
 
+    /// <summary>Outlines a label's or button's text like all text standing on the 3D view (Vitals, the Hub's names).</summary>
+    public static void Outline(Control c)
+    {
+        c.AddThemeConstantOverride("outline_size", HudTheme.OverViewOutline);
+        c.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
+    }
+
     /// <summary>A new label in `role`'s look; `color` overrides the role's colour (state: picked, BUC, school).</summary>
     public static Label Make(TextRole role, string text = "", Color? color = null)
     {

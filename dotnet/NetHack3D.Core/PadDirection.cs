@@ -13,6 +13,17 @@ public static class PadDirection
     public static (float X, float Y) ApplyDeadZone(float x, float y) =>
         MathF.Sqrt(x * x + y * y) >= DeadZone ? (x, y) : (0f, 0f);
 
+    /// <summary>
+    /// One step along the stick's stronger axis, (dx, dy) each -1, 0 or 1 (up is -1); a tie goes to the vertical,
+    /// or with `tieToY` false to the horizontal. No tilt, no step.
+    /// </summary>
+    public static (int Dx, int Dy) Step4(float x, float y, bool tieToY = true)
+    {
+        float ax = MathF.Abs(x), ay = MathF.Abs(y);
+        bool horizontal = tieToY ? ax > ay : ax >= ay;
+        return horizontal ? (MathF.Sign(x), 0) : (0, MathF.Sign(y));
+    }
+
     /// <summary>The NetHack direction key for a screen direction (up is north), or 0.</summary>
     public static int DirKey(float x, float y)
     {

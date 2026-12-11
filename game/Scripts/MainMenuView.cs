@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -30,7 +31,7 @@ public partial class MainMenuView : CanvasLayer
     // A choice's room: wide enough for "Save and quit" at TextTitle with the mark's hairline reaching past it,
     // tall enough for the line and the mark's glow and pip under it (the Hub's names are 88 with their icon).
     private static readonly Vector2 ChoiceSize = new(280, 56);
-    private const float OpenTime = 0.22f;
+    private const float OpenTime = HudTheme.BlurInTime;
 
     /// <summary>Settings picked: Main closes the menu and opens Settings.</summary>
     public event Action? SettingsPicked;
@@ -42,7 +43,7 @@ public partial class MainMenuView : CanvasLayer
     public event Action? Closed;
 
     private readonly Control _root;
-    private readonly ShaderMaterial _blur;
+    private readonly ColorRect _blur;
     private readonly VBoxContainer _list;
     private readonly Button[] _buttons = new Button[Choices.Length];
     private readonly VBoxContainer _ask;
@@ -60,9 +61,8 @@ public partial class MainMenuView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var backdrop = HudTheme.Blur();
-        _blur = (ShaderMaterial)backdrop.Material;
-        _root.AddChild(backdrop);
+        _blur = HudTheme.Blur();
+        _root.AddChild(_blur);
         HudTheme.OnClickBeside(_root, Back); // a click beside the choices goes back to the game (or from the question to the list)
 
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -82,8 +82,7 @@ public partial class MainMenuView : CanvasLayer
         col.AddChild(_ask);
         var question = HudText.Make(TextRole.Title, "Abandon this game?");
         question.HorizontalAlignment = HorizontalAlignment.Center;
-        question.AddThemeConstantOverride("outline_size", HudTheme.OverViewOutline);
-        question.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
+        HudText.Outline(question);
         question.CustomMinimumSize = new Vector2(0, ChoiceSize.Y);
         _ask.AddChild(question);
         for (int i = 0; i < Answers.Length; i++)
@@ -100,13 +99,7 @@ public partial class MainMenuView : CanvasLayer
         b.FocusMode = Control.FocusModeEnum.None; // the arrows and the stick move the highlight
         b.CustomMinimumSize = ChoiceSize;
         b.Alignment = HorizontalAlignment.Center;
-        b.Pressed += () => Pick(at);
-        b.MouseEntered += () => Highlight(at);
-        b.GuiInput += e =>
-        {
-            if (e is InputEventMouseMotion)
-                Highlight(at); // after the keys moved away, the pointer still shows what a click picks
-        };
+        HudButton.OnPoint(b, () => Highlight(at), () => Pick(at));
         return b;
     }
 
@@ -144,7 +137,7 @@ public partial class MainMenuView : CanvasLayer
         ShowHint();
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        _openTween.TweenMethod(Callable.From<float>(a => _blur.SetShaderParameter("amount", a)), fade ? 0f : 1f, 1f, OpenTime);
+        HudTheme.FadeBlur(_blur, _openTween, fade ? 0f : 1f);
         _list.Modulate = new Color(1, 1, 1, fade ? 0 : 1);
         if (fade)
             _openTween.TweenProperty(_list, "modulate:a", 1f, OpenTime);
@@ -206,7 +199,7 @@ public partial class MainMenuView : CanvasLayer
     /// <summary>The stick, every frame: one step per push.</summary>
     public void Stick(Vector2 v)
     {
-        int d = Mathf.Abs(v.Y) > Mathf.Abs(v.X) ? Mathf.Sign(v.Y) : 0;
+        int d = PadDirection.Step4(v.X, v.Y, tieToY: false).Dy;
         var now = new Vector2I(0, d);
         if (now != _stick && d != 0)
             Step(d);

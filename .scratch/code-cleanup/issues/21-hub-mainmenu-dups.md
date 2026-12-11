@@ -1,6 +1,6 @@
 # 21 — Hub and Main menu: shared blur-in, choice wiring, stick step
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Risk: low
 Audit: hud-views-a #37-39, #47, #55
@@ -14,3 +14,16 @@ Audit: hud-views-a #37-39, #47, #55
 
 ## Proof
 `-- hub`, `-- settings` (covers the Main menu); `HUB_SHOTS` of the Hub and Main menu before/after.
+
+## Comments
+- Done: `HudTheme.BlurInTime` (0.22) and `HudTheme.FadeBlur(blur, tween, from)`; the views keep the backdrop ColorRect
+  and `OpenTime = HudTheme.BlurInTime`. `HudButton.OnPoint(b, point, pick)` at the Hub's and Main menu's choices.
+  `HudText.Outline(Control)` at the Main menu's question, `HudButton.Bare` and Vitals' labels.
+- `PadDirection.Step4(x, y, tieToY = true)` in the Core, test-first (PadDirectionTests; the old DirKey/dead-zone fact
+  moved there from ItemVerbsAndPromptsTests). The Hub uses the default; the Main menu `tieToY: false` and only `Dy`
+  (its exact 45° push stays no step). Fits Main's five sites for ticket 26 (Favs/Spells `>=`: `.Dy`; Items, Menu,
+  Sheet: default); Getpos and MapScreen (0.38 per axis, diagonals) are not Step4.
+- The lazy compass shader was already done in 19a (`HudTheme.MakeCompassMaterial`).
+- Seen, not done: MessageLog's own `outline_size` 4 (text on a panel, not `OverViewOutline` by name): ticket 31's tokens.
+- Proof: core 162 (+7 inline cases), build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69,
+  settings 55, pad 23, smoke 24.

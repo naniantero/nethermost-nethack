@@ -22,7 +22,7 @@ public partial class HubView : CanvasLayer
     private const int IconSize = 40;
     private const float MinRadius = 60;
     private const float GlowRoom = 48; // the stage reaches past the names for the glow behind them; not in the layout's height
-    private const float OpenTime = 0.22f;
+    private const float OpenTime = HudTheme.BlurInTime;
     private const float LightTime = 0.14f;
 
     private static readonly System.Collections.Generic.Dictionary<HubTab, (string Icon, int Point)> Looks = new()
@@ -37,7 +37,7 @@ public partial class HubView : CanvasLayer
     public event System.Action<HubTab>? Picked;
 
     private readonly Control _root;
-    private readonly ShaderMaterial _blur;
+    private readonly ColorRect _blur;
     private readonly Control _holder;
     private readonly Control _stage;
     private readonly ShaderMaterial _rose;
@@ -66,9 +66,8 @@ public partial class HubView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        var backdrop = HudTheme.Blur();
-        _blur = (ShaderMaterial)backdrop.Material;
-        _root.AddChild(backdrop);
+        _blur = HudTheme.Blur();
+        _root.AddChild(_blur);
         HudTheme.OnClickBeside(_root, Close); // a click beside the compass goes back to the game
 
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -189,13 +188,7 @@ public partial class HubView : CanvasLayer
         var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, IconSize), IconSize);
         b.FocusMode = Control.FocusModeEnum.None; // the stick and arrows move the highlight
         b.Name = ViewTabs.Names[t];
-        b.Pressed += () => Pick(t);
-        b.MouseEntered += () => Point(t);
-        b.GuiInput += e =>
-        {
-            if (e is InputEventMouseMotion)
-                Point(t); // after the keys moved away, the pointer still shows what a click opens
-        };
+        HudButton.OnPoint(b, () => Point(t), () => Pick(t));
         _choices[t] = b;
         return b;
     }
@@ -221,7 +214,7 @@ public partial class HubView : CanvasLayer
         // The world blurs in, the rose turns into place.
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        _openTween.TweenMethod(Callable.From<float>(a => _blur.SetShaderParameter("amount", a)), 0f, 1f, OpenTime);
+        HudTheme.FadeBlur(_blur, _openTween, 0f);
         _openTween.TweenMethod(Callable.From<float>(a => _rose.SetShaderParameter("spin", a)), -0.5f, 0f, OpenTime * 1.6f)
             .SetTrans(Tween.TransitionType.Back);
         _stage.Modulate = new Color(1, 1, 1, 0);
@@ -252,8 +245,8 @@ public partial class HubView : CanvasLayer
     /// <summary>The stick, every frame: one step per push, so a held stick on Map doesn't run on to Main menu.</summary>
     public void Stick(Vector2 v)
     {
-        var d = v == Vector2.Zero ? Vector2I.Zero
-            : Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? new Vector2I(Mathf.Sign(v.X), 0) : new Vector2I(0, Mathf.Sign(v.Y));
+        var (dx, dy) = PadDirection.Step4(v.X, v.Y);
+        var d = new Vector2I(dx, dy);
         if (d != _stick && d != Vector2I.Zero)
             Point(d.X, d.Y);
         _stick = d;

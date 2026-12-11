@@ -131,6 +131,16 @@ public static class HudTheme
         return r;
     }
 
+    /// <summary>How long the Hub's and the Main menu's backdrop takes to blur in.</summary>
+    public const float BlurInTime = 0.22f;
+
+    /// <summary>Blurs a <see cref="Blur"/> backdrop in, from `from` to full, over <see cref="BlurInTime"/> in tween `t`.</summary>
+    public static void FadeBlur(ColorRect blur, Tween t, float from)
+    {
+        var mat = (ShaderMaterial)blur.Material;
+        t.TweenMethod(Callable.From<float>(a => mat.SetShaderParameter("amount", a)), from, 1f, BlurInTime);
+    }
+
     /// <summary>The one divider: a 1 px bronze line, across (`vertical` false) or down a row.</summary>
     public static ColorRect Divider(bool vertical = false)
     {

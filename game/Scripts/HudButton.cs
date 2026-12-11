@@ -304,6 +304,21 @@ public static class HudButton
     }
 
     /// <summary>
+    /// A choice the keys don't focus (they move a highlight of the view's own): the pointer over it, or moving on it
+    /// after the keys moved the highlight away, calls `point`; a click calls `pick`.
+    /// </summary>
+    public static void OnPoint(Button b, Action point, Action pick)
+    {
+        b.Pressed += pick;
+        b.MouseEntered += point;
+        b.GuiInput += e =>
+        {
+            if (e is InputEventMouseMotion)
+                point(); // the pointer still shows what a click picks
+        };
+    }
+
+    /// <summary>
     /// A frameless choice standing on the view: an icon over its name, outlined like Vitals' text; its
     /// place says it can be clicked (the Hub's four views). `SetBareLit` colours it.
     /// </summary>
@@ -323,8 +338,7 @@ public static class HudButton
         b.AddThemeFontSizeOverride("font_size", px);
         b.AddThemeConstantOverride("icon_max_width", iconPx);
         b.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
-        b.AddThemeConstantOverride("outline_size", HudTheme.OverViewOutline);
-        b.AddThemeColorOverride("font_outline_color", HudTheme.OverViewOutlineColor);
+        HudText.Outline(b);
         SetBareLit(b, false);
         return b;
     }
