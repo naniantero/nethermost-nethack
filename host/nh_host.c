@@ -81,13 +81,7 @@ static void dump_light(void)
 }
 
 /* status_update, per BL_* field (include/botl.h): the last call's values. */
-#define BL_FIELDS 27
-#define BL_CONDITION 22
-static const char *const status_keys[BL_FIELDS] = {
-    "title", "str", "dx", "co", "in", "wi", "ch", "align", "score", "cap", "gold",
-    "ene", "enemax", "xp", "ac", "hd", "time", "hunger", "hp", "hpmax",
-    "leveldesc", "exp", "condition", "weapon", "armor", "terrain", "vers"};
-static struct { int set, chg, pct, color; char text[128]; } g_status[BL_FIELDS];
+static struct { int set, chg, pct, color; char text[128]; } g_status[NHB_BL_FIELDS];
 static long g_cond_bits;
 
 /* What the HUD reads: inventory, spells, status details, conditions. */
@@ -109,9 +103,9 @@ static void dump_hud(void)
         printf("spell letter=%c level=%d school=%s pw=%d fail=%d retention=%s name=%s\n",
                spells[i].letter, spells[i].level, spells[i].school, spells[i].pw,
                spells[i].fail, spells[i].retention, spells[i].name);
-    for (int f = 0; f < BL_FIELDS; f++)
-        if (g_status[f].set && f != BL_CONDITION)
-            printf("status fld=%s text=%s color=%d percent=%d change=%d\n", status_keys[f],
+    for (int f = 0; f < NHB_BL_FIELDS; f++)
+        if (g_status[f].set && f != NHB_BL_CONDITION)
+            printf("status fld=%s text=%s color=%d percent=%d change=%d\n", nhb_status_key(f),
                    g_status[f].text, nhb_status_color(g_status[f].color), g_status[f].pct,
                    g_status[f].chg);
     const char *conds[64];
@@ -176,13 +170,13 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
     } else if (!strcmp(name, "shim_status_update")) {
         /* args: fld(i) ptr(p) chg(i) percent(i) color(i) colormasks(p) */
         int f = iv[0];
-        if (f >= 0 && f < BL_FIELDS && pv[0]) {
+        if (f >= 0 && f < NHB_BL_FIELDS && pv[0]) {
             g_status[f].set = 1;
             g_status[f].chg = iv[1];
             g_status[f].pct = iv[2];
             g_status[f].color = iv[3];
             nhb_status_text(f, pv[0], g_status[f].text, sizeof g_status[f].text);
-            if (f == BL_CONDITION)
+            if (f == NHB_BL_CONDITION)
                 g_cond_bits = *(const long *) pv[0];
         }
     } else if (!strcmp(name, "shim_putstr")) {

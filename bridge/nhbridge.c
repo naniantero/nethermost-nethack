@@ -306,7 +306,7 @@ const char *nhb_status_text(int fld, const void *ptr, char *buf, int len)
     if (!buf || len <= 0)
         return buf;
     buf[0] = 0;
-    if (!ptr || fld < 0 || fld >= MAXBLSTATS || !status_activefields[fld])
+    if (!ptr || fld < 0 || fld >= NHB_BL_FIELDS || !status_activefields[fld])
         return buf;
     if (fld == BL_CONDITION) {
         long bits = *(const long *) ptr;
@@ -442,6 +442,25 @@ int nhb_status_color(int raw)
 {
     int c = raw & 0x00FF; /* split_clridx() in botl.c */
     return (c == NO_COLOR || c >= CLR_MAX) ? -1 : c;
+}
+
+_Static_assert(NHB_BL_FIELDS == MAXBLSTATS && NHB_BL_CONDITION == BL_CONDITION,
+               "nhb status fields mirror the fork's BL_*");
+
+/* Named by the fork's own BL_*: a reorder can't mislabel a field. */
+static const char *const status_keys[NHB_BL_FIELDS] = {
+    [BL_TITLE] = "title", [BL_STR] = "str", [BL_DX] = "dx", [BL_CO] = "co",
+    [BL_IN] = "in", [BL_WI] = "wi", [BL_CH] = "ch", [BL_ALIGN] = "align",
+    [BL_SCORE] = "score", [BL_CAP] = "cap", [BL_GOLD] = "gold",
+    [BL_ENE] = "ene", [BL_ENEMAX] = "enemax", [BL_XP] = "xp", [BL_AC] = "ac",
+    [BL_HD] = "hd", [BL_TIME] = "time", [BL_HUNGER] = "hunger", [BL_HP] = "hp",
+    [BL_HPMAX] = "hpmax", [BL_LEVELDESC] = "leveldesc", [BL_EXP] = "exp",
+    [BL_CONDITION] = "condition", [BL_WEAPON] = "weapon", [BL_ARMOR] = "armor",
+    [BL_TERRAIN] = "terrain", [BL_VERS] = "vers"};
+
+const char *nhb_status_key(int fld)
+{
+    return fld >= 0 && fld < NHB_BL_FIELDS ? status_keys[fld] : "";
 }
 
 int nhb_condition_names(long bits, const char **out, int max)

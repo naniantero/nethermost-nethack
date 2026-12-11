@@ -1,8 +1,9 @@
 /* C API the Godot GDExtension (or any host) uses to read NetHack's own light and
  * vision state. Core thread only (e.g. from the shim_cliparound /
  * shim_display_nhwindow callback), never concurrently, unless a function says
- * otherwise: nhb_mon_name, nhb_glyph_name, nhb_corpse_mon, nhb_buc_name and
- * nhb_condition_names read only tables and are safe from another thread. */
+ * otherwise: nhb_mon_name, nhb_glyph_name, nhb_corpse_mon, nhb_buc_name,
+ * nhb_condition_names and nhb_status_key read only tables and are safe from
+ * another thread. */
 #ifndef NHBRIDGE_H
 #define NHBRIDGE_H
 #ifdef __cplusplus
@@ -119,6 +120,13 @@ void nhb_reset_vanishes(void);
 void nhb_hp(int *hp, int *hpmax);
 /* Species id of a corpse glyph, -1 for any other glyph. Any thread. */
 int nhb_corpse_mon(int glyph);
+/* The status line's fields, as include/botl.h numbers them (BL_*): how many
+ * (MAXBLSTATS) and the conditions' field. nhbridge.c checks both against the
+ * fork's. */
+enum { NHB_BL_FIELDS = 27, NHB_BL_CONDITION = 22 };
+/* A status field's Snapshot key ("hp", "time"…) by BL_* index; "" out of
+ * range. Any thread. */
+const char *nhb_status_key(int fld);
 /* Text of a status_update field: for BL_CONDITION the names of the set
  * condition bits of *(long *)ptr, space-separated; else the field's string
  * with colour codes decoded, in the field's format as tty shows it ("HP:16",

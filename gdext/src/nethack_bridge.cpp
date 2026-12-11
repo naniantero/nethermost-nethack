@@ -52,19 +52,12 @@ constexpr int MAX_WIN = 64;
 constexpr int CLICK_1 = 1; // include/wintype.h
 constexpr int MAX_LIGHTS = 64;
 constexpr int MAX_EVENTS = 64;
-constexpr int BL_FIELDS = 27; // include/botl.h MAXBLSTATS
-constexpr int BL_CONDITION = 22; // include/botl.h
 constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
 constexpr int ECM_IGNOREAC = 0x01;   // include/func_tab.h: match commands without AUTOCOMPLETE too
 constexpr int ECM_EXACTMATCH = 0x02; // include/func_tab.h
 constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
 // A text question the Core waits on (Snapshot "text_input").
 enum InputKind { INPUT_NONE, INPUT_GETLIN, INPUT_EXT_CMD };
-// Snapshot "status" keys, by BL_* index (include/botl.h).
-const char *const STATUS_KEYS[BL_FIELDS] = {
-    "title", "str", "dx", "co", "in", "wi", "ch", "align", "score", "cap", "gold",
-    "ene", "enemax", "xp", "ac", "hd", "time", "hunger", "hp", "hpmax",
-    "leveldesc", "exp", "condition", "weapon", "armor", "terrain", "vers"};
 const char *const EVENT_KINDS[] = {"", "hit", "miss", "kill", "hero_hit", "hero_miss", "hero_die"};
 
 // One line of a menu or text window. Not selectable: a heading or plain text.
@@ -90,9 +83,9 @@ struct Snapshot {
     int hp = 0, hp_max = 0;
     std::vector<nhb_event> events; // combat events since the last Snapshot
     std::vector<nhb_vanish> vanishes; // monsters that moved out of sight since last Snapshot
-    std::string status[BL_FIELDS]; // status line fields, as the Core formats them
+    std::string status[NHB_BL_FIELDS]; // status line fields, as the Core formats them
     // status_update's other arguments per field; color -1 = none
-    int status_color[BL_FIELDS] = {}, status_percent[BL_FIELDS] = {}, status_change[BL_FIELDS] = {};
+    int status_color[NHB_BL_FIELDS] = {}, status_percent[NHB_BL_FIELDS] = {}, status_change[NHB_BL_FIELDS] = {};
     long condition_bits = 0;
     std::vector<nhb_item> invent; // state, not events: the newest Snapshot wins
     std::vector<nhb_item> here;   // objects on the Hero's Tile (nhb_here)
@@ -161,7 +154,7 @@ void reset_work() {
         work.mon[i] = -1;
         work.glyph[i] = -1;
     }
-    std::fill(work.status_color, work.status_color + BL_FIELDS, -1);
+    std::fill(work.status_color, work.status_color + NHB_BL_FIELDS, -1);
     pending_messages.clear();
     for (Window &w : wins)
         w = Window();
@@ -457,7 +450,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         on_print_glyph(iv[0], iv[1], iv[2], pv[0]);
     } else if (!std::strcmp(name, "shim_status_update")) {
         int fld = iv[0]; // BL_FLUSH, BL_RESET (< 0) change nothing
-        if (fld >= 0 && fld < BL_FIELDS) {
+        if (fld >= 0 && fld < NHB_BL_FIELDS) {
             char text[256];
             nhb_status_text(fld, pv[0], text, sizeof text);
             work.status[fld] = text;
@@ -465,7 +458,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
             work.status_change[fld] = iv[1];
             work.status_percent[fld] = iv[2];
             work.status_color[fld] = nhb_status_color(iv[3]);
-            if (fld == BL_CONDITION && pv[0])
+            if (fld == NHB_BL_CONDITION && pv[0])
                 work.condition_bits = *(const long *)pv[0];
         }
     } else if (!std::strcmp(name, "shim_putstr") && menu_window(iv[0])) {
@@ -819,16 +812,16 @@ void NetHackBridge::_process(double) {
         }
         d["vanishes"] = vanishes;
         Dictionary status;
-        for (int i = 0; i < BL_FIELDS; i++)
-            status[STATUS_KEYS[i]] = String::utf8(s.status[i].c_str()).strip_edges();
+        for (int i = 0; i < NHB_BL_FIELDS; i++)
+            status[nhb_status_key(i)] = String::utf8(s.status[i].c_str()).strip_edges();
         d["status"] = status;
         Dictionary status_info;
-        for (int i = 0; i < BL_FIELDS; i++) {
+        for (int i = 0; i < NHB_BL_FIELDS; i++) {
             Dictionary f;
             f["color"] = s.status_color[i];
             f["percent"] = s.status_percent[i];
             f["change"] = s.status_change[i];
-            status_info[STATUS_KEYS[i]] = f;
+            status_info[nhb_status_key(i)] = f;
         }
         d["status_info"] = status_info;
         const char *cond[MAX_CONDITIONS];

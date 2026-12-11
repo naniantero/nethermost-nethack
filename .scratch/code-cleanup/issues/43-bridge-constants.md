@@ -1,6 +1,6 @@
 # 43 — Bridge: C and C# constants checked, shared shim plumbing
 
-Status: ready-for-agent
+Status: claimed
 Category: dup (native: rebuild with bridge/build.sh, gdext/build.sh, host/build.sh; run host/test.sh)
 Risk: low for asserts and tests; medium for anything that changes the dylib: do the asserts first, as their own commit
 Audit: main-bridge-core 1a (NHB_COLS/ROWS, NHB_COULDSEE), 2.7, 2.8, 2.9, 4.6 (native literals), 2.5 (CoreText)
@@ -17,3 +17,7 @@ Mirrors of the fork's structs/enums are pinned with `_Static_assert` in bridge/n
 
 ## Proof
 All three native builds; `host/test.sh`; `-- smoke`, `-- restart`; the new constants check.
+
+## Comments
+- 43a: `NHB_BL_FIELDS` (27) and `NHB_BL_CONDITION` (22) in bridge/nhbridge.h, pinned by `_Static_assert` to the fork's `MAXBLSTATS`/`BL_CONDITION` (it fails the build with 23); the 27 status keys live once in nhbridge.c behind `nhb_status_key(fld)`, which host/nh_host.c and gdext read instead of their own copies of the table and of `BL_FIELDS`/`BL_CONDITION`. Proof: bridge, host and gdext build; host/test.sh all passed; the host's status field names for the same keys ("llll@Q") are the same before and after; smoke, restart, sheet, hub green.
+  Review: the key table uses designated initializers by the fork's own BL_* (a reorder can't mislabel a field, a rename fails to build); `nhb_status_key` says "Any thread."; the NHB_BL_* enum sits above `nhb_status_text`, the other BL_*-indexed function, which now range-checks against `NHB_BL_FIELDS`. Rebuilt: host/test.sh all passed, same status field names, gdext builds.
