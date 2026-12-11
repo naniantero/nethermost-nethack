@@ -50,9 +50,9 @@ public partial class FavouritesView : CanvasLayer
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop }; // a click beside the popover closes it
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _root.GuiInput += e =>
+        _root.GuiInput += e => // not HudTheme.OnClickBeside: a touch closes it too
         {
-            if (e is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true })
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } or InputEventScreenTouch { Pressed: true })
                 Close();
         };
         AddChild(_root);
@@ -90,11 +90,19 @@ public partial class FavouritesView : CanvasLayer
         footer.AddChild(_hint);
     }
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += ShowKeys;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += ShowKeys;
+        HudButton.PointerUsed += ShowCursor;
+    }
 
     public override void _Ready() => GetViewport().SizeChanged += () => Callable.From(Place).CallDeferred();
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowKeys;
+        HudButton.PointerUsed -= ShowCursor;
+    }
 
     public bool IsOpen() => Visible;
 
@@ -340,13 +348,15 @@ public partial class FavouritesView : CanvasLayer
         return (b, h);
     }
 
+    /// <summary>The keys' cursor on row `_cursor`: hidden after a click or a touch, until the keys or the pad again.</summary>
     private void ShowCursor()
     {
+        int at = HudButton.PointerLast() ? -1 : _cursor;
         for (int i = 0; i < _buttons.Count; i++)
         {
-            HudButton.SetCursor(_buttons[i], i == _cursor);
+            HudButton.SetCursor(_buttons[i], i == at);
             if (_buttons[i].FindChild("Name", true, false) is Label n)
-                n.AddThemeColorOverride("font_color", i == _cursor ? HudTheme.CursorGold : HudTheme.ParchmentText);
+                n.AddThemeColorOverride("font_color", i == at ? HudTheme.CursorGold : HudTheme.ParchmentText);
         }
     }
 

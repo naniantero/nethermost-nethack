@@ -16,6 +16,7 @@ public partial class ContextList : PanelContainer
 
     private readonly VBoxContainer _box;
     private readonly List<VerbLine> _verbs = new();
+    private readonly List<Button> _buttons = new(); // the verbs' lines, in order
 
     /// <summary>An item verb as a list shows it: the Core's entry, and the keycap its first key gives ("" when none).</summary>
     public sealed record VerbLine(CommandEntry Entry, string Key)
@@ -46,6 +47,7 @@ public partial class ContextList : PanelContainer
         _verbs.AddRange(Entries(item));
 
         HudTheme.Clear(_box); // out now, so the size below is the new list's
+        _buttons.Clear();
 
         var head = HudText.Make(TextRole.Heading);
         head.Text = ItemsList.ShortName(item.Name);
@@ -65,6 +67,7 @@ public partial class ContextList : PanelContainer
             HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
             b.Pressed += () => Pick(idx);
             rows.AddChild(b);
+            _buttons.Add(b);
         }
 
         ResetSize();
@@ -73,6 +76,20 @@ public partial class ContextList : PanelContainer
         float x = at.End.X + HudTheme.TipGap;
         GlobalPosition = HudTip.KeepOnScreen(new Vector2(x, at.Position.Y), sz, view, HudTheme.Edge);
         Show();
+    }
+
+    /// <summary>Gives the open list's first line the keys' focus.</summary>
+    public void FocusFirst()
+    {
+        if (IsOpen() && _buttons.Count > 0)
+            _buttons[0].GrabFocus();
+    }
+
+    /// <summary>Presses the line with the keys' focus (ui_accept has no pad button by default).</summary>
+    public void PressFocused()
+    {
+        if (IsOpen() && GetViewport().GuiGetFocusOwner() is Button b && _buttons.Contains(b))
+            b.EmitSignal(BaseButton.SignalName.Pressed);
     }
 
     /// <summary>The open list's verbs, in order.</summary>

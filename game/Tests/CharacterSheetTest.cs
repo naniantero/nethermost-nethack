@@ -115,6 +115,17 @@ public static class CharacterSheetTest
         await ctx.Pad(JoyButton.B);
         ctx.Check("sheet: B with no list closes the sheet", !main.Sheet.IsOpen());
 
+        // The keys' frame: on the weapon slot when opened by a key, hidden after a click, back with an arrow.
+        await OpenSheet();
+        await ctx.WaitFrame();
+        ctx.Check("sheet: opened by a key, the frame is on the weapon slot", main.Sheet.FrameSlot() == "weapon", main.Sheet.FrameSlot());
+        await ctx.Click(main.Sheet.SlotRect("helmet").GetCenter());
+        await ctx.WaitFrame();
+        ctx.Check("sheet: a click hides the frame", main.Sheet.FrameSlot() == "", main.Sheet.FrameSlot());
+        await ctx.Key(Key.Up);
+        ctx.Check("sheet: an arrow shows it again and moves it", main.Sheet.FrameSlot() == "boots", main.Sheet.FrameSlot());
+        await ctx.Pad(JoyButton.B);
+
         await g.End();
     }
 }

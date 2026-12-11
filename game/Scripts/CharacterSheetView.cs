@@ -47,18 +47,26 @@ public partial class CharacterSheetView : CanvasLayer
     private readonly ScrollContainer _scroll;
     private readonly Dictionary<string, Control> _slots = new();
     private readonly ContextList _verbs;
-    private readonly Control _glow; // the pad cursor's gold frame, over the panel
-    private readonly List<string[]> _rows = new(); // slot ids per screen row, for the pad cursor
+    private readonly Control _glow; // the keys' cursor: a gold frame, over the panel
+    private readonly List<string[]> _rows = new(); // slot ids per screen row, for the keys' cursor
     private int _row;
     private int _col;
-    private bool _padUsed; // the frame shows once the pad moved or acted in this opening
+    private string _frameSlot = ""; // where the frame was drawn last, "" when hidden
     private IReadOnlyList<string> _lines = System.Array.Empty<string>();
     private CharacterSheet? _sheet;
     private readonly RichTextLabel _hint;
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += ShowHint;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += ShowHint;
+        HudButton.PointerUsed += _glow.QueueRedraw;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowHint;
+        HudButton.PointerUsed -= _glow.QueueRedraw;
+    }
 
     private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
         ? HudText.JoinHints("{D-pad}: slot", "{Ⓐ} its verbs", ViewTabs.HintTail(true))
@@ -117,17 +125,17 @@ public partial class CharacterSheetView : CanvasLayer
         right.AddChild(_hint);
         ShowHint();
 
-        _root.GuiInput += e =>
-        {
-            if (e is InputEventMouseButton { Pressed: true })
-                CloseVerbs();
-        };
+        HudTheme.OnClickBeside(_root, CloseVerbs);
         _glow = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         _glow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _glow.Draw += () =>
         {
-            if (_padUsed && _slots.TryGetValue(FocusedSlot(), out var t))
+            _frameSlot = "";
+            if (CursorShown() && _slots.TryGetValue(FocusedSlot(), out var t))
+            {
                 HudTheme.DrawGlow(_glow, t.GetGlobalRect());
+                _frameSlot = FocusedSlot();
+            }
         };
         _root.AddChild(_glow);
         _verbs = new ContextList();
@@ -148,7 +156,6 @@ public partial class CharacterSheetView : CanvasLayer
         Apply(s);
         _row = _rows.Count - 1; // the weapon row
         _col = 0;
-        _padUsed = false;
         Visible = true;
         Layout();
     }
@@ -179,13 +186,18 @@ public partial class CharacterSheetView : CanvasLayer
 
     private void CloseVerbs() => _verbs.Close();
 
-    /// <summary>The slot the pad cursor is on.</summary>
+    /// <summary>Whether the keys' gold frame shows on the focused slot: not after a click or a touch, until the keys or the pad again.</summary>
+    private static bool CursorShown() => !HudButton.PointerLast();
+
+    /// <summary>The slot the frame was last drawn on, "" while hidden (for tests).</summary>
+    public string FrameSlot() => _frameSlot;
+
+    /// <summary>The slot the keys' cursor is on (drawn or not).</summary>
     public string FocusedSlot() => _rows.Count == 0 ? "" : _rows[_row][Mathf.Clamp(_col, 0, _rows[_row].Length - 1)];
 
     /// <summary>The D-pad: along a row, or to the next row's slot nearest on screen.</summary>
     public void MoveCursor(int dx, int dy)
     {
-        _padUsed = true;
         if (dy != 0)
         {
             int to = Mathf.Clamp(_row + dy, 0, _rows.Count - 1);
@@ -211,6 +223,7 @@ public partial class CharacterSheetView : CanvasLayer
     /// </summary>
     public bool Key(InputEventKey k)
     {
+        _glow.QueueRedraw(); // after a click the frame shows again
         switch (k.Keycode)
         {
             case Godot.Key.Up or Godot.Key.Down or Godot.Key.Left or Godot.Key.Right:
@@ -221,7 +234,8 @@ public partial class CharacterSheetView : CanvasLayer
                 }
                 return true;
             case var key when PadInput.IsAccept(key) && !VerbsOpen():
-                return PadButton(JoyButton.A);
+                Accept();
+                return true;
             case Godot.Key.Escape when VerbsOpen():
                 CloseVerbs();
                 return true;
@@ -232,25 +246,13 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>A pad button while the sheet is open; false for one that should close it and go on.</summary>
     public bool PadButton(JoyButton b)
     {
-        _padUsed = true;
-        _glow.QueueRedraw();
+        _glow.QueueRedraw(); // after a click the frame shows again
         switch (b)
         {
             case JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight:
                 return true; // moved in MoveCursor, with repeat
-            case JoyButton.A when VerbsOpen():
-                // The list's focused line; ui_accept has no pad button by default.
-                if (_root.GetViewport().GuiGetFocusOwner() is Button line)
-                    line.EmitSignal(BaseButton.SignalName.Pressed);
-                return true;
             case JoyButton.A:
-                OpenSlotVerbs(FocusedSlot());
-                foreach (var btn in _verbs.FindChildren("*", nameof(Button), true, false).OfType<Button>())
-                    if (!btn.IsQueuedForDeletion())
-                    {
-                        btn.GrabFocus();
-                        break;
-                    }
+                Accept();
                 return true;
             case JoyButton.B when VerbsOpen():
                 CloseVerbs();
@@ -260,6 +262,18 @@ public partial class CharacterSheetView : CanvasLayer
                 return true;
         }
         return false;
+    }
+
+    /// <summary>Ⓐ: the focused line of an open Context list; Ⓐ, Enter or Space with none open: the focused slot's list, its first line focused.</summary>
+    private void Accept()
+    {
+        if (VerbsOpen())
+            _verbs.PressFocused();
+        else
+        {
+            OpenSlotVerbs(FocusedSlot());
+            _verbs.FocusFirst();
+        }
     }
 
     /// <summary>A slot's rect on screen (for input and tests).</summary>

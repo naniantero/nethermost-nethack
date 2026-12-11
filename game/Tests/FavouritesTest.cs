@@ -27,6 +27,12 @@ public static class FavouritesTest
         int sent = g.Count;
         await ctx.Key(Godot.Key.Quoteleft, '~');
         ctx.Check("favs: ~ opens Favourites", main.Favs.IsOpen());
+        ctx.Check("favs: opened by a key, the cursor is on the first row", main.Favs.Button(0) is { } row0 && HudButton.HasCursor(row0));
+        await ctx.Click(main.Favs.PanelRect().Position + Vector2.One); // the panel's corner, not a row
+        ctx.Check("favs: a click hides the cursor", main.Favs.IsOpen() && main.Favs.Button(0) is { } row1 && !HudButton.HasCursor(row1));
+        await ctx.Key(Godot.Key.Down);
+        await ctx.Key(Godot.Key.Up);
+        ctx.Check("favs: an arrow brings it back", main.Favs.Button(0) is { } row2 && HudButton.HasCursor(row2));
         ctx.Check("favs: every learned spell is starred, no item yet",
             main.Favs.RowKeys().SequenceEqual(Spells()), string.Join(",", main.Favs.RowKeys()));
         ctx.Check("favs: a spell row shows its Pw cost and fail %, as the Spells view",
