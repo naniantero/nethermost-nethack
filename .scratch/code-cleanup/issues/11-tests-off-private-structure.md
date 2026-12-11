@@ -1,6 +1,6 @@
 # 11 — Tests read views through queries, and the parser gets a test
 
-Status: claimed
+Status: resolved
 Category: tests
 Blocked by: 09
 Risk: low per site; do it before tickets 34, 46-48: these are the tests a LevelView/CombatFx split breaks without a behaviour change
@@ -55,3 +55,12 @@ LevelView/CombatFx test queries, 11d SnapshotParser suite.
   `torch influence follows the hero as the step ends`) wait game time, which the step's Tween also runs on: kept.
 - Kept: `block shader compiles` reads the water block's material (a compile check, not a look); `dungeon global fog
   density is 0.006` reads main.tscn's Environment node (the number lives only in the scene).
+
+11d (new fast suite `-- parser`, 26 checks):
+- B12: `SnapshotParserTest` parses MakeSnap plus every other key SnapshotParser reads, each field a value of its own (two
+  fields mixed up fail), `here` without letter/slot as the Bridge sends it, and checks each Snapshot field back; one check
+  fails when MakeSnap gains a key the suite does not check. A key renamed in the Bridge's C++ still passes here: the test
+  types the keys by hand. MakeSnap now carries `status`, `messages`, `invent`, `here`, `spells`, `menu` (empty).
+- `parser` joins the spec's fast gate suites.
+
+Commits: 11a 1ea23d6, 11b e197a6e, 11c dc638bf, 11d the commit that resolves this ticket.

@@ -18,6 +18,7 @@ public partial class TestRunner : SceneTree
     {
         ("mesh", MeshAndFogTests.RunAll),
         ("level", LevelViewTests.RunAll),
+        ("parser", SnapshotParserTest.Run),
         ("travel", TravelAnimTest.Run),
         ("smoke", SmokeTest.Run),
         ("text", TextInputTest.Run),

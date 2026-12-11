@@ -45,9 +45,9 @@ Path shorthand in tickets: `S/` = `game/Scripts/`, `T/` = `game/Tests/`, `C/` = 
 ```sh
 dotnet test /Users/janimatkala/dev/nethack/dotnet/NetHack3D.Core.Tests
 (cd /Users/janimatkala/dev/nethack/game && dotnet build)
-for s in mesh level menu ring; do godot-mono --headless --path /Users/janimatkala/dev/nethack/game -s res://Tests/TestRunner.cs -- $s | tail -1; done
+for s in mesh level parser menu ring; do godot-mono --headless --path /Users/janimatkala/dev/nethack/game -s res://Tests/TestRunner.cs -- $s | tail -1; done
 ```
-Then each live suite the ticket names: `… TestRunner.cs -- <suite>`. Suite names: `audit/tests-hygiene.md` "How to run the checks".
+Then each live suite the ticket names: `… TestRunner.cs -- <suite>`. Suite names: `TestRunner.Suites` (`game/Tests/TestRunner.cs`); the ones without a Core: `mesh`, `level`, `parser`, `menu`, `ring`.
 
 - `dotnet test` on `NetHack3D.sln` rebuilds the game DLL: use the Core.Tests path above.
 - `dotnet build` in `game/` replaces the DLL a running Godot has loaded: check `ps aux | grep -i '[g]odot'` first; a Godot that
@@ -76,7 +76,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 08 | Vacuous asserts, silent skips | tests | resolved |
 | 09 | Game test helpers | tests | resolved |
 | 10 | Core test fixtures | tests | resolved |
-| 11 | Tests off private structure, parser test | tests | ready-for-agent |
+| 11 | Tests off private structure, parser test | tests | resolved |
 | 12 | Repo hygiene | hygiene | resolved |
 | 13 | Stale plans and statuses | hygiene | ready-for-human |
 | 14 | One CommandEntry → Dictionary converter | dup | ready-for-agent |

@@ -299,6 +299,11 @@ public sealed class TestContext
         return snap;
     }
 
+    /// <summary>
+    /// A Snapshot Dictionary in the Bridge's keys: a lit, seen floor map with the hero at <paramref name="hero"/>, and the
+    /// HUD lists (status, messages, invent, here, spells, menu) present and empty. <see cref="SnapshotParserTest"/> checks
+    /// every key it sets.
+    /// </summary>
     public static Dictionary MakeSnap(
         byte[]? terrain = null,
         byte[]? flags = null,
@@ -323,6 +328,12 @@ public sealed class TestContext
             ["events"] = events ?? new Godot.Collections.Array(),
             ["hp"] = 16,
             ["hp_max"] = 16,
+            ["status"] = new Dictionary(),
+            ["messages"] = System.Array.Empty<string>(),
+            ["invent"] = new Godot.Collections.Array(),
+            ["here"] = new Godot.Collections.Array(),
+            ["spells"] = new Godot.Collections.Array(),
+            ["menu"] = new Dictionary(),
         };
     }
 
