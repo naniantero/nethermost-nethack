@@ -22,6 +22,16 @@ public static class PadDirection
         return horizontal ? (MathF.Sign(x), 0) : (0, MathF.Sign(y));
     }
 
+    /// <summary>How far an axis tilts before <see cref="Step8"/> counts it.</summary>
+    public const float AxisTilt = 0.38f;
+
+    /// <summary>
+    /// One step in eight directions, each axis on its own: -1, 0 or 1 once it tilts past <see cref="AxisTilt"/>
+    /// (up is -1). For a cursor that moves on the map's grid.
+    /// </summary>
+    public static (int Dx, int Dy) Step8(float x, float y) =>
+        (MathF.Abs(x) > AxisTilt ? MathF.Sign(x) : 0, MathF.Abs(y) > AxisTilt ? MathF.Sign(y) : 0);
+
     /// <summary>The NetHack direction key for a screen direction (up is north), or 0.</summary>
     public static int DirKey(float x, float y)
     {

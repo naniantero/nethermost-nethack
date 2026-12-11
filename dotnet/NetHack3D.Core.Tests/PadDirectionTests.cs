@@ -40,4 +40,13 @@ public class PadDirectionTests
         Assert.Equal((0, -1), PadDirection.Step4(0.2f, -0.9f, tieToY: false));
         Assert.Equal((0, 0), PadDirection.Step4(0f, 0f, tieToY: false));
     }
+
+    [Theory]
+    [InlineData(0.9f, 0.2f, 1, 0)]
+    [InlineData(0.5f, -0.5f, 1, -1)]   // a diagonal moves on both axes
+    [InlineData(-0.39f, 0.39f, -1, 1)]
+    [InlineData(PadDirection.AxisTilt, 0.9f, 0, 1)] // exactly the threshold is no tilt
+    [InlineData(-0.2f, -0.2f, 0, 0)]
+    public void Step8_each_axis_past_its_threshold(float x, float y, int dx, int dy) =>
+        Assert.Equal((dx, dy), PadDirection.Step8(x, y));
 }

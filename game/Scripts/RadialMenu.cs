@@ -7,8 +7,8 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Command ring: entries in a circle round a point, picked by direction.
-/// Two ways to use it, both from the same press (right button, a long
-/// press on a touch screen, or RB on a gamepad, aimed with a stick):
+/// Two ways to use it, both from the same press (right button or a long
+/// press on a touch screen); a gamepad aims it with a stick:
 ///   hold, drag towards an entry, release: picks it (release in the middle,
 ///   or without moving, keeps the ring open);
 ///   open, then click or tap an entry; the middle or outside, or Esc, closes.
@@ -318,18 +318,12 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>
     /// Gamepad: a stick or the d-pad aims (the entry stays aimed when it is let
-    /// go), A picks (or the middle entry), B goes back or closes, letting go of
-    /// RB while held picks like releasing the right button.
+    /// go), A picks (or the middle entry), B goes back or closes.
     /// </summary>
     private void HandlePad(InputEvent e)
     {
         if (e is InputEventJoypadButton jb)
         {
-            if (jb.ButtonIndex == JoyButton.RightShoulder && !jb.Pressed && _held)
-            {
-                ReleasePick();
-                return;
-            }
             if (jb.Pressed && jb.ButtonIndex == JoyButton.A)
             {
                 if (_hover >= 0)
@@ -373,7 +367,7 @@ public partial class RadialMenu : CanvasLayer
         }
     }
 
-    /// <summary>The held ring let go (right button, touch or RB): the aimed entry, if any, is picked.</summary>
+    /// <summary>The held ring let go (right button or touch): the aimed entry, if any, is picked.</summary>
     private void ReleasePick()
     {
         _held = false;

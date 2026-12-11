@@ -1,6 +1,6 @@
 # 26 — Main.cs: repeated blocks become one method each
 
-Status: claimed
+Status: resolved
 Category: dup
 Risk: low each, but Main has no fast test: run the live suites named below after every step
 Audit: main-bridge-core 2.10, 2.11, 2.14, 3.5, 3.6, 4.6
@@ -37,4 +37,23 @@ Audit: main-bridge-core 2.10, 2.11, 2.14, 3.5, 3.6, 4.6
   also clears a stale letter); `LevelView.TileAt` returns `TilePos?` (the Tip still keys on a `Vector2I` Variant).
 - Proof 26a: build 0 errors, fast suites green, smoke 26, hub 69, pad 23, spells 20, favs 26, getpos 17, sheet 28,
   travel 13; door flaked on its pet check ("You swap places with your little dog").
+- 26b: Core `PadDirection.Step8` + `AxisTilt` (0.38) and `TriggerPulls` (C/TriggerPulls.cs), test-first;
+  `PadInput.Step4/Step8(Vector2)` and `PadInput.Pulled(this TriggerPulls, JoyAxis, float)`. PadStep: Favs and Spells
+  (`>=`, a tie to Y) read `Step4(v).Dy`, Items, Menu and Sheet `Step4(v)`, Getpos and MapScreen `Step8(v)`.
+  `TriggerPulls` in Main (Items' LT/RT) and TextPrompt; Main now follows the pulls for every joypad motion, not only
+  while the Items view is open, so a pull is no longer dropped after a trigger was let go elsewhere (the fix the
+  ticket names; still not while the Ring is open, which takes the pad's motion). `ToModal(e, key, pad?)` for the
+  Settings, Main menu, Favourites and Hub key branches; `ListViewPadButton(b, view)` for the Items and Spells pad
+  blocks. Their own `!Asking()` checks are gone: CycleView (via OpenViewTab) and OpenHub (via CanOpenHub) already
+  refuse while the Core asks. RadialMenu's "letting go of RB while held picks" branch and its doc mentions deleted
+  (only the mouse's right button and a long press open a held ring). `_stackTop` and the trigger state in the field
+  block.
+- Left: TextPrompt's stick steps on each axis's own motion events (edge detection per axis), not a dominant-axis
+  step; HubView and MainMenuView call `PadDirection.Step4` directly (MainMenuView with `tieToY: false`). "Is anything
+  open" lists: ticket 44. `OnRingChosen` now runs entries from Items, Spells, Favourites, Sheet and Here too: a
+  rename (`RunEntry`?) is for 45. The Tip keys on a `Vector2I` Variant; `TileTip.Hover(TilePos?)` would drop a
+  conversion.
+- Proof 26b: core 218 → 225 (Step8 5, TriggerPulls 2), build 0 errors, fast suites green, smoke 26, hub 69, pad 23,
+  spells 20, favs 26, text 33, settings 55, sheet 28, getpos 17 (smoke and favs flaked once while another session's
+  Godot ran beside them, green alone).
 

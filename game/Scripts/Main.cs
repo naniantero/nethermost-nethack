@@ -125,7 +125,9 @@ public partial class Main : Node3D
     private TouchState _touch;
     private Vector2? _hoverAt;
     private ulong _padNext;
+    private readonly TriggerPulls _triggers = new();
     private string _pick = "";
+    private float _stackTop = HudTheme.Edge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
     private readonly Queue<Answer> _answers = new(); // a ring entry's replies to the Core's next questions (Unlock: dir, y)
     private readonly LockedDoors _doors = new();
     private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
@@ -703,8 +705,10 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventJoypadMotion jm && Items.IsOpen())
-            ItemsTrigger(jm);
+        // LT/RT in the Items view step its class, once per pull; the pulls are followed while it is closed too
+        // (not while the Ring is open: it takes the pad's motion).
+        if (e is InputEventJoypadMotion jm && _triggers.Pulled(jm.Axis, jm.AxisValue) is var pull and not 0 && Items.IsOpen())
+            Items.StepClass(pull);
         if (e is InputEventMouseMotion mm)
         {
             if (mm.Device != InputEvent.DeviceIdEmulation)
@@ -728,47 +732,28 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled(); // the field has the keys
         }
-        else if (Settings.IsOpen() && e is InputEventKey or InputEventJoypadButton)
+        else if (Settings.IsOpen() && ToModal(e, Settings.HandleKey, Settings.PadButton))
         {
             // The Settings menu has the keys and the pad.
-            if (e is InputEventKey sk && sk.Pressed && !sk.Echo)
-                Settings.HandleKey(sk);
-            else if (e is InputEventJoypadButton sb && sb.Pressed)
-                Settings.PadButton(sb.ButtonIndex);
-            GetViewport().SetInputAsHandled();
         }
-        else if (MainMenu.IsOpen() && e is InputEventKey or InputEventJoypadButton)
+        else if (MainMenu.IsOpen() && ToModal(e, MainMenu.Key, MainMenu.PadButton))
         {
             // The Main menu has the keys and the pad.
-            if (e is InputEventKey mk && mk.Pressed && !mk.Echo)
-                MainMenu.Key(mk);
-            else if (e is InputEventJoypadButton mb && mb.Pressed)
-                MainMenu.PadButton(mb.ButtonIndex);
-            GetViewport().SetInputAsHandled();
         }
-        else if (Favs.IsOpen() && e is InputEventKey fk)
+        else if (Favs.IsOpen() && ToModal(e, Favs.Key))
         {
             // Favourites has the keys.
-            if (fk.Pressed && !fk.Echo)
-                Favs.Key(fk);
-            GetViewport().SetInputAsHandled();
         }
-        else if (Hub.IsOpen() && e is InputEventKey hk)
+        else if (Hub.IsOpen() && ToModal(e, Hub.Key))
         {
             // The Hub has the keys.
-            if (hk.Pressed && !hk.Echo)
-                Hub.Key(hk);
-            GetViewport().SetInputAsHandled();
         }
         else if ((Items.IsOpen() || Spells.IsOpen()) && e is InputEventKey ik)
         {
             // The Items or Spells view has the keys; Tab changes views, except while the Core asks.
             bool asking = Items.Asking() || Spells.Asking();
             if (ik.Pressed && ik.Keycode == Key.Tab && !ik.Echo)
-            {
-                if (!asking)
-                    CycleView(ik.ShiftPressed ? -1 : 1);
-            }
+                CycleView(ik.ShiftPressed ? -1 : 1);
             else if (ik.Pressed && IsMapKey(ik) && !asking)
                 OpenView(HubTab.Map);
             else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == KeyCodes.CtrlX && !asking)
@@ -975,6 +960,28 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>
+    /// An open modal's input: a key press (not an echo) goes to `key`, a pad button press to `pad` when it takes the pad;
+    /// either kind is then handled. False for any other event, which goes on down the chain.
+    /// </summary>
+    private bool ToModal(InputEvent e, System.Action<InputEventKey> key, System.Action<JoyButton>? pad = null)
+    {
+        if (e is InputEventKey k)
+        {
+            if (k.Pressed && !k.Echo)
+                key(k);
+        }
+        else if (pad != null && e is InputEventJoypadButton b)
+        {
+            if (b.Pressed)
+                pad(b.ButtonIndex);
+        }
+        else
+            return false;
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
     public void RefreshTip()
     {
         if (Menu.IsOpen() || Ring.IsOpen() || Getpos.IsOpen())
@@ -1071,39 +1078,27 @@ public partial class Main : Node3D
             Hints.Show(card);
     }
 
+    /// <summary>The Items or Spells view's pad: LB/RB change views and Start goes to the Hub (neither while the Core asks); the rest is the view's.</summary>
+    private void ListViewPadButton(JoyButton b, System.Action<JoyButton> view)
+    {
+        if (b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
+            CycleView(b == JoyButton.RightShoulder ? 1 : -1);
+        else if (b == JoyButton.Start)
+            OpenHub();
+        else
+            view(b);
+    }
+
     private void PadButton(JoyButton b)
     {
         if (Items.IsOpen())
         {
-            // LB/RB change views (not while the Core asks); Start goes to the Hub; the rest is the view's.
-            if (b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
-            {
-                if (!Items.Asking())
-                    CycleView(b == JoyButton.RightShoulder ? 1 : -1);
-            }
-            else if (b == JoyButton.Start)
-            {
-                if (!Items.Asking())
-                    OpenHub();
-            }
-            else
-                Items.PadButton(b);
+            ListViewPadButton(b, Items.PadButton);
             return;
         }
         if (Spells.IsOpen())
         {
-            if (b is JoyButton.LeftShoulder or JoyButton.RightShoulder)
-            {
-                if (!Spells.Asking())
-                    CycleView(b == JoyButton.RightShoulder ? 1 : -1);
-            }
-            else if (b == JoyButton.Start)
-            {
-                if (!Spells.Asking())
-                    OpenHub();
-            }
-            else
-                Spells.PadButton(b);
+            ListViewPadButton(b, Spells.PadButton);
             return;
         }
         if (Hub.IsOpen())
@@ -1274,43 +1269,41 @@ public partial class Main : Node3D
             return;
         if (Favs.IsOpen())
         {
-            if (Mathf.Abs(v.Y) >= Mathf.Abs(v.X))
-                Favs.Move(Mathf.Sign(v.Y));
+            if (PadInput.Step4(v).Dy is var dy and not 0)
+                Favs.Move(dy);
         }
         else if (Items.IsOpen())
         {
-            if (Mathf.Abs(v.X) > Mathf.Abs(v.Y))
-                Items.Move(Mathf.Sign(v.X), 0);
-            else
-                Items.Move(0, Mathf.Sign(v.Y));
+            var (dx, dy) = PadInput.Step4(v);
+            Items.Move(dx, dy);
         }
         else if (Spells.IsOpen())
         {
-            if (Mathf.Abs(v.Y) >= Mathf.Abs(v.X))
-                Spells.Move(Mathf.Sign(v.Y));
+            if (PadInput.Step4(v).Dy is var dy and not 0)
+                Spells.Move(dy);
         }
         else if (Menu.IsOpen())
         {
-            var dir = Mathf.Abs(v.X) > Mathf.Abs(v.Y)
-                ? new Vector2I(Mathf.Sign(v.X), 0)
-                : new Vector2I(0, Mathf.Sign(v.Y));
-            Menu.MoveCursor(dir);
+            var (dx, dy) = PadInput.Step4(v);
+            Menu.MoveCursor(new Vector2I(dx, dy));
         }
         else if (Sheet.IsOpen())
         {
             if (Sheet.VerbsOpen())
                 return; // the list's buttons have the D-pad
-            Sheet.MoveCursor(Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? Mathf.Sign(v.X) : 0,
-                Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? 0 : Mathf.Sign(v.Y));
+            var (dx, dy) = PadInput.Step4(v);
+            Sheet.MoveCursor(dx, dy);
         }
         else if (Getpos.IsOpen())
         {
-            Getpos.Step(Mathf.Abs(v.X) > 0.38f ? Mathf.Sign(v.X) : 0, Mathf.Abs(v.Y) > 0.38f ? Mathf.Sign(v.Y) : 0);
+            var (dx, dy) = PadInput.Step8(v);
+            Getpos.Step(dx, dy);
         }
         else if (MapScreen.IsOpen())
         {
+            var (dx, dy) = PadInput.Step8(v);
             if (_snap != null)
-                MapScreen.Step(Mathf.Abs(v.X) > 0.38f ? Mathf.Sign(v.X) : 0, Mathf.Abs(v.Y) > 0.38f ? Mathf.Sign(v.Y) : 0, _snap.Hero);
+                MapScreen.Step(dx, dy, _snap.Hero);
         }
         else if (_awaiting)
         {
@@ -1581,9 +1574,6 @@ public partial class Main : Node3D
         Messages.SetPromptBottom(top);
     }
 
-    /// <summary>The bottom centre stack's top, pixels above the screen's bottom (LayoutBottom).</summary>
-    private float _stackTop = HudTheme.Edge + Vitals.HEIGHT;
-
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are bound to nothing else.</summary>
     public static bool IsFavouritesKey(InputEventKey e) => e.Keycode == Key.F1 || e.Unicode == '~';
 
@@ -1683,26 +1673,11 @@ public partial class Main : Node3D
             CloseMap();
     }
 
-    /// <summary>LB/RB, Tab/Shift-Tab in a view: the next or previous view, in compass order.</summary>
+    /// <summary>LB/RB, Tab/Shift-Tab in a view: the next or previous view, in compass order; not while the Core asks (OpenView).</summary>
     public void CycleView(int step)
     {
         if (OpenViewTab() is HubTab now)
             OpenView(HubNav.Step(now, step));
-    }
-
-    private bool _lt;
-    private bool _rt;
-
-    /// <summary>LT/RT in the Items view step its class, once per pull.</summary>
-    private void ItemsTrigger(InputEventJoypadMotion m)
-    {
-        if (m.Axis is not (JoyAxis.TriggerLeft or JoyAxis.TriggerRight))
-            return;
-        bool held = m.AxisValue >= PadInput.TriggerHeldAt;
-        ref bool was = ref (m.Axis == JoyAxis.TriggerLeft ? ref _lt : ref _rt);
-        if (held && !was)
-            Items.StepClass(m.Axis == JoyAxis.TriggerLeft ? -1 : 1);
-        was = held;
     }
 
     private void TextPadButton(JoyButton b)

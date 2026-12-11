@@ -12,7 +12,7 @@ public static class PadInput
 {
     public const double RepeatSeconds = PadDirection.RepeatSeconds;
     /// <summary>How far a trigger goes down, or a stick over, before it counts as held (and as the pad being used).</summary>
-    public const float TriggerHeldAt = 0.5f;
+    public const float TriggerHeldAt = TriggerPulls.HeldAt;
 
     private static int Device()
     {
@@ -46,6 +46,16 @@ public static class PadInput
     }
 
     public static int DirKey(Vector2 v) => PadDirection.DirKey(v.X, v.Y);
+
+    /// <summary>A list's step along the stick's stronger axis, a tie to the vertical (Main's views; <see cref="PadDirection.Step4"/>).</summary>
+    public static (int Dx, int Dy) Step4(Vector2 v) => PadDirection.Step4(v.X, v.Y);
+
+    /// <summary>A map cursor's step: each axis on its own, once it tilts past <see cref="PadDirection.AxisTilt"/>.</summary>
+    public static (int Dx, int Dy) Step8(Vector2 v) => PadDirection.Step8(v.X, v.Y);
+
+    /// <summary>A trigger's motion read as a pull (<see cref="TriggerPulls.Pulled"/>): -1 LT, 1 RT; 0 for any other axis.</summary>
+    public static int Pulled(this TriggerPulls pulls, JoyAxis axis, float value) =>
+        axis is JoyAxis.TriggerLeft or JoyAxis.TriggerRight ? pulls.Pulled(axis == JoyAxis.TriggerRight, value) : 0;
 
     /// <summary>Enter, keypad Enter or Space: the keys that accept or confirm (Items and Spells take Enter only).</summary>
     public static bool IsAccept(Key k) => k is Key.Enter or Key.KpEnter or Key.Space;

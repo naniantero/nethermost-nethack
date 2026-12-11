@@ -32,7 +32,7 @@ public partial class TextPrompt : CanvasLayer
     private int _hot;
     private PadKeyboard _kb = new();
     private VBoxContainer _keys = null!;
-    private bool _ltHeld, _rtHeld;
+    private readonly TriggerPulls _triggers = new();
     private Vector2I _stick;
 
     public override void _Ready()
@@ -112,7 +112,7 @@ public partial class TextPrompt : CanvasLayer
         _field.Text = "";
         _kb = new PadKeyboard();
         _keys.Visible = false;
-        _ltHeld = _rtHeld = false;
+        _triggers.Reset();
         _stick = Vector2I.Zero;
         Visible = true;
         Refilter();
@@ -213,15 +213,12 @@ public partial class TextPrompt : CanvasLayer
         bool act = KeyboardShown();
         switch (axis)
         {
-            case JoyAxis.TriggerLeft:
-                if (act && value >= at && !_ltHeld)
+            case JoyAxis.TriggerLeft or JoyAxis.TriggerRight:
+                int pull = _triggers.Pulled(axis, value);
+                if (act && pull < 0)
                     Pad(PadAction.Shift);
-                _ltHeld = value >= at;
-                break;
-            case JoyAxis.TriggerRight:
-                if (act && value >= at && !_rtHeld)
+                else if (act && pull > 0)
                     Complete();
-                _rtHeld = value >= at;
                 break;
             case JoyAxis.LeftX or JoyAxis.LeftY:
                 int dir = value >= at ? 1 : value <= -at ? -1 : 0;
