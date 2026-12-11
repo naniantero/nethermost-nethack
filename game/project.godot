@@ -47,3 +47,8 @@ vis_mask={
 "type": "sampler2D",
 "value": ""
 }
+
+[debug]
+
+; [DEBUG-a4f2]
+file_logging/enable_file_logging=true

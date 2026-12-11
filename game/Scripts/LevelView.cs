@@ -1230,6 +1230,7 @@ void fragment() {
 
         _hero = new Node3D { Visible = false };
         AddChild(_hero);
+        DebugA4f2($"hero exists={ResourceLoader.Exists(HeroModel)} dog='{NetHackBridgeClient.MonsterName(16)}'");
         if (ResourceLoader.Exists(HeroModel))
         {
             _heroScene = GD.Load<PackedScene>(HeroModel);
@@ -2031,6 +2032,17 @@ void fragment() {
     /// <summary>The model file of the monster whose <see cref="ModelId"/> is <paramref name="id"/>.</summary>
     public static string ModelPath(string id) => $"res://models/monsters/{id}.glb";
 
+    // [DEBUG-a4f2]
+    private static void DebugA4f2(string line)
+    {
+        using var f = Godot.FileAccess.FileExists("user://debug-a4f2.txt")
+            ? Godot.FileAccess.Open("user://debug-a4f2.txt", Godot.FileAccess.ModeFlags.ReadWrite)
+            : Godot.FileAccess.Open("user://debug-a4f2.txt", Godot.FileAccess.ModeFlags.Write);
+        if (f == null) return;
+        f.SeekEnd();
+        f.StoreLine("[DEBUG-a4f2] " + line);
+    }
+
     private string SpeciesId(int mon)
     {
         string id = ModelId(mon);
@@ -2038,6 +2050,7 @@ void fragment() {
         {
             string path = ModelPath(id);
             ModelScenes[id] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
+            DebugA4f2($"mon={mon} id='{id}' exists={ResourceLoader.Exists(path)} loaded={ModelScenes[id] != null}");
         }
         if (!Models.ContainsKey(id))
             Models[id] = new List<Node3D>();
