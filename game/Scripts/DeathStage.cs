@@ -4,16 +4,16 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Hero's death, staged before NetHack's end-of-game questions: the camera
-/// eases in on the fallen Hero and the screen fades to black over DEATH_STAGE
+/// eases in on the fallen Hero and the screen fades to black over StageTime
 /// seconds, then `then` runs (the questions, the tombstone). The game is over,
 /// so Commands wait meanwhile.
 /// </summary>
 [GlobalClass]
 public partial class DeathStage : Node
 {
-    public const float DEATH_STAGE = 2.0f;
-    public const float DEATH_ZOOM = 0.55f;
-    public const float DEATH_FADE = 0.8f;
+    public const float StageTime = 2.0f;
+    public const float Zoom = 0.55f;
+    public const float FadeTime = 0.8f;
 
     private bool _on;
     private Tween? _tween;
@@ -21,15 +21,15 @@ public partial class DeathStage : Node
     public void Start(FollowCamera cam, ColorRect fade, Callable then)
     {
         _on = true;
-        cam.CloseIn(DEATH_ZOOM, DEATH_STAGE);
+        cam.CloseIn(Zoom, StageTime);
         var color = fade.Color;
         color.A = 0.0f;
         fade.Color = color;
         if (_tween != null && IsInstanceValid(_tween))
             _tween.Kill();
         _tween = CreateTween();
-        _tween.TweenInterval(DEATH_STAGE - DEATH_FADE);
-        _tween.TweenProperty(fade, "color:a", 1.0f, DEATH_FADE);
+        _tween.TweenInterval(StageTime - FadeTime);
+        _tween.TweenProperty(fade, "color:a", 1.0f, FadeTime);
         _tween.TweenCallback(Callable.From(() => _on = false));
         _tween.TweenCallback(then);
     }

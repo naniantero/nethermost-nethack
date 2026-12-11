@@ -20,3 +20,12 @@ Audit: world3d 2.3-2.7, 2.9, 2.14, 3.5, 3.6, 3.11, 3.12, 4.7
 
 ## Proof
 `-- level` 160, `-- mesh` 209, `-- travel`, `-- smoke`.
+
+## Comments
+- 23a: `LevelView.TileCentre(int, int)` (+ `Vector2I`, `TilePos`) beside the class's rule, at LevelView, CombatFx, Main and
+  the tests (Smoke, TravelAnim, ItemShowcase); `HeroPosition()` inside LevelView. Left: `new Vector3(fx0, 0, fy0)` (float
+  coordinates from a travel entry) and `new Vector3(d.X, 0, d.Y)` (a direction). `TilePos.InBounds` (and `.Index` in
+  `ClearHeroTile`) at the two hand bounds. EnvMesh `internal` `FeatureBase`, `StairsBase`, `FountainSpoutLanding`,
+  `SinkNozzle` used by LevelView's blocks; lava uses `WaterThickness`/`WaterCenterY`. `WallColor`, `DoorColor`,
+  `WaterColor`, `WordOutline` (LevelView; CombatFx uses `WordOutline`). DeathStage `StageTime`, `Zoom`, `FadeTime`.
+  Seen: CombatFx's dust puff is the wall colour's literal, not named as the wall's (its own meaning: left).

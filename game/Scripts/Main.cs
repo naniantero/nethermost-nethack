@@ -227,7 +227,7 @@ public partial class Main : Node3D
         AddChild(Hints);
         Hints.ScreenOf = t =>
         {
-            var w = new Vector3(t.X, 0, t.Y);
+            var w = LevelView.TileCentre(t);
             return Cam.IsPositionBehind(w) ? null : Cam.UnprojectPosition(w);
         };
         Hints.NoMore += () => _hints.TurnOff();
@@ -512,7 +512,7 @@ public partial class Main : Node3D
             return;
         _promptRing = false;
         Tip.HideTip();
-        Ring.Open(Cam.UnprojectPosition(new Vector3(t.X, 0, t.Y)),
+        Ring.Open(Cam.UnprojectPosition(LevelView.TileCentre(t)),
             ItemText.ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);

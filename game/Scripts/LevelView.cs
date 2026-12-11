@@ -24,6 +24,11 @@ public partial class LevelView : Node3D
     private const float WaterThickness = 0.05f;
 
     public static readonly Color RockColor = new(0.24f, 0.22f, 0.2f);
+    private static readonly Color WallColor = new(0.55f, 0.52f, 0.48f);
+    private static readonly Color DoorColor = new(0.45f, 0.28f, 0.12f);
+    private static readonly Color WaterColor = new(0.1f, 0.25f, 0.6f);
+    /// <summary>The dark outline of text standing in the world: combat words and Cards.</summary>
+    public static readonly Color WordOutline = new(0, 0, 0, 0.8f);
     public static readonly Color TorchColor = new(1.0f, 0.62f, 0.3f);
     public const float TorchEnergy = 1.5f;
     public const float TorchRange = 4.5f;
@@ -1009,7 +1014,7 @@ void fragment() {
                     _heroTween.Kill();
                 _heroTween = null;
                 if (_hero != null)
-                    _hero.Position = new Vector3(_heroTile.X, 0, _heroTile.Y);
+                    _hero.Position = HeroPosition();
                 PlayAnim(_heroAnim, "idle");
             }
         }
@@ -1140,8 +1145,8 @@ void fragment() {
         Fx = new CombatFx { Name = "CombatFx" };
         AddChild(Fx);
 
-        AddBlock("wall", WallMesh.Build(WallH, WallCourses), new Color(0.55f, 0.52f, 0.48f), WallH / 2.0f, SurfWall);
-        AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), new Color(0.55f, 0.52f, 0.48f), FrontWallH / 2.0f, SurfWall);
+        AddBlock("wall", WallMesh.Build(WallH, WallCourses), WallColor, WallH / 2.0f, SurfWall);
+        AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), WallColor, FrontWallH / 2.0f, SurfWall);
         ((ShaderMaterial)Blocks["front_wall"].MaterialOverride).SetShaderParameter("wall_height", FrontWallH);
         AddBlock("floor", EnvMesh.Floor(), new Color(0.42f, 0.4f, 0.37f), -0.05f, SurfFloor);
         for (int i = 0; i < DebrisMeshes.Length; i++)
@@ -1158,37 +1163,37 @@ void fragment() {
         ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_top_wobble", 0.03f);
         ((ShaderMaterial)Blocks["rock"].MaterialOverride).SetShaderParameter("rock_height", WallH);
         ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_height", FrontWallH);
-        AddBlock("door", EnvMesh.Door(1.3f, 2), new Color(0.45f, 0.28f, 0.12f), 0.65f, SurfDoor);
-        AddBlock("front_door", EnvMesh.Door(FrontWallH + 0.05f, 1), new Color(0.45f, 0.28f, 0.12f), (FrontWallH + 0.05f) / 2.0f, SurfDoor);
+        AddBlock("door", EnvMesh.Door(1.3f, 2), DoorColor, 0.65f, SurfDoor);
+        AddBlock("front_door", EnvMesh.Door(FrontWallH + 0.05f, 1), DoorColor, (FrontWallH + 0.05f) / 2.0f, SurfDoor);
         ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
-        AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), 0.21f);
+        AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), -EnvMesh.StairsBase);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
-        AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), 0.27f); // altar, and any unknown feature
+        AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), -EnvMesh.FeatureBase); // altar, and any unknown feature
         SetAccent("feature", new Color(0.42f, 0.05f, 0.07f), 0.0f, 0.9f, new Color(0.86f, 0.80f, 0.64f), 0.0f, 0.55f); // cloth, wax
-        AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), 0.27f);
-        AddBlock("fountain_water", EnvMesh.FountainWater(), new Color(0.1f, 0.25f, 0.6f), 0.0f, SurfWater);
-        SetWaterRings("fountain_water", 1.0f, Vector2.Zero, 0.335f); // where the spouts land
-        AddBlock("throne", EnvMesh.Throne(), new Color(0.78f, 0.58f, 0.22f), 0.27f);
+        AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), -EnvMesh.FeatureBase);
+        AddBlock("fountain_water", EnvMesh.FountainWater(), WaterColor, 0.0f, SurfWater);
+        SetWaterRings("fountain_water", 1.0f, Vector2.Zero, EnvMesh.FountainSpoutLanding); // where the spouts land
+        AddBlock("throne", EnvMesh.Throne(), new Color(0.78f, 0.58f, 0.22f), -EnvMesh.FeatureBase);
         SetAccent("throne", new Color(0.45f, 0.04f, 0.06f), 0.0f, 0.85f, new Color(0.42f, 0.41f, 0.40f), 0.0f, 0.9f); // velvet, dais
-        AddBlock("sink", EnvMesh.Sink(), new Color(0.62f, 0.64f, 0.66f), 0.27f);
+        AddBlock("sink", EnvMesh.Sink(), new Color(0.62f, 0.64f, 0.66f), -EnvMesh.FeatureBase);
         SetAccent("sink", new Color(0.72f, 0.55f, 0.30f), 0.85f, 0.32f, new Color(0.1f, 0.1f, 0.1f), 0.0f, 0.9f); // brass tap
         AddBlock("sink_water", EnvMesh.SinkWater(), new Color(0.12f, 0.27f, 0.55f), 0.0f, SurfWater);
-        SetWaterRings("sink_water", 1.0f, new Vector2(0.0f, -0.19f), 0.0f);
-        AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), 0.27f);
+        SetWaterRings("sink_water", 1.0f, new Vector2(EnvMesh.SinkNozzle.X, EnvMesh.SinkNozzle.Z), 0.0f);
+        AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), -EnvMesh.FeatureBase);
         SetAccent("grave", new Color(0.40f, 0.31f, 0.22f), 0.0f, 0.95f, new Color(0.30f, 0.44f, 0.16f), 0.0f, 0.85f); // earth, grass
         AddFxBlock("fx_fountain_stream", EnvMesh.FountainStream(), StreamShaderCode, 0.0f);
         AddFxBlock("fx_sink_stream", EnvMesh.SinkStream(), StreamShaderCode, 0.0f);
-        AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), FlameShaderCode, 0.27f);
+        AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), FlameShaderCode, -EnvMesh.FeatureBase);
         var arrowMat = new ShaderMaterial { Shader = new Shader { Code = ArrowShaderCode } };
-        AddBlock("arrow_up", EnvMesh.Arrow(), new Color(1, 1, 1), 1.08f, material: arrowMat);
-        AddBlock("arrow_down", EnvMesh.Arrow(), new Color(1, 1, 1), 0.42f, material: arrowMat);
+        AddBlock("arrow_up", EnvMesh.Arrow(), Colors.White, 1.08f, material: arrowMat);
+        AddBlock("arrow_down", EnvMesh.Arrow(), Colors.White, 0.42f, material: arrowMat);
         foreach (var k in new[] { "arrow_up", "arrow_down" })
             Blocks[k].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
         AddBlock("water", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)),
-            new Color(0.1f, 0.25f, 0.6f), WaterCenterY, SurfWater);
-        AddBlock("lava", MakeBox(new Vector3(1, 0.05f, 1), new Vector3I(4, 0, 4)), new Color(0.9f, 0.3f, 0.05f), -0.15f, SurfLava);
+            WaterColor, WaterCenterY, SurfWater);
+        AddBlock("lava", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)), new Color(0.9f, 0.3f, 0.05f), WaterCenterY, SurfLava);
 
         foreach (var kv in FlatFinish)
         {
@@ -1237,7 +1242,16 @@ void fragment() {
         _hero.AddChild(AmbientDust);
     }
 
-    public Vector3 HeroPosition() => new(_heroTile.X, 0, _heroTile.Y);
+    /// <summary>Where Tile (x, y) is centred in the world: (x, 0, y), one unit per Tile.</summary>
+    public static Vector3 TileCentre(int x, int y) => new(x, 0, y);
+
+    /// <inheritdoc cref="TileCentre(int,int)"/>
+    public static Vector3 TileCentre(Vector2I t) => TileCentre(t.X, t.Y);
+
+    /// <inheritdoc cref="TileCentre(int,int)"/>
+    public static Vector3 TileCentre(TilePos t) => TileCentre(t.X, t.Y);
+
+    public Vector3 HeroPosition() => TileCentre(_heroTile);
 
     public Vector3 HeroDrawnPosition() => _hero.Position;
 
@@ -1249,7 +1263,7 @@ void fragment() {
             return null;
         var p = o + d * (-o.Y / d.Y);
         var t = new Vector2I(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
-        if (t.X < 0 || t.X >= Cols || t.Y < 0 || t.Y >= Rows)
+        if (!new TilePos(t.X, t.Y).InBounds)
             return null;
         return t;
     }
@@ -1305,7 +1319,7 @@ void fragment() {
             return;
         int hp = hpVal.AsInt32();
         if (_sameLevel && _lastHp >= 0 && hp < _lastHp)
-            Fx.Word(new Vector3(_heroTile.X, 0, _heroTile.Y), $"-{_lastHp - hp}", HpDropColor);
+            Fx.Word(HeroPosition(), $"-{_lastHp - hp}", HpDropColor);
         _lastHp = hp;
     }
 
@@ -1396,7 +1410,7 @@ void fragment() {
             if (m.HasMeta("tween") && m.GetMeta("tween").AsGodotObject() is Tween walkTw && IsInstanceValid(walkTw))
                 walkTw.Kill();
 
-            m.Position = new Vector3(tile.X, 0, tile.Y);
+            m.Position = TileCentre(tile);
             if (Dying.TryGetValue(tile, out var old) && IsInstanceValid(old))
                 old.QueueFree();
             Dying[tile] = m;
@@ -1464,7 +1478,7 @@ void fragment() {
 
     private void PlaceHero(bool changed, float stepTime)
     {
-        var to = new Vector3(_heroTile.X, 0, _heroTile.Y);
+        var to = HeroPosition();
         var from = _hero.Position;
         if (_heroTween != null)
         {
@@ -1586,7 +1600,7 @@ void fragment() {
             for (int x = 0; x < Cols; x++)
             {
                 var t = (TerrainKind)terrain[y * Cols + x];
-                var at = new Transform3D(Basis.Identity, new Vector3(x, 0, y));
+                var at = new Transform3D(Basis.Identity, TileCentre(x, y));
                 long h = ((long)x * 73856093L) ^ ((long)y * 19349663L);
                 var tileRot = new Basis(Vector3.Up, (h & 3) * (Mathf.Pi * 0.5f));
                 var rotated = new Transform3D(tileRot, at.Origin);
@@ -1676,9 +1690,9 @@ void fragment() {
 
     private void ClearHeroTile()
     {
-        var h = _heroTile;
-        if (h.X >= 0 && h.X < Cols && h.Y >= 0 && h.Y < Rows && (TerrainKind)_known[h.Y * Cols + h.X] == TerrainKind.Stone)
-            _known[h.Y * Cols + h.X] = (byte)TerrainKind.None;
+        var h = new TilePos(_heroTile.X, _heroTile.Y);
+        if (h.InBounds && (TerrainKind)_known[h.Index] == TerrainKind.Stone)
+            _known[h.Index] = (byte)TerrainKind.None;
     }
 
     public void Reset()
@@ -1794,7 +1808,7 @@ void fragment() {
         bool inRowWall = MapConstants.IsWall(terrain, x - 1, y) || MapConstants.IsWall(terrain, x + 1, y);
         bool alongX = inRowWall != open;
         var b = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2.0f);
-        var pos = new Vector3(x, 0, y);
+        var pos = TileCentre(x, y);
         if (open)
             pos += !alongX ? new Vector3(-0.42f, 0, 0) : new Vector3(0, 0, -0.42f);
         return new Transform3D(b, pos);
@@ -1953,7 +1967,7 @@ void fragment() {
         var pool = Models[id];
         int j = _modelsUsed.GetValueOrDefault(id, 0);
         _modelsUsed[id] = j + 1;
-        var to = new Vector3(x, 0, y);
+        var to = TileCentre(x, y);
 
         if (j >= pool.Count)
         {
@@ -1967,7 +1981,7 @@ void fragment() {
 
         var model = pool[j];
         var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
-        var hero = new Vector3(_heroTile.X, 0, _heroTile.Y);
+        var hero = HeroPosition();
         var from = model.Position;
         float dist = from.DistanceTo(to);
 
@@ -2052,7 +2066,7 @@ void fragment() {
             pool.Add(NewCorpse(scene));
 
         var c = pool[j];
-        c.Position = new Vector3(x, 0, y);
+        c.Position = TileCentre(x, y);
         var rot = c.Rotation;
         rot.Y = Mathf.PosMod(x * 2.3f + y * 1.1f, Mathf.Tau);
         c.Rotation = rot;
@@ -2142,7 +2156,7 @@ void fragment() {
                 FontSize = 96,
                 PixelSize = 0.008f,
                 OutlineSize = 16,
-                OutlineModulate = new Color(0, 0, 0, 0.8f),
+                OutlineModulate = WordOutline,
                 NoDepthTest = false,
             };
             AddChild(l);
@@ -2597,7 +2611,7 @@ void fragment() {
     /// <summary>A block drawn with its own effect shader (falling water, flames): no shadows.</summary>
     private void AddFxBlock(string blockName, Mesh mesh, string shaderCode, float y)
     {
-        AddBlock(blockName, mesh, new Color(1, 1, 1), y, material: new ShaderMaterial { Shader = new Shader { Code = shaderCode } });
+        AddBlock(blockName, mesh, Colors.White, y, material: new ShaderMaterial { Shader = new Shader { Code = shaderCode } });
         Blocks[blockName].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
@@ -2703,7 +2717,7 @@ void fragment() {
             {
                 var sp = spots[j];
                 float yaw = Mathf.Lerp(-0.55f, 0.55f, Mathf.PosMod(sp.X * 0.37f + sp.Y * 0.61f, 1.0f));
-                mm.SetInstanceTransform(j, new Transform3D(Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)), new Vector3(sp.X, 0.0f, sp.Y)));
+                mm.SetInstanceTransform(j, new Transform3D(Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)), TileCentre(sp.X, sp.Y)));
                 mm.SetInstanceCustomData(j, ItemCustomData(sp.ColorIdx, sp.Seen));
             }
         }
@@ -2713,7 +2727,7 @@ void fragment() {
         for (int j = 0; j < _orbSpots.Count; j++)
         {
             var sp = _orbSpots[j];
-            omm.SetInstanceTransform(j, new Transform3D(Basis.Identity, new Vector3(sp.X, 0.0f, sp.Y)));
+            omm.SetInstanceTransform(j, new Transform3D(Basis.Identity, TileCentre(sp.X, sp.Y)));
             omm.SetInstanceCustomData(j, ItemCustomData(sp.ColorIdx, sp.Seen));
         }
     }

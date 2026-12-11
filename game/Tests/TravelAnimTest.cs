@@ -71,7 +71,7 @@ public static class TravelAnimTest
         ctx.Check("travel: main queues steps", main.IsStepping());
 
         var drawnEarly = main.Level.HeroDrawnPosition();
-        var destV = new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y);
+        var destV = LevelView.TileCentre(g.Snap.Hero);
         ctx.Check("travel: Hero not teleported on frame 1", drawnEarly.DistanceTo(destV) > 0.9f, $"{drawnEarly} vs {destV}");
 
         ulong deadline = Time.GetTicksMsec() + 5000;
@@ -105,7 +105,7 @@ public static class TravelAnimTest
         main.Bridge.SendClick(target3.X, target3.Y);
         await NextFinal();
         ctx.Check("travel: with movement animation off, no steps queue", !main.IsStepping());
-        var dest3 = new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y);
+        var dest3 = LevelView.TileCentre(g.Snap.Hero);
         ctx.Check("travel: with movement animation off, the Hero snaps", main.Level.HeroDrawnPosition().DistanceTo(dest3) < 0.01f);
 
         main.Bridge.SaveAndStop();

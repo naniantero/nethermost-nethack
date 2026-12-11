@@ -91,7 +91,7 @@ public static class SmokeTest
         main.CloseViews();
 
         for (int f = 0; f < 40; f++) await ctx.WaitFrame();
-        var me = main.Cam.UnprojectPosition(new Vector3(g.Snap.Hero.X, 0, g.Snap.Hero.Y));
+        var me = main.Cam.UnprojectPosition(LevelView.TileCentre(g.Snap.Hero));
         ctx.Root.PushInput(MakeMouse(me, MouseButton.Right, true));
         var labels = main.Ring.Labels();
         ctx.Check("smoke: right click opens ring", main.Ring.IsOpen() && labels.Contains("Search"));

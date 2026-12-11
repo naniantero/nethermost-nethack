@@ -365,8 +365,8 @@ void fragment() {
         var from = new Vector2I(e["from_x"].AsInt32(), e["from_y"].AsInt32());
         var target = view.ModelAt(at);
         var attacker = from != at ? view.ModelAt(from) : null;
-        var at3 = new Vector3(at.X, 0, at.Y);
-        var from3 = new Vector3(from.X, 0, from.Y);
+        var at3 = LevelView.TileCentre(at);
+        var from3 = LevelView.TileCentre(from);
         string kind = e["kind"].AsString();
 
         switch (kind)
@@ -528,7 +528,7 @@ void fragment() {
             FontSize = 64,
             PixelSize = 0.006f,
             OutlineSize = 12,
-            OutlineModulate = new Color(0, 0, 0, 0.8f),
+            OutlineModulate = LevelView.WordOutline,
             Modulate = color,
         };
         AddChild(l);

@@ -88,7 +88,7 @@ public partial class ItemShowcase : SceneTree
         foreach (var (name, x, y) in new[] { ("stairs_up", 33, 11), ("stairs_down", 41, 11), ("altar", 39, 11),
             ("fountain", 32, 12), ("throne", 35, 12), ("sink", 39, 12), ("grave", 42, 12) })
         {
-            main.Cam.Follow(new Vector3(x, 0, y));
+            main.Cam.Follow(LevelView.TileCentre(x, y));
             for (int i = 0; i < 50; i++)
                 await Frame();
             Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");
@@ -97,7 +97,7 @@ public partial class ItemShowcase : SceneTree
         foreach (var (name, x, y) in new[] { ("i_weapon", 40, 7), ("i_armor", 41, 7), ("i_food", 35, 9),
             ("i_tool", 36, 9), ("i_spellbook", 38, 9), ("i_rock", 39, 9) })
         {
-            main.Cam.Follow(new Vector3(x, 0, y));
+            main.Cam.Follow(LevelView.TileCentre(x, y));
             for (int i = 0; i < 40; i++)
                 await Frame();
             Root.GetTexture().GetImage().SavePng(outDir + $"/{name}.png");

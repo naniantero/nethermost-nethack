@@ -144,16 +144,18 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    internal const float StairsBase = -0.21f; // the stairs up mesh's floor, below its origin (LevelView lifts the block as much)
+
     /// <summary>
     /// Ascending 5-step stone staircase rising toward -z, built of jointed, bevelled blocks
-    /// between stepped side walls (0.94x0.69x0.86; base at y = -0.21, where LevelView places it).
+    /// between stepped side walls (0.94x0.69x0.86; base at y = StairsBase, where LevelView places it).
     /// </summary>
     public static ArrayMesh StairsUp()
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         const int steps = 5;
-        const float y0 = -0.21f;
+        const float y0 = StairsBase;
         const float h = 0.62f;
         const float hw = 0.36f;    // half width of the treads
         const float wall = 0.09f;  // side wall thickness
@@ -309,7 +311,7 @@ public static class EnvMesh
     /// <summary>The altar under the generic name the mesh tests check (MeshAndFogTests).</summary>
     public static ArrayMesh Feature() => Altar();
 
-    private const float FeatureBase = -0.27f;
+    internal const float FeatureBase = -0.27f; // a feature mesh's floor, below its origin (LevelView lifts the block as much)
 
     // Feature vertex roles in COLOR.r (SurfFlat blocks): 1 the block's base material,
     // 0 its accent, 0.25 its second accent. COLOR.g is the shade, as everywhere.
@@ -395,6 +397,8 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    internal const float FountainSpoutLanding = 0.335f; // how far from the centre the spouts land (LevelView's rings)
+
     // Fountain heights above the floor (world y; the block sits at y 0).
     private const float FountainPoolY = 0.155f;
     private const float FountainBowlY = 0.465f;
@@ -465,8 +469,8 @@ public static class EnvMesh
             for (int i = 0; i <= steps; i++)
             {
                 float t = i / (float)steps;
-                // a parabola: out from the rim at 0.215, landing at 0.335; up a little, then down
-                float r = Mathf.Lerp(0.215f, 0.335f, t);
+                // a parabola: out from the rim at 0.215, landing at FountainSpoutLanding; up a little, then down
+                float r = Mathf.Lerp(0.215f, FountainSpoutLanding, t);
                 float h = Mathf.Lerp(0.478f, FountainPoolY, t * t) + 0.03f * t * (1.0f - t);
                 path[i] = dir * r + new Vector3(0, h, 0);
                 radii[i] = Mathf.Lerp(0.013f, 0.009f, t);
@@ -532,7 +536,7 @@ public static class EnvMesh
     // Sink heights above the floor (world y; its water block sits at y 0) and the spout.
     private const float SinkWaterY = 0.37f;
     private const float SinkBowlZ = -0.02f;
-    private static readonly Vector3 SinkNozzle = new(0.0f, 0.52f, -0.19f);
+    internal static readonly Vector3 SinkNozzle = new(0.0f, 0.52f, -0.19f); // its stream lands under it (LevelView's rings)
 
     /// <summary>
     /// Sink: a round stone washbasin on a turned pedestal, a splashback slab, and a metal
