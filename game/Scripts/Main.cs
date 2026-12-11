@@ -41,8 +41,6 @@ public partial class Main : Node3D
         public bool Moved;
     }
 
-    private readonly record struct QueuedStep(Snapshot Snap, Dictionary Raw);
-
     public NetHackBridgeClient Bridge { get; private set; } = null!;
     public LevelView Level { get; private set; } = null!;
     public FollowCamera Cam { get; private set; } = null!;
@@ -133,7 +131,7 @@ public partial class Main : Node3D
     private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
     private TilePos? _aimed; // the Tile the last move aimed at (key, stick, click): which door said "locked"
     private (TilePos Tile, int[] Keys)? _then;
-    private readonly Queue<QueuedStep> _stepQueue = new();
+    private readonly Queue<Snapshot> _stepQueue = new();
     private double _stepTimer;
     private bool _sheetAsked; // Ctrl-X sent: its attributes window opens the Character sheet
 
@@ -407,7 +405,7 @@ public partial class Main : Node3D
         return ProjectSettings.GlobalizePath(RuntimeDir);
     }
 
-    private void OnSnapshot(Snapshot snap, Dictionary raw)
+    private void OnSnapshot(Snapshot snap)
     {
         if (!_animateMovement)
         {
@@ -416,18 +414,18 @@ public partial class Main : Node3D
                 Messages.Apply(snap);
                 return;
             }
-            ApplySnapshot(snap, raw, false);
+            ApplySnapshot(snap, false);
             return;
         }
         if (snap.Step || _stepQueue.Count > 0 || _stepTimer > 0.0)
         {
-            _stepQueue.Enqueue(new QueuedStep(snap, raw));
+            _stepQueue.Enqueue(snap);
             if (_stepTimer <= 0.0)
                 AdvanceStep();
         }
         else
         {
-            ApplySnapshot(snap, raw, false);
+            ApplySnapshot(snap, false);
         }
     }
 
@@ -442,10 +440,10 @@ public partial class Main : Node3D
             return;
         }
         while (_stepQueue.Count > 1)
-            Messages.Apply(_stepQueue.Dequeue().Snap);
+            Messages.Apply(_stepQueue.Dequeue());
         var last = _stepQueue.Dequeue();
         _stepTimer = 0.0;
-        ApplySnapshot(last.Snap, last.Raw, false);
+        ApplySnapshot(last, false);
     }
 
     private void AdvanceStep()
@@ -456,17 +454,17 @@ public partial class Main : Node3D
             return;
         }
         var step = _stepQueue.Dequeue();
-        ApplySnapshot(step.Snap, step.Raw, true);
-        _stepTimer = (step.Snap.Step || _stepQueue.Count > 0) ? TravelStep : 0.0;
+        ApplySnapshot(step, true);
+        _stepTimer = (step.Step || _stepQueue.Count > 0) ? TravelStep : 0.0;
     }
 
-    private void ApplySnapshot(Snapshot snap, Dictionary raw, bool travelling)
+    private void ApplySnapshot(Snapshot snap, bool travelling)
     {
         if (!snap.Step)
             _awaiting = false;
         _snap = snap;
 
-        Level.Apply(raw, travelling ? TravelStep : LevelView.HeroStep);
+        Level.Apply(snap, travelling ? TravelStep : LevelView.HeroStep);
         Cam.Follow(Level.HeroPosition());
         HudHp.SetHp(snap.Hp, snap.HpMax);
         HudHp.Visible = true;
@@ -496,7 +494,7 @@ public partial class Main : Node3D
         bool heroDied = false;
         foreach (var ev in snap.Events)
         {
-            if (ev.Kind == "hero_die")
+            if (ev.Kind == CombatEvent.HeroDie)
             {
                 heroDied = true;
                 break;

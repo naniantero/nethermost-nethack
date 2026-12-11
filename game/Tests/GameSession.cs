@@ -33,7 +33,7 @@ public sealed class GameSession
     {
         _ctx = ctx;
         Main = main;
-        main.Bridge.SnapshotReceived += (s, _) =>
+        main.Bridge.SnapshotReceived += s =>
         {
             _snap = s;
             Count++;

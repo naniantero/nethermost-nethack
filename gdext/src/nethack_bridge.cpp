@@ -78,7 +78,6 @@ struct MenuLine {
 };
 
 struct Snapshot {
-    uint64_t serial = 0;
     uint8_t terrain[N] = {};
     uint8_t flags[N] = {};
     uint8_t gclass[N] = {};
@@ -136,7 +135,6 @@ std::mutex mtx;
 std::condition_variable cmd_cv;
 std::deque<Command> commands;
 std::deque<Snapshot> published_queue;
-uint64_t next_serial = 1;
 bool game_running = false;
 bool game_ended = false;
 int game_status = 0;
@@ -228,13 +226,11 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
             work.messages.insert(work.messages.end(),
                                  std::make_move_iterator(pending_messages.begin()),
                                  std::make_move_iterator(pending_messages.end()));
-            work.serial = next_serial++;
             prev = work;
         } else {
             work.events.assign(ev, ev + ne);
             work.vanishes.assign(vn, vn + nv);
             work.messages = std::move(pending_messages);
-            work.serial = next_serial++;
             if (published_queue.size() >= 256)
                 published_queue.pop_front();
             published_queue.push_back(work);
@@ -674,7 +670,6 @@ bool NetHackBridge::start_game(const String &runtime_dir) {
         std::lock_guard<std::mutex> lk(mtx);
         commands.clear();
         published_queue.clear();
-        next_serial = 1;
         game_ended = false;
         game_running = true;
     }
@@ -772,7 +767,6 @@ void NetHackBridge::_process(double) {
     }
     for (const Snapshot &s : batch) {
         Dictionary d;
-        d["serial"] = (int64_t)s.serial;
         d["step"] = s.step;
         d["terrain"] = bytes(s.terrain, N);
         d["flags"] = bytes(s.flags, N);

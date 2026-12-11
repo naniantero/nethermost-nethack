@@ -37,7 +37,7 @@ public static class SnapshotParserTest
         Check("the hero's Tile, depth and dungeon come back", s.Hero == new TilePos(12, 4) && s.Depth == 3 && s.Dnum == 2,
             "hero", "depth", "dnum");
         Check("hit points and their maximum come back", s.Hp == 9 && s.HpMax == 16, "hp", "hp_max");
-        Check("the serial and the step flag come back", s.Serial == 41 && s.Step, "serial", "step");
+        Check("the step flag comes back", s.Step, "step");
         Check("light sources come back", s.Lights.SequenceEqual(new[] { new LightSource(30, 12, 1) }), "lights");
         Check("combat events come back", s.Events.SequenceEqual(new[] { new CombatEvent("hit", 5, 6, 4, 7, 9) }), "events");
         Check("vanishes come back", s.Vanishes.SequenceEqual(new[] { new MonsterVanish(10, 5, 14, 6, 3) }), "vanishes");
@@ -94,7 +94,6 @@ public static class SnapshotParserTest
         snap["monsters"] = monsters;
         snap["glyphs"] = glyphs;
         snap["hp"] = 9;
-        snap["serial"] = 41L;
         snap["step"] = true;
         snap["lights"] = new Array { new Vector3I(30, 12, 1) };
         snap["vanishes"] = new Array { new Dictionary { ["from_x"] = 10, ["from_y"] = 5, ["x"] = 14, ["y"] = 6, ["mon"] = 3 } };

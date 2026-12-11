@@ -15,7 +15,6 @@ public static class SnapshotParser
         var heroV = GetOrDefault(d, "hero", Vector2I.Zero).AsVector2I();
         return new Snapshot
         {
-            Serial = GetOrDefault(d, "serial", 0L).AsInt64(),
             Step = GetOrDefault(d, "step", false).AsBool(),
             Terrain = GetBytes(d, "terrain"),
             Flags = GetBytes(d, "flags"),

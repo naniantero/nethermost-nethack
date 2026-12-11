@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -337,12 +338,12 @@ void fragment() {
     /// <summary>
     /// Schedules each event i * EventStagger seconds from now. Returns at once.
     /// </summary>
-    public void Play(Godot.Collections.Array events, LevelView view)
+    public void Play(IReadOnlyList<CombatEvent> events, LevelView view)
     {
         int gen = _gen;
         for (int i = 0; i < events.Count; i++)
         {
-            var ev = events[i].AsGodotDictionary();
+            var ev = events[i];
             if (i == 0)
             {
                 Fire(ev, view, gen);
@@ -368,24 +369,24 @@ void fragment() {
             child.QueueFree();
     }
 
-    private void Fire(Godot.Collections.Dictionary e, LevelView view, int gen)
+    private void Fire(CombatEvent e, LevelView view, int gen)
     {
         if (gen != _gen || !IsInstanceValid(view))
             return;
 
-        var at = new Vector2I(e["x"].AsInt32(), e["y"].AsInt32());
-        var from = new Vector2I(e["from_x"].AsInt32(), e["from_y"].AsInt32());
+        var at = new Vector2I(e.X, e.Y);
+        var from = new Vector2I(e.FromX, e.FromY);
         var target = view.ModelAt(at);
         var attacker = from != at ? view.ModelAt(from) : null;
         var at3 = LevelView.TileCentre(at);
         var from3 = LevelView.TileCentre(from);
-        string kind = e["kind"].AsString();
+        string kind = e.Kind;
 
         switch (kind)
         {
-            case "hit":
-            case "hero_hit":
-                bool isHeroHit = kind == "hero_hit";
+            case CombatEvent.Hit:
+            case CombatEvent.HeroHit:
+                bool isHeroHit = kind == CombatEvent.HeroHit;
                 if (target != null)
                 {
                     var targetBody = view.BodyOf(target);
@@ -401,7 +402,7 @@ void fragment() {
                     Attack(view, attacker, at3 - from3);
                     SquashStretch(view.BodyOf(attacker), new Vector3(0.88f, 1.12f, 1.12f), 0.16f);
                 }
-                if (kind == "hit")
+                if (kind == CombatEvent.Hit)
                     Word(at3, "Hit", HitColor, WordHeight(target));
                 ApplyFeedback(
                     at3,
@@ -413,9 +414,9 @@ void fragment() {
                     sparkHeight: HitHeight(target));
                 break;
 
-            case "miss":
-            case "hero_miss":
-                if (kind == "miss")
+            case CombatEvent.Miss:
+            case CombatEvent.HeroMiss:
+                if (kind == CombatEvent.Miss)
                     Dust(at3);
                 if (attacker != null)
                 {
@@ -426,7 +427,7 @@ void fragment() {
                 Feedback(FeedbackTier.Small, at3);
                 break;
 
-            case "hero_die":
+            case CombatEvent.HeroDie:
                 view.CollapseHero();
                 ApplyFeedback(
                     at3,
@@ -438,7 +439,7 @@ void fragment() {
                     sparkHeight: HitHeight(target));
                 break;
 
-            case "kill":
+            case CombatEvent.Kill:
                 if (view.Dying.TryGetValue(at, out var dying))
                     Fall(dying, view.CorpseFollows(at));
                 Blood(at3);

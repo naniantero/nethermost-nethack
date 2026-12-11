@@ -15,7 +15,7 @@ public static class TravelAnimTest
             return;
         var main = g.Main;
         var batch = new List<Snapshot>();
-        main.Bridge.SnapshotReceived += (s, _) => batch.Add(s);
+        main.Bridge.SnapshotReceived += s => batch.Add(s);
 
         // The final Snapshot of a travel, not waiting for Main to play its steps back: the checks below watch that.
         Task<bool> NextFinal() => g.NextSnap(waitSteps: false, extraFrames: 0);

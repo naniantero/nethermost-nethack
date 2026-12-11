@@ -1,6 +1,6 @@
 # 34 — LevelView and CombatFx take the typed Snapshot
 
-Status: ready-for-agent
+Status: resolved
 Category: pattern
 Blocked by: 11, 32
 Risk: medium: 42 `view.Apply(TestContext.MakeSnap(...))` calls pass dictionaries
@@ -17,3 +17,14 @@ S/LevelView.cs:1224 `Apply(Dictionary s, float stepTime)` and string keys at :12
 
 ## Proof
 `-- level` 160, `-- mesh` 209, `-- travel`, `-- smoke`, `-- restart`; `grep -rn '\["' game/Scripts --include='*.cs' | grep -v Bridge/` shows no Snapshot key string outside the parser.
+
+## Comments
+
+- `LevelView.Apply(Snapshot, float)`, `CombatFx.Play(IReadOnlyList<CombatEvent>, …)`; LevelView's helpers (RememberFeatures, LevelChanged, BuildCards, BuildLights, TakeDying, PlayVanishes, ShowHpDrop) read the typed fields, no array re-marshalled per method. Event kinds are `CombatEvent.Hit/Miss/Kill/HeroHit/HeroMiss/HeroDie` (C/Snapshot.cs, mirroring EVENT_KINDS in gdext); CombatFx, LevelView and Main use them.
+- `raw` is gone from `NetHackBridgeClient.SnapshotReceived` (now `Action<Snapshot>`), the step queue (a `Queue<Snapshot>`; `QueuedStep` deleted) and `ApplySnapshot`. `Snapshot.Serial` deleted from the parser, the Core and gdext (field, counter, key; library rebuilt).
+- Presence not modelled, against the Change text: `ShowHpDrop` skipped a Snapshot without "hp", but the Bridge sends it in every Snapshot and `TestContext.MakeSnap` (ticket 11) always sets it, so `int? Hp` would be a branch nothing reaches; `Hp` stays `int`. An empty `Vanishes` makes `PlayVanishes` a no-op, the same as the key missing.
+- Tests: the level tests keep building Bridge-shaped Dictionaries (several edit them before applying); one test-only extension `LevelView.Apply(Dictionary, …)` in T/TestContext.cs passes them through `SnapshotParser`, as the game does. GameSession and TravelAnimTest follow the new event; SnapshotParserTest drops the serial.
+- The ticket's grep finds no Snapshot key outside Bridge/ (only Vitals' own icon Dictionary uses `["kind"]`).
+- Left out (reviewer nit): nothing pins the kind constants to gdext's EVENT_KINDS beyond the comment.
+- LevelView.cs carried another session's `[DEBUG-a4f2]` lines: committed from HEAD plus this ticket's edits only.
+- Proof: core 239, build 0 errors, mesh 205, level 160, parser 26, menu 29, ring 8, travel 13, smoke 26, restart 5, door 10 (one earlier run failed "Thwack!!": known flake).

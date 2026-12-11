@@ -1287,15 +1287,15 @@ void fragment() {
         _heroTween = null;
     }
 
-    public void Apply(Godot.Collections.Dictionary s, float stepTime = HeroStep)
+    public void Apply(Snapshot s, float stepTime = HeroStep)
     {
-        var terrain = s["terrain"].AsByteArray();
-        var flags = s["flags"].AsByteArray();
-        _heroTile = s["hero"].AsVector2I();
+        var terrain = s.Terrain;
+        var flags = s.Flags;
+        _heroTile = new Vector2I(s.Hero.X, s.Hero.Y);
         bool changed = LevelChanged(s);
         _sameLevel = !changed;
 
-        var events = s.TryGetValue("events", out var evVal) ? evVal.AsGodotArray() : new Godot.Collections.Array();
+        var events = s.Events;
         if (changed)
         {
             ForgetEffects();
@@ -1303,8 +1303,7 @@ void fragment() {
         }
         else
         {
-            var monsters = s["monsters"].AsInt32Array();
-            TakeDying(events, monsters);
+            TakeDying(events, s.Monsters);
         }
 
         byte[] prevKnown = changed
@@ -1319,24 +1318,21 @@ void fragment() {
         _poolMist.Rebuild(_known, flags, WaterCenterY + WaterThickness / 2f);
         ApplyFog(_known, flags, changed);
         BuildCards(s, events);
-        var lights = s.TryGetValue("lights", out var ltVal) ? ltVal.AsGodotArray() : new Godot.Collections.Array();
-        BuildLights(_known, flags, lights);
+        BuildLights(_known, flags, s.Lights);
         PlaceHero(changed, stepTime);
         if (changed)
             _heroLight.LightEnergy = HeroLightEnergy;
 
-        if (_sameLevel && s.TryGetValue("vanishes", out var vanVal))
-            PlayVanishes(vanVal.AsGodotArray());
+        if (_sameLevel)
+            PlayVanishes(s.Vanishes);
 
         Fx.Play(events, this);
         ShowHpDrop(s);
     }
 
-    private void ShowHpDrop(Godot.Collections.Dictionary s)
+    private void ShowHpDrop(Snapshot s)
     {
-        if (!s.TryGetValue("hp", out var hpVal))
-            return;
-        int hp = hpVal.AsInt32();
+        int hp = s.Hp;
         if (_sameLevel && _lastHp >= 0 && hp < _lastHp)
             Fx.Word(HeroPosition(), $"-{_lastHp - hp}", HpDropColor);
         _lastHp = hp;
@@ -1351,31 +1347,22 @@ void fragment() {
             .SetTrans(Tween.TransitionType.Quad);
     }
 
-    private void PlayVanishes(Godot.Collections.Array vanishes)
+    private void PlayVanishes(IReadOnlyList<MonsterVanish> vanishes)
     {
-        foreach (var item in vanishes)
+        foreach (var v in vanishes)
         {
-            var v = item.AsGodotDictionary();
-            float fx0 = v["from_x"].AsSingle();
-            float fy0 = v["from_y"].AsSingle();
-            float tx = v["x"].AsSingle();
-            float ty = v["y"].AsSingle();
-            var from = new Vector3(fx0, 0, fy0);
-            var delta = new Vector3(tx - fx0, 0, ty - fy0);
+            var from = new Vector3(v.FromX, 0, v.FromY);
+            var delta = new Vector3(v.X - v.FromX, 0, v.Y - v.FromY);
             float dist = delta.Length();
             if (dist < 0.05f || dist > DashMaxDist)
                 continue;
             var tip = from + delta * (Mathf.Min(dist, VanishTrailLen) / dist);
             DashTrail.Spawn(this, from, tip, VanishTrailColor);
-            if (v.TryGetValue("mon", out var monVal))
+            if (v.Mon >= 0)
             {
-                int mon = monVal.AsInt32();
-                if (mon >= 0)
-                {
-                    string id = SpeciesId(mon);
-                    if (ModelScenes.TryGetValue(id, out var scene) && scene != null)
-                        Fx.SpawnDissolveEcho(scene, from, delta, VanishTrailColor);
-                }
+                string id = SpeciesId(v.Mon);
+                if (ModelScenes.TryGetValue(id, out var scene) && scene != null)
+                    Fx.SpawnDissolveEcho(scene, from, delta, VanishTrailColor);
             }
         }
     }
@@ -1393,16 +1380,14 @@ void fragment() {
 
     public bool CorpseFollows(Vector2I tile) => _corpseTiles.Contains(tile);
 
-    private void TakeDying(Godot.Collections.Array events, int[] monsters)
+    private void TakeDying(IReadOnlyList<CombatEvent> events, int[] monsters)
     {
-        foreach (var item in events)
+        foreach (var e in events)
         {
-            var e = item.AsGodotDictionary();
-            if (e["kind"].AsString() != "kill")
+            if (e.Kind != CombatEvent.Kill)
                 continue;
-            var tile = new Vector2I(e["x"].AsInt32(), e["y"].AsInt32());
-            int mon = e.TryGetValue("mon", out var mv) ? mv.AsInt32() : -1;
-            var m = DyingModel(tile, mon, monsters);
+            var tile = new Vector2I(e.X, e.Y);
+            var m = DyingModel(tile, e.Mon, monsters);
             if (m == null)
                 continue;
 
@@ -1719,7 +1704,7 @@ void fragment() {
     /// Feature symbols (FeatureKinds.Of) per Tile of this Level, kept
     /// from when the Tile last showed its terrain, so an object dropped on an altar keeps it an altar.
     /// </summary>
-    private void RememberFeatures(Godot.Collections.Dictionary s, bool changed)
+    private void RememberFeatures(Snapshot s, bool changed)
     {
         if (changed || !_featureCharsByLevel.ContainsKey(_level))
         {
@@ -1730,9 +1715,9 @@ void fragment() {
             }
             _featureChars = d;
         }
-        var terrain = s["terrain"].AsByteArray();
-        var gclass = s["gclass"].AsByteArray();
-        var chars = s["chars"].AsInt32Array();
+        var terrain = s.Terrain;
+        var gclass = s.GClass;
+        var chars = s.Chars;
         for (int i = 0; i < terrain.Length && i < chars.Length; i++)
         {
             if ((TerrainKind)terrain[i] == TerrainKind.Feature && (GlyphClass)gclass[i] == GlyphClass.Terrain)
@@ -1765,11 +1750,9 @@ void fragment() {
         return outArr;
     }
 
-    private bool LevelChanged(Godot.Collections.Dictionary s)
+    private bool LevelChanged(Snapshot s)
     {
-        int dnum = s.TryGetValue("dnum", out var dv) ? dv.AsInt32() : 0;
-        int depth = s.TryGetValue("depth", out var dpv) ? dpv.AsInt32() : 0;
-        var key = new Vector2I(dnum, depth);
+        var key = new Vector2I(s.Dnum, s.Depth);
         bool changed = key != _level;
         _level = key;
         return changed;
@@ -1864,14 +1847,14 @@ void fragment() {
         return false;
     }
 
-    private void BuildCards(Godot.Collections.Dictionary s, Godot.Collections.Array events)
+    private void BuildCards(Snapshot s, IReadOnlyList<CombatEvent> events)
     {
-        var chars = s["chars"].AsInt32Array();
-        var gclass = s["gclass"].AsByteArray();
-        var colors = s["color"].AsByteArray();
-        var flags = s["flags"].AsByteArray();
-        var monsters = s["monsters"].AsInt32Array();
-        var glyphs = s.TryGetValue("glyphs", out var gv) ? gv.AsInt32Array() : Array.Empty<int>();
+        var chars = s.Chars;
+        var gclass = s.GClass;
+        var colors = s.Color;
+        var flags = s.Flags;
+        var monsters = s.Monsters;
+        var glyphs = s.Glyphs;
 
         int used = 0;
         _modelsUsed.Clear();
@@ -1881,11 +1864,10 @@ void fragment() {
         _orbSpots.Clear();
         _killedTiles.Clear();
 
-        foreach (var item in events)
+        foreach (var e in events)
         {
-            var e = item.AsGodotDictionary();
-            if (e["kind"].AsString() == "kill")
-                _killedTiles.Add(new Vector2I(e["x"].AsInt32(), e["y"].AsInt32()));
+            if (e.Kind == CombatEvent.Kill)
+                _killedTiles.Add(new Vector2I(e.X, e.Y));
         }
 
         _tileModels.Clear();
@@ -2172,7 +2154,7 @@ void fragment() {
         return Cards[i];
     }
 
-    private void BuildLights(byte[] terrain, byte[] flags, Godot.Collections.Array sources)
+    private void BuildLights(byte[] terrain, byte[] flags, IReadOnlyList<LightSource> sources)
     {
         _previousLightFade.Clear();
         if (_sameLevel)
@@ -2181,12 +2163,11 @@ void fragment() {
                     _previousLightFade[Lights[i].Position] = _lightStates[i].Up;
 
         int used = 0;
-        foreach (var srcVal in sources)
+        foreach (var src in sources)
         {
-            var src = srcVal.AsVector3();
             int idx = used++;
             EnsureLight(idx);
-            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Z + 2.0f, 0.8f, true, SourceVolumetricEnergy);
+            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Radius + 2.0f, 0.8f, true, SourceVolumetricEnergy);
         }
         _firstTorchLight = used;
 

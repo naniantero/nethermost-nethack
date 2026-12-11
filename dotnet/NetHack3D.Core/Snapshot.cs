@@ -2,7 +2,17 @@ namespace NetHack3D.Core;
 
 public readonly record struct LightSource(int X, int Y, int Radius);
 
-public readonly record struct CombatEvent(string Kind, int X, int Y, int FromX, int FromY, int Mon);
+/// <summary>A blow, miss or death the Core reported this turn: on Tile (X, Y), from (FromX, FromY); Mon the monster, or -1.</summary>
+public readonly record struct CombatEvent(string Kind, int X, int Y, int FromX, int FromY, int Mon)
+{
+    // The Kinds, as the Bridge names them (EVENT_KINDS in gdext/src/nethack_bridge.cpp).
+    public const string Hit = "hit";
+    public const string Miss = "miss";
+    public const string Kill = "kill";
+    public const string HeroHit = "hero_hit";
+    public const string HeroMiss = "hero_miss";
+    public const string HeroDie = "hero_die";
+}
 
 public readonly record struct MonsterVanish(int FromX, int FromY, int X, int Y, int Mon);
 
@@ -55,7 +65,6 @@ public sealed record TextInputRequest(string Kind, string Prompt, IReadOnlyList<
 
 public sealed class Snapshot
 {
-    public long Serial { get; init; }
     public bool Step { get; init; }
     public byte[] Terrain { get; init; } = Array.Empty<byte>();
     public byte[] Flags { get; init; } = Array.Empty<byte>();

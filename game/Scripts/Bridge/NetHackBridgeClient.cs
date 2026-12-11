@@ -27,7 +27,7 @@ public sealed class NetHackBridgeClient
 
     private readonly Node _node;
 
-    public event Action<Snapshot, Dictionary>? SnapshotReceived;
+    public event Action<Snapshot>? SnapshotReceived;
     public event Action<int>? GameEnded;
 
     public NetHackBridgeClient(Node bridgeNode)
@@ -77,11 +77,7 @@ public sealed class NetHackBridgeClient
     public static int CorpseSpecies(int glyph) =>
         ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsInt32();
 
-    private void OnSnapshot(Dictionary raw)
-    {
-        var snapshot = SnapshotParser.Parse(raw);
-        SnapshotReceived?.Invoke(snapshot, raw);
-    }
+    private void OnSnapshot(Dictionary raw) => SnapshotReceived?.Invoke(SnapshotParser.Parse(raw));
 
     private void OnGameEnded(int status)
     {

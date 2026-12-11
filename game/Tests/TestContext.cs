@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
+using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
@@ -353,4 +354,12 @@ public sealed class TestContext
             name = d.GetNext();
         }
     }
+}
+
+/// <summary>The level tests build Snapshots as the Bridge sends them (<see cref="TestContext.MakeSnap"/>, then edited):
+/// this passes one through <see cref="SnapshotParser"/>, as the game does.</summary>
+public static class LevelViewTestApply
+{
+    public static void Apply(this LevelView view, Dictionary snap, float stepTime = LevelView.HeroStep) =>
+        view.Apply(SnapshotParser.Parse(snap), stepTime);
 }
