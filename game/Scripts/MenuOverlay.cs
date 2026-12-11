@@ -125,7 +125,7 @@ public partial class MenuOverlay : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 2; // over the MessageLog
+        Layer = HudLayers.Menu;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop }; // no clicks through to the Level
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
@@ -364,7 +364,7 @@ public partial class MenuOverlay : CanvasLayer
     /// <summary>Headings become group titles; each group's lines wrap as tiles.</summary>
     private void BuildGrid(Vector2 view)
     {
-        float avail = view.X * MaxWidthShare - 32.0f;
+        float avail = view.X * MaxWidthShare - 2 * HudTheme.DialogPad; // the dialog frame's padding, both sides
         int widest = 1; // the most tiles in one group: no wider than that
         int run = 0;
         for (int i = 0; i < _items.Count; i++)
@@ -471,7 +471,7 @@ public partial class MenuOverlay : CanvasLayer
         t.GuiInput += (e) => OnRowInput(e, idx);
         string icon = ItemText.ClassIcon(glyphCh); // the map symbol is the class's: [ armour, ! potion…
         var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemsList.Capitalise(ItemsList.NoArticle(text)), letterText,
-            HudTheme.BronzeMid, 1.5f, icon != "" ? icon : null);
+            HudTheme.BronzeMid, HudTheme.SlotBorder, icon != "" ? icon : null);
 
         _rows.Add(t);
         _names.Add(nm);

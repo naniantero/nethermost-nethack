@@ -76,7 +76,7 @@ public partial class CharacterSheetView : CanvasLayer
 
     public CharacterSheetView()
     {
-        Layer = 6; // with the full-screen views, under getpos, text input and history
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -381,8 +381,8 @@ public partial class CharacterSheetView : CanvasLayer
         // What is worn there: its icon in gold (the glyph for Other); empty, the slot's icon faded.
         var empty = new Color(HudTheme.MutedSepia, 0.28f);
         var g = it != null
-            ? ItemText.Mark(it, ListRow.IconSize, HudTheme.GoldAccent, HudTheme.GlyphDoll)
-            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), ListRow.IconSize, empty, EmptyGlyph[slot.Id], empty, HudTheme.GlyphDoll);
+            ? ItemText.Mark(it, HudTheme.IconCommand, HudTheme.GoldAccent, HudTheme.GlyphDoll)
+            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), HudTheme.IconCommand, empty, EmptyGlyph[slot.Id], empty, HudTheme.GlyphDoll);
         g.MouseFilter = Control.MouseFilterEnum.Ignore;
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.AddChild(g);
@@ -423,7 +423,7 @@ public partial class CharacterSheetView : CanvasLayer
     {
         var box = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", HudTheme.SpaceS);
-        var icon = HudTheme.MakeIconRect(iconName, new Vector2(14, 14), c);
+        var icon = HudTheme.MakeIconRect(iconName, HudTheme.IconBadgeSize, c);
         if (icon != null)
         {
             icon.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;

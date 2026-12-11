@@ -1,6 +1,6 @@
 # 31 — Names for numbers and colours that have none (values unchanged)
 
-Status: ready-for-agent
+Status: claimed
 Category: pattern
 Risk: low when the value stays the same. Any site where naming would mean changing a value (two near-equal numbers becoming one) is left as it is and listed under Comments for decision 4 in ticket 52.
 Audit: hud-views-a #52-54, #65, #66; hud-views-b §3 (tokens, colours, outline), §4 (magic numbers, layers); world3d 4.7
@@ -22,3 +22,16 @@ docs/design-system.md: sizes `HudTheme.Text*`/`Glyph*`, spacing `HudTheme.Space*
 
 ## Proof
 `git diff` shows no changed numeric value (spot-check each new const against the literal it replaces); `HUB_SHOTS`/`HUD_SHOTS` screenshots identical before/after; `-- layout`, `-- hub`, `-- settings`, `-- menu`.
+
+## Comments
+- 31a: `HudLayers` (every CanvasLayer number; per-site comments kept only where specific: ViewTabs, TileTip,
+  Settings); icon tokens `HudTheme.IconBadge` 14 (+ `IconBadgeSize`), `IconCommand` 22, `IconTile` 16, `IconHub` 40
+  replace ListRow.BadgeSize/IconSize, ItemTile.IconSize, HubView.IconSize, HerePanel.ChevronPx and the raw 14/22s;
+  `HudButton.Make` for every `new Button` + `Style` (ContextList, Settings ×3, HerePanel Other…, GetposView ✔/✖,
+  MessageHistoryWindow tabs, TextPrompt matches, HintView; Settings' 96 width set after Make so Style's height
+  stays); getpos/Minimap cursor colours → `CursorGold` (alias `MinimapView.CursorColor` gone); MenuOverlay `32` →
+  `2 * DialogPad`, `1.5f` → `SlotBorder`; RadialMenu `12` → `Edge`; ItemTile/Favourites measure with
+  `HudText.Size(TextRole.ItemName)`. The radial labels' outline (size 4, colour 0.02/0.015/0.01/0.92) is not
+  OverViewOutline's colour, so it stays local (`LabelOutlineSize`, `LabelOutline`), added to decision 4 in ticket 52.
+- Proof 31a: every swap checked value for value (reviewer and by hand); build 0 errors, fast suites green, layout 77,
+  hub 69, settings 55, getpos 17, favs 29, sheet 31, text 33, minimap 7, hints 16.

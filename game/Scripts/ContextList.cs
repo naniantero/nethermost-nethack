@@ -59,12 +59,8 @@ public partial class ContextList : PanelContainer
         for (int i = 0; i < _verbs.Count; i++)
         {
             int idx = i;
-            var b = new Button
-            {
-                Text = _verbs[i].Label,
-                Alignment = HorizontalAlignment.Left,
-            };
-            HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
+            var b = HudButton.Make(ButtonKind.Row, _verbs[i].Label, HudTheme.TextBody);
+            b.Alignment = HorizontalAlignment.Left;
             b.Pressed += () => Pick(idx);
             rows.AddChild(b);
             _buttons.Add(b);

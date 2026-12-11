@@ -64,7 +64,7 @@ public partial class HoverTip : CanvasLayer
 
     public HoverTip()
     {
-        Layer = 30; // over every panel and overlay
+        Layer = HudLayers.Tip;
         _canvas.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _canvas.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(_canvas);

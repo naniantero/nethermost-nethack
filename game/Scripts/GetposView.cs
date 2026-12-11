@@ -35,7 +35,7 @@ public partial class GetposView : CanvasLayer
 
     public GetposView()
     {
-        Layer = 7; // over the full-screen map: they work together
+        Layer = HudLayers.Getpos;
         Visible = false;
         _frame = new TileFrame();
         AddChild(_frame);
@@ -49,10 +49,10 @@ public partial class GetposView : CanvasLayer
         _info = HudText.Make(TextRole.Body);
         _info.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_info);
-        ConfirmButton = new Button { FocusMode = Control.FocusModeEnum.None };
-        HudButton.Style(ConfirmButton, ButtonKind.Primary, HudTheme.TextBody);
-        CancelButton = new Button { Text = "✖ Cancel", FocusMode = Control.FocusModeEnum.None };
-        HudButton.Style(CancelButton, ButtonKind.Secondary, HudTheme.TextBody);
+        ConfirmButton = HudButton.Make(ButtonKind.Primary, "", HudTheme.TextBody);
+        ConfirmButton.FocusMode = Control.FocusModeEnum.None;
+        CancelButton = HudButton.Make(ButtonKind.Secondary, "✖ Cancel", HudTheme.TextBody);
+        CancelButton.FocusMode = Control.FocusModeEnum.None;
         row.AddChild(ConfirmButton); // the Primary first, then the Secondary
         row.AddChild(CancelButton);
         ConfirmButton.Pressed += Confirm;
@@ -166,8 +166,8 @@ public partial class GetposView : CanvasLayer
                 return;
             Vector2 P(float dx, float dz) => Cam.UnprojectPosition(new Vector3(At.X + dx, 0.02f, At.Y + dz));
             var pts = new[] { P(-0.5f, -0.5f), P(0.5f, -0.5f), P(0.5f, 0.5f), P(-0.5f, 0.5f) };
-            DrawColoredPolygon(pts, new Color(1f, 0.82f, 0.4f, 0.18f));
-            DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, MinimapView.CursorColor, 3);
+            DrawColoredPolygon(pts, new Color(HudTheme.CursorGold, 0.18f));
+            DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, HudTheme.CursorGold, 3);
         }
     }
 }

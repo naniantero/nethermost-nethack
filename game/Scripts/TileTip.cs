@@ -22,7 +22,7 @@ public partial class TileTip : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 1; // over the MessageLog (added before it), under the MenuOverlay
+        Layer = HudLayers.Hint; // the MessageLog, also 1, is added before it
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         HudTheme.ApplyPopoverFrame(_panel);
         _label = HudText.Make(TextRole.Body);

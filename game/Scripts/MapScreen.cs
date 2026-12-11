@@ -22,7 +22,7 @@ public partial class MapScreen : CanvasLayer
 
     public MapScreen()
     {
-        Layer = 6;
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);

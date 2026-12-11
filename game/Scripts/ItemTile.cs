@@ -17,7 +17,6 @@ public static class ItemTile
     private const string KeycapName = "Keycap";
 
     private static float CornerCol => HudButton.KeysShown ? HudButton.KeycapHeight : 0; // the keycap and count column at the right
-    private const float IconSize = 16;
 
     /// <summary>
     /// Fills `t` (a Panel of `size`, children placed by position) and returns the name label.
@@ -36,7 +35,7 @@ public static class ItemTile
         };
         t.AddChild(well);
 
-        var mark = ItemText.Mark(wellIcon ?? "", IconSize, HudTheme.GoldAccent, glyphCh, glyphColor, HudTheme.GlyphTile);
+        var mark = ItemText.Mark(wellIcon ?? "", HudTheme.IconTile, HudTheme.GoldAccent, glyphCh, glyphColor, HudTheme.GlyphTile);
         mark.MouseFilter = Control.MouseFilterEnum.Ignore;
         if (mark is Label g) // Other's glyph: the well's whole box, centred in it
         {
@@ -80,5 +79,5 @@ public static class ItemTile
     /// so a wrapped name keeps air above and below inside the tile.
     /// </summary>
     private static bool FitsOneLine(string name, float width) =>
-        HudButton.SerifFont.GetStringSize(name, HorizontalAlignment.Left, -1, HudTheme.TextBody).X <= width;
+        HudButton.SerifFont.GetStringSize(name, HorizontalAlignment.Left, -1, HudText.Size(TextRole.ItemName)).X <= width;
 }

@@ -23,8 +23,8 @@ public partial class HintView : CanvasLayer
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
     private readonly Label _body = HudText.Make(TextRole.Body);
     private readonly ColorRect _dim = HudTheme.Dim(HudTheme.DimPopover);
-    private readonly Button _gotIt = new();
-    private readonly Button _noMore = new();
+    private readonly Button _gotIt = HudButton.Make(ButtonKind.Primary, "", HudTheme.TextBody);
+    private readonly Button _noMore = HudButton.Make(ButtonKind.Secondary, "", HudTheme.TextBody);
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };
     private NewcomerHint? _card;
     private bool _note; // the Off note is up
@@ -61,7 +61,7 @@ public partial class HintView : CanvasLayer
 
     public HintView()
     {
-        Layer = 1; // over the HUD, under the MenuOverlay
+        Layer = HudLayers.Hint;
         HudTheme.ApplyPopoverFrame(_panel, hasButtons: true);
         var v = new VBoxContainer();
         v.AddThemeConstantOverride("separation", HudTheme.SpaceM);
@@ -71,8 +71,6 @@ public partial class HintView : CanvasLayer
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         // The Primary first, then the Secondary.
-        HudButton.Style(_noMore, ButtonKind.Secondary, HudTheme.TextBody);
-        HudButton.Style(_gotIt, ButtonKind.Primary, HudTheme.TextBody);
         foreach (var b in new[] { _gotIt, _noMore })
         {
             b.FocusMode = Control.FocusModeEnum.None;

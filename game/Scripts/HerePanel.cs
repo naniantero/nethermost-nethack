@@ -26,7 +26,6 @@ public partial class HerePanel : PanelContainer
     /// <summary>The panel's bottom, pixels above the screen's bottom: PanelGap over the vitals.</summary>
     public const float FromBottom = HudTheme.Edge + Vitals.HEIGHT + HudTheme.PanelGap;
     private const float OtherColumn = 160; // the Other… Rows go in columns at least this wide, so the panel stays low
-    private const int ChevronPx = 22; // a command icon's size
 
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
     private readonly VBoxContainer _rows = new();
@@ -40,7 +39,7 @@ public partial class HerePanel : PanelContainer
     private bool _keys; // Tab gave the panel the keys
     // The title row: the title, then (Folds only) a chevron, down to fold, up to open; the whole row is the tap target.
     private readonly HBoxContainer _head = new() { MouseFilter = MouseFilterEnum.Pass };
-    private readonly TextureRect _chevron = HudTheme.MakeIconRect("ui_chevron_down", new Vector2(ChevronPx, ChevronPx), HudTheme.BronzeBright)!;
+    private readonly TextureRect _chevron = HudTheme.MakeIconRect("ui_chevron_down", new Vector2(HudTheme.IconCommand, HudTheme.IconCommand), HudTheme.BronzeBright)!;
     private readonly ColorRect _divider = HudTheme.Divider();
     private bool _folds = WindowFit.Mobile; // developer's choice 2026-12-11
     private bool _folded;
@@ -141,8 +140,8 @@ public partial class HerePanel : PanelContainer
         for (int i = 0; i < _otherEntries.Count; i++)
         {
             int idx = i;
-            var b = new Button { Text = _otherEntries[i]["label"].AsString(), Alignment = HorizontalAlignment.Left };
-            HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
+            var b = HudButton.Make(ButtonKind.Row, _otherEntries[i]["label"].AsString(), HudTheme.TextBody);
+            b.Alignment = HorizontalAlignment.Left;
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.Pressed += () => PickOther(idx);
             _other.AddChild(b);
@@ -296,7 +295,7 @@ public partial class HerePanel : PanelContainer
     private float TitleWidth()
     {
         float words = HudButton.DisplayFont.GetStringSize(_title.Text, HorizontalAlignment.Left, -1, HudText.Size(TextRole.Subtitle)).X;
-        return Mathf.Min(Mathf.Ceil(words), Width - 2 * HudTheme.PanelPad - ChevronPx - HudTheme.SpaceM);
+        return Mathf.Min(Mathf.Ceil(words), Width - 2 * HudTheme.PanelPad - HudTheme.IconCommand - HudTheme.SpaceM);
     }
 
     /// <summary>Folds: a press and release on the title row (anywhere on the folded panel) folds or opens it; the chevron lights while pressed.</summary>

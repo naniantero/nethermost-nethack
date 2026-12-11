@@ -15,9 +15,10 @@ public partial class SettingsView : CanvasLayer
 
     private readonly ColorRect _backdrop = HudTheme.Blur();
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
-    private readonly Button _hints = new() { CustomMinimumSize = new Vector2(96, 0) };
-    private readonly Button _forget = new() { Text = "Reset", CustomMinimumSize = new Vector2(96, 0) };
-    private readonly Button _back = new() { Text = "Back", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private const float RowButtonWidth = 96; // the Toggle and Reset at the rows' right, one width
+    private readonly Button _hints = HudButton.Make(ButtonKind.Toggle, "");
+    private readonly Button _forget = HudButton.Make(ButtonKind.Secondary, "Reset");
+    private readonly Button _back = HudButton.Make(ButtonKind.Secondary, "Back"); // Back is Secondary everywhere (Favourites, Here panel)
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly KeyCursor _cursor;
 
@@ -30,7 +31,7 @@ public partial class SettingsView : CanvasLayer
 
     public SettingsView()
     {
-        Layer = 6; // where the Main menu was, with the Hub and its views
+        Layer = HudLayers.View; // where the Main menu was
         _backdrop.MouseFilter = Control.MouseFilterEnum.Stop; // the world behind takes no clicks
         HudTheme.OnClickBeside(_backdrop, Close); // a click beside the panel goes back, as beside the Main menu
         AddChild(_backdrop);
@@ -41,11 +42,11 @@ public partial class SettingsView : CanvasLayer
         var title = HudText.Make(TextRole.Title);
         title.Text = "Settings";
         v.AddChild(title);
-        v.AddChild(Row("Newcomer hints", _hints, ButtonKind.Toggle));
-        v.AddChild(Row("Show seen hints again", _forget, ButtonKind.Secondary));
+        v.AddChild(Row("Newcomer hints", _hints));
+        v.AddChild(Row("Show seen hints again", _forget));
         v.AddChild(_seen);
         v.AddChild(HudTheme.Divider());
-        HudButton.Style(_back, ButtonKind.Secondary); // Back is Secondary everywhere (Favourites, Here panel)
+        _back.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _back.FocusMode = Control.FocusModeEnum.None;
         v.AddChild(_back);
         _panel.AddChild(v);
@@ -135,7 +136,7 @@ public partial class SettingsView : CanvasLayer
         _panel.Position = (view - size) / 2;
     }
 
-    private static Control Row(string label, Button b, ButtonKind kind)
+    private static Control Row(string label, Button b)
     {
         var h = new HBoxContainer();
         h.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
@@ -143,7 +144,7 @@ public partial class SettingsView : CanvasLayer
         l.Text = label;
         l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         h.AddChild(l);
-        HudButton.Style(b, kind);
+        b.CustomMinimumSize = new Vector2(RowButtonWidth, b.CustomMinimumSize.Y); // Make gave the height
         b.FocusMode = Control.FocusModeEnum.None;
         h.AddChild(b);
         return h;

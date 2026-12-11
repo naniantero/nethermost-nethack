@@ -63,7 +63,7 @@ public partial class SpellsView : CanvasLayer
 
     public SpellsView()
     {
-        Layer = 6; // with the full-screen views, under getpos, text input and history
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -366,7 +366,7 @@ public partial class SpellsView : CanvasLayer
         var failHead = Column("FAIL", FailWidth, HorizontalAlignment.Right);
         failHead.Name = "FAIL";
         _header.AddChild(failHead);
-        _header.AddChild(new Control { CustomMinimumSize = new Vector2(ListRow.BadgeSize, 0) }); // the rows' star column
+        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudTheme.IconBadge, 0) }); // the rows' star column
         _headerEnd.CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM, 0);
         _header.AddChild(_headerEnd);
     }
@@ -504,6 +504,6 @@ public partial class SpellsView : CanvasLayer
     private float ListWidth()
     {
         return ListRow.Width(_lines.Select(SpellsList.RowName),
-            ListRow.CapColumn, ListRow.GlyphColumn, LevelWidth, SchoolWidth, FailWidth, ListRow.BadgeSize);
+            ListRow.CapColumn, ListRow.GlyphColumn, LevelWidth, SchoolWidth, FailWidth, HudTheme.IconBadge);
     }
 }

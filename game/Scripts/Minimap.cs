@@ -24,7 +24,6 @@ public partial class MinimapView : Control
     private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     private static readonly Color Hero = new(1f, 0.95f, 0.75f);
-    public static readonly Color CursorColor = HudTheme.CursorGold;
 
     public MinimapModel? Model { get; private set; }
     public TilePos? Cursor { get; set; }
@@ -157,7 +156,7 @@ public partial class MinimapView : Control
         if (Cursor is TilePos cg && CursorGlow)
             HudTheme.DrawGlow(this, new Rect2(cg.X * px, cg.Y * py, px, py));
         else if (Cursor is TilePos cur)
-            DrawRect(new Rect2(cur.X * px - 2, cur.Y * py - 2, px + 4, py + 4), CursorColor, false, 2);
+            DrawRect(new Rect2(cur.X * px - 2, cur.Y * py - 2, px + 4, py + 4), HudTheme.CursorGold, false, 2);
     }
 }
 

@@ -12,14 +12,10 @@ public static class ListRow
     public const float InfoWidth = 320;
     /// <summary>An Items or Spells row's height.</summary>
     public const float RowHeight = HudTheme.ButtonLarge;
-    /// <summary>A badge icon's size (design system: icons at 14 or 22).</summary>
-    public const float BadgeSize = 14;
     /// <summary>A row's letter keycap column, centred; none when keys are hidden.</summary>
     public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + 6 : 0;
-    /// <summary>An item's class icon in a row or a doll slot (ItemText.Mark; design system: icons at 14 or 22).</summary>
-    public const float IconSize = 22;
     /// <summary>A row's item icon column: the icon and a little air.</summary>
-    public const float IconColumn = IconSize + HudTheme.SpaceS;
+    public const float IconColumn = HudTheme.IconCommand + HudTheme.SpaceS;
     /// <summary>A row's glyph or school star column (Spells, Favourites).</summary>
     public const float GlyphColumn = HudTheme.GlyphRow + 4;
     /// <summary>The rows' column when the names are short.</summary>
@@ -131,8 +127,8 @@ public static class ListRow
     /// <summary>A row's star column: the gold star when it is in Favourites, empty room otherwise.</summary>
     public static Control StarMark(bool starred)
     {
-        var box = new CenterContainer { Name = "Star", CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        if (HudTheme.MakeIconRect("badge_star", new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
+        var box = new CenterContainer { Name = "Star", CustomMinimumSize = new Vector2(HudTheme.IconBadge, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        if (HudTheme.MakeIconRect("badge_star", HudTheme.IconBadgeSize, HudTheme.GoldAccent) is { } icon)
             box.AddChild(icon);
         box.Modulate = starred ? Colors.White : Colors.Transparent; // keeps its room: the columns stay lined up
         return box;

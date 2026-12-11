@@ -37,7 +37,7 @@ public partial class TextPrompt : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 21; // over the HUD and the history window
+        Layer = HudLayers.TextInput;
         var dim = HudTheme.Dim(HudTheme.DimDialog);
         AddChild(dim);
 
@@ -327,14 +327,10 @@ public partial class TextPrompt : CanvasLayer
         for (int i = 0; i < n; i++)
         {
             var cmd = _matches[i];
-            var b = new Button
-            {
-                Text = $"{cmd.Name}   —  {cmd.Description}",
-                Alignment = HorizontalAlignment.Left,
-                FocusMode = Control.FocusModeEnum.None,
-                ClipText = true,
-            };
-            HudButton.Style(b, ButtonKind.Row);
+            var b = HudButton.Make(ButtonKind.Row, $"{cmd.Name}   —  {cmd.Description}");
+            b.Alignment = HorizontalAlignment.Left;
+            b.FocusMode = Control.FocusModeEnum.None;
+            b.ClipText = true;
             if (i == _hot)
                 HudButton.SetCursor(b, true);
             int at = i;

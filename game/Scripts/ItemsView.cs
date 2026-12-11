@@ -68,7 +68,7 @@ public partial class ItemsView : CanvasLayer
 
     public ItemsView()
     {
-        Layer = 6; // with the full-screen views, under getpos, text input and history
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -571,7 +571,7 @@ public partial class ItemsView : CanvasLayer
         var box = new CenterContainer { Name = "Glyph", CustomMinimumSize = new Vector2(ListRow.IconColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         if (it == null)
             return box;
-        box.AddChild(ItemText.Mark(it, ListRow.IconSize, ItemText.RowTint(it), HudTheme.GlyphRow));
+        box.AddChild(ItemText.Mark(it, HudTheme.IconCommand, ItemText.RowTint(it), HudTheme.GlyphRow));
         return box;
     }
 
@@ -579,7 +579,7 @@ public partial class ItemsView : CanvasLayer
     private float ListWidth()
     {
         return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text)),
-            ListRow.CapColumn, ListRow.IconColumn, BucWidth, ListRow.BadgeSize);
+            ListRow.CapColumn, ListRow.IconColumn, BucWidth, HudTheme.IconBadge);
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>

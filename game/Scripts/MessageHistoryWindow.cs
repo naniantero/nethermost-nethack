@@ -40,7 +40,7 @@ public partial class MessageHistoryWindow : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 20; // over the HUD
+        Layer = HudLayers.History;
         _panel = new PanelContainer();
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         _panel.OffsetRight = WIDTH;
@@ -55,8 +55,8 @@ public partial class MessageHistoryWindow : CanvasLayer
         tabs.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         for (int i = 0; i < Tabs.Length; i++)
         {
-            var b = new Button { Text = Tabs[i].Label, FocusMode = Control.FocusModeEnum.None };
-            HudButton.Style(b, ButtonKind.Row);
+            var b = HudButton.Make(ButtonKind.Row, Tabs[i].Label);
+            b.FocusMode = Control.FocusModeEnum.None;
             HudButton.TabFace(b);
             int n = i;
             b.Pressed += () => SetTab(n);

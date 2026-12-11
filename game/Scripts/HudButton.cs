@@ -369,7 +369,7 @@ public static class HudButton
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };
-        b.AddThemeConstantOverride("icon_max_width", 22);
+        b.AddThemeConstantOverride("icon_max_width", HudTheme.IconCommand);
         foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
             b.AddThemeColorOverride(state, HudTheme.GoldAccent);
         var empty = new StyleBoxEmpty();

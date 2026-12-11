@@ -19,7 +19,6 @@ public partial class HubView : CanvasLayer
     /// <summary>A name's room: icon over text.</summary>
     private static readonly Vector2 ChoiceSize = new(140, 88); // a 40 px icon, SpaceS, a TextTitle line (measured 86)
     private const float NameGap = HudTheme.SpaceL; // a point's tip to its name
-    private const int IconSize = 40;
     private const float MinRadius = 60;
     private const float GlowRoom = 48; // the stage reaches past the names for the glow behind them; not in the layout's height
     private const float OpenTime = HudTheme.BlurInTime;
@@ -61,7 +60,7 @@ public partial class HubView : CanvasLayer
 
     public HubView()
     {
-        Layer = 6; // with the views, under getpos, text input and history
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -185,7 +184,7 @@ public partial class HubView : CanvasLayer
 
     private Button Choice(HubTab t)
     {
-        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, IconSize), IconSize);
+        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, HudTheme.IconHub), HudTheme.IconHub);
         b.FocusMode = Control.FocusModeEnum.None; // the stick and arrows move the highlight
         b.Name = ViewTabs.Names[t];
         HudButton.OnPoint(b, () => Point(t), () => Pick(t));

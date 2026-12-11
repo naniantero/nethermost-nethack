@@ -46,7 +46,7 @@ public partial class FavouritesView : CanvasLayer
 
     public FavouritesView()
     {
-        Layer = 5; // over the HUD, under the full-screen views
+        Layer = HudLayers.Popover;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop }; // a click beside the popover closes it
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -300,7 +300,7 @@ public partial class FavouritesView : CanvasLayer
     private Button MakeRow(Favourite f, int i)
     {
         Control glyph = f.Item != null
-            ? ItemText.Mark(f.Item, ListRow.IconSize, ItemText.RowTint(f.Item), HudTheme.GlyphRow)
+            ? ItemText.Mark(f.Item, HudTheme.IconCommand, ItemText.RowTint(f.Item), HudTheme.GlyphRow)
             : HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(f.Spell!.School));
         var (b, h) = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
         if (f.Spell is SpellEntry sp)
@@ -318,7 +318,7 @@ public partial class FavouritesView : CanvasLayer
 
     /// <summary>A figure column's width: its widest text in the rows' font, so the rows line up and the name keeps its room.</summary>
     private static float Fit(string widest) =>
-        Mathf.Ceil(HudButton.SerifFont.GetStringSize(widest, HorizontalAlignment.Left, -1, HudTheme.TextBody).X);
+        Mathf.Ceil(HudButton.SerifFont.GetStringSize(widest, HorizontalAlignment.Left, -1, HudText.Size(TextRole.ItemName)).X);
 
     /// <summary>A spell row's right-aligned figure (Pw cost, fail %), as the Spells view colours it.</summary>
     private static Label Column(string text, float width, Color color)

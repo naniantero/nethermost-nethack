@@ -34,6 +34,8 @@ public partial class RadialMenu : CanvasLayer
     private const float GAP = 0.03f; // radians between segments
     private const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
+    private const int LabelOutlineSize = 4;
+    private static readonly Color LabelOutline = new(0.02f, 0.015f, 0.01f, 0.92f); // near HudTheme.OverViewOutlineColor, not it: ticket 52, decision 4
 
     private const float RING_PAD = 24.0f;
     private const float RING_R = OUTER + RING_PAD;
@@ -88,7 +90,7 @@ public partial class RadialMenu : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 3; // over the MenuOverlay
+        Layer = HudLayers.Ring;
         _canvas = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _canvas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_canvas);
@@ -147,8 +149,8 @@ public partial class RadialMenu : CanvasLayer
         _numbers = numbers;
         Vector2 size = _canvas.GetViewportRect().Size;
         _center = new Vector2(
-            Mathf.Clamp(at.X, OUTER + 12.0f, Mathf.Max(OUTER + 12.0f, size.X - OUTER - 12.0f)),
-            Mathf.Clamp(at.Y, OUTER + 12.0f, Mathf.Max(OUTER + 12.0f, size.Y - OUTER - 12.0f)));
+            Mathf.Clamp(at.X, OUTER + HudTheme.Edge, Mathf.Max(OUTER + HudTheme.Edge, size.X - OUTER - HudTheme.Edge)),
+            Mathf.Clamp(at.Y, OUTER + HudTheme.Edge, Mathf.Max(OUTER + HudTheme.Edge, size.Y - OUTER - HudTheme.Edge)));
         _ringRoot.Position = _center - new Vector2(RING_R, RING_R);
         _stack.Clear();
         _held = held;
@@ -452,7 +454,6 @@ public partial class RadialMenu : CanvasLayer
             return;
 
         Vector2 midPt = new(RING_R, RING_R);
-        Color outline = new(0.02f, 0.015f, 0.01f, 0.92f);
 
         for (int k = 0; k < n; k++)
         {
@@ -476,7 +477,7 @@ public partial class RadialMenu : CanvasLayer
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
             }
             Vector2 textPos = new(left + capRoom, at.Y + (icon != null ? 15.0f : 5.0f));
-            _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, 4, outline);
+            _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, LabelOutlineSize, LabelOutline);
             _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, fg);
             if (cap != null)
             {
@@ -492,7 +493,7 @@ public partial class RadialMenu : CanvasLayer
             Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + 5.0f);
             Color cCol = _stack.Count > 0 ? HudTheme.GoldAccent : HudTheme.BronzeBright;
             var (cText, cSize) = Fit(mid, cw);
-            _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, 4, outline);
+            _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, LabelOutlineSize, LabelOutline);
             _labelsLayer.DrawString(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, cCol);
         }
     }

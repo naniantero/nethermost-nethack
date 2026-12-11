@@ -37,7 +37,28 @@ public sealed class NetHackBridgeClient
         _node.Connect(SignalGameEnded, Callable.From<int>(OnGameEnded));
     }
 
-    public bool StartGame(string runtimeDir) => _node.Call(MethodStartGame, runtimeDir).AsBool();
+    /// <summary>Starts the Core in <paramref name="runtimeDir"/>; the Core makes it the process's working directory.</summary>
+    public bool StartGame(string runtimeDir)
+    {
+        PinPack();
+        return _node.Call(MethodStartGame, runtimeDir).AsBool();
+    }
+
+    private static bool _packPinned;
+
+    /// <summary>
+    /// An exported build may have opened its pack by a relative path (iOS: "./NetHack3D.pck") and reopens it
+    /// for every load; once the Core changes the working directory, every resource not yet loaded (monster
+    /// models, icons) fails. Registering the pack again by its absolute path, before the first start, keeps them.
+    /// </summary>
+    private static void PinPack()
+    {
+        if (_packPinned || !OS.HasFeature("template"))
+            return;
+        _packPinned = true;
+        foreach (string pck in System.IO.Directory.EnumerateFiles(System.IO.Directory.GetCurrentDirectory(), "*.pck"))
+            ProjectSettings.LoadResourcePack(pck);
+    }
     public bool IsRunning() => _node.Call(MethodIsRunning).AsBool();
     public void SendKey(int key) => _node.Call(MethodSendKey, key);
     public void SendClick(int x, int y) => _node.Call(MethodSendClick, x, y);

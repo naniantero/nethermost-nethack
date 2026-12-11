@@ -87,6 +87,13 @@ public static class HudTheme
 
     public const float TipGap = SpaceL; // a tip's distance from the thing it describes
 
+    // Icons (24×24 SVGs) are drawn at these sizes.
+    public const int IconBadge = 14;    // badges: the star, LevelInfo's gold and AC, the sheet's AC
+    public static readonly Godot.Vector2 IconBadgeSize = new(IconBadge, IconBadge);
+    public const int IconCommand = 22;  // a command's icon (Icon buttons, the Here panel's chevron), an item's class icon in a row or doll slot
+    public const int IconTile = 16;     // an item tile's class icon (ItemTile, pick-up menu)
+    public const int IconHub = 40;      // the Hub's four views over their names
+
     // Slot / tile frames (ApplySlotShader): one width, a strong one for a state that matters, a faint one for empty.
     public const float SlotBorder = 1.5f;
     public const float SlotBorderStrong = 2.0f; // filled doll slot

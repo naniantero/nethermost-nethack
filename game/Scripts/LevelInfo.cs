@@ -42,10 +42,10 @@ public partial class LevelInfo : PanelContainer
         _labels["turn"] = AddTile(row, "Turn", "Game turns so far", null, HudTheme.ParchmentText);
         AddDivider(row);
         _labels["gold"] = AddTile(row, "Gold", "Gold carried",
-            HudTheme.MakeIconRect("stat_gold", new Vector2(14, 14), HudTheme.GoldAccent), HudTheme.GoldAccent);
+            HudTheme.MakeIconRect("stat_gold", HudTheme.IconBadgeSize, HudTheme.GoldAccent), HudTheme.GoldAccent);
         AddDivider(row);
         _labels["ac"] = AddTile(row, "Armor", "Armor class: lower is better",
-            HudTheme.MakeIconRect("stat_ac", new Vector2(14, 14), new Color(0.78f, 0.84f, 0.92f)), new Color(0.86f, 0.88f, 0.92f));
+            HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, new Color(0.78f, 0.84f, 0.92f)), new Color(0.86f, 0.88f, 0.92f));
     }
 
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)

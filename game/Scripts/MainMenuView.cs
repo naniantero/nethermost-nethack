@@ -56,7 +56,7 @@ public partial class MainMenuView : CanvasLayer
 
     public MainMenuView()
     {
-        Layer = 6; // with the Hub and its views, under getpos, text input and history
+        Layer = HudLayers.View;
         Visible = false;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
