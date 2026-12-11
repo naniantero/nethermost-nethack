@@ -1,6 +1,6 @@
 # 26 — Main.cs: repeated blocks become one method each
 
-Status: ready-for-agent
+Status: claimed
 Category: dup
 Risk: low each, but Main has no fast test: run the live suites named below after every step
 Audit: main-bridge-core 2.10, 2.11, 2.14, 3.5, 3.6, 4.6
@@ -26,3 +26,15 @@ Audit: main-bridge-core 2.10, 2.11, 2.14, 3.5, 3.6, 4.6
 - Trigger "once per pull" edge detection twice: S/Main.cs:1728-1741 (`_lt`, `_rt`, `ItemsTrigger`) and S/TextPrompt.cs:35, 212-221 → one `PadInput.TriggerPulled(InputEventJoypadMotion)` fed from `Main._Input` for every event (Main's copy is fed only while the Items view is open, :717, so a pull can be dropped: that fix comes with the merge; say so in the commit).
 - Stick "one step per push", third copy: S/TextPrompt.cs:36, 222-231 → the `Step4` helper.
 - S/RadialMenu.cs:339-346 "letting go of RB while held picks": no pad path opens a held ring (`grep RightShoulder game/Scripts/Main.cs`) → delete the branch and the sentence in the summary (:333).
+
+## Comments
+- 26a: `OpenRingAt(TilePos, Vector2 at, bool held)` + `CommandsAt(TilePos)` for the tile ring, the Hero's ring, the
+  held ring (right-click, long press) and Other…; `CloseRing()` ×3 (Favourites, Hub, New game: `Ring.Close` on a
+  hidden ring does nothing, so the dropped `_promptRing ||` arm did nothing); `if (IsStepping()) FlushSteps();` ×6
+  (one more in the AnimateMovement setter) → `FlushSteps()`, which already does nothing while not stepping (no
+  `BeforeSend()` needed); CancelSpell folded into CancelAsk (the two views never ask at once); `OnItemVerb` gone,
+  `OnRingChosen` always sets `_pick` (only `PickItem` reads it, cleared on every Snapshot: an entry without a pick now
+  also clears a stale letter); `LevelView.TileAt` returns `TilePos?` (the Tip still keys on a `Vector2I` Variant).
+- Proof 26a: build 0 errors, fast suites green, smoke 26, hub 69, pad 23, spells 20, favs 26, getpos 17, sheet 28,
+  travel 13; door flaked on its pet check ("You swap places with your little dog").
+

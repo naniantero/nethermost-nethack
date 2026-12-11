@@ -1264,17 +1264,16 @@ void fragment() {
 
     public Vector3 HeroDrawnPosition() => _hero.Position;
 
-    public Vector2I? TileAt(Camera3D cam, Vector2 screen)
+    /// <summary>The Tile under a screen point, on the ground plane; null off the map.</summary>
+    public TilePos? TileAt(Camera3D cam, Vector2 screen)
     {
         var o = cam.ProjectRayOrigin(screen);
         var d = cam.ProjectRayNormal(screen);
         if (Mathf.Abs(d.Y) < 0.0001f)
             return null;
         var p = o + d * (-o.Y / d.Y);
-        var t = new Vector2I(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
-        if (!new TilePos(t.X, t.Y).InBounds)
-            return null;
-        return t;
+        var t = new TilePos(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
+        return t.InBounds ? t : null;
     }
 
     /// <summary>Stops the Hero's walk tween, if one runs; the Hero stays where it got to.</summary>

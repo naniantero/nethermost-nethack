@@ -104,7 +104,7 @@ public partial class Main : Node3D
             _animateMovement = value;
             if (IsNodeReady())
                 Level.AnimateMovement = value;
-            if (!value && IsStepping())
+            if (!value)
                 FlushSteps();
         }
     }
@@ -187,16 +187,16 @@ public partial class Main : Node3D
         Items.VerbChosen += e =>
         {
             CloseViews(); // the player sees what the verb does
-            OnItemVerb(e);
+            OnRingChosen(e);
         };
         Spells = new SpellsView { Name = "Spells" };
         AddChild(Spells);
         Spells.Answered += AnswerSpell;
-        Spells.AskCancelled += CancelSpell;
+        Spells.AskCancelled += CancelAsk;
         Spells.CastChosen += e =>
         {
             CloseViews(); // the player sees the spell go off (or the direction prompt)
-            OnItemVerb(ItemText.ToEntryDict(e));
+            OnRingChosen(ItemText.ToEntryDict(e));
         };
         Hub = new HubView { Name = "Hub" };
         AddChild(Hub);
@@ -214,7 +214,7 @@ public partial class Main : Node3D
         Favs.Chosen += e =>
         {
             Favs.Close(); // the player sees what the pick does
-            OnItemVerb(e);
+            OnRingChosen(e);
         };
         HoverTip = new HoverTip
         {
@@ -276,7 +276,7 @@ public partial class Main : Node3D
         Ring.Closed += PromptOverStack;
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
-        Sheet.chosen += OnItemVerb;
+        Sheet.chosen += OnRingChosen;
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
         TextInput.Cancelled += () => SendKey(KeyCodes.Esc);
@@ -428,7 +428,7 @@ public partial class Main : Node3D
 
     public bool IsStepping() => _stepQueue.Count > 0 || _stepTimer > 0.0;
 
-    /// <summary>Finish any queued travel animation immediately, preserving intermediate messages.</summary>
+    /// <summary>Finish any queued travel animation immediately, preserving intermediate messages; nothing while not stepping.</summary>
     public void FlushSteps()
     {
         if (_stepQueue.Count == 0)
@@ -511,13 +511,19 @@ public partial class Main : Node3D
     {
         if (_snap == null)
             return;
-        _promptRing = false;
         Tip.HideTip();
-        Ring.Open(Cam.UnprojectPosition(LevelView.TileCentre(t)),
-            ItemText.ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
-            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
-            false);
+        OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false);
     }
+
+    /// <summary>The Command ring of Tile `t`, drawn at `at` on screen; `held` while a button or touch keeps it open.</summary>
+    private void OpenRingAt(TilePos t, Vector2 at, bool held)
+    {
+        _promptRing = false;
+        Ring.Open(at, ItemText.ToEntryArray(CommandsAt(t)), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held);
+    }
+
+    /// <summary>What the Hero can do at Tile `t` now.</summary>
+    private List<CommandEntry> CommandsAt(TilePos t) => TileCommands.ForTile(_snap!, t, _doors, _skills.Ready);
 
     /// <summary>
     /// The next of a ring entry's answers, when the Core asks its question; any other question (a "Lock it?"
@@ -706,8 +712,8 @@ public partial class Main : Node3D
                 _hoverAt = mm.Position;
                 RefreshTip();
                 if (Getpos.IsOpen() && GetViewport().GuiGetHoveredControl() == null
-                    && Level.TileAt(Cam, mm.Position) is Vector2I gt)
-                    Getpos.Point(new TilePos(gt.X, gt.Y));
+                    && Level.TileAt(Cam, mm.Position) is { } gt)
+                    Getpos.Point(gt);
             }
         }
         else if (TextInput.IsOpen())
@@ -980,9 +986,8 @@ public partial class Main : Node3D
         }
         var t = Level.TileAt(Cam, _hoverAt.Value);
         string text = "";
-        if (t.HasValue)
+        if (t is { } tp)
         {
-            var tp = new TilePos(t.Value.X, t.Value.Y);
             if (!TileCommands.IsPlain(_snap, tp, NetHackBridgeClient.GlyphName))
             {
                 text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors);
@@ -991,7 +996,7 @@ public partial class Main : Node3D
                     text += "\n🖱 right: " + string.Join(" · ", hint);
             }
         }
-        Tip.Hover(_hoverAt.Value, t.HasValue ? Variant.From(t.Value) : default, text);
+        Tip.Hover(_hoverAt.Value, t is { } at ? Variant.From(new Vector2I(at.X, at.Y)) : default, text);
     }
 
     /// <summary>Closes the app; a test swaps it out to stay alive.</summary>
@@ -1014,10 +1019,8 @@ public partial class Main : Node3D
     {
         MainMenu.HideForSettings();
         CloseViews();
-        if (Ring.IsOpen())
-            Ring.Close();
+        CloseRing();
         _promptRing = false;
-        Tip.HideTip();
         Bridge.SaveAndStop();
         string save = System.IO.Path.Combine(ProjectSettings.GlobalizePath(RuntimeDir), "save");
         if (System.IO.Directory.Exists(save))
@@ -1216,10 +1219,9 @@ public partial class Main : Node3D
             OpenHeroRing();
             return;
         }
-        var t = _snap.Hero;
         Tip.HideTip();
         var entries = new List<Dictionary>();
-        foreach (var entry in TileCommands.ForTile(_snap, t, _doors, _skills.Ready))
+        foreach (var entry in CommandsAt(_snap.Hero))
             entries.Add(ItemText.ToEntryDict(entry));
         Here.OpenOther(entries, pad);
     }
@@ -1229,13 +1231,8 @@ public partial class Main : Node3D
     {
         if (_snap == null)
             return;
-        var t = _snap.Hero;
-        _promptRing = false;
         Tip.HideTip();
-        Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-            ItemText.ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
-            TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
-            false);
+        OpenRingAt(_snap.Hero, Cam.UnprojectPosition(Level.HeroPosition()), false);
     }
 
     private void PadStep()
@@ -1350,10 +1347,9 @@ public partial class Main : Node3D
 
     private bool Click(Vector2 at)
     {
-        var t = Level.TileAt(Cam, at);
-        if (!t.HasValue)
+        if (Level.TileAt(Cam, at) is not { } t)
             return false;
-        ClickTile(new TilePos(t.Value.X, t.Value.Y));
+        ClickTile(t);
         return true;
     }
 
@@ -1363,8 +1359,7 @@ public partial class Main : Node3D
     /// </summary>
     private void ClickTile(TilePos t)
     {
-        if (IsStepping())
-            FlushSteps();
+        FlushSteps();
         if (Staging() || Menu.IsOpen() || _promptRing)
             return;
         _pointer = true;
@@ -1403,28 +1398,19 @@ public partial class Main : Node3D
 
     private bool OpenRing(Vector2 at)
     {
-        if (IsStepping())
-            FlushSteps();
-        var t = Level.TileAt(Cam, at);
-        if (!t.HasValue || _snap == null)
+        FlushSteps();
+        if (Level.TileAt(Cam, at) is not { } t || _snap == null)
             return false;
-        var tp = new TilePos(t.Value.X, t.Value.Y);
-        _promptRing = false;
-        Ring.Open(at,
-            ItemText.ToEntryArray(TileCommands.ForTile(_snap, tp, _doors, _skills.Ready)),
-            TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors),
-            true);
+        OpenRingAt(t, at, true);
         return true;
     }
 
     public void OnRingChosen(Dictionary entry)
     {
-        if (IsStepping())
-            FlushSteps();
+        FlushSteps();
         _pointer = true;
         _promptRing = false;
-        if (entry.TryGetValue("pick", out var pickVar))
-            _pick = pickVar.AsString();
+        _pick = entry.TryGetValue("pick", out var pickVar) ? pickVar.AsString() : ""; // an entry without one clears the last
         _answers.Clear();
         if (entry.TryGetValue("answers", out var ansVar))
         {
@@ -1459,12 +1445,6 @@ public partial class Main : Node3D
         }
     }
 
-    public void OnItemVerb(Dictionary entry)
-    {
-        _pick = entry.TryGetValue("pick", out var pv) ? pv.AsString() : "";
-        OnRingChosen(entry);
-    }
-
     private void OnRingCancelled()
     {
         if (_promptRing)
@@ -1475,6 +1455,14 @@ public partial class Main : Node3D
     }
 
     private void OnMenuCancelled() => SendKey(KeyCodes.Esc);
+
+    /// <summary>Closes the Command ring if it is open (Close fires no cancel: a prompt ring sends no Esc), and the Tip.</summary>
+    private void CloseRing()
+    {
+        if (Ring.IsOpen())
+            Ring.Close();
+        Tip.HideTip();
+    }
 
     /// <summary>The ring closed: the prompt line, if it stood beside it, goes back over the bottom stack.</summary>
     private void PromptOverStack() => Messages.PromptBeside(null);
@@ -1512,9 +1500,10 @@ public partial class Main : Node3D
         SendMenu(new[] { pick.Index });
     }
 
+    /// <summary>The Items or Spells view's question cancelled: Esc to the Core's menu.</summary>
     private void CancelAsk()
     {
-        if (!Items.Asking() || _awaiting)
+        if (!(Items.Asking() || Spells.Asking()) || _awaiting)
             return;
         SendKey(KeyCodes.Esc);
     }
@@ -1527,17 +1516,9 @@ public partial class Main : Node3D
         SendMenu(new[] { line });
     }
 
-    private void CancelSpell()
-    {
-        if (!Spells.Asking() || _awaiting)
-            return;
-        SendKey(KeyCodes.Esc);
-    }
-
     public void SendMenu(int[] picks)
     {
-        if (IsStepping())
-            FlushSteps();
+        FlushSteps();
         if (Staging())
             return;
         _awaiting = true;
@@ -1565,8 +1546,7 @@ public partial class Main : Node3D
             OpenView(HubTab.Items);
             return;
         }
-        if (IsStepping())
-            FlushSteps();
+        FlushSteps();
         if (Staging())
             return;
         _awaiting = true;
@@ -1613,9 +1593,7 @@ public partial class Main : Node3D
         if (!CanOpenHub() || Hub.IsOpen() || OpenViewTab() != null)
             return;
         Here.CloseOther();
-        if (_promptRing || Ring.IsOpen())
-            Ring.Close();
-        Tip.HideTip();
+        CloseRing();
         Favs.Open(Stars, Pack, KnownSpells);
     }
 
@@ -1660,9 +1638,7 @@ public partial class Main : Node3D
         CloseViews();
         Here.CloseOther();
         Favs.Close();
-        if (_promptRing || Ring.IsOpen())
-            Ring.Close();
-        Tip.HideTip();
+        CloseRing();
         Hub.Open();
     }
 

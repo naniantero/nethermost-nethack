@@ -18,7 +18,7 @@ public partial class FavouritesView : CanvasLayer
 {
     private const float Width = 300;
 
-    /// <summary>An item's verb or a spell's Cast, as the dictionary Main.OnItemVerb takes.</summary>
+    /// <summary>An item's verb or a spell's Cast, as the dictionary Main.OnRingChosen takes.</summary>
     public event System.Action<Dictionary>? Chosen;
 
     private readonly Control _root;
