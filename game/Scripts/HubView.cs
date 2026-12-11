@@ -16,9 +16,15 @@ public partial class HubView : CanvasLayer
 {
     /// <summary>The cardinal point's tip from the rose's centre, at a window 800 px tall or more.</summary>
     public const float RoseRadius = 170;
-    /// <summary>A name's room: icon over text.</summary>
-    private static readonly Vector2 ChoiceSize = new(140, 88); // a 40 px icon, SpaceS, a TextTitle line (measured 86)
+    /// <summary>A name's width; its height is the icon over its text line, measured (<see cref="ChoiceSize"/>).</summary>
+    private const float ChoiceWidth = 140;
+    /// <summary>
+    /// The icon's gap to its name: negative, since the serif's line leads a cap by most of its height and the
+    /// icon's glyph sits inside its square; this leaves about SpaceS between what shows (developer's choice 2026-12-11).
+    /// </summary>
+    public const int NameLift = -HudTheme.SpaceM;
     private const float NameGap = HudTheme.SpaceL; // a point's tip to its name
+    private const int ColGap = HudTheme.SpaceXl; // the rose's stage, Main menu and the hint, one under another
     private const float MinRadius = 60;
     private const float HubDead = 0.12f; // of the radius: a pointer this near the centre picks nothing
     private const float HubReach = 1.1f; // of the radius: a pointer past this is beside the rose (a press goes back)
@@ -78,7 +84,7 @@ public partial class HubView : CanvasLayer
         centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(centre);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        col.AddThemeConstantOverride("separation", ColGap);
         centre.AddChild(col);
 
         // The stage turns and scales as the Hub opens: a container would reset that, so it sits in a holder.
@@ -110,11 +116,12 @@ public partial class HubView : CanvasLayer
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
 
-    /// <summary>The rose's size: RoseRadius, or what is left in a short window once the names, the hint and the edges have their room.</summary>
+    /// <summary>The rose's size: RoseRadius, or what is left in a short window once the names, Main menu, the hint (when shown) and the edges have their room.</summary>
     private float Radius()
     {
-        float hint = _hint.GetCombinedMinimumSize().Y;
-        float left = _root.Size.Y - 2 * HudTheme.Edge - HudTheme.SpaceXl - hint - 2 * (NameGap + ChoiceSize.Y);
+        float hint = _hint.Visible ? ColGap + _hint.GetCombinedMinimumSize().Y : 0;
+        float menu = ColGap + _menu.GetCombinedMinimumSize().Y;
+        float left = _root.Size.Y - 2 * HudTheme.Edge - menu - hint - 2 * (NameGap + ChoiceSize().Y);
         return Mathf.Clamp(left / 2, MinRadius, RoseRadius);
     }
 
@@ -122,7 +129,8 @@ public partial class HubView : CanvasLayer
     private void Layout()
     {
         float r = _r = Radius();
-        var reach = new Vector2(r + NameGap + ChoiceSize.X, r + NameGap + ChoiceSize.Y);
+        Vector2 choice = ChoiceSize();
+        var reach = new Vector2(r + NameGap + choice.X, r + NameGap + choice.Y);
         var half = reach + new Vector2(GlowRoom, GlowRoom);
         _holder.CustomMinimumSize = reach * 2;
         _stage.Position = -new Vector2(GlowRoom, GlowRoom);
@@ -134,10 +142,10 @@ public partial class HubView : CanvasLayer
             int k = Looks[t].Point;
             Vector2 dir = PointDir(k);
             // N and S names stand clear of the tip by their height; E and W by their width.
-            Vector2 at = dir * (r + NameGap) + dir * (k % 2 == 0 ? ChoiceSize.Y : ChoiceSize.X) / 2;
+            Vector2 at = dir * (r + NameGap) + dir * (k % 2 == 0 ? choice.Y : choice.X) / 2;
             labs[k] = at;
-            b.Position = half + at - ChoiceSize / 2;
-            b.Size = ChoiceSize;
+            b.Position = half + at - choice / 2;
+            b.Size = choice;
         }
         _rose.SetShaderParameter("size", half * 2);
         _rose.SetShaderParameter("rose_r", r);
@@ -145,7 +153,11 @@ public partial class HubView : CanvasLayer
         _rose.SetShaderParameter("lab_e", labs[1]);
         _rose.SetShaderParameter("lab_s", labs[2]);
         _rose.SetShaderParameter("lab_w", labs[3]);
+        _rose.SetShaderParameter("rule_dy", choice.Y / 2 + HudTheme.SpaceS); // the lit name's rule SpaceS under its line
     }
+
+    /// <summary>A name's room: ChoiceWidth by the icon over its text line.</summary>
+    private Vector2 ChoiceSize() => new(ChoiceWidth, _choices[HubTab.Character].GetCombinedMinimumSize().Y);
 
     private static Vector2 PointDir(int k) => k switch { 0 => Vector2.Up, 1 => Vector2.Right, 2 => Vector2.Down, _ => Vector2.Left };
 
@@ -189,7 +201,7 @@ public partial class HubView : CanvasLayer
 
     private Button Choice(HubTab t)
     {
-        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, HudTheme.IconHub), HudTheme.IconHub);
+        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, HudTheme.IconHub), HudTheme.IconHub, iconGap: NameLift);
         b.FocusMode = Control.FocusModeEnum.None; // the stick and arrows move the highlight
         b.Name = ViewTabs.Names[t];
         HudButton.OnPoint(b, () => Point(t), () => Pick(t));
@@ -206,15 +218,18 @@ public partial class HubView : CanvasLayer
 
     public Button ChoiceButton(HubTab t) => _choices[t];
 
+    /// <summary>For tests: the Main menu button under the rose.</summary>
+    public Button MenuButton() => _menu;
+
     public void Open()
     {
         Visible = true;
+        ShowHint(); // before Layout: a shown hint takes the rose's room
         Layout();
         _lit = Vector4.Zero;
         _stick = Vector2I.Zero;
         _moved = false;
         Highlight(_hi);
-        ShowHint();
         // The world blurs in, the rose turns into place.
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);

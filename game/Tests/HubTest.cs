@@ -15,6 +15,37 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class HubTest
 {
+    /// <summary>
+    /// On a phone (no key hint) the whole Hub fits the window, Character's icon to Main menu, `Edge` in,
+    /// and each name sits close under its icon: a choice is its icon, lifted by NameLift, over one text line.
+    /// </summary>
+    private static async Task Phone(TestContext ctx, Main main)
+    {
+        var size = TestContext.PhoneSize;
+        bool was = HudButton.KeysShown;
+        try
+        {
+            HudButton.KeysShown = false;
+            ctx.Root.Size = size;
+            main.Hub.Open();
+            await ctx.Settle();
+            await ctx.Shot("hub_phone");
+            Rect2 north = main.Hub.ChoiceButton(HubTab.Character).GetGlobalRect();
+            Rect2 menu = main.Hub.MenuButton().GetGlobalRect();
+            ctx.Check("hub: on a phone, Character to Main menu fits the window, Edge in",
+                north.Position.Y >= HudTheme.Edge - 1 && menu.End.Y <= size.Y - HudTheme.Edge + 1, $"north {north} menu {menu}");
+            var name = main.Hub.ChoiceButton(HubTab.Character);
+            float line = name.GetThemeFont("font").GetHeight(name.GetThemeFontSize("font_size"));
+            ctx.Check("hub: a name sits close under its icon (the icon lifted by NameLift over one line)",
+                Mathf.Abs(name.Size.Y - (HudTheme.IconHub + HubView.NameLift + line)) < 1, $"{name.Size.Y} vs {HudTheme.IconHub} + {HubView.NameLift} + {line}");
+        }
+        finally
+        {
+            HudButton.KeysShown = was;
+            main.Hub.Open(); // the key hint back
+        }
+    }
+
     public static async Task Run(TestContext ctx)
     {
         var g = await ctx.StartGame("hub", ctx.Rt("test_runtime_hub"), TestContext.WideSize);
@@ -29,6 +60,7 @@ public static class HubTest
         await ctx.Shot("hub_1600");
         ctx.Root.Size = new Vector2I(1280, 800);
         await ctx.Shot("hub_1280");
+        await Phone(ctx, main);
         ctx.Root.Size = new Vector2I(1600, 900);
         await ctx.Key(Godot.Key.Escape);
         ctx.Check("hub: Esc closes it", !main.Hub.IsOpen() && !main.Settings.IsOpen());

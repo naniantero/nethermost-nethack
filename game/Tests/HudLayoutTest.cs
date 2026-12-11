@@ -216,7 +216,7 @@ public static class HudLayoutTest
     /// </summary>
     private static async Task PhoneHere(TestContext ctx, Main main)
     {
-        var size = new Vector2I(852, 393); // an iPhone 15 Pro, in points
+        var size = TestContext.PhoneSize;
         ctx.Root.Size = size;
         var stairs = new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(10, 5), HereFeature = "staircase up out of the dungeon" };
         bool was = main.Here.Folds;

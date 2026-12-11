@@ -26,6 +26,9 @@ public sealed class TestContext
     /// <summary>The wide window most HUD suites play at.</summary>
     public static readonly Vector2I WideSize = new(1600, 900);
 
+    /// <summary>A phone's window in points (an iPhone 15 Pro, landscape).</summary>
+    public static readonly Vector2I PhoneSize = new(852, 393);
+
     /// <summary>A caster for the suites that need spells (Main.Character).</summary>
     public const string Wizard = "role:Wizard,race:human,gender:male,align:neutral";
 

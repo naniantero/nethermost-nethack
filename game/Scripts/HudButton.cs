@@ -25,6 +25,7 @@ public static class HudButton
     private const string KindMeta = "hud_button_kind";
     private const string ToggleMeta = "hud_toggle_on";
     private const string KeycapName = "Keycap";
+    private const string BareIconName = "BareIcon";
     private const string KeycapInsetMeta = "keycap_inset";
 
     /// <summary>Every state a button has a box for.</summary>
@@ -320,24 +321,39 @@ public static class HudButton
 
     /// <summary>
     /// A frameless choice standing on the view: an icon over its name, outlined like Vitals' text; its
-    /// place says it can be clicked (the Hub's four views). `SetBareLit` colours it.
+    /// place says it can be clicked (the Hub's four views). `iconGap` is the room between the icon's square
+    /// and the name's line (the line leads the name's caps, so a negative gap draws them closer). `SetBareLit` colours it.
     /// </summary>
-    public static Button Bare(string text, Texture2D? icon, int iconPx, int px = HudTheme.TextTitle)
+    public static Button Bare(string text, Texture2D? icon, int iconPx, int px = HudTheme.TextTitle, int iconGap = HudTheme.SpaceS)
     {
         var b = new Button
         {
             Text = text,
-            Icon = icon,
-            IconAlignment = HorizontalAlignment.Center,
-            VerticalIconAlignment = VerticalAlignment.Top,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };
+        // The icon is a child over a top margin, not the Button's own icon, whose gap to the text can't shrink.
+        var room = new StyleBoxEmpty { ContentMarginTop = icon == null ? 0 : iconPx + iconGap };
         foreach (var box in BoxStates)
-            b.AddThemeStyleboxOverride(box, new StyleBoxEmpty());
+            b.AddThemeStyleboxOverride(box, room);
+        if (icon != null)
+        {
+            var pic = new TextureRect
+            {
+                Name = BareIconName,
+                Texture = icon,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                AnchorLeft = 0.5f,
+                AnchorRight = 0.5f,
+                OffsetLeft = -iconPx / 2f,
+                OffsetRight = iconPx / 2f,
+                OffsetBottom = iconPx,
+            };
+            b.AddChild(pic);
+        }
         b.AddThemeFontOverride("font", SerifFont);
         b.AddThemeFontSizeOverride("font_size", px);
-        b.AddThemeConstantOverride("icon_max_width", iconPx);
-        b.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
         HudText.Outline(b);
         SetBareLit(b, false);
         return b;
@@ -347,11 +363,10 @@ public static class HudButton
     public static void SetBareLit(Button b, bool lit)
     {
         Color text = lit ? HudTheme.HoverGold : HudTheme.ParchmentText;
-        Color icon = lit ? HudTheme.HoverGold : HudTheme.BronzeBright;
         foreach (var s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
             b.AddThemeColorOverride(s, text);
-        foreach (var s in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color" })
-            b.AddThemeColorOverride(s, icon);
+        if (b.GetNodeOrNull<TextureRect>(BareIconName) is { } pic)
+            pic.SelfModulate = lit ? HudTheme.HoverGold : HudTheme.BronzeBright;
     }
 
     /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (the ★ Favourites button; the Hub button through Compass); no icon when `icon` is null.</summary>
@@ -430,7 +445,7 @@ public static class HudButton
     /// <summary>
     /// Whether the HUD shows keys at all (keycaps, key hints, their room): not on a phone or tablet, where nobody
     /// has the keys, a pad included (developer's choice 2026-12-10). Read when a view is built, so it is set
-    /// only before any view exists (tests).
+    /// only before any view exists (tests), or by a test that then reopens the view it reads (the Hub's hint).
     /// </summary>
     public static bool KeysShown { get; internal set; } = !WindowFit.Mobile;
 
