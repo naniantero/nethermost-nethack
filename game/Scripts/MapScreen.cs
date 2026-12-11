@@ -69,6 +69,9 @@ public partial class MapScreen : CanvasLayer
 
     public bool IsOpen() => Visible;
 
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
+
     private Snapshot? _snap;
     private Control? _tip;
     private string _tipText = "";

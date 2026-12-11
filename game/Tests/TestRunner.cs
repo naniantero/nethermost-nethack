@@ -38,6 +38,7 @@ public partial class TestRunner : SceneTree
         ("ring", RingKeysTest.Run),
         ("door", DoorTest.Run),
         ("pickup", PickupTest.Run),
+        ("phone", PhoneMenusTest.Run),
     };
 
     public override void _Initialize()

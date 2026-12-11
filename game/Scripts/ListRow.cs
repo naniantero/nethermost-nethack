@@ -10,6 +10,8 @@ public static class ListRow
 {
     /// <summary>The info pane's width, beside the rows (Items, Spells).</summary>
     public const float InfoWidth = 320;
+    /// <summary>The info pane's width in a short window (<see cref="HudTheme.Compact"/>).</summary>
+    public const float InfoWidthCompact = 240;
     /// <summary>An Items or Spells row's height.</summary>
     public const float RowHeight = HudTheme.ButtonLarge;
     private const float CapAir = 6; // beside a row's keycap
@@ -49,6 +51,26 @@ public static class ListRow
         }
         h.AddChild(capBox);
         return (b, h);
+    }
+
+    /// <summary>
+    /// An info pane in a scroll of its own, so a short window still reaches its last verb; its scrollbar takes width
+    /// once the pane is laid out, so `relayout` fits the view's panel again then.
+    /// </summary>
+    public static ScrollContainer InfoScroll(Control pane, System.Action relayout)
+    {
+        var s = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        s.AddChild(pane);
+        s.GetVScrollBar().VisibilityChanged += () => Callable.From(relayout).CallDeferred();
+        return s;
+    }
+
+    /// <summary>An info pane, and its name that wraps, as wide as the window allows (<see cref="HudTheme.Compact"/>).</summary>
+    public static void FitInfo(Control pane, Control name, bool compact)
+    {
+        float w = compact ? InfoWidthCompact : InfoWidth;
+        pane.CustomMinimumSize = new Vector2(w, 0);
+        name.CustomMinimumSize = new Vector2(w, 0);
     }
 
     /// <summary>A row's name: takes the room the other columns leave, cut with an ellipsis when it doesn't fit.</summary>
@@ -115,6 +137,7 @@ public static class ListRow
         var b = HudButton.Make(ButtonKind.Secondary, "Star", HudTheme.TextLarge);
         b.Name = "Star";
         b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the info pane
         b.FocusMode = Control.FocusModeEnum.None;
         b.Pressed += toggle;
         return b;

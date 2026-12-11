@@ -136,6 +136,26 @@ public static class HudTheme
     public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);
     public const float FadedAlpha = 0.4f;  // a row that can't be the answer now (Items view prompt mode)
 
+    /// <summary>
+    /// Where a full-screen surface goes in a window of `vp`: `Edge` in from the window's safe area (a phone's camera
+    /// cutout and home indicator, <see cref="WindowFit.Insets"/>), so on a desktop simply `Edge` in.
+    /// </summary>
+    public static Rect2 ScreenRect(Vector2 vp)
+    {
+        var i = WindowFit.Insets();
+        var pos = new Vector2(i.Left + Edge, i.Top + Edge);
+        return new Rect2(pos, vp - pos - new Vector2(i.Right + Edge, i.Bottom + Edge));
+    }
+
+    /// <summary>The screen's rect is shorter than this (a phone in landscape): the Hub views go compact.</summary>
+    public const float CompactHeight = 480;
+
+    /// <summary>
+    /// Whether a window of `vp` is short, as a phone in landscape: the Items, Spells and Character views drop or fold
+    /// what doesn't fit (titles, columns, Str..Cha) and scroll the rest.
+    /// </summary>
+    public static bool Compact(Vector2 vp) => ScreenRect(vp).Size.Y < CompactHeight;
+
     /// <summary>A modal surface's dim: a full-rect wash of `alpha` that takes the clicks (`stop`) or lets them through.</summary>
     public static ColorRect Dim(float alpha, bool stop = true)
     {
@@ -456,6 +476,32 @@ public static class HudTheme
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                 back();
         };
+
+    /// <summary>
+    /// A line or tile in a ScrollContainer: a click or tap acts on release, unless the pointer moved more than
+    /// `Main.TapSlop` since the press (a drag that scrolled the list). The press goes on to the scroll (`Pass`).
+    /// </summary>
+    public static void TapOnRelease(Control c, System.Action tap)
+    {
+        c.MouseFilter = Control.MouseFilterEnum.Pass;
+        Vector2? at = null;
+        c.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+                return;
+            if (mb.Pressed)
+            {
+                at = mb.GlobalPosition;
+                return;
+            }
+            bool tapped = at is { } p && p.DistanceTo(mb.GlobalPosition) <= Main.TapSlop;
+            at = null;
+            if (!tapped)
+                return;
+            c.AcceptEvent();
+            tap();
+        };
+    }
 
     /// <summary>Scrolls `scroll` to `row()` once this frame's layout is done; nothing if the row is gone by then.</summary>
     public static void ScrollToLater(ScrollContainer scroll, System.Func<Control?> row) =>

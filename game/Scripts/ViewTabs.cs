@@ -12,19 +12,16 @@ namespace NetHack3D;
 /// </summary>
 public partial class ViewTabs : CanvasLayer
 {
-    /// <summary>Where a full-screen view's frame goes: under the tabs, `Edge` from the other sides.</summary>
+    /// <summary>Where a full-screen view's frame goes: under the tabs, in the screen's rect (`HudTheme.ScreenRect`) on the other sides.</summary>
     public static Rect2 ViewRect(Vector2 vp)
     {
-        float top = HudTheme.Edge + HudTheme.ButtonLarge + HudTheme.SpaceM;
-        return new Rect2(HudTheme.Edge, top, vp.X - 2 * HudTheme.Edge, vp.Y - top - HudTheme.Edge);
+        var s = HudTheme.ScreenRect(vp);
+        float top = s.Position.Y + HudTheme.ButtonLarge + HudTheme.SpaceM;
+        return new Rect2(s.Position.X, top, s.Size.X, s.End.Y - top);
     }
 
-    /// <summary>A view's frame while the Core asks in it: no tabs, so up to `Edge` from the top.</summary>
-    public static Rect2 AskRect(Vector2 vp)
-    {
-        var r = ViewRect(vp);
-        return new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge);
-    }
+    /// <summary>A view's frame while the Core asks in it: no tabs, so the whole screen's rect.</summary>
+    public static Rect2 AskRect(Vector2 vp) => HudTheme.ScreenRect(vp);
 
     /// <summary>
     /// The end of every Hub view's key hint: the next view, and back to the game; `closeKey` is the view's
@@ -83,9 +80,6 @@ public partial class ViewTabs : CanvasLayer
         Visible = false;
         _row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         _row.AddThemeConstantOverride("separation", HudTheme.SpaceS);
-        _row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
-        _row.OffsetTop = HudTheme.Edge;
-        _row.OffsetBottom = HudTheme.Edge + HudTheme.ButtonLarge;
         AddChild(_row);
         _prev = HudButton.Keycap("⇧Tab", HudTheme.BronzeMid, 1, inline: true);
         _prev.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -112,8 +106,6 @@ public partial class ViewTabs : CanvasLayer
         _close.Pressed += () => Closed?.Invoke();
         _close.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _close.GrowHorizontal = Control.GrowDirection.Begin;
-        _close.OffsetRight = -HudTheme.Edge;
-        _close.OffsetTop = HudTheme.Edge;
         AddChild(_close);
     }
 
@@ -122,10 +114,27 @@ public partial class ViewTabs : CanvasLayer
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += ShowKeys;
+        GetViewport().SizeChanged += Place;
         ShowKeys();
+        Place();
     }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowKeys;
+        GetViewport().SizeChanged -= Place;
+    }
+
+    /// <summary>The tabs across the top of the screen's rect, Close at its right end.</summary>
+    private void Place()
+    {
+        var vp = GetViewport().GetVisibleRect().Size;
+        var s = HudTheme.ScreenRect(vp);
+        _row.Position = s.Position;
+        _row.Size = new Vector2(s.Size.X, HudTheme.ButtonLarge);
+        _close.OffsetRight = s.End.X - vp.X; // right-anchored: grows left with its keycap
+        _close.OffsetTop = s.Position.Y;
+    }
 
     /// <summary>The open view, selected; null hides the bar (no view, or the Core asks, or getpos). Not CanvasLayer.Show().</summary>
     public void Show(HubTab? tab)

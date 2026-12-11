@@ -20,6 +20,26 @@ public static class WindowFit
     /// <summary>Whether the game runs on a phone or tablet (iOS, Android).</summary>
     public static bool Mobile => OS.HasFeature("mobile");
 
+    /// <summary>A test's stand-in for a phone's insets (a desktop run has none); null reads the screen's.</summary>
+    public static SafeInsets? InsetsForTests { get; set; }
+
+    /// <summary>
+    /// The window's margins the HUD keeps clear, in HUD points: a phone's camera cutout (the Dynamic Island, at the
+    /// left or right in landscape) and its home indicator at the bottom; none on a desktop.
+    /// </summary>
+    public static SafeInsets Insets()
+    {
+        if (InsetsForTests is { } t)
+            return t;
+        if (!Mobile || Engine.GetMainLoop() is not SceneTree { Root: { } w })
+            return default;
+        Rect2I safe = DisplayServer.GetDisplaySafeArea(); // pixels; the game's window is the whole screen here
+        float f = w.ContentScaleFactor;
+        return new SafeInsets(
+            Mathf.Max(0, safe.Position.X) / f, Mathf.Max(0, safe.Position.Y) / f,
+            Mathf.Max(0, w.Size.X - safe.End.X) / f, Mathf.Max(0, w.Size.Y - safe.End.Y) / f);
+    }
+
     /// <summary>The HUD's scale for a window of `size` pixels on a screen whose points are `pointScale` pixels.</summary>
     public static float Factor(Vector2I size, float pointScale = 1f) =>
         Mathf.Max(pointScale, Mathf.Min(size.X / Reference.X, size.Y / Reference.Y));
@@ -58,3 +78,6 @@ public static class WindowFit
             GD.Print($"window {w.Size.X}×{w.Size.Y} px, HUD scale {f:0.00}");
     }
 }
+
+/// <summary>A window's margins on each side, in HUD points (<see cref="WindowFit.Insets"/>).</summary>
+public readonly record struct SafeInsets(float Left, float Top, float Right, float Bottom);

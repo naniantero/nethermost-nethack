@@ -41,7 +41,12 @@ public partial class ItemsView : CanvasLayer
     private readonly Control _root;
     private readonly PanelContainer _panel;
     private readonly Label _title;
-    private readonly VBoxContainer _classes;
+    private readonly VBoxContainer _col;
+    private readonly HBoxContainer _body;
+    private readonly ScrollContainer _classScroll;
+    private readonly BoxContainer _classes;
+    private readonly ScrollContainer _infoScroll;
+    private readonly ColorRect _classDivider;
     private readonly ScrollContainer _scroll;
     private readonly VBoxContainer _list;
     private readonly VBoxContainer _infoPane;
@@ -78,21 +83,24 @@ public partial class ItemsView : CanvasLayer
         _panel = new PanelContainer();
         HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
-        var col = new VBoxContainer();
+        var col = _col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         _panel.AddChild(col);
         _title = HudText.Make(TextRole.Title);
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_title);
 
-        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var body = _body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         col.AddChild(body);
 
-        _classes = new VBoxContainer { CustomMinimumSize = new Vector2(ClassWidth, 0) };
+        _classes = new BoxContainer { Vertical = true, CustomMinimumSize = new Vector2(ClassWidth, 0) };
         _classes.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        body.AddChild(_classes);
-        body.AddChild(HudTheme.Divider(vertical: true));
+        _classScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _classScroll.AddChild(_classes);
+        body.AddChild(_classScroll);
+        _classDivider = HudTheme.Divider(vertical: true);
+        body.AddChild(_classDivider);
 
         var middle = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; // as wide as Layout gives
         body.AddChild(middle);
@@ -118,7 +126,8 @@ public partial class ItemsView : CanvasLayer
         body.AddChild(_infoDivider);
         _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0) };
         _infoPane.AddThemeConstantOverride("separation", HudTheme.SpaceS);
-        body.AddChild(_infoPane);
+        _infoScroll = ListRow.InfoScroll(_infoPane, Relayout);
+        body.AddChild(_infoScroll);
         _infoName = HudText.Make(TextRole.Subtitle);
         _infoName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _infoName.CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0);
@@ -212,6 +221,12 @@ public partial class ItemsView : CanvasLayer
     }
 
     // ── state, for Main and tests ────────────────────────────────────────────
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
+
+    /// <summary>The key hint's rect on screen (for tests).</summary>
+    public Rect2 HintRect() => _hint.GetGlobalRect();
 
     public ItemClassTab Class() => _class;
     public IReadOnlyList<ItemClassTab> Classes() => _classTabs;
@@ -341,24 +356,31 @@ public partial class ItemsView : CanvasLayer
     /// </summary>
     public void Move(int dx, int dy)
     {
+        // The tabs in a column (←: in, ↑↓: class, →: out) or, on a phone, in a row over the rows (↑ from the first
+        // row: in, ←→: class, ↓: out; developer's choice 2026-12-11).
+        bool row = !_classes.Vertical;
+        int along = row ? dx : dy;
         if (_onClasses)
         {
-            if (dx > 0)
+            if (row ? dy > 0 : dx > 0)
                 LeaveClasses();
-            else if (dy != 0)
+            else if (along != 0)
             {
                 int at = ClassIndex();
-                int to = Mathf.Clamp(at + System.Math.Sign(dy), 0, _classTabs.Count - 1);
+                int to = Mathf.Clamp(at + System.Math.Sign(along), 0, _classTabs.Count - 1);
                 if (to != at)
                     SetClass(_classTabs[to]);
             }
             return;
         }
-        if (dx < 0 && _verb < 0 && _ask == null && _classTabs.Count > 1)
+        bool intoTabs = row ? dy < 0 && _cursor == 0 : dx < 0;
+        if (intoTabs && _verb < 0 && _ask == null && _classTabs.Count > 1)
         {
             _onClasses = true;
             ShowClassTabs();
         }
+        else if (row && dx < 0 && _verb < 0)
+            return; // the tabs are over the rows: ← has nowhere to go
         else if (dx > 0 && _verb < 0 && _ask == null && _verbs.Count > 0)
             FocusVerbs();
         else if (dx < 0 && _verb >= 0)
@@ -387,9 +409,11 @@ public partial class ItemsView : CanvasLayer
             var b = _classes.GetChild<Button>(i);
             bool open = _classTabs[i] == _class;
             HudButton.SetCursor(b, false);
-            HudButton.SetSelected(b, open);
+            HudButton.SetSelected(b, open, centred: !_classes.Vertical);
             if (_onClasses && open)
                 HudButton.SetCursor(b, true);
+            if (open)
+                HudTheme.ScrollToLater(_classScroll, () => b);
         }
         ShowRows();
     }
@@ -488,6 +512,7 @@ public partial class ItemsView : CanvasLayer
             var b = HudButton.Make(ButtonKind.Row, ClassName(t));
             HudButton.TabFace(b);
             b.Alignment = HorizontalAlignment.Left;
+            b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the tabs
             b.FocusMode = Control.FocusModeEnum.None; // ← (then ↑↓), LT/RT and [ ] reach them
             b.Pressed += () => SetClass(tab);
             _classes.AddChild(b);
@@ -515,8 +540,8 @@ public partial class ItemsView : CanvasLayer
 
         _title.Text = _ask?.Title ?? (_class == ItemClassTab.All ? "Items" : ClassName(_class));
         _cancel.Visible = _ask != null;
-        _infoPane.Visible = _ask == null && !empty;
-        _infoDivider.Visible = _infoPane.Visible;
+        _infoScroll.Visible = _ask == null && !empty;
+        _infoDivider.Visible = _infoScroll.Visible;
 
         int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
         if (at < 0 && !keep && _ask != null)
@@ -639,6 +664,7 @@ public partial class ItemsView : CanvasLayer
             int idx = _verbs.Count;
             var b = HudButton.Make(ButtonKind.Row, verb.Label, HudTheme.TextLarge);
             b.Alignment = HorizontalAlignment.Left;
+            b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the pane
             b.FocusMode = Control.FocusModeEnum.None;
             if (verb.Key != "")
                 HudButton.SetKey(b, verb.Key);
@@ -671,6 +697,7 @@ public partial class ItemsView : CanvasLayer
     {
         for (int i = 0; i < _verbs.Count; i++)
             HudButton.SetCursor(_verbs[i].Button, i == _verb);
+        HudTheme.ScrollToLater(_infoScroll, () => _verb >= 0 && _verb < _verbs.Count ? _verbs[_verb].Button : null);
     }
 
     private void ShowKeys()
@@ -689,14 +716,42 @@ public partial class ItemsView : CanvasLayer
         else
             hint = pad
                 ? HudText.JoinHints("{Ⓐ} verbs", "{Ⓨ} star", "{LT/RT}: class", ViewTabs.HintTail(pad))
-                : HudText.JoinHints("Type a {letter} or {↑↓} to select", "{Enter}: verbs", "{*}: star", "{←} or {[ ]}: class", ViewTabs.HintTail(pad));
+                : HudText.JoinHints("Type a {letter} or {↑↓} to select", "{Enter}: verbs", "{*}: star", _classes.Vertical ? "{←} or {[ ]}: class" : "{↑} or {[ ]}: class", ViewTabs.HintTail(pad));
         HudText.SetKeyHint(_hint, hint);
     }
 
     private void Layout()
     {
         var vp = _root.GetViewportRect().Size;
+        bool compact = HudTheme.Compact(vp);
+        _title.Visible = !compact || _ask != null; // the tabs over the view name it
+        ListRow.FitInfo(_infoPane, _infoName, compact);
+        PlaceClasses(above: compact); // on a phone a row over the rows, so the names show whole (developer's choice 2026-12-11)
         var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
         ViewTabs.FitPanel(_panel, r, _scroll, ListWidth()); // wider when the names need it
+    }
+
+    /// <summary>The class tabs in a column left of the rows, or in a row over them.</summary>
+    private void PlaceClasses(bool above)
+    {
+        if (_classes.Vertical == !above)
+            return;
+        _classes.Vertical = !above;
+        _classes.CustomMinimumSize = above ? Vector2.Zero : new Vector2(ClassWidth, 0);
+        _classScroll.HorizontalScrollMode = above ? ScrollContainer.ScrollMode.ShowNever : ScrollContainer.ScrollMode.Disabled; // a drag or the keys scroll it
+        _classScroll.VerticalScrollMode = above ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto;
+        _classDivider.Visible = !above;
+        _classScroll.GetParent().RemoveChild(_classScroll);
+        if (above)
+        {
+            _col.AddChild(_classScroll);
+            _col.MoveChild(_classScroll, _body.GetIndex());
+        }
+        else
+        {
+            _body.AddChild(_classScroll);
+            _body.MoveChild(_classScroll, 0);
+        }
+        ShowClassTabs();
     }
 }

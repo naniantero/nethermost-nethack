@@ -28,6 +28,7 @@ public partial class MessageHistoryWindow : CanvasLayer
     private VBoxContainer _list = null!;
     private readonly Button[] _tabButtons = new Button[Tabs.Length];
     private int _tab;
+    private Button _close = null!;
 
     public static Color KindColor(MessageKind k) => k switch
     {
@@ -41,7 +42,6 @@ public partial class MessageHistoryWindow : CanvasLayer
         Layer = HudLayers.History;
         _panel = new PanelContainer();
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
-        _panel.OffsetRight = WIDTH;
         // Opaque: the window lies over the top-left HUD (Hub button, ★, stats), which showed through 0.95 (developer's choice 2026-12-10).
         HudTheme.ApplyDialogFrame(_panel).SetShaderParameter("bg_color", new Color(HudTheme.ObsidianDeep, 1.0f));
         AddChild(_panel);
@@ -61,6 +61,11 @@ public partial class MessageHistoryWindow : CanvasLayer
             tabs.AddChild(b);
             _tabButtons[i] = b;
         }
+        tabs.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        _close = HudButton.Make(ButtonKind.Secondary, "Close", HudTheme.TextLarge);
+        _close.FocusMode = Control.FocusModeEnum.None; // Esc, Ctrl-P and Ⓑ close too
+        _close.Pressed += Close; // a touch screen has no Esc
+        tabs.AddChild(_close);
         v.AddChild(tabs);
         v.AddChild(HudTheme.Divider());
 
@@ -76,7 +81,28 @@ public partial class MessageHistoryWindow : CanvasLayer
         Visible = false;
     }
 
+    public override void _EnterTree() => GetViewport().SizeChanged += Place;
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+
+    /// <summary>Down the window's left edge, clear of a phone's camera cutout and home indicator, at most `WIDTH` wide.</summary>
+    private void Place()
+    {
+        var i = WindowFit.Insets();
+        float room = GetViewport().GetVisibleRect().Size.X - i.Left - i.Right;
+        _panel.OffsetLeft = i.Left;
+        _panel.OffsetTop = i.Top;
+        _panel.OffsetBottom = -i.Bottom;
+        _panel.OffsetRight = i.Left + Mathf.Min(WIDTH, room);
+    }
+
     public bool IsOpen() => Visible;
+
+    /// <summary>The Close at the end of the tab row (for tests).</summary>
+    public Button CloseButton => _close;
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
 
     /// <summary>Opened or closed: the fading log hides while the window is open.</summary>
     public event Action<bool>? Toggled;
@@ -84,6 +110,8 @@ public partial class MessageHistoryWindow : CanvasLayer
     public void Open(MessageHistory history)
     {
         _history = history;
+        HudButton.SetKey(_close, HudButton.BackKey());
+        Place();
         Visible = true;
         Rebuild();
         Toggled?.Invoke(true);

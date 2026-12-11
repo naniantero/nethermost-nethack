@@ -295,15 +295,21 @@ public partial class MenuOverlay : CanvasLayer
 
     /// <summary>
     /// The list as tall as its lines, but no taller than the screen leaves once the frame, the title and the
-    /// footer have their room (an Edge from the screen's top and bottom): past that it scrolls, the footer stays.
+    /// footer have their room (the screen's rect, `HudTheme.ScreenRect`): past that it scrolls, the footer stays.
     /// </summary>
     private void FitHeight(Vector2 view)
     {
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, 0);
         float chrome = _panel.GetCombinedMinimumSize().Y - _scroll.GetCombinedMinimumSize().Y;
-        float room = Mathf.Max(view.Y - 2 * HudTheme.Edge - chrome, MinScrollHeight);
+        var screen = HudTheme.ScreenRect(view);
+        float room = Mathf.Max(screen.Size.Y - chrome, MinScrollHeight);
         _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, Mathf.Min(_content, room));
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center); // shrink back round the new list, centred
+        Vector2 shift = screen.GetCenter() - view / 2; // in the screen's rect: clear of a phone's camera cutout
+        _panel.OffsetLeft += shift.X;
+        _panel.OffsetRight += shift.X;
+        _panel.OffsetTop += shift.Y;
+        _panel.OffsetBottom += shift.Y;
     }
 
     /// <summary>
@@ -331,6 +337,7 @@ public partial class MenuOverlay : CanvasLayer
             {
                 var b = HudButton.Make(ButtonKind.Row, "");
                 b.Alignment = HorizontalAlignment.Left;
+                b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the list
                 b.FocusMode = Control.FocusModeEnum.None; // the pad walks the lines with MoveCursor
                 b.Pressed += () => Press(idx);
                 if (indent > 0)
@@ -339,9 +346,9 @@ public partial class MenuOverlay : CanvasLayer
             }
             else
             {
-                var l = new Label { MouseFilter = Control.MouseFilterEnum.Stop };
+                var l = new Label();
                 l.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = HudTheme.SpaceM + indent, ContentMarginRight = HudTheme.SpaceM });
-                l.GuiInput += (e) => OnRowInput(e, idx);
+                HudTheme.TapOnRelease(l, () => RowTapped(idx)); // a drag scrolls the list
                 row = l;
             }
             _list.AddChild(row);
@@ -352,14 +359,18 @@ public partial class MenuOverlay : CanvasLayer
             width = Mathf.Max(width, sz.X);
             height += sz.Y + (i > 0 ? HudTheme.RowGap : 0);
         }
-        _scroll.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Max(width, MinListWidth), view.X * MaxWidthShare), 0);
+        _scroll.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Max(width, MinListWidth), MaxListWidth(view)), 0);
         _content = height;
     }
+
+    /// <summary>The widest the lines go: `MaxWidthShare` of the screen, inside its rect, less the frame's padding.</summary>
+    private static float MaxListWidth(Vector2 view) =>
+        Mathf.Min(view.X * MaxWidthShare, HudTheme.ScreenRect(view).Size.X) - 2 * HudTheme.DialogPad;
 
     /// <summary>Headings become group titles; each group's lines wrap as tiles.</summary>
     private void BuildGrid(Vector2 view)
     {
-        float avail = view.X * MaxWidthShare - 2 * HudTheme.DialogPad; // the dialog frame's padding, both sides
+        float avail = MaxListWidth(view);
         int widest = 1; // the most tiles in one group: no wider than that
         int run = 0;
         for (int i = 0; i < _items.Count; i++)
@@ -451,14 +462,13 @@ public partial class MenuOverlay : CanvasLayer
         var t = new TipPanel
         {
             CustomMinimumSize = TILE,
-            MouseFilter = Control.MouseFilterEnum.Stop,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
             TooltipText = it.Text,
         };
         var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
-        t.GuiInput += (e) => OnRowInput(e, idx);
+        HudTheme.TapOnRelease(t, () => RowTapped(idx)); // a drag scrolls the tiles
         string icon = ItemText.ClassIcon(it.GlyphCh); // the map symbol is the class's: [ armour, ! potion…
         var nm = ItemTile.Fill(t, TILE, it.GlyphCh, NetHackPalette.At(it.GlyphColor), ItemsList.Capitalise(ItemsList.NoArticle(it.Text)), it.Letter,
             HudTheme.BronzeMid, HudTheme.SlotBorder, icon != "" ? icon : null);
@@ -480,6 +490,9 @@ public partial class MenuOverlay : CanvasLayer
     }
 
     public bool IsOpen() => _how != null;
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
 
     /// <summary>A key while the menu is open; every key is the menu's while it shows.</summary>
     public void HandleKey(InputEventKey e)
@@ -761,19 +774,13 @@ public partial class MenuOverlay : CanvasLayer
 
     public void Cancel() => AnswerCancel();
 
-    private void OnRowInput(InputEvent e, int i)
+    /// <summary>A tap on a line or tile: a text window closes; a pickable line is pressed.</summary>
+    private void RowTapped(int i)
     {
-        if (e.Device == InputEvent.DeviceIdEmulation)
-            return; // a mouse event made from a touch: the touch itself counts (else a tap marks twice)
-        if ((e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
-            || (e is InputEventScreenTouch st && st.Pressed))
-        {
-            GetViewport().SetInputAsHandled();
-            if (_how == MenuHow.None)
-                AnswerCancel();
-            else if (_items[i].Selectable)
-                Press(i);
-        }
+        if (_how == MenuHow.None)
+            AnswerCancel();
+        else if (_items[i].Selectable)
+            Press(i);
     }
 
     private void Press(int i)

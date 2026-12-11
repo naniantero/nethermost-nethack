@@ -21,6 +21,7 @@ public partial class SpellsView : CanvasLayer
 {
     private const float LevelWidth = 56;
     private const float SchoolWidth = 120;
+    private const string SchoolColumn = "School";
     private const float FailWidth = 56;
 
     /// <summary>Cast picked (normal mode): Main closes the view and sends it.</summary>
@@ -42,6 +43,7 @@ public partial class SpellsView : CanvasLayer
     private readonly ScrollContainer _scroll;
     private readonly VBoxContainer _list;
     private readonly VBoxContainer _infoPane;
+    private readonly ScrollContainer _infoScroll;
     private readonly ColorRect _infoDivider;
     private readonly Label _infoName;
     private readonly Label _infoSchool;
@@ -60,6 +62,7 @@ public partial class SpellsView : CanvasLayer
     private int _cursor;
     private int _pw = int.MaxValue; // the Hero's Pw: a spell that costs more says so
     private SpellQuestion? _ask;
+    private bool _schoolShown = true;
 
     public SpellsView()
     {
@@ -118,7 +121,8 @@ public partial class SpellsView : CanvasLayer
         body.AddChild(_infoDivider);
         _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0) };
         _infoPane.AddThemeConstantOverride("separation", HudTheme.SpaceS);
-        body.AddChild(_infoPane);
+        _infoScroll = ListRow.InfoScroll(_infoPane, Relayout);
+        body.AddChild(_infoScroll);
         _infoName = HudText.Make(TextRole.Subtitle);
         _infoName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _infoName.CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0);
@@ -138,6 +142,7 @@ public partial class SpellsView : CanvasLayer
         _cast = HudButton.Make(ButtonKind.Primary, "Cast", HudTheme.TextLarge);
         _cast.Name = "Cast";
         _cast.FocusMode = Control.FocusModeEnum.None;
+        _cast.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the pane
         _cast.Pressed += Cast;
         _infoPane.AddChild(_cast);
 
@@ -218,6 +223,12 @@ public partial class SpellsView : CanvasLayer
     public void Close() => Visible = false;
 
     // ── state, for Main and tests ────────────────────────────────────────────
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
+
+    /// <summary>Whether the School column shows (a short window drops it; for tests).</summary>
+    public bool SchoolShown() => _schoolShown;
 
     /// <summary>The rows' letters, top to bottom.</summary>
     public string[] RowLetters() => _lines.Select(l => l.Letter).ToArray();
@@ -361,7 +372,9 @@ public partial class SpellsView : CanvasLayer
         _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset + (HudButton.KeysShown ? ListRow.CapColumn + HudTheme.SpaceM : 0) /* a hidden cap column takes its row gap too */ + ListRow.GlyphColumn, 0) });
         _header.AddChild(Column("SPELL", 0, HorizontalAlignment.Left, expand: true)); // Caption: capitals
         _header.AddChild(Column("LEVEL", LevelWidth, HorizontalAlignment.Center));
-        _header.AddChild(Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left));
+        var schoolHead = Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left);
+        schoolHead.Name = SchoolColumn;
+        _header.AddChild(schoolHead);
         var failHead = Column("FAIL", FailWidth, HorizontalAlignment.Right);
         failHead.Name = "FAIL";
         _header.AddChild(failHead);
@@ -407,8 +420,8 @@ public partial class SpellsView : CanvasLayer
 
         _title.Text = _ask?.Title is { Length: > 0 } t ? t : "Spells"; // the Core's words as they are, as in Items
         _cancel.Visible = _ask != null;
-        _infoPane.Visible = _ask == null && !empty; // hidden, not see-through: no Cast to click
-        _infoDivider.Visible = _infoPane.Visible;
+        _infoScroll.Visible = _ask == null && !empty; // hidden, not see-through: no Cast to click
+        _infoDivider.Visible = _infoScroll.Visible;
 
         int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
         Select(at >= 0 ? at : Mathf.Clamp(_cursor, 0, Mathf.Max(0, _lines.Count - 1)));
@@ -431,7 +444,9 @@ public partial class SpellsView : CanvasLayer
 
         h.AddChild(ListRow.Name(TextRole.Row, SpellsList.RowName(sp)));
         h.AddChild(Column(sp.Level.ToString(), LevelWidth, HorizontalAlignment.Center, role: TextRole.Row));
-        h.AddChild(Column(ItemsList.Capitalise(sp.School), SchoolWidth, HorizontalAlignment.Left, role: TextRole.Row));
+        var school = Column(ItemsList.Capitalise(sp.School), SchoolWidth, HorizontalAlignment.Left, role: TextRole.Row);
+        school.Name = SchoolColumn;
+        h.AddChild(school);
         var fail = Column($"{sp.Fail}%", FailWidth, HorizontalAlignment.Right, role: TextRole.Row);
         fail.Name = "Fail";
         fail.AddThemeColorOverride("font_color", HudTheme.FailColor(sp.Fail));
@@ -495,6 +510,10 @@ public partial class SpellsView : CanvasLayer
     private void Layout()
     {
         var vp = _root.GetViewportRect().Size;
+        bool compact = HudTheme.Compact(vp);
+        _title.Visible = !compact || _ask != null; // the tabs over the view name it
+        ListRow.FitInfo(_infoPane, _infoName, compact);
+        ShowSchool(!compact);
         var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
         ViewTabs.FitPanel(_panel, r, _scroll, _lines.Count > 0 ? ListWidth() : 0); // wider when the names need it
     }
@@ -503,6 +522,19 @@ public partial class SpellsView : CanvasLayer
     private float ListWidth()
     {
         return ListRow.Width(_lines.Select(SpellsList.RowName),
-            ListRow.CapColumn, ListRow.GlyphColumn, LevelWidth, SchoolWidth, FailWidth, HudTheme.IconBadge);
+            ListRow.CapColumn, ListRow.GlyphColumn, LevelWidth, _schoolShown ? SchoolWidth : 0, FailWidth, HudTheme.IconBadge);
+    }
+
+    /// <summary>
+    /// The School column in the header and the rows; a short window drops it, so the names show whole (the star's
+    /// colour and the info pane name the school).
+    /// </summary>
+    private void ShowSchool(bool on)
+    {
+        _schoolShown = on;
+        _header.GetNode<Control>(SchoolColumn).Visible = on;
+        foreach (var row in _rows)
+            if (row.FindChild(SchoolColumn, true, false) is Control c)
+                c.Visible = on;
     }
 }

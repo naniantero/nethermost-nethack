@@ -1,0 +1,192 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
+
+namespace NetHack3D.Tests;
+
+/// <summary>
+/// Every menu at a phone's size (852×393 points, no key hints): the Hub views, the Core's menus, the Main menu,
+/// Settings, the message history and the text prompt. With HUB_SHOTS set to a folder (and a window), saves each.
+/// </summary>
+public static class PhoneMenusTest
+{
+    /// <summary>An iPhone 15 Pro's safe-area insets in landscape: the Dynamic Island's side and the home indicator.</summary>
+    private static readonly SafeInsets PhoneInsets = new(59, 0, 59, 21);
+
+    public static async Task Run(TestContext ctx)
+    {
+        bool was = HudButton.KeysShown;
+        HudButton.KeysShown = false; // as a phone builds its HUD: no key hints, a pad included
+        WindowFit.InsetsForTests = PhoneInsets;
+        try
+        {
+            var g = await ctx.StartGame("phone", ctx.Rt("test_runtime_phone"), TestContext.PhoneSize, m => m.Character = TestContext.Wizard);
+            if (g == null)
+                return;
+            await Surfaces(ctx, g, g.Main);
+            HudButton.KeysShown = was;
+            WindowFit.InsetsForTests = null;
+            await HintStays(ctx, g);
+            await g.End();
+        }
+        finally
+        {
+            HudButton.KeysShown = was;
+            WindowFit.InsetsForTests = null;
+        }
+    }
+
+    private static async Task Surfaces(TestContext ctx, GameSession g, Main main)
+    {
+        main.Items.Apply(LongPack(g.Snap.Invent));
+        main.OpenView(HubTab.Items);
+        await ctx.Settle();
+        await ctx.Shot("phone_items");
+        Inside(ctx, "the Items view", main.Items.PanelRect());
+        ctx.Check("phone: the Items view's class tabs sit in a row over the rows",
+            main.Items.ClassTab(ItemClassTab.All).GetGlobalRect().End.Y <= main.Items.Row(main.Items.RowLetters()[0])!.GetGlobalRect().Position.Y
+                && Mathf.IsEqualApprox(main.Items.ClassTab(ItemClassTab.All).GetGlobalRect().Position.Y, main.Items.ClassTab(main.Items.Classes()[1]).GetGlobalRect().Position.Y));
+        Inside(ctx, "the views' tabs' Close", main.Tabs.CloseButton.GetGlobalRect());
+        Inside(ctx, "the views' Items tab", main.Tabs.Tab(HubTab.Items).GetGlobalRect());
+        main.Items.SelectLetter(main.Items.RowLetters()[0]);
+        await ctx.Key(Godot.Key.Up);
+        bool inTabs = main.Items.ClassesFocused();
+        await ctx.Key(Godot.Key.Right);
+        bool stepped = main.Items.Class() == main.Items.Classes()[1];
+        await ctx.Key(Godot.Key.Down);
+        ctx.Check("phone: on the row of class tabs ↑ from the first row enters them, → opens the next class, ↓ goes back to the rows",
+            inTabs && stepped && !main.Items.ClassesFocused(), $"in {inTabs} stepped {stepped} class {main.Items.Class()}");
+        main.Items.SetClass(ItemClassTab.All);
+        await ctx.Settle();
+        string last = main.Items.RowLetters()[^1];
+        main.Items.SelectLetter(last);
+        await ctx.Settle();
+        ctx.Check("phone: selecting the last item scrolls its row into the panel",
+            main.Items.PanelRect().Encloses(main.Items.Row(last)!.GetGlobalRect()), $"row {main.Items.Row(last)!.GetGlobalRect()}");
+        main.OpenView(HubTab.Spells);
+        await ctx.Settle();
+        await ctx.Shot("phone_spells");
+        Inside(ctx, "the Spells view", main.Spells.PanelRect());
+        ctx.Check("phone: the Spells view drops its School column, so the names show whole", !main.Spells.SchoolShown());
+        main.OpenView(HubTab.Character);
+        await g.Until(() => main.Sheet.IsOpen());
+        await ctx.Settle();
+        await ctx.Shot("phone_character");
+        Inside(ctx, "the Character sheet", main.Sheet.PanelRect());
+        main.OpenView(HubTab.Map);
+        await ctx.Settle();
+        await ctx.Shot("phone_map");
+        Inside(ctx, "the Map view", main.MapScreen.PanelRect());
+        main.CloseViews();
+        await ctx.Settle();
+
+        main.Menu.Apply(Long());
+        await ctx.Settle();
+        await ctx.Shot("phone_coremenu");
+        Inside(ctx, "a long Core menu", main.Menu.PanelRect());
+        main.Menu.Close();
+        await ctx.Settle();
+
+        main.OpenMainMenu();
+        await ctx.WaitSeconds(HudTheme.BlurInTime + 0.1);
+        ctx.Check("phone: the Main menu opens", main.MainMenu.IsOpen());
+        await ctx.Shot("phone_mainmenu");
+        main.MainMenu.HideForSettings();
+        main.OpenSettings();
+        await ctx.Settle();
+        ctx.Check("phone: Settings opens", main.Settings.IsOpen());
+        await ctx.Shot("phone_settings");
+        main.Settings.Close();
+        main.MainMenu.Close();
+        await ctx.Settle();
+
+        main.Messages.History.Add(Enumerable.Range(0, 40).Select(i => $"Message {i}: You hear the footsteps of a guard on patrol."));
+        main.History.Open(main.Messages.History);
+        await ctx.Settle();
+        await ctx.Shot("phone_history");
+        ctx.Check("phone: the message history's Close button closes it (no Esc on a touch screen)", Pressed(main.History.CloseButton, () => !main.History.IsOpen()));
+        var h = main.History.PanelRect();
+        var vp = (Vector2)ctx.Root.Size;
+        ctx.Check("phone: the message history keeps clear of the camera cutout and home indicator",
+            h.Position.X >= PhoneInsets.Left - 1 && h.End.Y <= vp.Y - PhoneInsets.Bottom + 1 && h.End.X <= vp.X - PhoneInsets.Right + 1, $"{h}");
+        main.History.Close();
+        await ctx.Settle();
+
+        await ctx.Key(Godot.Key.Numbersign, '#');
+        await g.Until(() => main.TextInput.IsOpen());
+        await ctx.Settle();
+        await ctx.Shot("phone_textprompt");
+        Inside(ctx, "the # prompt", main.TextInput.PanelRect());
+        ctx.Check("phone: the # prompt shows its commands", main.TextInput.ListRect().Size.Y >= HudTheme.ButtonLarge, $"{main.TextInput.ListRect()}");
+        ctx.Check("phone: the # prompt's Cancel button cancels it (no Esc on a touch screen)", Pressed(main.TextInput.CancelButton, () => !main.TextInput.IsOpen()));
+        await ctx.Settle();
+    }
+
+    /// <summary>
+    /// Where the key hint shows (a desktop, 1280×800): the Items view's long list scrolls to its last row under the
+    /// hint, which stays where it was, below the rows.
+    /// </summary>
+    private static async Task HintStays(TestContext ctx, GameSession g)
+    {
+        var main = g.Main;
+        ctx.Root.Size = TestContext.DefaultSize;
+        main.CloseViews();
+        main.Items.Apply(LongPack(g.Snap.Invent));
+        main.OpenView(HubTab.Items);
+        await ctx.Settle();
+        string first = main.Items.RowLetters()[0], last = main.Items.RowLetters()[^1];
+        main.Items.SelectLetter(first);
+        await ctx.Settle();
+        Rect2 before = main.Items.HintRect();
+        main.Items.SelectLetter(last);
+        await ctx.Settle();
+        Rect2 after = main.Items.HintRect();
+        Rect2 row = main.Items.Row(last)!.GetGlobalRect();
+        ctx.Check("phone: the Items view's key hint stays put while its list scrolls, under the rows",
+            before.Size.Y > 0 && before == after && row.End.Y <= after.Position.Y, $"hint {before} → {after}, last row {row}");
+        main.CloseViews();
+        await ctx.Settle();
+    }
+
+    /// <summary>`r` lies `Edge` in from the phone's safe area on every side.</summary>
+    private static void Inside(TestContext ctx, string what, Rect2 r)
+    {
+        Vector2 vp = ctx.Root.Size;
+        var i = PhoneInsets;
+        var screen = new Rect2(i.Left + HudTheme.Edge, i.Top + HudTheme.Edge,
+            vp.X - i.Left - i.Right - 2 * HudTheme.Edge, vp.Y - i.Top - i.Bottom - 2 * HudTheme.Edge).Grow(1);
+        ctx.Check($"phone: {what} lies inside the safe area, Edge in", screen.Encloses(r), $"{r} in {screen}");
+    }
+
+    /// <summary>Presses `b` as a tap would and says whether `after` holds then.</summary>
+    private static bool Pressed(Button b, System.Func<bool> after)
+    {
+        b.EmitSignal(BaseButton.SignalName.Pressed);
+        return after();
+    }
+
+    private const string Letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    private static List<InventoryItem> LongPack(IReadOnlyList<InventoryItem> src)
+    {
+        var big = new List<InventoryItem>();
+        for (int i = 0; i < 30; i++)
+            big.Add(src[i % src.Count] with { Letter = Letters[i].ToString() });
+        return big;
+    }
+
+    private static MenuData Long()
+    {
+        var items = new List<MenuLine>();
+        for (int i = 0; i < 40; i++)
+        {
+            if (i % 8 == 0)
+                items.Add(new MenuLine("", $"Group {i / 8}", false, false, "", NetHackPalette.Gray, false));
+            string l = ((char)('a' + i % 26)).ToString();
+            items.Add(new MenuLine(l, $"{l} - thing {i}", true, false, ")", NetHackPalette.Gray, true));
+        }
+        return new MenuData(MenuHow.Any, "Pick up what?", items);
+    }
+}

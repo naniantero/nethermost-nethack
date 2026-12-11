@@ -17,6 +17,7 @@ public partial class TextPrompt : CanvasLayer
 {
     public const int MAX_SHOWN = 8;
     private const float PanelWidth = 600;
+    private const float MinListHeight = HudTheme.ButtonLarge; // on the shortest screen, about one command still shows
 
     /// <summary>The typed answer: a line of text, or a `#` command's name.</summary>
     public event Action<string>? Submitted;
@@ -26,9 +27,14 @@ public partial class TextPrompt : CanvasLayer
     private Label _title = null!;
     private Label _hash = null!;
     private LineEdit _field = null!;
+    private CenterContainer _center = null!;
+    private PanelContainer _panel = null!;
+    private ScrollContainer _scroll = null!;
     private VBoxContainer _list = null!;
     private Label _more = null!;
     private RichTextLabel _hint = null!;
+    private Button _ok = null!;
+    private Button _cancel = null!;
     private IReadOnlyList<ExtCommand> _matches = Array.Empty<ExtCommand>();
     private int _hot;
     private PadKeyboard _kb = new();
@@ -42,10 +48,10 @@ public partial class TextPrompt : CanvasLayer
         var dim = HudTheme.Dim(HudTheme.DimDialog);
         AddChild(dim);
 
-        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var center = _center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); // anchored: it shrinks back round a shorter panel
         AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(PanelWidth, 0) };
+        var panel = _panel = new PanelContainer();
         HudTheme.ApplyDialogFrame(panel);
         center.AddChild(panel);
 
@@ -75,17 +81,44 @@ public partial class TextPrompt : CanvasLayer
         _keys.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         v.AddChild(_keys);
 
-        _list = new VBoxContainer();
+        // The `#` list scrolls when the screen is short (a phone); the count and the hint stay under it.
+        _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        v.AddChild(_scroll);
+        _list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _list.AddThemeConstantOverride("separation", 0);
-        v.AddChild(_list);
+        _scroll.AddChild(_list);
         _more = HudText.Make(TextRole.Hint);
         v.AddChild(_more);
-        _hint = HudText.KeyHint();
-        v.AddChild(_hint);
+        // The hint and the answers' buttons (a touch screen has no Enter or Esc) under the list, as a Core menu's footer.
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        v.AddChild(footer);
+        _hint = HudText.KeyHint(centre: false);
+        _hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _hint.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        footer.AddChild(_hint);
+        _ok = HudButton.Make(ButtonKind.Primary, "OK");
+        _ok.Pressed += Submit;
+        _cancel = HudButton.Make(ButtonKind.Secondary, "Cancel");
+        _cancel.Pressed += Cancel;
+        foreach (var b in new[] { _ok, _cancel }) // the Primary first, then the Secondary
+        {
+            b.FocusMode = Control.FocusModeEnum.None; // the field keeps the keys
+            footer.AddChild(b);
+        }
         Visible = false;
     }
 
     public bool IsOpen() => Visible;
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
+
+    /// <summary>The `#` list's rect on screen, as much of it as shows (for tests).</summary>
+    public Rect2 ListRect() => _scroll.GetGlobalRect();
+
+    /// <summary>The footer's Cancel (for tests).</summary>
+    public Button CancelButton => _cancel;
     public string PromptText() => IsOpen() ? _title.Text : "";
     public string FieldText() => _field.Text;
     public bool KeyboardShown() => IsOpen() && _keys.Visible;
@@ -109,14 +142,18 @@ public partial class TextPrompt : CanvasLayer
         bool ext = request.Kind == "ext_cmd";
         _title.Text = ext ? "Extended command" : request.Prompt;
         _hash.Visible = ext;
-        HudText.SetKeyHint(_hint, ext ? "{Enter} run  ·  {Tab} complete  ·  {Esc} cancel" : "{Enter} ok  ·  {Esc} cancel");
+        HudText.SetKeyHint(_hint, ext ? "{Tab} complete" : "");
+        _ok.Text = ext ? "Run" : "OK";
+        HudButton.SetKey(_ok, "Enter");
+        HudButton.SetKey(_cancel, HudButton.BackKey());
         _field.Text = "";
         _kb = new PadKeyboard();
         _keys.Visible = false;
         _triggers.Reset();
         _stick = Vector2I.Zero;
+        Place();
         Visible = true;
-        Refilter();
+        Refilter(); // and fits the list
         _field.GrabFocus();
     }
 
@@ -160,8 +197,11 @@ public partial class TextPrompt : CanvasLayer
             return;
         _keys.Visible = true;
         HudText.SetKeyHint(_hint, _request?.Kind == "ext_cmd"
-            ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete  ·  {Start} run  ·  {Ⓑ} cancel"
-            : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift  ·  {Start} ok  ·  {Ⓑ} cancel");
+            ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete"
+            : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift");
+        HudButton.SetKey(_ok, "Start");
+        HudButton.SetKey(_cancel, "Ⓑ");
+        Callable.From(FitList).CallDeferred(); // the keyboard's rows take the list's room
         ShowKeys();
     }
 
@@ -337,6 +377,7 @@ public partial class TextPrompt : CanvasLayer
             var cmd = _matches[i];
             var b = HudButton.Make(ButtonKind.Row, $"{cmd.Name}   —  {cmd.Description}");
             b.Alignment = HorizontalAlignment.Left;
+            b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the list
             b.FocusMode = Control.FocusModeEnum.None;
             b.ClipText = true;
             if (i == _hot)
@@ -349,9 +390,44 @@ public partial class TextPrompt : CanvasLayer
             };
             _list.AddChild(b);
         }
-        _list.Visible = n > 0;
+        _scroll.Visible = n > 0;
         int rest = _matches.Count - n;
         _more.Text = rest > 0 ? $"+{rest} more: keep typing" : "";
         _more.Visible = rest > 0;
+        Callable.From(FitList).CallDeferred(); // the new rows' sizes are known once the containers have sorted
+    }
+
+    public override void _EnterTree() => GetViewport().SizeChanged += Place;
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+
+    /// <summary>Centred in the screen's rect (clear of a phone's camera cutout), at most `PanelWidth` wide.</summary>
+    private void Place()
+    {
+        var r = HudTheme.ScreenRect(GetViewport().GetVisibleRect().Size);
+        var vp = GetViewport().GetVisibleRect().Size;
+        _center.OffsetLeft = r.Position.X;
+        _center.OffsetTop = r.Position.Y;
+        _center.OffsetRight = r.End.X - vp.X;
+        _center.OffsetBottom = r.End.Y - vp.Y;
+        _panel.CustomMinimumSize = new Vector2(Mathf.Min(PanelWidth, r.Size.X), 0);
+        if (Visible)
+            Callable.From(FitList).CallDeferred();
+    }
+
+    /// <summary>The list as tall as its rows, or what the screen's rect leaves; the highlighted row in view.</summary>
+    private void FitList()
+    {
+        float room = HudTheme.ScreenRect(GetViewport().GetVisibleRect().Size).Size.Y;
+        _scroll.CustomMinimumSize = Vector2.Zero;
+        // A wrapping title not yet laid out at its width measures too tall: its height at that width, from its font.
+        float titleWidth = _panel.CustomMinimumSize.X - 2 * HudTheme.DialogPad;
+        float title = _title.GetThemeFont("font").GetMultilineStringSize(_title.Text, HorizontalAlignment.Left, titleWidth,
+            _title.GetThemeFontSize("font_size")).Y;
+        float chrome = _panel.GetCombinedMinimumSize().Y - _scroll.GetCombinedMinimumSize().Y - _title.GetCombinedMinimumSize().Y + title;
+        float content = _list.GetCombinedMinimumSize().Y;
+        _scroll.CustomMinimumSize = new Vector2(0, Mathf.Min(content, Mathf.Max(room - chrome, MinListHeight)));
+        if (_hot < _list.GetChildCount() && _list.GetChild(_hot) is Control hot)
+            _scroll.EnsureControlVisible(hot);
     }
 }

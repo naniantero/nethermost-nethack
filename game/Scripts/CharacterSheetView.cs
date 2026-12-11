@@ -24,6 +24,7 @@ public partial class CharacterSheetView : CanvasLayer
     private const float FilledGlow = 0.25f; // a filled slot's resting glow (the slot shader's active_t)
     private const float HeadingGap = 10; // air above a heading in the attributes text
     private const float AbilityWidth = 72; // a Str..Cha box's least width
+    private const int AbilityColumns = 6; // Str..Cha in one row
     private const int AbilityLineGap = -2; // the label and its figure drawn close
     private const int AbilityPadX = 8; // a Str..Cha box's frame to its words
     private const int AbilityPadTop = 5;
@@ -54,7 +55,10 @@ public partial class CharacterSheetView : CanvasLayer
     private readonly Label _title;
     private readonly GridContainer _body;
     private readonly HBoxContainer _weapons;
-    private readonly HBoxContainer _abilities;
+    private readonly GridContainer _abilities;
+    private readonly ScrollContainer _dollScroll;
+    private readonly VBoxContainer _doll;
+    private readonly VBoxContainer _right;
     private readonly HFlowContainer _info;
     private readonly VBoxContainer _text;
     private readonly ScrollContainer _scroll;
@@ -103,9 +107,13 @@ public partial class CharacterSheetView : CanvasLayer
         row.AddThemeConstantOverride("separation", HudTheme.SpaceXxl);
         _panel.AddChild(row);
 
-        var doll = new VBoxContainer();
+        var doll = _doll = new VBoxContainer();
         doll.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        row.AddChild(doll);
+        // The doll scrolls in a short window (a phone); the keys' cursor brings its slot into view.
+        _dollScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _dollScroll.AddChild(doll);
+        _dollScroll.GetVScrollBar().ValueChanged += _ => _glow.QueueRedraw();
+        row.AddChild(_dollScroll);
         _title = HudText.Make(TextRole.Title);
         doll.AddChild(_title);
         _body = new GridContainer { Columns = 3 };
@@ -117,11 +125,12 @@ public partial class CharacterSheetView : CanvasLayer
         _weapons.AddThemeConstantOverride("separation", HudTheme.TileGap);
         doll.AddChild(_weapons);
 
-        var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var right = _right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         right.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         row.AddChild(right);
-        _abilities = new HBoxContainer();
-        _abilities.AddThemeConstantOverride("separation", HudTheme.TileGap);
+        _abilities = new GridContainer { Columns = AbilityColumns };
+        _abilities.AddThemeConstantOverride("h_separation", HudTheme.TileGap);
+        _abilities.AddThemeConstantOverride("v_separation", HudTheme.TileGap);
         right.AddChild(_abilities);
         _info = new HFlowContainer();
         _info.AddThemeConstantOverride("h_separation", HudTheme.SpaceXl);
@@ -146,7 +155,7 @@ public partial class CharacterSheetView : CanvasLayer
         _glow.Draw += () =>
         {
             _frameSlot = "";
-            if (CursorShown() && _slots.TryGetValue(FocusedSlot(), out var t))
+            if (CursorShown() && _slots.TryGetValue(FocusedSlot(), out var t) && _dollScroll.GetGlobalRect().Encloses(t.GetGlobalRect()))
             {
                 HudTheme.DrawGlow(_glow, t.GetGlobalRect());
                 _frameSlot = FocusedSlot();
@@ -163,6 +172,9 @@ public partial class CharacterSheetView : CanvasLayer
     }
 
     public bool IsOpen() => Visible;
+
+    /// <summary>The panel's rect on screen (for tests).</summary>
+    public Rect2 PanelRect() => _panel.GetGlobalRect();
 
     /// <summary>Opens the sheet with the Core's Ctrl-X text lines and the Snapshot it came with.</summary>
     public void Open(Snapshot s, IReadOnlyList<string> attributeLines)
@@ -228,6 +240,8 @@ public partial class CharacterSheetView : CanvasLayer
         }
         else
             _col = Mathf.Clamp(_col + dx, 0, _rows[_row].Length - 1);
+        if (_slots.TryGetValue(FocusedSlot(), out var slot))
+            _dollScroll.EnsureControlVisible(slot);
         _glow.QueueRedraw();
     }
 
@@ -373,7 +387,6 @@ public partial class CharacterSheetView : CanvasLayer
         {
             CustomMinimumSize = new Vector2(size, size),
             TooltipText = it?.Name ?? slot.Name + " (empty)",
-            MouseFilter = Control.MouseFilterEnum.Stop,
         };
         var mat = HudTheme.ApplySlotShader(
             tile,
@@ -385,16 +398,7 @@ public partial class CharacterSheetView : CanvasLayer
             mat.SetShaderParameter("active_t", FilledGlow);
         HudTheme.AttachSlotJuice(tile, mat);
         string id = slot.Id;
-        tile.GuiInput += e =>
-        {
-            // A click or a tap opens on release, like an inventory tile.
-            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
-            {
-                if (!mb.Pressed)
-                    OpenSlotVerbs(id);
-                tile.AcceptEvent();
-            }
-        };
+        HudTheme.TapOnRelease(tile, () => OpenSlotVerbs(id)); // like an inventory tile; a drag scrolls the doll
         // What is worn there: its icon in gold (the glyph for Other); empty, the slot's icon faded.
         var g = it != null
             ? ItemText.Mark(it, HudTheme.IconCommand, HudTheme.GoldAccent, HudTheme.GlyphDoll)
@@ -460,9 +464,29 @@ public partial class CharacterSheetView : CanvasLayer
         _info.AddChild(l);
     }
 
+    /// <summary>Str..Cha in a row over the text, or on a phone in two rows under the title, in the doll's scroll.</summary>
+    private void PlaceAbilities(bool compact)
+    {
+        var parent = compact ? _doll : _right;
+        if (_abilities.GetParent() == parent)
+            return;
+        _abilities.GetParent().RemoveChild(_abilities);
+        parent.AddChild(_abilities);
+        parent.MoveChild(_abilities, compact ? 1 : 0);
+        _abilities.Columns = compact ? AbilityColumns / 2 : AbilityColumns;
+    }
+
     /// <summary>A Hub view: the whole screen under the views' title bar.</summary>
     private void Layout()
     {
-        ViewTabs.FitPanel(_panel, ViewTabs.ViewRect(_root.GetViewportRect().Size)); // as wide as the sheet's text
+        var vp = _root.GetViewportRect().Size;
+        var r = ViewTabs.ViewRect(vp);
+        bool compact = HudTheme.Compact(vp);
+        PlaceAbilities(compact);
+        if (compact)
+            ViewTabs.FitPanel(_panel, r, _scroll, r.Size.X); // the text takes the room the doll leaves
+        else
+            ViewTabs.FitPanel(_panel, r); // as wide as the sheet's text
+        _glow.QueueRedraw();
     }
 }
