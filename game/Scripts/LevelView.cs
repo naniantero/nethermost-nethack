@@ -1510,86 +1510,15 @@ void fragment() {
 
     private const int StoneVariants = 3;
     private static readonly string[] DebrisMeshes = { "loose_stones", "stone_chip", "stone_chunk", "fallen_tile", "slab_shard" };
-
-    private void PlaceFloorDebris(byte[] terrain, int x, int y, long hash)
-    {
-        var wall = Vector2.Zero;
-        foreach (var direction in WallDirections)
-        {
-            if (MapConstants.TerrainAt(terrain, x + direction.X, y + direction.Y) == TerrainKind.Wall)
-                wall += new Vector2(direction.X, direction.Y);
-        }
-        if ((hash >> 6) % 100 >= (wall == Vector2.Zero ? 6 : 25))
-            return;
-
-        var rng = new System.Random(unchecked((int)(hash ^ (hash >> 32))));
-        var edge = wall == Vector2.Zero ? Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) : wall.Normalized();
-        var anchor = edge * (0.18f + rng.NextSingle() * 0.13f);
-        bool collapse = rng.Next(4) == 0;
-        int count = collapse ? rng.Next(3, 8) : rng.Next(1, 4);
-        for (int i = 0; i < count; i++)
-        {
-            bool slab = collapse && (i == 0 || rng.Next(4) == 0);
-            int variant = slab ? rng.Next(StoneVariants, DebrisMeshes.Length) : rng.Next(StoneVariants);
-            float scale = i == 0 ? 0.78f + rng.NextSingle() * 0.4f : 0.32f + rng.NextSingle() * 0.44f;
-            var offset = anchor + Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) * (i == 0 ? 0 : 0.09f + rng.NextSingle() * 0.15f);
-            AddDebrisPiece(DebrisMeshes[variant], x, y, offset, Vector3.One * scale, slab ? EnvMesh.DebrisSlabReach : EnvMesh.DebrisStoneReach, rng);
-        }
-    }
-
-    private void AddDebrisPiece(string mesh, int x, int y, Vector2 offset, Vector3 scale,
-        float radius, System.Random rng)
-    {
-        float limit = 0.49f - radius * Mathf.Max(scale.X, scale.Z);
-        offset = offset.Clamp(Vector2.One * -limit, Vector2.One * limit);
-        var basis = new Basis(Vector3.Up, rng.NextSingle() * Mathf.Tau) * Basis.FromScale(scale);
-        _blockTransforms[mesh].Add(new Transform3D(basis, new Vector3(x + offset.X, 0, y + offset.Y)));
-    }
-
-    private void PlaceCorridorDebris(byte[] terrain, int x, int y, long hash)
-    {
-        var rng = new System.Random(unchecked((int)(hash ^ (hash >> 32))));
-        if (rng.Next(10) == 0)
-            return;
-
-        // A straight can have rock on both sides. Pick a bank instead of averaging them.
-        var bank = WallDirections[rng.Next(WallDirections.Length)];
-        int banks = 0;
-        foreach (var direction in WallDirections)
-        {
-            var neighbour = MapConstants.TerrainAt(terrain, x + direction.X, y + direction.Y);
-            if (neighbour is TerrainKind.Stone or TerrainKind.None or TerrainKind.Wall && rng.Next(++banks) == 0)
-                bank = direction;
-        }
-
-        Vector2 normal = bank;
-        var along = normal.Orthogonal();
-        bool rockfall = rng.Next(4) == 0;
-        int count = rockfall ? rng.Next(9, 17) : rng.Next(3, 9);
-        float centre = rng.NextSingle() * 0.5f - 0.25f;
-        for (int i = 0; i < count; i++)
-        {
-            bool large = rockfall && i < 2;
-            bool slab = large || rng.Next(5) == 0;
-            int variant = slab ? rng.Next(StoneVariants, DebrisMeshes.Length) : rng.Next(StoneVariants);
-            float length = large ? 0.8f + rng.NextSingle() * 0.4f : 0.25f + rng.NextSingle() * 0.53f;
-            // Gravel, narrow splinters and flat flakes have different silhouettes in torchlight.
-            var scale = length * new Vector3(1f, 0.45f + rng.NextSingle() * 0.8f, 0.38f + rng.NextSingle() * 0.68f);
-            float across = 0.13f + rng.NextSingle() * 0.31f;
-            if (!rockfall && rng.Next(3) == 0)
-                across = -across;
-            float drift = rockfall ? centre + (rng.NextSingle() - 0.5f) * 0.50f : rng.NextSingle() - 0.5f;
-            AddDebrisPiece(DebrisMeshes[variant], x, y, normal * across + along * drift, scale,
-                slab ? EnvMesh.DebrisSlabReach : EnvMesh.DebrisStoneReach, rng);
-        }
-    }
-
-    private static readonly Vector2I[] WallDirections = { Vector2I.Left, Vector2I.Right, Vector2I.Up, Vector2I.Down };
+    private static readonly DebrisKinds DebrisKind =
+        new(StoneVariants, DebrisMeshes.Length, EnvMesh.DebrisStoneReach, EnvMesh.DebrisSlabReach);
+    private readonly List<DebrisPiece> _debris = new();
 
     private void BuildBlocks(byte[] terrain, byte[] flags)
     {
         foreach (var list in _blockTransforms.Values)
             list.Clear();
+        _debris.Clear();
 
         for (int y = 0; y < MapConstants.Rows; y++)
         {
@@ -1597,7 +1526,7 @@ void fragment() {
             {
                 var t = (TerrainKind)terrain[y * MapConstants.Cols + x];
                 var at = new Transform3D(Basis.Identity, TileCentre(x, y));
-                long h = ((long)x * 73856093L) ^ ((long)y * 19349663L);
+                long h = Debris.TileHash(x, y);
                 var tileRot = new Basis(Vector3.Up, (h & 3) * (Mathf.Pi * 0.5f));
                 var rotated = new Transform3D(tileRot, at.Origin);
 
@@ -1607,14 +1536,14 @@ void fragment() {
                         _blockTransforms[MapConstants.IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
                         break;
                     case TerrainKind.Floor:
-                        PlaceFloorDebris(terrain, x, y, h);
+                        Debris.OnFloor(terrain, x, y, DebrisKind, _debris);
                         goto case TerrainKind.Doorway;
                     case TerrainKind.Doorway:
                         _blockTransforms["floor"].Add(rotated);
                         break;
                     case TerrainKind.Corridor:
                         _blockTransforms["corridor"].Add(rotated);
-                        PlaceCorridorDebris(terrain, x, y, h);
+                        Debris.InCorridor(terrain, x, y, DebrisKind, _debris);
                         break;
                     case TerrainKind.DoorOpen:
                     case TerrainKind.DoorClosed:
@@ -1672,6 +1601,12 @@ void fragment() {
                         break;
                 }
             }
+        }
+
+        foreach (var p in _debris)
+        {
+            var basis = new Basis(Vector3.Up, p.Yaw) * Basis.FromScale(new Vector3(p.ScaleX, p.ScaleY, p.ScaleZ));
+            _blockTransforms[DebrisMeshes[p.Variant]].Add(new Transform3D(basis, new Vector3(p.X, 0, p.Z)));
         }
 
         foreach (var kv in Blocks)
