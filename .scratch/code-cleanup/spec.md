@@ -100,7 +100,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 32 | Typed Snapshot: Vitals, LevelInfo, MessageLog | pattern | resolved |
 | 33 | Typed Menu | pattern | resolved |
 | 34 | Typed Snapshot: LevelView, CombatFx | pattern | resolved |
-| 35 | Per-frame work | pattern | ready-for-agent |
+| 35 | Per-frame work | pattern | resolved |
 | 36 | Shader constants and caches | pattern | ready-for-agent |
 | 37 | Core: list rules | core | ready-for-agent |
 | 38 | Core: ItemsFocus | core | ready-for-agent |
