@@ -1549,7 +1549,7 @@ public partial class Main : Node3D
     {
         if (_snap is not { Menu: null, TextInput: null } || _snap.Prompt.Length > 0)
             return;
-        OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Enhance", KeyCodes.Meta('e'))));
+        OnRingChosen(ItemText.ToEntryDict(Commands.Enhance));
     }
 
     public void SendKey(int k)

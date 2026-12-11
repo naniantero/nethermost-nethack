@@ -71,15 +71,6 @@ public static class TileCommands
     public static CommandEntry KeysEntry(string label, params int[] keys) =>
         new(label, Keys: keys);
 
-    public static CommandEntry KeysEntry(string label, int firstKey, string suffix)
-    {
-        var arr = new int[1 + suffix.Length];
-        arr[0] = firstKey;
-        for (int i = 0; i < suffix.Length; i++)
-            arr[1 + i] = suffix[i];
-        return new CommandEntry(label, Keys: arr);
-    }
-
     /// <summary>The first ring for `tile`, from the Snapshot `s`; on the Hero's own Tile Enhance comes
     /// first while `canEnhance` (SkillAdvance.Ready).</summary>
     public static List<CommandEntry> ForTile(Snapshot s, TilePos tile, LockedDoors? locked = null, bool canEnhance = false)
@@ -92,13 +83,13 @@ public static class TileCommands
         if (tile == hero)
         {
             if (canEnhance)
-                list.Add(KeysEntry("Enhance", KeyCodes.Meta('e')));
+                list.Add(Commands.Enhance);
             if (terrain == TerrainKind.StairsDown)
-                list.Add(KeysEntry("Go down", ">"));
+                list.Add(Commands.GoDown);
             else if (terrain == TerrainKind.StairsUp)
-                list.Add(KeysEntry("Go up", "<"));
-            list.Add(KeysEntry("Pick up", ","));
-            list.Add(KeysEntry("Search", "s"));
+                list.Add(Commands.GoUp);
+            list.Add(Commands.PickUp);
+            list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
             list.Add(KeysEntry("Inventory", "i"));
             list.Add(KeysEntry("Pray", KeyCodes.Meta('p')));
@@ -118,7 +109,7 @@ public static class TileCommands
                 if (monster)
                 {
                     list.Add(KeysEntry("Attack", "F" + dir));
-                    list.Add(KeysEntry("Chat", KeyCodes.Meta('c'), dir));
+                    list.Add(Commands.Toward(KeysEntry("Chat", KeyCodes.Meta('c')), dir));
                 }
                 if (terrain == TerrainKind.DoorClosed)
                     list.Add(KeysEntry("Open", "o" + dir));
@@ -128,7 +119,7 @@ public static class TileCommands
                     list.Add(KeysEntry("Step", dir));
                 if (g == GlyphClass.Object)
                     list.Add(KeysEntry("Step, pick up", dir + ","));
-                list.Add(KeysEntry("Kick", KeyCodes.Ctrl('d'), dir));
+                list.Add(Commands.Toward(Commands.Kick, dir));
             }
             else
             {
@@ -145,12 +136,12 @@ public static class TileCommands
     /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>
     private static void LockedDoorRing(Snapshot s, string dir, List<CommandEntry> list)
     {
-        list.Add(KeysEntry("Kick", KeyCodes.Ctrl('d'), dir));
+        list.Add(Commands.Toward(Commands.Kick, dir));
         if (UnlockingTool(s.Invent) is { } tool)
             list.Add(KeysEntry("Unlock", "a") with { Pick = tool.Letter, Answers = new[] { new Answer("direction", dir[0]), new Answer("Unlock it?", 'y') } });
-        list.Add(KeysEntry("Check for traps", KeyCodes.Meta('u'), dir));
+        list.Add(Commands.Toward(KeysEntry("Check for traps", KeyCodes.Meta('u')), dir));
         if (s.Spells.Count > 0)
-            list.Add(KeysEntry("Cast", "Z"));
+            list.Add(Commands.Cast);
     }
 
     /// <summary>NetHack's own order (lock.c autokey): skeleton key ("key" unidentified), lock pick, credit card.</summary>
@@ -181,7 +172,7 @@ public static class TileCommands
         new("Items", More: new[]
         {
             KeysEntry("Eat", "e"),
-            KeysEntry("Quaff", "q"),
+            Commands.Quaff,
             KeysEntry("Read", "r"),
             KeysEntry("Apply", "a"),
             KeysEntry("Wield", "w"),
@@ -200,14 +191,14 @@ public static class TileCommands
         }),
         new("Actions", More: new[]
         {
-            KeysEntry("Fire", "f"),
-            KeysEntry("Cast", "Z"),
-            KeysEntry("Kick", KeyCodes.Ctrl('d')),
+            Commands.Fire,
+            Commands.Cast,
+            Commands.Kick,
             KeysEntry("Chat", KeyCodes.Meta('c')),
-            KeysEntry("Loot", KeyCodes.Meta('l')),
-            KeysEntry("Offer", KeyCodes.Meta('o')),
-            KeysEntry("Sit", KeyCodes.Meta('s')),
-            KeysEntry("Enhance", KeyCodes.Meta('e')),
+            Commands.Loot,
+            Commands.Offer,
+            Commands.Sit,
+            Commands.Enhance,
         }),
         new("Info", More: new[]
         {

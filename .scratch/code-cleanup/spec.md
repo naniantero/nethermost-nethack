@@ -90,7 +90,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 22 | MeshKit | dup | resolved |
 | 23 | 3D world small helpers | dup | resolved |
 | 24 | Core grid helpers, direction table | dup/core | resolved |
-| 25 | Commands table | dup/core | ready-for-agent (after 27) |
+| 25 | Commands table | dup/core | resolved |
 | 26 | Main.cs repeated blocks | dup | ready-for-agent |
 | 27 | Key codes by name | pattern | resolved |
 | 28 | ViewTabs listens | pattern | ready-for-agent |

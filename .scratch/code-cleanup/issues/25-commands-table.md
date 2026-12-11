@@ -1,6 +1,6 @@
 # 25 — Core: each NetHack Command's label and key written once
 
-Status: ready-for-agent
+Status: resolved
 Category: dup / core (test-first)
 Blocked by: 27
 Risk: low: TileCommandsTests, HereActionsTests, ItemVerbsAndPromptsTests pin labels and key bytes
@@ -17,3 +17,16 @@ New C/Commands.cs: `public static class Commands` with one `CommandEntry` (or ke
 
 ## Proof
 Core tests unchanged and green; `-- skill`, `-- pad`, `-- door`.
+
+## Comments
+- Done: C/Commands.cs, one shared `CommandEntry` each for Enhance, PickUp, GoDown, GoUp, Loot, Offer, Sit, Kick, Cast,
+  Quaff, Fire, Search; TileCommands (Hero ring, More… ring), HereActions, ItemVerbs (Quaff and Fire), SpellQuestion
+  (Cast) and Main's `RunEnhance` use them; an item or spell is added with `with { Pick = … }`. `Commands.Toward(entry,
+  dir)` aims a Command (Kick, and Chat and Check for traps, which drop the 3-argument `KeysEntry` overload). Nothing
+  writes into an entry's `Keys` or compares entries by reference (checked by the reviewer).
+- Left: Main's pad X/Y `SendKey(',')`/`SendKey('s')` send the key itself, not an entry through OnRingChosen, and
+  the characters read as themselves (27's rule). RadialMenu's icon table keyed by label strings ("Kick", "Loot"…)
+  is older than this ticket: a candidate for 31 or later.
+- Proof: core 205 → 218 (13 new facts in CommandsTests), build 0 errors, fast suites green, skill 9, pad 23, door 10,
+  hub 69.
+

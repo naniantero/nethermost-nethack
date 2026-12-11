@@ -30,7 +30,7 @@ public static class ItemVerbs
                         list.Add(TileCommands.KeysEntry("Swap", "x"));
                         break;
                     case "quiver":
-                        list.Add(TileCommands.KeysEntry("Fire", "f"));
+                        list.Add(Commands.Fire);
                         break;
                 }
                 if (it.Slot is not ("weapon" or "offhand"))
@@ -44,7 +44,7 @@ public static class ItemVerbs
                 list.Add(worn ? Verb("Remove", "R", it.Letter) : Verb("Put on", "P", it.Letter));
                 break;
             case "!":
-                list.Add(Verb("Quaff", "q", it.Letter));
+                list.Add(Commands.Quaff with { Pick = it.Letter });
                 list.Add(Verb("Throw", "t", it.Letter));
                 break;
             case "?":

@@ -16,27 +16,27 @@ public static class HereActions
         string f = s.HereFeature;
         // stairs_description(): "staircase down to level 3", "branch ladder up to …", "staircase up out of the dungeon".
         if (f.Contains("staircase down", StringComparison.Ordinal) || f.Contains("ladder down", StringComparison.Ordinal))
-            list.Add(TileCommands.KeysEntry("Go down", ">"));
+            list.Add(Commands.GoDown);
         else if (f.Contains("staircase up", StringComparison.Ordinal) || f.Contains("ladder up", StringComparison.Ordinal))
-            list.Add(TileCommands.KeysEntry("Go up", "<"));
+            list.Add(Commands.GoUp);
         if (s.Here.Count > 0)
-            list.Add(TileCommands.KeysEntry("Pick up", ","));
+            list.Add(Commands.PickUp);
         if (s.Here.Any(IsContainer))
-            list.Add(TileCommands.KeysEntry("Loot", KeyCodes.Meta('l')));
+            list.Add(Commands.Loot);
         if (f == "fountain")
         {
-            list.Add(TileCommands.KeysEntry("Quaff", "q"));
+            list.Add(Commands.Quaff);
             list.Add(TileCommands.KeysEntry("Dip", KeyCodes.Meta('d')));
         }
         else if (f == "sink")
-            list.Add(TileCommands.KeysEntry("Quaff", "q"));
+            list.Add(Commands.Quaff);
         else if (f.Contains("altar", StringComparison.Ordinal))
         {
             list.Add(TileCommands.KeysEntry("Drop items", "D"));
-            list.Add(TileCommands.KeysEntry("Offer", KeyCodes.Meta('o')));
+            list.Add(Commands.Offer);
         }
         else if (f.Contains("throne", StringComparison.Ordinal))
-            list.Add(TileCommands.KeysEntry("Sit", KeyCodes.Meta('s')));
+            list.Add(Commands.Sit);
         return list.Count > Max ? list.GetRange(0, Max) : list;
     }
 
