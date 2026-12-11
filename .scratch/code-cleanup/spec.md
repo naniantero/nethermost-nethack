@@ -83,7 +83,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 15 | Item names to the Core | dup/core | resolved |
 | 16 | Clear-children helper | dup | resolved |
 | 17 | Back/Confirm keycaps | dup | resolved |
-| 18 | Tip placement | dup | ready-for-agent |
+| 18 | Tip placement | dup | resolved |
 | 19 | Duplicates inside HUD files | dup | ready-for-agent |
 | 20 | List-row builder | dup | ready-for-agent |
 | 21 | Hub and Main menu | dup | ready-for-agent |

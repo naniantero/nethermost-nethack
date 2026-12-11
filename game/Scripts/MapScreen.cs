@@ -187,13 +187,7 @@ public partial class MapScreen : CanvasLayer
             return;
         var c = View.PointOf(t);
         float half = View.Size.Y / MapConstants.Rows / 2 + 4; // past the glow
-        var size = _tip.GetCombinedMinimumSize();
-        var view = _root.GetViewportRect().Size;
-        float y = c.Y > view.Y / 2 ? c.Y - half - size.Y - HudTheme.TipGap : c.Y + half + HudTheme.TipGap;
-        _tip.Size = size;
-        _tip.Position = new Vector2(
-            Mathf.Clamp(c.X - size.X / 2, 0, Mathf.Max(0, view.X - size.X)),
-            Mathf.Clamp(y, 0, Mathf.Max(0, view.Y - size.Y)));
+        HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size, false);
     }
 
     public override void _Notification(int what)

@@ -398,9 +398,7 @@ public partial class FavouritesView : CanvasLayer
         var size = _panel.GetCombinedMinimumSize();
         var view = _root.GetViewportRect().Size;
         var anchor = Anchor();
-        float x = Mathf.Clamp(anchor.Position.X, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.X - size.X - HudTheme.Edge));
-        float y = Mathf.Clamp(anchor.End.Y + HudTheme.TipGap, HudTheme.Edge, Mathf.Max(HudTheme.Edge, view.Y - size.Y - HudTheme.Edge));
-        _panel.Position = new Vector2(x, y);
+        _panel.Position = HudTip.KeepOnScreen(new Vector2(anchor.Position.X, anchor.End.Y + HudTheme.TipGap), size, view, HudTheme.Edge);
         _panel.Size = size;
     }
 }

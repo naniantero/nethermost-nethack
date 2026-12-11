@@ -1,6 +1,6 @@
 # 18 — Popovers and tips placed by HudTip
 
-Status: ready-for-agent
+Status: resolved
 Category: dup / pattern
 Risk: medium (pixel asserts: T/FavouritesTest `PanelRect`, T/HudLayoutTest, T/PadTest `ShownTip`). Positions must come out identical; compare rects before and after.
 Audit: hud-views-a #41, #50; hud-views-b §2 (keep-on-screen, rest-then-show timers), §3 (MapScreen.PlaceTip)
@@ -20,3 +20,12 @@ docs/design-system.md:79: `HudTip.Place` places every tip and popover.
 
 ## Proof
 `-- favs`, `-- sheet`, `-- pad`, `-- layout`, `-- hints` same counts.
+
+## Comments
+- `HudTip.KeepOnScreen(at, size, view, margin)` at all six sites (HudTip.Place 0, TileTip 0, HintView 8 as `ScreenMargin`,
+  Favourites and ContextList `Edge`); `MapScreen.PlaceTip` calls `HudTip.Place` with the tile's rect grown by `half`. Same
+  positions up to a float ulp (tests compare within 1 px). Timers and TileTip's pointer placement left (ticket 52, decision 2).
+- Not listed, left: RadialMenu.cs:145-146 keeps the ring's centre `OUTER + 12` from the edges, a seventh clamp of this kind.
+- Proof: core 154, build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, favs 26, sheet 28, layout 75, hints 16,
+  hub 69, minimap 7, pad 23. Pad failed 2 of 3 runs on "the left stick walks" (+2 skipped): the check needs a free floor tile
+  beside the Hero, so it fails on maps that start the Hero without one. Add pad to the known flakes.

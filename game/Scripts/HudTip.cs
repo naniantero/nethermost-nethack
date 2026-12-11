@@ -46,10 +46,13 @@ public static class HudTip
             at = new Vector2(x, y);
         }
         tip.Size = size;
-        tip.Position = new Vector2(
-            Mathf.Clamp(at.X, 0, Mathf.Max(0, view.X - size.X)),
-            Mathf.Clamp(at.Y, 0, Mathf.Max(0, view.Y - size.Y)));
+        tip.Position = KeepOnScreen(at, size, view, 0);
     }
+
+    /// <summary>`at` moved as little as it takes for `size` to fit in `view`, `margin` from its edges (the top left wins).</summary>
+    public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Vector2 view, float margin) => new(
+        Mathf.Clamp(at.X, margin, Mathf.Max(margin, view.X - size.X - margin)),
+        Mathf.Clamp(at.Y, margin, Mathf.Max(margin, view.Y - size.Y - margin)));
 }
 
 /// <summary>

@@ -17,6 +17,7 @@ public partial class HintView : CanvasLayer
     private const float BannerWidth = HerePanel.Width; // in the Here panel's column
     private const float NoteWidth = 380;
     private const float Gap = 60;
+    private const float ScreenMargin = 8; // how near a screen edge the card may sit
 
     private readonly PanelContainer _panel = new() { MouseFilter = Control.MouseFilterEnum.Stop };
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
@@ -214,8 +215,7 @@ public partial class HintView : CanvasLayer
         bool right = p.X >= view.X / 2;
         float x = right ? p.X + Gap : p.X - Gap - size.X;
         float y = p.Y + Gap / 2;
-        x = Mathf.Clamp(x, 8, Mathf.Max(8, view.X - size.X - 8));
-        y = Mathf.Clamp(y, 8, Mathf.Max(8, view.Y - size.Y - 8));
+        (x, y) = HudTip.KeepOnScreen(new Vector2(x, y), size, view, ScreenMargin);
         _panel.Position = new Vector2(x, y);
         float ex = right ? x + 20 : x + size.X - 20;
         _arrow.Polygon = new[] { new Vector2(ex - 10, y + 2), new Vector2(ex + 10, y + 2), p + (new Vector2(ex, y) - p).Normalized() * 14 };
