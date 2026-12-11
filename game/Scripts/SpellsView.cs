@@ -403,7 +403,7 @@ public partial class SpellsView : CanvasLayer
     {
         string keepLetter = keep ? SelectedLetter() : "";
         _lines.Clear();
-        _lines.AddRange(_ask == null ? _spells : _spells.Where(s => _ask.IndexOf(s.Letter) != null));
+        _lines.AddRange(SpellsList.Rows(_spells, _ask));
 
         HudTheme.Clear(_list);
         _rows.Clear();
@@ -480,7 +480,7 @@ public partial class SpellsView : CanvasLayer
             return;
         _infoName.Text = SpellsList.RowName(sp);
         _infoSchool.Text = $"Level {sp.Level} {sp.School} spell"; // plain: the star carries the school's colour
-        bool short_ = sp.Pw > _pw;
+        bool short_ = !sp.Affordable(_pw);
         _infoPw.Text = short_ ? $"Costs {sp.Pw} Pw (you have {_pw})" : $"Costs {sp.Pw} Pw";
         _infoPw.AddThemeColorOverride("font_color", short_ ? HudTheme.DangerRed : HudTheme.ParchmentText);
         _infoFail.Text = $"Fails {sp.Fail}% of the time";

@@ -1,7 +1,23 @@
 namespace NetHack3D.Core;
 
 /// <summary>A selectable Menu line of an ItemQuestion that is not a pack item ("- (bare hands)").</summary>
-public sealed record ItemQuestionExtra(int Index, string Letter, string Text);
+public sealed record ItemQuestionExtra(int Index, string Letter, string Text)
+{
+    private const string Your = "your "; // the Core's "your bare hands"
+    /// <summary>Its row's words: "your bare hands (wielded)" → "Bare hands (wielded)", "(list everything)" → "List everything".</summary>
+    public string Label
+    {
+        get
+        {
+            string t = Text.Trim();
+            if (t.StartsWith('(') && t.EndsWith(')'))
+                t = t[1..^1];
+            if (t.StartsWith(Your, StringComparison.Ordinal))
+                t = t[Your.Length..];
+            return ItemsList.Capitalise(t);
+        }
+    }
+}
 
 /// <summary>
 /// A Core item Menu that asks for one item of the pack ("What do you want to wield?", force_invmenu):
@@ -42,6 +58,9 @@ public sealed class ItemQuestion
             return new ItemMenuPick(all, true);
         return null;
     }
+
+    /// <summary>How to answer with an extra line ("- (bare hands)"): its own line.</summary>
+    public ItemMenuPick Answer(ItemQuestionExtra extra) => new(extra.Index, false);
 
     public static ItemQuestion? From(MenuData menu, IReadOnlyList<InventoryItem> pack)
     {

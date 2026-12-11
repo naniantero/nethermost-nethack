@@ -1,6 +1,6 @@
 # 37 — Core: spell, favourite and item-question rules out of the views
 
-Status: ready-for-agent
+Status: claimed
 Category: core (test-first, `mattpocock-skills:tdd`)
 Risk: low
 Audit: hud-views-a #30, #45, #46, #58, #59 (all but ItemsFocus); hud-views-b §4 (TextPrompt `Kind == "ext_cmd"`)
@@ -22,3 +22,6 @@ Views draw; rules live in `NetHack3D.Core` as pure functions over the Snapshot's
 
 ## Proof
 New Core facts per rule, written before the move; `-- spells`, `-- favs`, `-- hub`, `-- sheet`, `-- text`.
+
+## Comments
+- 37a: spells, Favourites and the item question. `SpellsList` in its own file (C/SpellsList.cs) with `Rows(spells, ask)` and `RiskOf(fail) → FailRisk`; `HudTheme.FailColor` (where ticket 31 had moved the 10/50 thresholds) maps the enum. `SpellEntry.Affordable(pw)`. `Favourites.Typed(rows, cursor, letter)` → `FavouriteTyped(Row, Pick)`; item identity is `Favourites`' private `Same`, used by `IsStarred`, `SyncPack` and the new `Favourites.Holding(pack, item)` that FavouritesView uses to find its open item again. `ItemQuestion.Answer(ItemQuestionExtra)`, `ItemQuestionExtra.Label`. Each new Core fact broken once and seen red.

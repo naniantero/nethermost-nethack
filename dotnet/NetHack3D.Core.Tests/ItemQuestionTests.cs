@@ -87,4 +87,21 @@ public class ItemQuestionTests
         var menu = new MenuData(MenuHow.One, "Choose which spell to cast", new[] { Fixtures.Pick("a", "force bolt") });
         Assert.Null(ItemQuestion.From(menu, Pack));
     }
+
+    [Fact]
+    public void AnExtraLineIsAnsweredOnItsOwnLine()
+    {
+        var q = ItemQuestion.From(WieldWithEverything(), Pack)!;
+        Assert.Equal(new ItemMenuPick(4, false), q.Answer(q.Extras[0]));
+    }
+
+    [Theory]
+    [InlineData("your bare hands", "Bare hands")]
+    [InlineData("  your bare hands (wielded) ", "Bare hands (wielded)")]
+    [InlineData("(list everything)", "List everything")]
+    [InlineData("the floor", "The floor")]
+    public void AnExtraLineIsLabelledWithoutItsParenthesesOrYour(string text, string label)
+    {
+        Assert.Equal(label, new ItemQuestionExtra(0, "-", text).Label);
+    }
 }

@@ -110,4 +110,36 @@ public class FavouritesTests : IDisposable
         again.SyncSpells(new[] { bolt }); // learned anew: starred again
         Assert.True(again.IsStarred(bolt));
     }
+
+    [Fact]
+    public void The_open_item_is_found_again_only_at_its_letter_with_its_glyph()
+    {
+        var potion = Fixtures.Item("a", "!", glyph: 100);
+        var pack = new[] { Fixtures.Item("a", "!", "3 potions", glyph: 100), Fixtures.Item("b", "!", glyph: 200) };
+        Assert.Same(pack[0], Favourites.Holding(pack, potion));
+        Assert.Null(Favourites.Holding(new[] { Fixtures.Item("a", "!", glyph: 101) }, potion));
+        Assert.Null(Favourites.Holding(Array.Empty<InventoryItem>(), potion));
+    }
+
+    private static readonly List<Favourite> Shared = new()
+    {
+        new Favourite("a", Fixtures.Item("a"), null),
+        new Favourite("b", Fixtures.Item("b"), null),
+        new Favourite("a", null, Fixtures.Spell("a", "force bolt")),
+    };
+
+    [Fact]
+    public void A_typed_letter_only_one_row_holds_picks_that_row()
+    {
+        Assert.Equal(new FavouriteTyped(1, true), Favourites.Typed(Shared, 0, "b"));
+        Assert.Null(Favourites.Typed(Shared, 0, "z"));
+    }
+
+    [Fact]
+    public void A_letter_an_item_and_a_spell_share_moves_the_cursor_through_them_without_picking()
+    {
+        Assert.Equal(new FavouriteTyped(0, false), Favourites.Typed(Shared, 1, "a")); // off them: the first
+        Assert.Equal(new FavouriteTyped(2, false), Favourites.Typed(Shared, 0, "a")); // on one: the next
+        Assert.Equal(new FavouriteTyped(0, false), Favourites.Typed(Shared, 2, "a")); // on the last: around
+    }
 }

@@ -126,7 +126,7 @@ public partial class FavouritesView : CanvasLayer
         if (!Visible)
             return;
         if (_item != null)
-            _item = pack.FirstOrDefault(p => p.Letter == _item.Letter && p.Glyph == _item.Glyph);
+            _item = Favourites.Holding(pack, _item);
         Build();
     }
 
@@ -234,16 +234,15 @@ public partial class FavouritesView : CanvasLayer
                 Activate(v);
             return;
         }
-        var at = Enumerable.Range(0, _rows.Count).Where(i => _rows[i].Letter == letter).ToList();
-        if (at.Count == 1)
-            Activate(at[0]);
-        else if (at.Count > 1)
+        if (Favourites.Typed(_rows, _cursor, letter) is not { } typed)
+            return;
+        if (typed.Pick)
         {
-            // An item and a spell share the letter: the cursor goes to the next of them; Enter picks.
-            int next = at.FirstOrDefault(i => i > _cursor, at[0]);
-            _cursor = at.Contains(_cursor) ? next : at[0];
-            ShowCursor();
+            Activate(typed.Row);
+            return;
         }
+        _cursor = typed.Row;
+        ShowCursor();
     }
 
     public void PadButton(JoyButton b)
@@ -305,7 +304,7 @@ public partial class FavouritesView : CanvasLayer
         var (b, h) = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
         if (f.Spell is SpellEntry sp)
         {
-            var pw = Column($"{sp.Pw} Pw", Fit("99 Pw"), sp.Pw > Pw() ? HudTheme.DangerRed : HudTheme.ParchmentText);
+            var pw = Column($"{sp.Pw} Pw", Fit("99 Pw"), !sp.Affordable(Pw()) ? HudTheme.DangerRed : HudTheme.ParchmentText);
             pw.Name = "Pw";
             h.AddChild(pw);
             var fail = Column($"{sp.Fail}% fail", Fit("100% fail"), HudTheme.FailColor(sp.Fail)); // no header here: the word says what it is

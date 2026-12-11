@@ -40,13 +40,3 @@ public sealed class SpellQuestion
         return index.Count == 0 ? null : new SpellQuestion(menu.Prompt, index);
     }
 }
-
-/// <summary>The Spells view's rows and its one verb (Hub →).</summary>
-public static class SpellsList
-{
-    /// <summary>Cast: the Core's `Z`, then the spell's letter picked in its Menu (a direction prompt may follow).</summary>
-    public static CommandEntry Cast(SpellEntry sp) => Commands.Cast with { Pick = sp.Letter };
-
-    /// <summary>"force bolt" → "Force bolt".</summary>
-    public static string RowName(SpellEntry sp) => ItemsList.Capitalise(sp.Name);
-}

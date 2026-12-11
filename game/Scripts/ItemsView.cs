@@ -284,7 +284,7 @@ public partial class ItemsView : CanvasLayer
             return;
         }
         var line = _lines[i];
-        ItemMenuPick? pick = line.Extra is { } x ? new ItemMenuPick(x.Index, false) : _ask.Answer(line.Letter);
+        ItemMenuPick? pick = line.Extra is { } x ? _ask.Answer(x) : _ask.Answer(line.Letter);
         if (pick == null)
             return;
         Answered?.Invoke(line.Letter, pick);
@@ -561,7 +561,7 @@ public partial class ItemsView : CanvasLayer
 
         var it = line.Item;
         h.AddChild(RowIcon(it));
-        h.AddChild(ListRow.Name(TextRole.Row, it != null ? ItemsList.RowName(it) : ExtraLabel(line.Extra!.Text)));
+        h.AddChild(ListRow.Name(TextRole.Row, it != null ? ItemsList.RowName(it) : line.Extra!.Label));
 
         if (it != null)
         {
@@ -602,7 +602,7 @@ public partial class ItemsView : CanvasLayer
     /// <summary>The width the rows need to show their longest name whole, at least ListRow.MinListWidth.</summary>
     private float ListWidth()
     {
-        return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text)),
+        return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : l.Extra!.Label),
             ListRow.CapColumn, ListRow.IconColumn, BucWidth, HudTheme.IconBadge);
     }
 
@@ -614,17 +614,6 @@ public partial class ItemsView : CanvasLayer
         "cursed" => "CURSED",
         _ => "",
     };
-
-    /// <summary>"your bare hands (wielded)" → "Bare hands (wielded)", "(list everything)" → "List everything".</summary>
-    private static string ExtraLabel(string text)
-    {
-        string t = text.Trim();
-        if (t.StartsWith('(') && t.EndsWith(')'))
-            t = t[1..^1];
-        if (t.StartsWith("your ", System.StringComparison.Ordinal))
-            t = t[5..];
-        return ItemsList.Capitalise(t);
-    }
 
     private void Select(int i)
     {

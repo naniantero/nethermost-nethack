@@ -36,7 +36,11 @@ public sealed record SpellEntry(
     string School,
     int Pw,
     int Fail,
-    string Retention);
+    string Retention)
+{
+    /// <summary>The Hero has the Pw to cast it.</summary>
+    public bool Affordable(int pw) => Pw <= pw;
+}
 
 public sealed record MenuLine(
     string Letter,

@@ -6,6 +6,9 @@ namespace NetHack3D.Core;
 /// <summary>A Favourites row: a starred item or spell, with its letter.</summary>
 public sealed record Favourite(string Letter, InventoryItem? Item, SpellEntry? Spell);
 
+/// <summary>A typed letter in the Favourites list: the row it goes to, and whether that picks the row.</summary>
+public readonly record struct FavouriteTyped(int Row, bool Pick);
+
 /// <summary>
 /// The Favourites list: items starred by hand, spells starred once when learned (an unstar sticks). An
 /// item's star belongs to the item at its letter; it goes when the letter empties or comes to hold a
@@ -24,7 +27,28 @@ public sealed class Favourites
         Load();
     }
 
-    public bool IsStarred(InventoryItem it) => _items.TryGetValue(it.Letter, out int g) && g == it.Glyph;
+    public bool IsStarred(InventoryItem it) => _items.TryGetValue(it.Letter, out int g) && Same(it, it.Letter, g);
+
+    /// <summary>The item at a letter is the same item while it keeps its glyph.</summary>
+    private static bool Same(InventoryItem it, string letter, int glyph) => it.Letter == letter && it.Glyph == glyph;
+
+    /// <summary>The pack's item that still is `it` (same letter and glyph), or null.</summary>
+    public static InventoryItem? Holding(IReadOnlyList<InventoryItem> pack, InventoryItem it) =>
+        pack.FirstOrDefault(p => Same(p, it.Letter, it.Glyph));
+
+    /// <summary>
+    /// A typed letter: one row holds it, that row is picked; an item and a spell share it, the cursor goes to
+    /// the next of them (the first when it is on neither) and Enter picks. Null: no row holds it.
+    /// </summary>
+    public static FavouriteTyped? Typed(IReadOnlyList<Favourite> rows, int cursor, string letter)
+    {
+        var at = Enumerable.Range(0, rows.Count).Where(i => rows[i].Letter == letter).ToList();
+        if (at.Count == 0)
+            return null;
+        if (at.Count == 1)
+            return new FavouriteTyped(at[0], true);
+        return new FavouriteTyped(at.Contains(cursor) ? at.FirstOrDefault(i => i > cursor, at[0]) : at[0], false);
+    }
 
     public void Toggle(InventoryItem it)
     {
@@ -66,7 +90,7 @@ public sealed class Favourites
     /// <summary>The pack now (a Snapshot that carries it).</summary>
     public void SyncPack(IReadOnlyList<InventoryItem> pack)
     {
-        var gone = _items.Where(kv => !pack.Any(it => it.Letter == kv.Key && it.Glyph == kv.Value)).Select(kv => kv.Key).ToList();
+        var gone = _items.Where(kv => !pack.Any(it => Same(it, kv.Key, kv.Value))).Select(kv => kv.Key).ToList();
         foreach (string letter in gone)
             _items.Remove(letter);
         if (gone.Count > 0)

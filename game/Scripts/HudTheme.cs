@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -66,10 +67,10 @@ public static class HudTheme
     public static Color SchoolColor(string school) => SchoolColors.TryGetValue(school, out var c) ? c : ParchmentText;
 
     /// <summary>A spell's fail figure: a sure spell reads plain; a chancy one in amber, a likely failure in red.</summary>
-    public static Color FailColor(int fail) => fail switch
+    public static Color FailColor(int fail) => SpellsList.RiskOf(fail) switch
     {
-        <= 10 => ParchmentText,
-        < 50 => WarnAmber,
+        FailRisk.Sure => ParchmentText,
+        FailRisk.Chancy => WarnAmber,
         _ => DangerRed,
     };
 
