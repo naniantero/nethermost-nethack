@@ -29,6 +29,8 @@ enum { NHB_MENU_ITEMFLAGS_SELECTED = 1 };
 enum { NHB_CLICK_1 = 1 };
 enum { NHB_ECM_IGNOREAC = 0x01, /* match commands without AUTOCOMPLETE too */
        NHB_ECM_EXACTMATCH = 0x02 };
+/* The longest answer a getlin buffer (BUFSZ) holds, its 0 aside. */
+enum { NHB_GETLIN_MAX = 255 };
 
 /* One shim callback's arguments, in the order its format lists them after the
  * return type (fmt[0]): pointers ('s', 'p') into pv, the others but 'v' into
@@ -199,6 +201,8 @@ typedef struct {
                                     "enchantment", "clerical", "escape", "matter" */
     char retention[24];          /* "100%", "51%-75%", "(gone)" */
 } nhb_spell;
+/* Spells the Hero can know at once: one per letter, a-z then A-Z. */
+enum { NHB_MAX_SPELLS = 52 };
 /* Copy up to max known spells in menu order; returns the number copied. */
 int nhb_spells(nhb_spell *out, int max);
 /* The extended (#) commands the Hero can type now, in the Core's order:

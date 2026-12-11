@@ -99,6 +99,9 @@ int nhb_terrain_under(int x, int y)
     return glyph_terrain(cansee(x, y) ? back_to_glyph(x, y) : levl[x][y].glyph);
 }
 
+_Static_assert(NHB_COLS == COLNO && NHB_ROWS == ROWNO,
+               "nhb map size mirrors the fork's");
+_Static_assert(NHB_GETLIN_MAX == BUFSZ - 1, "nhb getlin limit mirrors BUFSZ");
 _Static_assert(NHB_NHW_MAP == NHW_MAP && NHB_NHW_MENU == NHW_MENU
                && NHB_NHW_TEXT == NHW_TEXT && NHB_PICK_NONE == PICK_NONE
                && NHB_PICK_ONE == PICK_ONE && NHB_PICK_ANY == PICK_ANY

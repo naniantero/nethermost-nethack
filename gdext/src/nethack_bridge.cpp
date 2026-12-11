@@ -41,8 +41,8 @@ constexpr int COLS = NHB_COLS, ROWS = NHB_ROWS, N = COLS * ROWS;
 constexpr int MAX_WIN = 64;
 constexpr int MAX_LIGHTS = 64;
 constexpr int MAX_EVENTS = 64;
-constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
-constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
+constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
+constexpr size_t MAX_SNAPSHOTS = 256; // published and not yet taken; past it the oldest goes
 // A text question the Core waits on (Snapshot "text_input").
 enum InputKind { INPUT_NONE, INPUT_GETLIN, INPUT_EXT_CMD };
 const char *const EVENT_KINDS[] = {"", "hit", "miss", "kill", "hero_hit", "hero_miss", "hero_die"};
@@ -181,8 +181,8 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
     char feature[256];
     work.here.assign(here, here + nhb_here(here, MAX_HERE, &work.here_total, feature, sizeof feature));
     work.here_feature = feature;
-    nhb_spell spells[MAX_SPELLS];
-    work.spells.assign(spells, spells + nhb_spells(spells, MAX_SPELLS));
+    nhb_spell spells[NHB_MAX_SPELLS];
+    work.spells.assign(spells, spells + nhb_spells(spells, NHB_MAX_SPELLS));
     nhb_event ev[MAX_EVENTS];
     int ne = nhb_drain_events(ev, MAX_EVENTS);
     nhb_vanish vn[MAX_EVENTS];
@@ -211,7 +211,7 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
             work.events.assign(ev, ev + ne);
             work.vanishes.assign(vn, vn + nv);
             work.messages = std::move(pending_messages);
-            if (published_queue.size() >= 256)
+            if (published_queue.size() >= MAX_SNAPSHOTS)
                 published_queue.pop_front();
             published_queue.push_back(work);
         }
@@ -536,7 +536,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         std::string text;
         if (buf) {
             if (wait_text(INPUT_GETLIN, (const char *)pv[0], text)) {
-                size_t n = std::min(text.size(), (size_t)GETLIN_MAX);
+                size_t n = std::min(text.size(), (size_t)NHB_GETLIN_MAX);
                 std::memcpy(buf, text.data(), n);
                 buf[n] = 0;
             } else {

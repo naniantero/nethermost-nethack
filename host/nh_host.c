@@ -4,7 +4,7 @@
  *
  * Runs nhmain() on a worker thread, once per game script. The shim calls our
  * callback for every window-port function. We mirror print_glyph into an
- * 80x21 grid and feed the script's keys through nh_poskey.
+ * NHB_COLS x NHB_ROWS grid and feed the script's keys through nh_poskey.
  *
  * Usage: nh_host <runtime-dir> [script ...]   one script per game, in order.
  * A script is keys, plus two tokens that also print the hero's light state:
@@ -32,13 +32,14 @@
 
 #include "../bridge/nhbridge.h"
 
-#define COLNO 80
-#define ROWNO 21
+/* How many elements an array holds (the fork's SIZE, whose global.h the host
+ * doesn't include). */
+#define COUNT(a) ((int) (sizeof (a) / sizeof *(a)))
 
 /* Prefix of glyph_info (include/wintype.h): glyph, ttychar, framecolor, ... */
 typedef struct { int glyph; int ttychar; uint32_t framecolor; } glyph_prefix;
 
-static char g_map[ROWNO][COLNO + 1];
+static char g_map[NHB_ROWS][NHB_COLS + 1];
 static int g_events, g_glyphs, g_next_win = 1;
 static int g_wintype[64]; /* winid -> NHW_* */
 static const char *g_keys = "";
@@ -54,9 +55,9 @@ static void dump_light(void)
 
     nhb_fill_tiles(t);
     nhb_hero(&hx, &hy, &depth, &dnum);
-    n = nhb_get_lights(L, 16);
+    n = nhb_get_lights(L, COUNT(L));
     printf("hero=(%d,%d) depth=%d dnum=%d light_sources=%d\n", hx, hy, depth, dnum, n);
-    for (int i = 0; i < n && i < 16; i++)
+    for (int i = 0; i < n && i < COUNT(L); i++) /* n counts every light */
         printf("  light at (%d,%d) radius=%d kind=%d\n", L[i].x, L[i].y, L[i].radius, L[i].kind);
     puts("visibility: # see+lit  + see(dark)  - line-of-sight only  , remembered");
     for (int y = 0; y < NHB_ROWS; y++) {
@@ -80,7 +81,7 @@ static long g_cond_bits;
 static void dump_hud(void)
 {
     static nhb_item items[64];
-    int n = nhb_inventory(items, 64);
+    int n = nhb_inventory(items, COUNT(items));
 
     for (int i = 0; i < n; i++) {
         const nhb_item *it = &items[i];
@@ -89,8 +90,8 @@ static void dump_hud(void)
                it->buc ? nhb_buc_name(it->buc) : "unknown",
                *it->slot ? it->slot : "-", it->ch, it->color, it->name);
     }
-    static nhb_spell spells[52];
-    n = nhb_spells(spells, 52);
+    static nhb_spell spells[NHB_MAX_SPELLS];
+    n = nhb_spells(spells, COUNT(spells));
     for (int i = 0; i < n; i++) /* name last: it has spaces */
         printf("spell letter=%c level=%d school=%s pw=%d fail=%d retention=%s name=%s\n",
                spells[i].letter, spells[i].level, spells[i].school, spells[i].pw,
@@ -101,7 +102,7 @@ static void dump_hud(void)
                    g_status[f].text, nhb_status_color(g_status[f].color), g_status[f].pct,
                    g_status[f].chg);
     const char *conds[64];
-    n = nhb_condition_names(g_cond_bits, conds, 64);
+    n = nhb_condition_names(g_cond_bits, conds, COUNT(conds));
     printf("conditions=");
     for (int i = 0; i < n; i++)
         printf("%s%s", i ? " " : "", conds[i]);
@@ -119,7 +120,7 @@ static const char *event_kind(int k)
 static void dump_events(void)
 {
     nhb_event ev[64];
-    int n = nhb_drain_events(ev, 64);
+    int n = nhb_drain_events(ev, COUNT(ev));
 
     for (int i = 0; i < n; i++)
         printf("event kind=%s at=(%d,%d) from=(%d,%d) mon=%s\n",
@@ -148,8 +149,8 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         /* args: win(i) x(1) y(1) glyphinfo(p) bkglyphinfo(p) */
         int x = iv[1], y = iv[2];
         const glyph_prefix *gi = pv[0];
-        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == NHB_NHW_MAP
-            && x >= 0 && x < COLNO && y >= 0 && y < ROWNO && gi) {
+        if (iv[0] >= 0 && iv[0] < COUNT(g_wintype) && g_wintype[iv[0]] == NHB_NHW_MAP
+            && x >= 0 && x < NHB_COLS && y >= 0 && y < NHB_ROWS && gi) {
             g_map[y][x] = (gi->ttychar >= 32 && gi->ttychar < 127)
                               ? (char) gi->ttychar : '?';
             g_glyphs++;
@@ -171,12 +172,12 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
     } else if (!strcmp(name, "shim_raw_print")) {
         fprintf(stderr, "[raw] %s\n", (const char *) pv[0]);
     } else if (!strcmp(name, "shim_clear_nhwindow")) {
-        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == NHB_NHW_MAP)
-            for (int y = 0; y < ROWNO; y++)
-                memset(g_map[y], ' ', COLNO);
+        if (iv[0] >= 0 && iv[0] < COUNT(g_wintype) && g_wintype[iv[0]] == NHB_NHW_MAP)
+            for (int y = 0; y < NHB_ROWS; y++)
+                memset(g_map[y], ' ', NHB_COLS);
     } else if (!strcmp(name, "shim_create_nhwindow")) {
         int id = g_next_win++;
-        if (id < 64) g_wintype[id] = iv[0];
+        if (id < COUNT(g_wintype)) g_wintype[id] = iv[0];
         *(int *) ret = id;
     } else if (!strcmp(name, "shim_nh_poskey") || !strcmp(name, "shim_nhgetch")) {
         int ch;
@@ -226,7 +227,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         if (buf && g_keys[g_key_pos] == '@' && g_keys[g_key_pos + 1] == 'G') {
             const char *t = g_keys + g_key_pos + 2, *end = strchr(t, ';');
             size_t n = end ? (size_t) (end - t) : strlen(t);
-            if (n > 255) n = 255; /* getlin buffers are BUFSZ */
+            if (n > NHB_GETLIN_MAX) n = NHB_GETLIN_MAX;
             memcpy(buf, t, n);
             buf[n] = 0;
             g_key_pos = (size_t) (t + n - g_keys) + (end ? 1 : 0);
@@ -252,8 +253,8 @@ static void *nh_thread(void *arg)
 static void dump_state(void)
 {
     printf("events=%d glyph_updates=%d keys_used=%zu\n", g_events, g_glyphs, g_key_pos);
-    for (int y = 0; y < ROWNO; y++) {
-        g_map[y][COLNO] = 0;
+    for (int y = 0; y < NHB_ROWS; y++) {
+        g_map[y][NHB_COLS] = 0;
         puts(g_map[y]);
     }
     fflush(stdout);
@@ -290,8 +291,8 @@ int main(int argc, char **argv)
         memset(g_status, 0, sizeof g_status);
         g_cond_bits = 0;
         memset(g_wintype, 0, sizeof g_wintype);
-        for (int y = 0; y < ROWNO; y++)
-            memset(g_map[y], ' ', COLNO);
+        for (int y = 0; y < NHB_ROWS; y++)
+            memset(g_map[y], ' ', NHB_COLS);
 
         int status = -1;
         pthread_t th;
