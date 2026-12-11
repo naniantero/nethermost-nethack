@@ -73,7 +73,7 @@ public sealed record MenuLine(
     int GlyphColor,
     bool IsObject);
 
-/// <summary>How many lines a Menu takes (PICK_NONE/ONE/ANY in include/wintype.h): none (a text window), one (answers at once), any.</summary>
+/// <summary>How many lines a Menu takes (NHB_PICK_* in bridge/nhbridge.h): none (a text window), one (answers at once), any.</summary>
 public enum MenuHow
 {
     None = 0,

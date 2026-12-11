@@ -1,18 +1,47 @@
-/* C API the Godot GDExtension (or any host) uses to read NetHack's own light and
- * vision state. Core thread only (e.g. from the shim_cliparound /
+/* C API the Godot GDExtension (or any host) uses to run the Core and read its
+ * state. Core thread only (e.g. from the shim_cliparound /
  * shim_display_nhwindow callback), never concurrently, unless a function says
  * otherwise: nhb_mon_name, nhb_glyph_name, nhb_corpse_mon, nhb_buc_name,
- * nhb_condition_names and nhb_status_key read only tables and are safe from
- * another thread. */
+ * nhb_condition_names, nhb_status_key and nhb_decode_shim_args read only
+ * tables or their arguments and are safe from another thread. */
 #ifndef NHBRIDGE_H
 #define NHBRIDGE_H
+#include <stdarg.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/* The fork's libnh entry points (sys/libnh/README.md), which a host calls:
+ * shim_graphics_set_callback before nhmain; nhmain runs on, and becomes, the
+ * Core thread; nh_request_save Core thread only (libnhmain.c). */
+int nhmain(int argc, char *argv[]);
+void nh_request_save(void);
+int extcmds_match(const char *findstr, int ecmflags, int **matchlist);
+typedef void (*shim_callback_t)(const char *name, void *ret_ptr, const char *fmt, ...);
+void shim_graphics_set_callback(shim_callback_t cb);
+
+/* The fork's window kinds, menu modes, menu item flag, click and
+ * extcmds_match flags a host reads (include/wintype.h, include/func_tab.h);
+ * nhbridge.c checks them against the fork's. */
+enum { NHB_NHW_MAP = 3, NHB_NHW_MENU = 4, NHB_NHW_TEXT = 5 };
+enum { NHB_PICK_NONE = 0, NHB_PICK_ONE = 1, NHB_PICK_ANY = 2 };
+enum { NHB_MENU_ITEMFLAGS_SELECTED = 1 };
+enum { NHB_CLICK_1 = 1 };
+enum { NHB_ECM_IGNOREAC = 0x01, /* match commands without AUTOCOMPLETE too */
+       NHB_ECM_EXACTMATCH = 0x02 };
+
+/* One shim callback's arguments, in the order its format lists them after the
+ * return type (fmt[0]): pointers ('s', 'p') into pv, the others but 'v' into
+ * iv; past NHB_SHIM_ARGS of a kind they wrap. shim_add_menu's identifier, which its format
+ * calls an int, is read as the pointer it is: pv[1]. Any thread. */
+enum { NHB_SHIM_ARGS = 8 };
+typedef struct { int iv[NHB_SHIM_ARGS]; void *pv[NHB_SHIM_ARGS]; } nhb_shim_args;
+void nhb_decode_shim_args(const char *name, const char *fmt, va_list ap,
+                        nhb_shim_args *out);
+
 /* The map constants below (size, tile flags, NHB_T_*, NHB_G_*) are mirrored in
- * dotnet/NetHack3D.Core/MapConstants.cs; gdext binds them and -- parser checks
- * they match. */
+ * dotnet/NetHack3D.Core/MapConstants.cs, NHB_PICK_* (above) in Snapshot.cs'
+ * MenuHow; gdext binds them and -- parser checks they match. */
 enum { NHB_COLS = 80, NHB_ROWS = 21 };
 
 /* per-tile flags */

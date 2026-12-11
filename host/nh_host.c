@@ -32,14 +32,6 @@
 
 #include "../bridge/nhbridge.h"
 
-int nhmain(int argc, char *argv[]);
-void nh_request_save(void);
-int extcmds_match(const char *findstr, int ecmflags, int **matchlist);
-#define ECM_EXACTMATCH 0x02 /* include/func_tab.h */
-typedef void (*shim_callback_t)(const char *name, void *ret_ptr,
-                                const char *fmt, ...);
-void shim_graphics_set_callback(shim_callback_t cb);
-
 #define COLNO 80
 #define ROWNO 21
 
@@ -48,7 +40,7 @@ typedef struct { int glyph; int ttychar; uint32_t framecolor; } glyph_prefix;
 
 static char g_map[ROWNO][COLNO + 1];
 static int g_events, g_glyphs, g_next_win = 1;
-static int g_wintype[64]; /* winid -> NHW_* (1 msg, 2 status, 3 map, 4 menu, 5 text) */
+static int g_wintype[64]; /* winid -> NHW_* */
 static const char *g_keys = "";
 static size_t g_key_pos;
 static int g_verbose;
@@ -139,18 +131,13 @@ static void dump_events(void)
 static void host_cb(const char *name, void *ret, const char *fmt, ...)
 {
     va_list ap;
-    int iv[8] = {0};
-    void *pv[8] = {0};
-    int ni = 0, np = 0;
+    nhb_shim_args a;
+    const int *iv = a.iv;
+    void *const *pv = a.pv;
     char rt = fmt[0];
 
     va_start(ap, fmt);
-    for (const char *f = fmt + 1; *f; f++) {
-        if (*f == 's' || *f == 'p')
-            pv[np++ & 7] = va_arg(ap, void *);
-        else if (*f != 'v')
-            iv[ni++ & 7] = va_arg(ap, int);
-    }
+    nhb_decode_shim_args(name, fmt, ap, &a);
     va_end(ap);
     g_events++;
     if (g_events > 2000000) { fprintf(stderr, "runaway event loop, abort\n"); _exit(2); }
@@ -161,7 +148,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         /* args: win(i) x(1) y(1) glyphinfo(p) bkglyphinfo(p) */
         int x = iv[1], y = iv[2];
         const glyph_prefix *gi = pv[0];
-        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == 3
+        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == NHB_NHW_MAP
             && x >= 0 && x < COLNO && y >= 0 && y < ROWNO && gi) {
             g_map[y][x] = (gi->ttychar >= 32 && gi->ttychar < 127)
                               ? (char) gi->ttychar : '?';
@@ -184,7 +171,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
     } else if (!strcmp(name, "shim_raw_print")) {
         fprintf(stderr, "[raw] %s\n", (const char *) pv[0]);
     } else if (!strcmp(name, "shim_clear_nhwindow")) {
-        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == 3)
+        if (iv[0] >= 0 && iv[0] < 64 && g_wintype[iv[0]] == NHB_NHW_MAP)
             for (int y = 0; y < ROWNO; y++)
                 memset(g_map[y], ' ', COLNO);
     } else if (!strcmp(name, "shim_create_nhwindow")) {
@@ -220,7 +207,7 @@ static void host_cb(const char *name, void *ret, const char *fmt, ...)
         if (pv[2]) *(int *) pv[2] = 0;
     } else if (!strcmp(name, "shim_get_ext_cmd")) {
         int *m = NULL;
-        *(int *) ret = (g_quitting && extcmds_match("quit", ECM_EXACTMATCH, &m) == 1)
+        *(int *) ret = (g_quitting && extcmds_match("quit", NHB_ECM_EXACTMATCH, &m) == 1)
                            ? m[0] : -1;
         g_quitting = 0;
     } else if (!strcmp(name, "shim_yn_function")) {

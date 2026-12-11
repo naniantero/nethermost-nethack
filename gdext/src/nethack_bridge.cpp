@@ -31,30 +31,17 @@
 #include <unistd.h>
 #include <vector>
 
-extern "C" {
 #include "nhbridge.h"
-int nhmain(int argc, char *argv[]);
-void nh_request_save(void);
-int extcmds_match(const char *findstr, int ecmflags, int **matchlist);
-typedef void (*shim_callback_t)(const char *name, void *ret_ptr, const char *fmt, ...);
-void shim_graphics_set_callback(shim_callback_t cb);
-}
 
 using namespace godot;
 
 namespace {
 
 constexpr int COLS = NHB_COLS, ROWS = NHB_ROWS, N = COLS * ROWS;
-constexpr int NHW_MAP = 3, NHW_MENU = 4, NHW_TEXT = 5; // include/wintype.h
-constexpr int PICK_NONE = 0, PICK_ONE = 1;             // include/wintype.h
-constexpr unsigned MENU_SELECTED = 1;                   // MENU_ITEMFLAGS_SELECTED
 constexpr int MAX_WIN = 64;
-constexpr int CLICK_1 = 1; // include/wintype.h
 constexpr int MAX_LIGHTS = 64;
 constexpr int MAX_EVENTS = 64;
 constexpr int MAX_ITEMS = 128, MAX_HERE = 8, MAX_SPELLS = 52, MAX_CONDITIONS = 64, MAX_EXT_CMDS = 256;
-constexpr int ECM_IGNOREAC = 0x01;   // include/func_tab.h: match commands without AUTOCOMPLETE too
-constexpr int ECM_EXACTMATCH = 0x02; // include/func_tab.h
 constexpr int GETLIN_MAX = 255;      // getlin buffers are BUFSZ (256)
 // A text question the Core waits on (Snapshot "text_input").
 enum InputKind { INPUT_NONE, INPUT_GETLIN, INPUT_EXT_CMD };
@@ -299,7 +286,7 @@ bool wait_text(int kind, const char *prompt, std::string &answer) {
 }
 
 void on_print_glyph(int win, int x, int y, const void *gi) {
-    if (win < 0 || win >= MAX_WIN || wins[win].type != NHW_MAP || !gi)
+    if (win < 0 || win >= MAX_WIN || wins[win].type != NHB_NHW_MAP || !gi)
         return;
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS)
         return;
@@ -327,7 +314,7 @@ Window *menu_window(int win) {
     if (win < 0 || win >= MAX_WIN || !wins[win].used)
         return nullptr;
     int t = wins[win].type;
-    return (t == NHW_MENU || t == NHW_TEXT) ? &wins[win] : nullptr;
+    return (t == NHB_NHW_MENU || t == NHB_NHW_TEXT) ? &wins[win] : nullptr;
 }
 
 void clear_window(Window &w) {
@@ -348,7 +335,7 @@ void on_add_menu(int win, const void *gi, const void *id, int ch, int itemflags,
     if (l.selectable && !ch && w->next_letter < (int)sizeof LETTERS - 1)
         l.letter = LETTERS[w->next_letter++];
     l.text = str ? str : "";
-    l.selected = l.selectable && (itemflags & MENU_SELECTED);
+    l.selected = l.selectable && (itemflags & NHB_MENU_ITEMFLAGS_SELECTED);
     if (gi) {
         nhb_glyph g;
         nhb_decode_glyph(gi, &g);
@@ -381,7 +368,7 @@ int run_menu(int win, int how, void **out) {
             saving = true;
             break;
         }
-        if (c.kind == Command::KEY && (c.key == '\033' || how == PICK_NONE)) {
+        if (c.kind == Command::KEY && (c.key == '\033' || how == NHB_PICK_NONE)) {
             result = c.key == '\033' ? -1 : 0;
             break;
         }
@@ -392,9 +379,9 @@ int run_menu(int win, int how, void **out) {
             if (i >= 0 && i < (int)w->lines.size() && w->lines[i].selectable
                 && std::find(chosen.begin(), chosen.end(), i) == chosen.end())
                 chosen.push_back(i);
-        if (how == PICK_NONE)
+        if (how == NHB_PICK_NONE)
             chosen.clear();
-        else if (how == PICK_ONE && chosen.size() > 1)
+        else if (how == NHB_PICK_ONE && chosen.size() > 1)
             chosen.resize(1);
         result = (int)chosen.size();
         if (result && out) {
@@ -413,9 +400,9 @@ int run_menu(int win, int how, void **out) {
 
 void core_cb(const char *name, void *ret, const char *fmt, ...) {
     va_list ap;
-    int iv[8] = {0};
-    void *pv[8] = {nullptr};
-    int ni = 0, np = 0;
+    nhb_shim_args a;
+    const int *iv = a.iv;
+    void *const *pv = a.pv;
     char rt = fmt[0];
 
     if (!umask_restored) {
@@ -423,30 +410,12 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         umask_restored = true;
     }
     va_start(ap, fmt);
-    if (!std::strcmp(name, "shim_add_menu")) {
-        // Its format "vipi00iisi" calls the identifier an int; it is a pointer.
-        int win = va_arg(ap, int);
-        const void *gi = va_arg(ap, void *);
-        const void *id = va_arg(ap, void *);
-        int ch = va_arg(ap, int);
-        (void)va_arg(ap, int); // group accelerator
-        (void)va_arg(ap, int); // attr
-        (void)va_arg(ap, int); // colour
-        const char *str = va_arg(ap, const char *);
-        int itemflags = va_arg(ap, int);
-        va_end(ap);
-        on_add_menu(win, gi, id, (unsigned char)ch, itemflags, str);
-        return;
-    }
-    for (const char *f = fmt + 1; *f; f++) {
-        if (*f == 's' || *f == 'p')
-            pv[np++ & 7] = va_arg(ap, void *);
-        else if (*f != 'v')
-            iv[ni++ & 7] = va_arg(ap, int);
-    }
+    nhb_decode_shim_args(name, fmt, ap, &a);
     va_end(ap);
-
-    if (!std::strcmp(name, "shim_print_glyph")) {
+    if (!std::strcmp(name, "shim_add_menu")) {
+        // win, glyphinfo, identifier, ch, group accelerator, attr, colour, str, itemflags
+        on_add_menu(iv[0], pv[0], pv[1], (unsigned char)iv[1], iv[5], (const char *)pv[2]);
+    } else if (!std::strcmp(name, "shim_print_glyph")) {
         on_print_glyph(iv[0], iv[1], iv[2], pv[0]);
     } else if (!std::strcmp(name, "shim_status_update")) {
         int fld = iv[0]; // BL_FLUSH, BL_RESET (< 0) change nothing
@@ -474,7 +443,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     } else if (!std::strcmp(name, "shim_display_nhwindow")) {
         Window *w = menu_window(iv[0]);
         if (w && !w->lines.empty())
-            run_menu(iv[0], PICK_NONE, nullptr);
+            run_menu(iv[0], NHB_PICK_NONE, nullptr);
     } else if (!std::strcmp(name, "shim_destroy_nhwindow")) {
         if (iv[0] >= 0 && iv[0] < MAX_WIN)
             wins[iv[0]] = Window();
@@ -485,7 +454,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
     } else if (!std::strcmp(name, "shim_clear_nhwindow")) {
         if (Window *w = menu_window(iv[0])) {
             clear_window(*w);
-        } else if (iv[0] >= 0 && iv[0] < MAX_WIN && wins[iv[0]].type == NHW_MAP) {
+        } else if (iv[0] >= 0 && iv[0] < MAX_WIN && wins[iv[0]].type == NHB_NHW_MAP) {
             for (int i = 0; i < N; i++) {
                 work.terrain[i] = NHB_T_STONE;
                 work.gclass[i] = NHB_G_UNEXPLORED;
@@ -520,7 +489,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
             } else if (c.kind == Command::CLICK) {
                 cx = (int16_t)c.x;
                 cy = (int16_t)c.y;
-                mod = CLICK_1;
+                mod = NHB_CLICK_1;
             } else {
                 ch = c.key;
             }
@@ -580,7 +549,7 @@ void core_cb(const char *name, void *ret, const char *fmt, ...) {
         int idx = -1;
         int *m = nullptr;
         if (wait_text(INPUT_EXT_CMD, nullptr, text) && !text.empty()
-            && extcmds_match(text.c_str(), ECM_EXACTMATCH | ECM_IGNOREAC, &m) == 1) // any listed command, not only autocomplete ones
+            && extcmds_match(text.c_str(), NHB_ECM_EXACTMATCH | NHB_ECM_IGNOREAC, &m) == 1) // any listed command, not only autocomplete ones
             idx = m[0];
         *(int *)ret = idx;
     } else if (!std::strcmp(name, "shim_get_color_string")) {
@@ -629,7 +598,7 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("save_and_stop"), &NetHackBridge::save_and_stop);
     ADD_SIGNAL(MethodInfo("snapshot", PropertyInfo(Variant::DICTIONARY, "snapshot")));
     ADD_SIGNAL(MethodInfo("game_ended", PropertyInfo(Variant::INT, "status")));
-    // Mirrored by dotnet/NetHack3D.Core/MapConstants.cs; game/Tests/SnapshotParserTest.cs (-- parser) checks they match.
+    // Mirrored by dotnet/NetHack3D.Core/MapConstants.cs (NHB_PICK_*: Snapshot.cs MenuHow); game/Tests/SnapshotParserTest.cs (-- parser) checks they match.
     BIND_CONSTANT(NHB_COLS);
     BIND_CONSTANT(NHB_ROWS);
     BIND_CONSTANT(NHB_CANSEE);
@@ -656,6 +625,9 @@ void NetHackBridge::_bind_methods() {
     BIND_CONSTANT(NHB_T_BARS);
     BIND_CONSTANT(NHB_T_WATER);
     BIND_CONSTANT(NHB_T_LAVA);
+    BIND_CONSTANT(NHB_PICK_NONE);
+    BIND_CONSTANT(NHB_PICK_ONE);
+    BIND_CONSTANT(NHB_PICK_ANY);
 }
 
 void NetHackBridge::_notification(int what) {

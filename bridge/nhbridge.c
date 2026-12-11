@@ -99,6 +99,31 @@ int nhb_terrain_under(int x, int y)
     return glyph_terrain(cansee(x, y) ? back_to_glyph(x, y) : levl[x][y].glyph);
 }
 
+_Static_assert(NHB_NHW_MAP == NHW_MAP && NHB_NHW_MENU == NHW_MENU
+               && NHB_NHW_TEXT == NHW_TEXT && NHB_PICK_NONE == PICK_NONE
+               && NHB_PICK_ONE == PICK_ONE && NHB_PICK_ANY == PICK_ANY
+               && NHB_MENU_ITEMFLAGS_SELECTED == MENU_ITEMFLAGS_SELECTED
+               && NHB_CLICK_1 == CLICK_1 && NHB_ECM_IGNOREAC == ECM_IGNOREAC
+               && NHB_ECM_EXACTMATCH == ECM_EXACTMATCH,
+               "nhb window, menu, click and extcmd constants mirror the fork's");
+
+void nhb_decode_shim_args(const char *name, const char *fmt, va_list ap,
+                        nhb_shim_args *out)
+{
+    /* shim_add_menu's format "vipi00iisi": its third argument is a pointer */
+    int ptr_at = !strcmp(name, "shim_add_menu") ? 2 : -1;
+    int ni = 0, np = 0, at = 0;
+    const char *f;
+
+    memset(out, 0, sizeof *out);
+    for (f = fmt + 1; *f; f++, at++) {
+        if (*f == 's' || *f == 'p' || at == ptr_at)
+            out->pv[np++ % NHB_SHIM_ARGS] = va_arg(ap, void *);
+        else if (*f != 'v')
+            out->iv[ni++ % NHB_SHIM_ARGS] = va_arg(ap, int);
+    }
+}
+
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out)
 {
     const glyph_info *gi = (const glyph_info *) glyphinfo;
