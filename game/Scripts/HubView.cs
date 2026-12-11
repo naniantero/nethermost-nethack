@@ -69,11 +69,7 @@ public partial class HubView : CanvasLayer
         var backdrop = HudTheme.Blur();
         _blur = (ShaderMaterial)backdrop.Material;
         _root.AddChild(backdrop);
-        _root.GuiInput += e =>
-        {
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-                Close(); // a click beside the compass goes back to the game
-        };
+        HudTheme.OnClickBeside(_root, Close); // a click beside the compass goes back to the game
 
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -318,11 +314,11 @@ public partial class HubView : CanvasLayer
     {
         switch (k.Keycode)
         {
-            case Godot.Key.Left: Point(-1, 0); break;
-            case Godot.Key.Right: Point(1, 0); break;
-            case Godot.Key.Up: Point(0, -1); break;
-            case Godot.Key.Down: Point(0, 1); break;
-            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space: Confirm(); break;
+            case Godot.Key.Left or Godot.Key.Right or Godot.Key.Up or Godot.Key.Down:
+                var d = PadInput.Dir(k.Keycode);
+                Point(d.X, d.Y);
+                break;
+            case var key when PadInput.IsAccept(key): Confirm(); break;
             case Godot.Key.Escape: Close(); break;
         }
     }
@@ -334,10 +330,10 @@ public partial class HubView : CanvasLayer
         {
             case JoyButton.A: Confirm(); break;
             case JoyButton.B or JoyButton.Start: Close(); break;
-            case JoyButton.DpadLeft: Point(-1, 0); break;
-            case JoyButton.DpadRight: Point(1, 0); break;
-            case JoyButton.DpadUp: Point(0, -1); break;
-            case JoyButton.DpadDown: Point(0, 1); break;
+            case JoyButton.DpadLeft or JoyButton.DpadRight or JoyButton.DpadUp or JoyButton.DpadDown:
+                var d = PadInput.Dir(b);
+                Point(d.X, d.Y);
+                break;
         }
     }
 

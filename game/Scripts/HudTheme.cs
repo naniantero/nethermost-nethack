@@ -404,6 +404,22 @@ public static class HudTheme
         }
     }
 
+    /// <summary>A left click on `backdrop` (beside the panel it holds) calls `back`.</summary>
+    public static void OnClickBeside(Control backdrop, System.Action back) =>
+        backdrop.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                back();
+        };
+
+    /// <summary>Scrolls `scroll` to `row()` once this frame's layout is done; nothing if the row is gone by then.</summary>
+    public static void ScrollToLater(ScrollContainer scroll, System.Func<Control?> row) =>
+        Callable.From(() =>
+        {
+            if (row() is { } r && GodotObject.IsInstanceValid(r))
+                scroll.EnsureControlVisible(r);
+        }).CallDeferred();
+
     private static string IconPath(string name) => $"res://Assets/Icons/{name}.svg";
 
     /// <summary>Loads a crisp SVG icon from res://Assets/Icons/{name}.svg, cached.</summary>

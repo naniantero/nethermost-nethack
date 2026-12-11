@@ -98,7 +98,7 @@ public sealed class KeyCursor
             case Godot.Key.Tab: Step(k.ShiftPressed ? -1 : 1); return true;
             case Godot.Key.Up or Godot.Key.Left: Step(-1); return true;
             case Godot.Key.Down or Godot.Key.Right: Step(1); return true;
-            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space: Press(); return true;
+            case var key when PadInput.IsAccept(key): Press(); return true;
         }
         return false;
     }

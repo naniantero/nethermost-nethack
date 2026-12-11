@@ -215,10 +215,12 @@ public partial class CharacterSheetView : CanvasLayer
         {
             case Godot.Key.Up or Godot.Key.Down or Godot.Key.Left or Godot.Key.Right:
                 if (!VerbsOpen())
-                    MoveCursor(k.Keycode == Godot.Key.Left ? -1 : k.Keycode == Godot.Key.Right ? 1 : 0,
-                        k.Keycode == Godot.Key.Up ? -1 : k.Keycode == Godot.Key.Down ? 1 : 0);
+                {
+                    var d = PadInput.Dir(k.Keycode);
+                    MoveCursor(d.X, d.Y);
+                }
                 return true;
-            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space when !VerbsOpen():
+            case var key when PadInput.IsAccept(key) && !VerbsOpen():
                 return PadButton(JoyButton.A);
             case Godot.Key.Escape when VerbsOpen():
                 CloseVerbs();

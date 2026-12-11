@@ -437,10 +437,10 @@ public partial class ItemsView : CanvasLayer
     {
         switch (k.Keycode)
         {
-            case Godot.Key.Up: Move(0, -1); return;
-            case Godot.Key.Down: Move(0, 1); return;
-            case Godot.Key.Left: Move(-1, 0); return;
-            case Godot.Key.Right: Move(1, 0); return;
+            case Godot.Key.Up or Godot.Key.Down or Godot.Key.Left or Godot.Key.Right:
+                var d = PadInput.Dir(k.Keycode);
+                Move(d.X, d.Y);
+                return;
             case Godot.Key.Pageup: Move(0, -8); return;
             case Godot.Key.Pagedown: Move(0, 8); return;
             case Godot.Key.Enter or Godot.Key.KpEnter: Accept(); return;
@@ -648,11 +648,7 @@ public partial class ItemsView : CanvasLayer
         _cursor = i;
         ShowRows();
         if (i < _rows.Count)
-            Callable.From(() =>
-            {
-                if (i < _rows.Count && IsInstanceValid(_rows[i]))
-                    _scroll.EnsureControlVisible(_rows[i]);
-            }).CallDeferred();
+            HudTheme.ScrollToLater(_scroll, () => i < _rows.Count ? _rows[i] : null);
         ShowInfo();
     }
 

@@ -209,7 +209,7 @@ public partial class FavouritesView : CanvasLayer
             case Godot.Key.Up: Move(-1); return;
             case Godot.Key.Down: Move(1); return;
             case Godot.Key.Tab: Move(k.ShiftPressed ? -1 : 1); return; // as every popover (.scratch/keyboard-cursor)
-            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space: Activate(_cursor); return;
+            case var key when PadInput.IsAccept(key): Activate(_cursor); return;
             case Godot.Key.Escape: Back(); return;
             case Godot.Key.F1: Close(); return; // its own key closes it again
         }

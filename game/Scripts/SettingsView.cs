@@ -32,11 +32,7 @@ public partial class SettingsView : CanvasLayer
     {
         Layer = 6; // where the Main menu was, with the Hub and its views
         _backdrop.MouseFilter = Control.MouseFilterEnum.Stop; // the world behind takes no clicks
-        _backdrop.GuiInput += e =>
-        {
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-                Close(); // a click beside the panel goes back, as beside the Main menu
-        };
+        HudTheme.OnClickBeside(_backdrop, Close); // a click beside the panel goes back, as beside the Main menu
         AddChild(_backdrop);
         HudTheme.ApplyDialogFrame(_panel);
         _panel.CustomMinimumSize = new Vector2(Width, 0);

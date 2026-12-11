@@ -84,7 +84,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 16 | Clear-children helper | dup | resolved |
 | 17 | Back/Confirm keycaps | dup | resolved |
 | 18 | Tip placement | dup | resolved |
-| 19 | Duplicates inside HUD files | dup | claimed |
+| 19 | Duplicates inside HUD files | dup | resolved |
 | 20 | List-row builder | dup | ready-for-agent |
 | 21 | Hub and Main menu | dup | ready-for-agent |
 | 22 | MeshKit | dup | ready-for-agent |

@@ -493,11 +493,7 @@ public partial class SpellsView : CanvasLayer
         _cursor = i;
         ShowRows();
         if (i < _rows.Count)
-            Callable.From(() =>
-            {
-                if (i < _rows.Count && IsInstanceValid(_rows[i]))
-                    _scroll.EnsureControlVisible(_rows[i]);
-            }).CallDeferred();
+            HudTheme.ScrollToLater(_scroll, () => i < _rows.Count ? _rows[i] : null);
         ShowInfo();
     }
 

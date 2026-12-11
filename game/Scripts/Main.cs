@@ -785,18 +785,20 @@ public partial class Main : Node3D
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey mapKey && mapKey.Pressed && MapScreen.IsOpen() && _snap != null
-                 && mapKey.Keycode is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.KpEnter or Key.Space)
+                 && (mapKey.Keycode is Key.Left or Key.Right or Key.Up or Key.Down || PadInput.IsAccept(mapKey.Keycode)))
         {
             // The full map keeps the arrows: they move its cursor as the D-pad does (the first press puts it on the
             // Hero); Enter or Space travels there, as Ⓐ. Never the Hero walking behind it.
-            if (mapKey.Keycode is Key.Enter or Key.KpEnter or Key.Space)
+            if (PadInput.IsAccept(mapKey.Keycode))
             {
                 if (!mapKey.Echo)
                     MapScreen.Travel();
             }
             else
-                MapScreen.Step(mapKey.Keycode == Key.Left ? -1 : mapKey.Keycode == Key.Right ? 1 : 0,
-                    mapKey.Keycode == Key.Up ? -1 : mapKey.Keycode == Key.Down ? 1 : 0, _snap.Hero);
+            {
+                var d = PadInput.Dir(mapKey.Keycode);
+                MapScreen.Step(d.X, d.Y, _snap.Hero);
+            }
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey keyHist && keyHist.Pressed && IsHistoryKey(keyHist))
@@ -863,7 +865,7 @@ public partial class Main : Node3D
                     Here.KeysStop();
                 GetViewport().SetInputAsHandled();
             }
-            else if (hereKey.Keycode is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter or Key.Space)
+            else if (hereKey.Keycode is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right || PadInput.IsAccept(hereKey.Keycode))
             {
                 if (!hereKey.Echo)
                     Here.Key(hereKey);
@@ -1168,9 +1170,9 @@ public partial class Main : Node3D
         if (Here.OtherOpen())
         {
             // The list's buttons have the D-pad; A takes the focused line (ui_accept has no pad button), B closes.
-            if (b == JoyButton.A && GetViewport().GuiGetFocusOwner() is Button line)
-                line.EmitSignal(BaseButton.SignalName.Pressed);
-            else if (b is JoyButton.B or JoyButton.A)
+            if (b == JoyButton.A && Here.PressFocused())
+                return;
+            if (b is JoyButton.B or JoyButton.A)
                 Here.CloseOther();
             return;
         }
@@ -1733,10 +1735,10 @@ public partial class Main : Node3D
         }
         switch (b)
         {
-            case JoyButton.DpadUp: TextInput.PadMove(0, -1); break;
-            case JoyButton.DpadDown: TextInput.PadMove(0, 1); break;
-            case JoyButton.DpadLeft: TextInput.PadMove(-1, 0); break;
-            case JoyButton.DpadRight: TextInput.PadMove(1, 0); break;
+            case JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight:
+                var d = PadInput.Dir(b);
+                TextInput.PadMove(d.X, d.Y);
+                break;
             case JoyButton.A: TextInput.Pad(PadAction.Press); break;
             case JoyButton.X: TextInput.Pad(PadAction.Delete); break;
             case JoyButton.Y: TextInput.Pad(PadAction.Space); break;

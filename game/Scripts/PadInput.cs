@@ -4,8 +4,9 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The first gamepad's sticks and D-pad read as directions (dead zone applied), for Main.PadStep and the Command ring.
-/// Buttons are Main.PadButton's.
+/// The first gamepad's sticks and D-pad read as directions (dead zone applied), for Main.PadStep and the Command ring;
+/// and what a key or D-pad button means in any view: an accept key, an arrow's or D-pad button's step.
+/// Buttons' other meanings are Main.PadButton's.
 /// </summary>
 public static class PadInput
 {
@@ -45,4 +46,27 @@ public static class PadInput
     }
 
     public static int DirKey(Vector2 v) => PadDirection.DirKey(v.X, v.Y);
+
+    /// <summary>Enter, keypad Enter or Space: the keys that accept or confirm (Items and Spells take Enter only).</summary>
+    public static bool IsAccept(Key k) => k is Key.Enter or Key.KpEnter or Key.Space;
+
+    /// <summary>An arrow key's step on screen (y down); zero for any other key.</summary>
+    public static Vector2I Dir(Key k) => k switch
+    {
+        Key.Left => new Vector2I(-1, 0),
+        Key.Right => new Vector2I(1, 0),
+        Key.Up => new Vector2I(0, -1),
+        Key.Down => new Vector2I(0, 1),
+        _ => Vector2I.Zero,
+    };
+
+    /// <summary>A D-pad button's step on screen (y down); zero for any other button.</summary>
+    public static Vector2I Dir(JoyButton b) => b switch
+    {
+        JoyButton.DpadLeft => new Vector2I(-1, 0),
+        JoyButton.DpadRight => new Vector2I(1, 0),
+        JoyButton.DpadUp => new Vector2I(0, -1),
+        JoyButton.DpadDown => new Vector2I(0, 1),
+        _ => Vector2I.Zero,
+    };
 }

@@ -174,7 +174,7 @@ public partial class HintView : CanvasLayer
     public override void _Input(InputEvent e)
     {
         if (_note && e is InputEventKey { Pressed: true } k
-            && k.Keycode is Key.Enter or Key.KpEnter or Key.Space or Key.Escape)
+            && (PadInput.IsAccept(k.Keycode) || k.Keycode == Key.Escape))
         {
             Close();
             GetViewport().SetInputAsHandled();

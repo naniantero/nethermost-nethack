@@ -1,6 +1,6 @@
 # 19 — Duplicates inside single HUD files
 
-Status: claimed
+Status: resolved
 Category: dup
 Risk: low each; one commit per file is fine if the ticket grows (name them 19a, 19b… in the message)
 Audit: hud-views-a #27, #28, #35, #36, #40; hud-views-b §2
@@ -47,3 +47,13 @@ Audit: hud-views-a #27, #28, #35, #36, #40; hud-views-b §2
   would change it while the bar shows).
 - 19b proof: core 155 (+1), build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, spells 20, settings 55,
   text 33, smoke 24, layout 75, door 10.
+- 19c (hud-cross additions): `HudTheme.OnClickBeside` (left press) at Settings, Main menu, Hub; `HudTheme.ScrollToLater` at
+  Items and Spells; `PadInput.IsAccept(Key)`, `Dir(Key)`, `Dir(JoyButton)` at the sheet, Favourites, Hub, Main menu, KeyCursor,
+  HintView, Items, MenuOverlay and Main's map, Here and text-prompt keys; `HerePanel.PressFocused()` takes Main's
+  focus-owner press as it was (no own-row check: that would change what Ⓐ does when focus is elsewhere).
+- Left in 19c: Favourites' and the sheet's click-beside react to any button or touch today; ticket 29 makes them left-only
+  with `OnClickBeside` (noted there). `HudButton.IsTap`: only MenuOverlay's row input has that shape (RadialMenu's two
+  differ), so no helper. MenuOverlay scrolls at once, Items/Spells deferred: kept apart. The sheet's own press-focused
+  (CharacterSheetView ~:240) is ticket 29's `ContextList.PressFocused()`.
+- 19c proof: core 155, build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, settings 55, sheet 28,
+  favs 26, hints 16, pad 23, text 33, spells 20, smoke 24 (flaked once on ", picks up", green on rerun).

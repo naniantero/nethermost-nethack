@@ -63,11 +63,7 @@ public partial class MainMenuView : CanvasLayer
         var backdrop = HudTheme.Blur();
         _blur = (ShaderMaterial)backdrop.Material;
         _root.AddChild(backdrop);
-        _root.GuiInput += e =>
-        {
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-                Back(); // a click beside the choices goes back to the game (or from the question to the list)
-        };
+        HudTheme.OnClickBeside(_root, Back); // a click beside the choices goes back to the game (or from the question to the list)
 
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -225,7 +221,7 @@ public partial class MainMenuView : CanvasLayer
             case Godot.Key.Up: Step(-1); break;
             case Godot.Key.Down: Step(1); break;
             case Godot.Key.Tab: Step(k.ShiftPressed ? -1 : 1); break;
-            case Godot.Key.Enter or Godot.Key.KpEnter or Godot.Key.Space: Confirm(); break;
+            case var key when PadInput.IsAccept(key): Confirm(); break;
             case Godot.Key.Escape: Back(); break;
         }
     }

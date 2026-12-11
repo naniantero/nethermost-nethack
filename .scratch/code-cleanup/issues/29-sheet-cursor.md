@@ -18,7 +18,7 @@ Audit: hud-views-a #49, #51, #67, #70
 - Keep the 2-D walk; the frame shows when `!HudButton.PointerLast()`; subscribe `PointerUsed` → `_glow.QueueRedraw` in `_EnterTree`, unsubscribe in `_ExitTree`; `_padUsed` goes.
 - `ContextList.FocusFirst()` and `ContextList.PressFocused()` (ContextList keeps a `List<Button>`); the sheet calls them.
 - `Accept()` called by both Enter/Space and pad A.
-- `ButtonIndex: MouseButton.Left` on both backdrop handlers.
+- `ButtonIndex: MouseButton.Left` on both backdrop handlers: `HudTheme.OnClickBeside(backdrop, back)` (ticket 19c) is that handler.
 
 ## Proof
 `-- sheet`, `-- favs`; add to T/CharacterSheetTest: after a mouse click the frame is hidden, after an arrow key it shows.

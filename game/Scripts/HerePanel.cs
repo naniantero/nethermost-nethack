@@ -169,6 +169,15 @@ public partial class HerePanel : PanelContainer
         OtherChosen?.Invoke(e);
     }
 
+    /// <summary>Pad A while Other… is open: presses whatever Button has the GUI focus (Ⓐ has no ui_accept; not checked to be one of the panel's lines); false when none has it.</summary>
+    public bool PressFocused()
+    {
+        if (GetViewport().GuiGetFocusOwner() is not Button line)
+            return false;
+        line.EmitSignal(BaseButton.SignalName.Pressed);
+        return true;
+    }
+
     /// <summary>Back: the things and the buttons again.</summary>
     public void CloseOther()
     {

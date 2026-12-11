@@ -429,10 +429,10 @@ public partial class MenuOverlay : CanvasLayer
                 StepCursor(e.ShiftPressed ? -1 : 1);
                 return;
             case Key.Down or Key.Up:
-                MoveCursor(new Vector2I(0, e.Keycode == Key.Down ? 1 : -1));
+                MoveCursor(PadInput.Dir(e.Keycode));
                 return;
             case Key.Left or Key.Right when _grid:
-                MoveCursor(new Vector2I(e.Keycode == Key.Right ? 1 : -1, 0));
+                MoveCursor(PadInput.Dir(e.Keycode));
                 return;
             case Key.Pagedown:
                 _scroll.ScrollVertical += (int)(_scroll.Size.Y * PageStep);
