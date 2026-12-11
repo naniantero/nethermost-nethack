@@ -1,6 +1,6 @@
 # 32 — Vitals, LevelInfo, MessageLog take the typed Snapshot
 
-Status: ready-for-agent
+Status: claimed
 Category: pattern
 Risk: medium; one view per commit-step
 Audit: hud-views-b §3 (first bullet), §2 (`GetString` ×2); main-bridge-core 1b, 2.6, 4.3, 4.9
@@ -22,3 +22,11 @@ Audit: hud-views-b §3 (first bullet), §2 (`GetString` ×2); main-bridge-core 1
 
 ## Proof
 `-- layout`, `-- smoke`, `-- spells`, `-- favs`, `-- text`, `-- menu`.
+
+## Comments
+
+- 32a (steps 1-2 for Vitals and LevelInfo, one commit: they share Main.cs and the status-field reader). Vitals and LevelInfo take `Apply(Snapshot)`; their `GetString`, Vitals' regex `ParseInt` and `Vitals.Pw` are gone. Status-line reading has one Core home, `StatusLine` (C/StatusLine.cs): `Field` (was `CharacterSheet.FieldValue`), `Number`, `Pw`; tests in CT/StatusLineTests.cs, test-first, the Pw test checked by breaking it once. Main gives `StatusLine.Pw(snap)` to SpellsView and FavouritesView.
+  - Not `Snapshot.Hp/HpMax` in Vitals, though the Sites line suggests it: those are the live `u.uhp`/`u.mh` (bridge/nhbridge.c), the bars show the bottom line's figures; switching would change what is shown. A comment in Vitals says so.
+  - "A Snapshot without a status leaves the last shown" is now `Status.Count == 0`: the Bridge sends every status field in every Snapshot (gdext nethack_bridge.cpp), so only test Snapshots are empty.
+  - Left out: the status key words ("hpmax", "hunger"…) as named constants mirroring the Bridge's `STATUS_KEYS` (conventions-reviewer nit).
+  - Proof: core 225 → 239, build 0 errors, mesh 205, level 160, parser 26, menu 28, ring 8, layout 77, smoke 26, spells 20, favs 29 (one run inside the gate failed "a spell row casts" — the random spell was detect monsters — plus "D-pad ↑ opens it": known flakes, 29/29 twice alone).

@@ -79,9 +79,9 @@ public static class HudLayoutTest
         ctx.Check("layout: moving off hides the hover tip", main.HoverTip.Shown() == "", main.HoverTip.Shown());
 
         // A status icon above the HP bar tells what it is on hover.
-        main.Vitals.Apply(new Godot.Collections.Dictionary
+        main.Vitals.Apply(new NetHack3D.Core.Snapshot
         {
-            ["status"] = new Godot.Collections.Dictionary { ["hp"] = "16", ["hpmax"] = "16", ["hunger"] = "Hungry" },
+            Status = new System.Collections.Generic.Dictionary<string, string> { ["hp"] = "16", ["hpmax"] = "16", ["hunger"] = "Hungry" },
         });
         await ctx.WaitFrame();
         await ctx.WaitFrame();

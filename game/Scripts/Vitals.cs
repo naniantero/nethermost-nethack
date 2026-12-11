@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using Godot;
 using Godot.Collections;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -91,8 +91,6 @@ public partial class Vitals : Control
         ["Bare"] = ("info", "Bare-handed."),
         ["Busy"] = ("info", "Busy."),
     };
-
-    private static readonly Regex NumRegex = new(@"-?\d+", RegexOptions.Compiled);
 
     private int _hp;
     private int _hpMax;
@@ -357,39 +355,28 @@ public partial class Vitals : Control
     /// <summary>
     /// Shows the Snapshot's status; a Snapshot without one leaves the last shown.
     /// </summary>
-    public void Apply(Dictionary s)
+    public void Apply(Snapshot s)
     {
-        if (!s.ContainsKey("status"))
+        if (s.Status.Count == 0)
             return;
-        var st = s["status"].AsGodotDictionary();
-        _hp = ParseInt(GetString(st, "hp"));
-        _hpMax = ParseInt(GetString(st, "hpmax"));
-        _pw = ParseInt(GetString(st, "ene"));
-        _pwMax = ParseInt(GetString(st, "enemax"));
-        _level = ParseInt(GetString(st, "xp"));
+        // The status line's figures, not Snapshot.Hp: the bars show what the bottom line says.
+        _hp = StatusLine.Number(s, "hp");
+        _hpMax = StatusLine.Number(s, "hpmax");
+        _pw = StatusLine.Pw(s);
+        _pwMax = StatusLine.Number(s, "enemax");
+        _level = StatusLine.Number(s, "xp");
 
         // The Core sends the percent only with a percent rule on experience (nethackrc).
-        int expPercent = 0;
-        if (s.TryGetValue("status_info", out var siVar))
-        {
-            var si = siVar.AsGodotDictionary();
-            if (si.TryGetValue("exp", out var expVar))
-            {
-                var exp = expVar.AsGodotDictionary();
-                if (exp.TryGetValue("percent", out var pctVar))
-                    expPercent = pctVar.AsInt32();
-            }
-        }
+        int expPercent = s.StatusInfo.TryGetValue("exp", out var exp) ? exp.Percent : 0;
         _xp = Mathf.Clamp(expPercent / 100.0f, 0.0f, 1.0f);
 
         _icons.Clear();
         var words = new List<string>
         {
-            GetString(st, "hunger"),
-            GetString(st, "cap"),
+            s.Status.GetValueOrDefault("hunger", ""),
+            s.Status.GetValueOrDefault("cap", ""),
         };
-        if (s.TryGetValue("conditions", out var condVar))
-            words.AddRange(condVar.AsStringArray());
+        words.AddRange(s.Conditions);
 
         foreach (string w in words)
         {
@@ -489,9 +476,6 @@ public partial class Vitals : Control
 
     public string HpText() => $"{_hp} / {_hpMax}";
 
-    /// <summary>The Hero's Pw now, from the last status.</summary>
-    public int Pw => _pw;
-
     public float PwFraction() => Fraction(_pw, _pwMax);
 
     public string PwText() => $"{_pw} / {_pwMax}";
@@ -502,18 +486,6 @@ public partial class Vitals : Control
 
     private static float Fraction(int n, int most) =>
         most > 0 ? Mathf.Clamp((float)n / most, 0.0f, 1.0f) : 0.0f;
-
-    /// <summary>
-    /// The number in a Core field: "HP:9" -> 9, "(16)" -> 16, "" -> 0.
-    /// </summary>
-    private static int ParseInt(string text)
-    {
-        var m = NumRegex.Match(text);
-        return m.Success && int.TryParse(m.Value, out int v) ? v : 0;
-    }
-
-    private static string GetString(Dictionary d, string key) =>
-        d.TryGetValue(key, out var v) ? v.AsString() : "";
 
     /// <summary>
     /// The HP or Pw bar: on a loss the lost part stays a moment, then drains behind the fill (the lag);

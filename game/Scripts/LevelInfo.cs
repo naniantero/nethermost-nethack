@@ -96,15 +96,14 @@ public partial class LevelInfo : PanelContainer
     /// <summary>
     /// Shows the Snapshot's status; a Snapshot without one leaves the last shown.
     /// </summary>
-    public void Apply(Dictionary s)
+    public void Apply(Snapshot s)
     {
-        if (!s.ContainsKey("status"))
+        if (s.Status.Count == 0)
             return;
-        var st = s["status"].AsGodotDictionary();
-        string dlvl = GetString(st, "leveldesc").Replace(":", " ");
-        string gold = CharacterSheet.FieldValue(GetString(st, "gold"));
-        string turn = CharacterSheet.FieldValue(GetString(st, "time"));
-        string ac = CharacterSheet.FieldValue(GetString(st, "ac"));
+        string dlvl = s.Status.GetValueOrDefault("leveldesc", "").Replace(":", " ");
+        string gold = StatusLine.Field(s, "gold");
+        string turn = StatusLine.Field(s, "time");
+        string ac = StatusLine.Field(s, "ac");
         _values = new Dictionary
         {
             ["dlvl"] = dlvl,
@@ -121,7 +120,4 @@ public partial class LevelInfo : PanelContainer
     /// The shown values, without their icons: {dlvl, gold, turn, ac}.
     /// </summary>
     public Dictionary Values() => _values;
-
-    private static string GetString(Dictionary d, string key) =>
-        d.TryGetValue(key, out var v) ? v.AsString() : "";
 }

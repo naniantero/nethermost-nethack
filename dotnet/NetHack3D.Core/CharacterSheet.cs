@@ -52,7 +52,7 @@ public sealed class CharacterSheet
 
     public static CharacterSheet Build(Snapshot s, IReadOnlyList<string> attributeLines)
     {
-        string Field(string key) => s.Status.TryGetValue(key, out var v) ? FieldValue(v) : "";
+        string Field(string key) => StatusLine.Field(s, key);
         string hunger = Field("hunger");
         string experience = Field("exp").TrimStart('/');
         return new CharacterSheet
@@ -113,11 +113,4 @@ public sealed class CharacterSheet
         m.Items.Count > 0
         && m.Items.All(i => !i.Selectable)
         && m.Items[0].Text.TrimEnd().EndsWith("attributes:", StringComparison.Ordinal);
-
-    /// <summary>A status field without its "St:" style prefix: "AC:-3" → "-3" (the sheet and LevelInfo).</summary>
-    public static string FieldValue(string field)
-    {
-        int colon = field.IndexOf(':');
-        return (colon >= 0 ? field[(colon + 1)..] : field).Trim();
-    }
 }

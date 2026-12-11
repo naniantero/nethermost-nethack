@@ -214,7 +214,7 @@ public partial class Main : Node3D
         FavButton.Name = "FavButton";
         FavButton.Pressed += () => ToggleFavourites();
         GetNode("Hud").AddChild(FavButton);
-        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect(), Pw = () => Vitals.Pw };
+        Favs = new FavouritesView { Name = "Favs", Anchor = () => FavButton.GetGlobalRect(), Pw = () => _snap == null ? 0 : StatusLine.Pw(_snap) };
         AddChild(Favs);
         Favs.Chosen += e =>
         {
@@ -470,9 +470,9 @@ public partial class Main : Node3D
         Cam.Follow(Level.HeroPosition());
         HudHp.SetHp(snap.Hp, snap.HpMax);
         HudHp.Visible = true;
-        Vitals.Apply(raw);
-        Spells.SetPw(Vitals.Pw);
-        LevelInfo.Apply(raw);
+        Vitals.Apply(snap);
+        Spells.SetPw(StatusLine.Pw(snap));
+        LevelInfo.Apply(snap);
         Minimap.Apply(snap);
         if (MapScreen.IsOpen())
             MapScreen.Apply(snap);

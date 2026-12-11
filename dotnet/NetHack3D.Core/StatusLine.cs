@@ -1,0 +1,35 @@
+using System.Text.RegularExpressions;
+
+namespace NetHack3D.Core;
+
+/// <summary>
+/// Reading the Core's status line (<see cref="Snapshot.Status"/>, keyed as the Bridge names the fields: "ene", "ac", "gold"…):
+/// a field's value without its prefix, its number, the Hero's Pw.
+/// </summary>
+public static class StatusLine
+{
+    private static readonly Regex FirstNumber = new(@"-?\d+", RegexOptions.Compiled);
+
+    /// <summary>A status field without its "St:" style prefix: "AC:-3" → "-3".</summary>
+    private static string Value(string field)
+    {
+        int colon = field.IndexOf(':');
+        return (colon >= 0 ? field[(colon + 1)..] : field).Trim();
+    }
+
+    /// <summary>Field <paramref name="key"/> without its "AC:" style prefix; "" when the status has no such field.</summary>
+    public static string Field(Snapshot s, string key) =>
+        s.Status.TryGetValue(key, out var v) ? Value(v) : "";
+
+    /// <summary>The number in field <paramref name="key"/>: "HP:9" → 9, "(16)" → 16, "" or no field → 0.</summary>
+    public static int Number(Snapshot s, string key)
+    {
+        if (!s.Status.TryGetValue(key, out var field))
+            return 0;
+        var m = FirstNumber.Match(field);
+        return m.Success && int.TryParse(m.Value, out int v) ? v : 0;
+    }
+
+    /// <summary>The Hero's Pw now.</summary>
+    public static int Pw(Snapshot s) => Number(s, "ene");
+}

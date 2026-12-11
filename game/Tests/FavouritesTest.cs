@@ -107,14 +107,14 @@ public static class FavouritesTest
         {
             await ctx.Key(Godot.Key.Quoteleft, '~');
             await ctx.Key(Godot.Key.Down); // past the item, onto the first starred spell
-            int pw = main.Vitals.Pw;
+            int pw = StatusLine.Pw(g.Snap);
             await ctx.Key(Godot.Key.Enter);
             await g.NextSnap();
             // The second spell is random: a directional one asks, a non-directional one just spends Pw.
             bool cast = g.Snap.Prompt.Contains("direction") || g.Snap.Messages.Any(m => m.Contains("energy") || m.Contains("cast"))
-                || main.Vitals.Pw < pw;
+                || StatusLine.Pw(g.Snap) < pw;
             ctx.Check("favs: a spell row casts and closes the popover", !main.Favs.IsOpen() && cast,
-                $"prompt '{g.Snap.Prompt}', Pw {pw} → {main.Vitals.Pw}, msgs '{string.Join(" / ", g.Snap.Messages)}'");
+                $"prompt '{g.Snap.Prompt}', Pw {pw} → {StatusLine.Pw(g.Snap)}, msgs '{string.Join(" / ", g.Snap.Messages)}'");
             if (g.Snap.Prompt.Length > 0)
             {
                 await ctx.Key(Godot.Key.Escape);
