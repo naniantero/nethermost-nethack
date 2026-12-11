@@ -1,6 +1,6 @@
 # 32 — Vitals, LevelInfo, MessageLog take the typed Snapshot
 
-Status: claimed
+Status: resolved
 Category: pattern
 Risk: medium; one view per commit-step
 Audit: hud-views-b §3 (first bullet), §2 (`GetString` ×2); main-bridge-core 1b, 2.6, 4.3, 4.9
@@ -31,3 +31,4 @@ Audit: hud-views-b §3 (first bullet), §2 (`GetString` ×2); main-bridge-core 1
   - Left out: the status key words ("hpmax", "hunger"…) as named constants mirroring the Bridge's `STATUS_KEYS` (conventions-reviewer nit).
   - Proof: core 225 → 239, build 0 errors, mesh 205, level 160, parser 26, menu 28, ring 8, layout 77, smoke 26, spells 20, favs 29 (one run inside the gate failed "a spell row casts" — the random spell was detect monsters — plus "D-pad ↑ opens it": known flakes, 29/29 twice alone).
 - 32b (step 1 for MessageLog): `MessageLog.Apply(Snapshot)` reads `Messages` and `Prompt`; Main's four calls pass the Snapshot (FlushSteps reads `QueuedStep.Snap`). `QueuedStep.Raw` stays for `Level.Apply` and `Menu.Apply` (tickets 34, 33). HudLayoutTest and SmokeTest feed typed Snapshots. Proof: core 239, build 0 errors, mesh 205, level 160, parser 26, menu 28, ring 8, layout 77, smoke 26, text 33.
+- 32c (step 3): `MenuOverlay.Close()` is public (beside `IsOpen`); Main's two `Menu.Apply(new Dictionary())` call it. Step 4 (tests on typed Snapshots) went with 32a and 32b. Commits: 32a c665504, 32b f5abf96, 32c this one. Proof: core 239, build 0 errors, mesh 205, level 160, parser 26, menu 28, ring 8, smoke 26, spells 20.

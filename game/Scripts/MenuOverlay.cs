@@ -479,6 +479,16 @@ public partial class MenuOverlay : CanvasLayer
         return t;
     }
 
+    /// <summary>
+    /// Hides the menu without an answer: Main calls it when the Core's question goes to the Items or Spells view
+    /// instead. Nothing when none is open.
+    /// </summary>
+    public void Close()
+    {
+        _how = -1;
+        _root.Hide();
+    }
+
     public bool IsOpen() => _how >= 0;
 
     /// <summary>A key while the menu is open; every key is the menu's while it shows.</summary>
@@ -817,12 +827,6 @@ public partial class MenuOverlay : CanvasLayer
     {
         Close();
         EmitSignal(SignalName.cancelled);
-    }
-
-    private void Close()
-    {
-        _how = -1;
-        _root.Hide();
     }
 
     /// <summary>

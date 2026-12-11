@@ -604,7 +604,7 @@ public partial class Main : Node3D
         if (snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } ask)
         {
             // One item of the pack: asked in the Items view's prompt mode, not a dialog.
-            Menu.Apply(new Dictionary()); // no "menu": closes a dialog left open
+            Menu.Close(); // closes a dialog left open
             Spells.EndAsk();
             if (!Items.Asking())
                 CloseViews();
@@ -615,7 +615,7 @@ public partial class Main : Node3D
         if (snap.Menu != null && SpellQuestion.From(snap.Menu, KnownSpells) is { } spellAsk)
         {
             // The Core's own Z Menu: asked in the Spells view's prompt mode.
-            Menu.Apply(new Dictionary());
+            Menu.Close();
             if (!Spells.Asking())
                 CloseViews();
             Spells.Ask(spellAsk, KnownSpells);
