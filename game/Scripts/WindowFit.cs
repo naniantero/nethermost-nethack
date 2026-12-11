@@ -18,7 +18,7 @@ public static class WindowFit
     private const float AndroidBaseDpi = 160f; // Android's dp: one point at 160 dpi
 
     /// <summary>Whether the game runs on a phone or tablet (iOS, Android).</summary>
-    public static bool Mobile => OS.HasFeature("mobile");
+    public static bool Mobile { get; } = OS.HasFeature("mobile"); // read once: the keyboard's height is polled per frame
 
     /// <summary>A test's stand-in for a phone's insets (a desktop run has none); null reads the screen's.</summary>
     public static SafeInsets? InsetsForTests { get; set; }
@@ -38,6 +38,22 @@ public static class WindowFit
         return new SafeInsets(
             Mathf.Max(0, safe.Position.X) / f, Mathf.Max(0, safe.Position.Y) / f,
             Mathf.Max(0, w.Size.X - safe.End.X) / f, Mathf.Max(0, w.Size.Y - safe.End.Y) / f);
+    }
+
+    /// <summary>A test's stand-in for a phone's on-screen keyboard height, in HUD points; null reads the screen's.</summary>
+    public static float? KeyboardForTests { get; set; }
+
+    /// <summary>
+    /// How far the on-screen keyboard (a phone's, while a text field has focus) reaches up from the window's bottom, in
+    /// HUD points; 0 when it is down, and always on a desktop.
+    /// </summary>
+    public static float KeyboardHeight()
+    {
+        if (KeyboardForTests is { } t)
+            return t;
+        if (!Mobile || Engine.GetMainLoop() is not SceneTree { Root: { } w })
+            return 0;
+        return DisplayServer.VirtualKeyboardGetHeight() / w.ContentScaleFactor;
     }
 
     /// <summary>The HUD's scale for a window of `size` pixels on a screen whose points are `pointScale` pixels.</summary>

@@ -16,6 +16,10 @@ public static class PhoneMenusTest
     /// <summary>An iPhone 15 Pro's safe-area insets in landscape: the Dynamic Island's side and the home indicator.</summary>
     private static readonly SafeInsets PhoneInsets = new(59, 0, 59, 21);
 
+    /// <summary>A stand-in for an iPhone's on-screen keyboard in landscape, its suggestion bar included (points).</summary>
+    private const float PhoneKeyboard = 200;
+    private static readonly Color KeyboardGrey = new(0.35f, 0.35f, 0.37f);
+
     public static async Task Run(TestContext ctx)
     {
         bool was = HudButton.KeysShown;
@@ -36,6 +40,7 @@ public static class PhoneMenusTest
         {
             HudButton.KeysShown = was;
             WindowFit.InsetsForTests = null;
+            WindowFit.KeyboardForTests = null;
         }
     }
 
@@ -124,6 +129,65 @@ public static class PhoneMenusTest
         ctx.Check("phone: the # prompt shows its commands", main.TextInput.ListRect().Size.Y >= HudTheme.ButtonLarge, $"{main.TextInput.ListRect()}");
         ctx.Check("phone: the # prompt's Cancel button cancels it (no Esc on a touch screen)", Pressed(main.TextInput.CancelButton, () => !main.TextInput.IsOpen()));
         await ctx.Settle();
+        await OverKeyboard(ctx, g, main);
+    }
+
+    /// <summary>
+    /// With the phone's on-screen keyboard up, the `#` and a getlin prompt sit over it: the field and the footer's
+    /// buttons `Edge` clear of its top. The keyboard rising while the prompt is open moves it up.
+    /// </summary>
+    private static async Task OverKeyboard(TestContext ctx, GameSession g, Main main)
+    {
+        float top = ctx.Root.Size.Y - PhoneKeyboard - HudTheme.Edge + 1;
+        await ctx.Key(Godot.Key.Numbersign, '#');
+        await g.Until(() => main.TextInput.IsOpen());
+        await ctx.Settle();
+        WindowFit.KeyboardForTests = PhoneKeyboard; // it rises once the field has focus
+        var kb = KeyboardStandIn(ctx);
+        await ctx.Settle();
+        await ctx.Shot("phone_textprompt_keyboard");
+        var p = main.TextInput;
+        ctx.Check("phone: the # prompt's field and Cancel stay over the on-screen keyboard",
+            p.FieldRect().End.Y <= top && p.CancelButton.GetGlobalRect().End.Y <= top, $"field {p.FieldRect()} cancel {p.CancelButton.GetGlobalRect()} keyboard top {top}");
+        ctx.Check("phone: over the keyboard the # prompt's Cancel sits beside the field, the title and +N more line hidden",
+            BesideField(p) && !p.TitleShown() && !p.MoreShown(), $"field {p.FieldRect()} cancel {p.CancelButton.GetGlobalRect()} more {p.MoreShown()}");
+        ctx.Check("phone: over the keyboard the # prompt shows a command", p.ListRect().Size.Y >= HudTheme.ButtonLarge, $"{p.ListRect()}");
+        ctx.Check("phone: the # prompt lies over the on-screen keyboard, inside the safe area",
+            p.PanelRect().End.Y <= top && p.PanelRect().Position.Y >= PhoneInsets.Top + HudTheme.Edge - 1, $"{p.PanelRect()} keyboard top {top}");
+        p.Cancel();
+        await ctx.Settle();
+
+        p.Open(new TextInputRequest(TextInputRequest.GetLine, "What do you want to name this level, so you can find it again later?", System.Array.Empty<ExtCommand>()));
+        await ctx.Settle();
+        await ctx.Shot("phone_getlin_keyboard");
+        ctx.Check("phone: a getlin keeps its question, its field and Cancel over the on-screen keyboard",
+            p.FieldRect().End.Y <= top && BesideField(p) && p.TitleShown() && p.PanelRect().End.Y <= top, $"panel {p.PanelRect()} keyboard top {top}");
+        WindowFit.KeyboardForTests = null; // the keyboard drops (the field left open)
+        kb.QueueFree();
+        await ctx.Settle();
+        ctx.Check("phone: with the keyboard down a getlin's buttons go back under the field",
+            p.CancelButton.IsVisibleInTree() && p.CancelButton.GetGlobalRect().Position.Y >= p.FieldRect().End.Y, $"field {p.FieldRect()} cancel {p.CancelButton.GetGlobalRect()}");
+        p.Close(); // the Core never asked: nothing to cancel
+        await ctx.Settle();
+    }
+
+    /// <summary>The prompt's Cancel shows on the field's row.</summary>
+    private static bool BesideField(TextPrompt p)
+    {
+        Rect2 c = p.CancelButton.GetGlobalRect(), f = p.FieldRect();
+        return p.CancelButton.IsVisibleInTree() && c.Position.Y < f.End.Y && c.End.Y > f.Position.Y;
+    }
+
+    /// <summary>A grey block where the phone's keyboard would be, so the shots show what it covers.</summary>
+    private static CanvasLayer KeyboardStandIn(TestContext ctx)
+    {
+        var layer = new CanvasLayer { Layer = HudLayers.TextInput + 1 };
+        var r = new ColorRect { Color = KeyboardGrey, MouseFilter = Control.MouseFilterEnum.Ignore };
+        r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        r.OffsetTop = -PhoneKeyboard;
+        layer.AddChild(r);
+        ctx.Root.AddChild(layer);
+        return layer;
     }
 
     /// <summary>
