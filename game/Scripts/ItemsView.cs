@@ -22,7 +22,6 @@ public partial class ItemsView : CanvasLayer
 {
     private const float ClassWidth = 168;
     private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
-    private const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<Dictionary>? VerbChosen;
@@ -567,14 +566,10 @@ public partial class ItemsView : CanvasLayer
     /// </summary>
     private static Control RowIcon(InventoryItem? it)
     {
-        var box = new CenterContainer { Name = "Glyph", CustomMinimumSize = new Vector2(IconSize + 4, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var box = new CenterContainer { Name = "Glyph", CustomMinimumSize = new Vector2(ListRow.IconColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         if (it == null)
             return box;
-        var tint = it.Slot != "" ? HudTheme.GoldAccent : HudTheme.MutedSepia;
-        if (HudTheme.MakeIconRect(ItemText.RowIcon(it), new Vector2(IconSize, IconSize), tint) is { } icon)
-            box.AddChild(icon);
-        else
-            box.AddChild(HudText.Glyph(it.GlyphCh, HudTheme.GlyphRow, NetHackPalette.At(it.GlyphColor)));
+        box.AddChild(ItemText.Mark(it, ListRow.IconSize, ItemText.RowTint(it), HudTheme.GlyphRow));
         return box;
     }
 
@@ -582,7 +577,7 @@ public partial class ItemsView : CanvasLayer
     private float ListWidth()
     {
         return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text)),
-            ListRow.CapColumn, IconSize + 4, BucWidth, ListRow.BadgeSize);
+            ListRow.CapColumn, ListRow.IconColumn, BucWidth, ListRow.BadgeSize);
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>

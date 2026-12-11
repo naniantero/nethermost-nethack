@@ -37,6 +37,7 @@ public partial class TestRunner : SceneTree
         ("spells", SpellsTest.Run),
         ("ring", RingKeysTest.Run),
         ("door", DoorTest.Run),
+        ("pickup", PickupTest.Run),
     };
 
     public override void _Initialize()

@@ -55,8 +55,29 @@ public static class ItemText
     /// The icon at the start of an Items view row: its class's, but the quiver's or eyewear's badge
     /// when it is there (what it does then matters more than what it is); "" keeps the glyph.
     /// </summary>
-    public static string RowIcon(InventoryItem it) =>
-        it.Slot is "quiver" or "eyewear" ? BadgeIcon(it.Slot) : ClassIcon(it.ItemClass);
+    public static string RowIcon(InventoryItem it) => SlotIcon(it.Slot, it.ItemClass);
+
+    /// <summary>The icon of what is (or would be) in `slot`: the quiver's or eyewear's badge there, else the class's.</summary>
+    public static string SlotIcon(string slot, string itemClass) =>
+        slot is "quiver" or "eyewear" ? BadgeIcon(slot) : ClassIcon(itemClass);
+
+    /// <summary>
+    /// An item's mark where a row or a slot shows what it is: `icon` at `px` in `tint`, or, where there is
+    /// none (Other), the glyph at `glyphPx` in its own colour. Every item mark in the HUD goes through here.
+    /// </summary>
+    public static Control Mark(string icon, float px, Color tint, string glyphCh, Color glyphColor, int glyphPx)
+    {
+        if (HudTheme.MakeIconRect(icon, new Vector2(px, px), tint) is { } rect)
+            return rect;
+        return HudText.Glyph(glyphCh, glyphPx, glyphColor);
+    }
+
+    /// <summary>A row's icon colour: gold while worn or wielded, quiet in the pack.</summary>
+    public static Color RowTint(InventoryItem it) => it.Slot != "" ? HudTheme.GoldAccent : HudTheme.MutedSepia;
+
+    /// <summary>An item's <see cref="Mark"/>: its <see cref="RowIcon"/>, or its glyph.</summary>
+    public static Control Mark(InventoryItem it, float px, Color tint, int glyphPx) =>
+        Mark(RowIcon(it), px, tint, it.GlyphCh, NetHackPalette.At(it.GlyphColor), glyphPx);
 
     /// <summary>Command entries as the array the Command ring opens with.</summary>
     public static Godot.Collections.Array ToEntryArray(IReadOnlyList<CommandEntry> entries)

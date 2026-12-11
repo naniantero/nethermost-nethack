@@ -68,7 +68,7 @@ public sealed class Snapshot
     public IReadOnlyDictionary<string, StatusFieldInfo> StatusInfo { get; init; } = new Dictionary<string, StatusFieldInfo>();
     public IReadOnlyList<string> Conditions { get; init; } = Array.Empty<string>();
     public IReadOnlyList<InventoryItem> Invent { get; init; } = Array.Empty<InventoryItem>();
-    /// <summary>Objects on the Hero's Tile as ':' would show them by sight (at most 8); none while Blind.</summary>
+    /// <summary>Objects on the Hero's Tile as ':' would show them (at most 8): seen, or felt while Blind; none while Blind out of reach of the floor.</summary>
     public IReadOnlyList<InventoryItem> Here { get; init; } = Array.Empty<InventoryItem>();
     /// <summary>How many objects lie there, past the 8 in Here too.</summary>
     public int HereTotal { get; init; }

@@ -291,8 +291,8 @@ public partial class FavouritesView : CanvasLayer
 
     private Button MakeRow(Favourite f, int i)
     {
-        var glyph = f.Item != null
-            ? HudText.Glyph(f.Item.GlyphCh, HudTheme.GlyphRow, NetHackPalette.At(f.Item.GlyphColor))
+        Control glyph = f.Item != null
+            ? ItemText.Mark(f.Item, ListRow.IconSize, ItemText.RowTint(f.Item), HudTheme.GlyphRow)
             : HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(f.Spell!.School));
         var (b, h) = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
         if (f.Spell is SpellEntry sp)
@@ -323,16 +323,18 @@ public partial class FavouritesView : CanvasLayer
         return l;
     }
 
-    /// <summary>A line of the popover, row or verb: the key's cap, the glyph's column (empty for a verb), the words.</summary>
-    private static (Button Row, HBoxContainer Box) Line(string key, Label? glyph, string text)
+    /// <summary>A line of the popover, row or verb: the key's cap, the mark's column (an item's icon, a spell's ✦; empty for a verb), the words.</summary>
+    private static (Button Row, HBoxContainer Box) Line(string key, Control? mark, string text)
     {
         var (b, h) = ListRow.Make(key, HudTheme.ButtonBody, HudTheme.TextBody);
 
-        glyph ??= HudText.Glyph("", HudTheme.GlyphRow, HudTheme.ParchmentText);
-        glyph.CustomMinimumSize = new Vector2(ListRow.GlyphColumn, 0);
-        glyph.HorizontalAlignment = HorizontalAlignment.Center;
-        glyph.VerticalAlignment = VerticalAlignment.Center;
-        h.AddChild(glyph);
+        var column = new CenterContainer { CustomMinimumSize = new Vector2(ListRow.IconColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        if (mark != null)
+        {
+            mark.MouseFilter = Control.MouseFilterEnum.Ignore;
+            column.AddChild(mark);
+        }
+        h.AddChild(column);
 
         h.AddChild(ListRow.Name(TextRole.ItemName, text));
         return (b, h);

@@ -391,14 +391,18 @@ int nhb_here(nhb_item *out, int max, int *total, char *feature, int flen)
 {
     int n = 0;
     struct obj *o;
+    struct trap *t;
     char fbuf[BUFSZ];
     const char *f;
 
     *total = 0;
     if (feature && flen > 0)
         feature[0] = '\0';
-    /* What ':' would tell the Hero by sight; nothing when they could only feel it. */
-    if (!isok(u.ux, u.uy) || Blind || Underwater || u.uswallow)
+    /* What ':' would tell the Hero: by sight, or blind by feel where they can reach the floor. */
+    if (!isok(u.ux, u.uy) || Underwater || u.uswallow)
+        return 0;
+    t = t_at(u.ux, u.uy); /* look_here's reach test: a pit's floor is in reach from inside it */
+    if (Blind && !can_reach_floor(t && is_pit(t->ttyp)))
         return 0;
     f = dfeature_at(u.ux, u.uy, fbuf);
     if (f && feature && flen > 0)

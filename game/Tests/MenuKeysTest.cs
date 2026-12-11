@@ -8,6 +8,8 @@ namespace NetHack3D.Tests;
 /// A Core menu's keys' cursor (.scratch/keyboard-cursor/spec.md): it starts on the Primary (OK, Close);
 /// Tab walks the lines then the footer, Shift-Tab back; Space presses what's under it (a line toggles),
 /// Enter presses a footer button or the Primary; untouched, Enter and Space answer as before.
+/// A long menu on a short screen, or one resized while it shows, scrolls its lines and keeps the title,
+/// the footer, the marks and the cursor's line on screen.
 /// </summary>
 public static class MenuKeysTest
 {
@@ -80,8 +82,71 @@ public static class MenuKeysTest
         ctx.Check("menu: opened after a key, the cursor shows again", menu.CursorText() == "OK", menu.CursorText());
         menu.Cancel();
 
+        // A long menu on a short screen: the lines scroll, the title and the footer stay on it.
+        foreach (var size in new[] { new Vector2I(800, 360), new Vector2I(1280, 500), new Vector2I(640, 280) })
+        {
+            ctx.Root.Size = size;
+            foreach (bool objects in new[] { false, true })
+            {
+                menu.Apply(Long(objects));
+                await ctx.WaitFrame();
+                await ctx.WaitFrame();
+                var screen = new Rect2(Vector2.Zero, size);
+                var (title, ok) = (menu.TitleRect(), menu.FooterRect());
+                ctx.Check($"menu: {(objects ? "item grid" : "list")} at {size.X}x{size.Y}, title and OK on screen",
+                    screen.Encloses(title) && screen.Encloses(ok), $"title {title}, OK {ok}");
+                menu.Cancel();
+            }
+        }
+        ctx.Root.Size = TestContext.DefaultSize;
+
+        // Resized while it shows: narrower (laid out again), then only shorter (the list fits again).
+        var small = new Vector2I(800, 360);
+        menu.Apply(Long(true));
+        await ctx.WaitFrame();
+        Press(menu, Godot.Key.A);
+        Press(menu, Godot.Key.Tab, shift: true); // from OK back onto the last line
+        int last = menu.CursorLine();
+        foreach (var size in new[] { small, new Vector2I(small.X, 300) })
+        {
+            ctx.Root.Size = size;
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+            await ctx.WaitFrame();
+            var screen = new Rect2(Vector2.Zero, size);
+            ctx.Check($"menu: resized to {size.X}x{size.Y} while it shows, title and OK stay on screen",
+                screen.Encloses(menu.FooterRect()) && screen.Encloses(menu.TitleRect()),
+                $"title {menu.TitleRect()}, OK {menu.FooterRect()}");
+            ctx.Check($"menu: resized to {size.X}x{size.Y}, the mark still shows", menu.MarkShown(1));
+            var line = menu.LineRect(last);
+            ctx.Check($"menu: resized to {size.X}x{size.Y}, the cursor's line stays in view",
+                menu.CursorLine() == last && line.Position.Y >= 0 && line.End.Y <= menu.FooterRect().Position.Y,
+                $"line {last} at {line}, OK {menu.FooterRect()}");
+        }
+        menu.Cancel();
+        ctx.Root.Size = TestContext.DefaultSize;
+
         menu.QueueFree();
         await ctx.WaitFrame();
+    }
+
+    private static Dictionary Long(bool objects)
+    {
+        var items = new Godot.Collections.Array();
+        for (int i = 0; i < 40; i++)
+        {
+            if (i % 8 == 0)
+                items.Add(Line($"Group {i / 8}", "", false));
+            var l = Line($"{(char)('a' + i % 26)} - thing {i}", ((char)('a' + i % 26)).ToString(), true);
+            if (objects)
+            {
+                l["is_object"] = true;
+                l["glyph_ch"] = ")";
+                l["glyph_color"] = 7;
+            }
+            items.Add(l);
+        }
+        return new Dictionary { ["menu"] = new Dictionary { ["how"] = MenuOverlay.PICK_ANY, ["items"] = items, ["prompt"] = "Pick up what?" } };
     }
 
     private static Dictionary Menu(int how)

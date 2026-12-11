@@ -362,11 +362,15 @@ public partial class CharacterSheetView : CanvasLayer
                 tile.AcceptEvent();
             }
         };
-        var g = HudText.Glyph(it?.GlyphCh ?? EmptyGlyph[slot.Id], HudTheme.GlyphDoll,
-            it == null ? new Color(HudTheme.MutedSepia, 0.28f) : NetHackPalette.At(it.GlyphColor));
-        g.HorizontalAlignment = HorizontalAlignment.Center;
-        g.VerticalAlignment = VerticalAlignment.Center;
-        tile.AddChild(g);
+        // What is worn there: its icon in gold (the glyph for Other); empty, the slot's icon faded.
+        var empty = new Color(HudTheme.MutedSepia, 0.28f);
+        var g = it != null
+            ? ItemText.Mark(it, ListRow.IconSize, HudTheme.GoldAccent, HudTheme.GlyphDoll)
+            : ItemText.Mark(ItemText.SlotIcon(slot.Id, EmptyGlyph[slot.Id]), ListRow.IconSize, empty, EmptyGlyph[slot.Id], empty, HudTheme.GlyphDoll);
+        g.MouseFilter = Control.MouseFilterEnum.Ignore;
+        var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        centre.AddChild(g);
+        tile.AddChild(centre);
         col.AddChild(tile);
         _slots[slot.Id] = tile;
 

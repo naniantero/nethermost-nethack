@@ -16,6 +16,10 @@ public static class ListRow
     public const float BadgeSize = 14;
     /// <summary>A row's letter keycap column, centred; none when keys are hidden.</summary>
     public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + 6 : 0;
+    /// <summary>An item's class icon in a row or a doll slot (ItemText.Mark; design system: icons at 14 or 22).</summary>
+    public const float IconSize = 22;
+    /// <summary>A row's item icon column: the icon and a little air.</summary>
+    public const float IconColumn = IconSize + HudTheme.SpaceS;
     /// <summary>A row's glyph or school star column (Spells, Favourites).</summary>
     public const float GlyphColumn = HudTheme.GlyphRow + 4;
     /// <summary>The rows' column when the names are short.</summary>

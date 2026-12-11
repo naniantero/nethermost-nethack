@@ -36,22 +36,19 @@ public static class ItemTile
         };
         t.AddChild(well);
 
-        var icon = wellIcon != null ? HudTheme.MakeIconRect(wellIcon, new Vector2(IconSize, IconSize), HudTheme.GoldAccent) : null;
-        if (icon != null)
+        var mark = ItemText.Mark(wellIcon ?? "", IconSize, HudTheme.GoldAccent, glyphCh, glyphColor, HudTheme.GlyphTile);
+        mark.MouseFilter = Control.MouseFilterEnum.Ignore;
+        if (mark is Label g) // Other's glyph: the well's whole box, centred in it
         {
-            icon.Position = well.Position + (well.Size - icon.Size) * 0.5f;
-            t.AddChild(icon);
-        }
-        else
-        {
-            var g = HudText.Glyph(glyphCh, HudTheme.GlyphTile, glyphColor);
             g.HorizontalAlignment = HorizontalAlignment.Center;
             g.VerticalAlignment = VerticalAlignment.Center;
             g.ClipText = true; // before Size
             g.Position = well.Position;
             g.Size = well.Size;
-            t.AddChild(g);
         }
+        else
+            mark.Position = well.Position + (well.Size - mark.Size) * 0.5f;
+        t.AddChild(mark);
 
         float nameX = Pad + Well + HudTheme.TilePad;
         float nameRight = size.X - HudTheme.TilePad - CornerCol;

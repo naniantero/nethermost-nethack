@@ -33,6 +33,9 @@ public partial class MenuOverlay : CanvasLayer
     public static readonly Vector2 TILE = new(232, ItemTile.Height);
     public const int TILE_GAP = HudTheme.TileGap;
     private const float PageStep = 0.8f; // of the list's height PgUp/PgDn scrolls
+    private const float MinListWidth = 320; // a list menu's narrowest
+    private const float MaxWidthShare = 0.9f; // of the screen's width, the widest a menu goes
+    private const float MinScrollHeight = TILE_GAP + ItemTile.Height; // on the shortest screen, about one line or tile still shows
 
     private int _how = -1; // PICK_*; -1 while closed
     private Godot.Collections.Array _items = new();
@@ -53,16 +56,22 @@ public partial class MenuOverlay : CanvasLayer
     private Button _okButton = null!;     // a pick-any menu's answer; Close on a menu that only shows
     private Button _cancelButton = null!; // hidden on a menu that only shows
     private Control _root = null!;
+    private PanelContainer _panel = null!;
+    private float _content; // the lines' full height; the list scrolls when the screen has less room
+    private float _builtWidth; // the screen's width the lines were laid out for
+    private bool _relayoutPending; // a rebuild waits for the end of the frame (a window edge dragged sends many sizes)
 
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += Keys;
         HudButton.PadKeysChanged += ShowHint;
         HudButton.PointerUsed += HideCursor;
+        GetViewport().SizeChanged += Relayout;
     }
 
     public override void _ExitTree()
     {
+        GetViewport().SizeChanged -= Relayout;
         HudButton.PadKeysChanged -= Keys;
         HudButton.PadKeysChanged -= ShowHint;
         HudButton.PointerUsed -= HideCursor;
@@ -124,7 +133,7 @@ public partial class MenuOverlay : CanvasLayer
         var dim = HudTheme.Dim(HudTheme.DimDialog, stop: false);
         _root.AddChild(dim);
 
-        var panel = new PanelContainer
+        var panel = _panel = new PanelContainer
         {
             GrowHorizontal = Control.GrowDirection.Both,
             GrowVertical = Control.GrowDirection.Both,
@@ -201,6 +210,66 @@ public partial class MenuOverlay : CanvasLayer
         _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
         _cancelButton.Visible = _how != PICK_NONE;
 
+        Build();
+        _scroll.ScrollVertical = 0;
+        _foot = _okButton.Visible && !HudButton.PointerLast() ? 0 : -1; // on the Primary, unless the mouse was used last
+        FrameFooter();
+        _root.Show();
+    }
+
+    /// <summary>
+    /// The window's size changed while the menu shows: a new height only fits the list again; a new width lays
+    /// the lines out again (once, at the end of the frame), the marks, the cursor and the scroll kept.
+    /// </summary>
+    private void Relayout()
+    {
+        if (!IsOpen())
+            return;
+        Vector2 view = GetViewport().GetVisibleRect().Size;
+        if (view.X == _builtWidth)
+        {
+            FitHeight(view);
+            RestoreScrollLater(_scroll.ScrollVertical);
+            return;
+        }
+        if (_relayoutPending)
+            return;
+        _relayoutPending = true;
+        Callable.From(Rebuild).CallDeferred();
+    }
+
+    private void Rebuild()
+    {
+        _relayoutPending = false;
+        if (!IsOpen())
+            return;
+        int cursor = _cursor;
+        int scroll = _scroll.ScrollVertical;
+        Build();
+        if (cursor >= 0)
+            SetCursor(cursor);
+        RestoreScrollLater(scroll);
+    }
+
+    /// <summary>
+    /// Rows just built or a list just resized have no layout until the containers sort: the scroll comes
+    /// back, and the cursor's line into view, on the next frame.
+    /// </summary>
+    private void RestoreScrollLater(int scroll)
+    {
+        GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() =>
+        {
+            if (!IsOpen())
+                return;
+            _scroll.ScrollVertical = scroll;
+            if (_cursor >= 0 && _rows[_cursor].AsGodotObject() is Control row && IsInstanceValid(row))
+                _scroll.EnsureControlVisible(row);
+        }), (uint)ConnectFlags.OneShot);
+    }
+
+    /// <summary>The lines as a list or a grid of tiles, for the screen's size; marks from _selected.</summary>
+    private void Build()
+    {
         HudTheme.Clear(_list);
         _rows.Clear();
         _names.Clear();
@@ -221,15 +290,25 @@ public partial class MenuOverlay : CanvasLayer
         }
 
         Vector2 view = GetViewport().GetVisibleRect().Size;
+        _builtWidth = view.X;
         if (_grid)
             BuildGrid(view);
         else
             BuildList(view);
+        FitHeight(view);
+    }
 
-        _scroll.ScrollVertical = 0;
-        _foot = _okButton.Visible && !HudButton.PointerLast() ? 0 : -1; // on the Primary, unless the mouse was used last
-        FrameFooter();
-        _root.Show();
+    /// <summary>
+    /// The list as tall as its lines, but no taller than the screen leaves once the frame, the title and the
+    /// footer have their room (an Edge from the screen's top and bottom): past that it scrolls, the footer stays.
+    /// </summary>
+    private void FitHeight(Vector2 view)
+    {
+        _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, 0);
+        float chrome = _panel.GetCombinedMinimumSize().Y - _scroll.GetCombinedMinimumSize().Y;
+        float room = Mathf.Max(view.Y - 2 * HudTheme.Edge - chrome, MinScrollHeight);
+        _scroll.CustomMinimumSize = new Vector2(_scroll.CustomMinimumSize.X, Mathf.Min(_content, room));
+        _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center); // shrink back round the new list, centred
     }
 
     /// <summary>
@@ -278,15 +357,14 @@ public partial class MenuOverlay : CanvasLayer
             width = Mathf.Max(width, sz.X);
             height += sz.Y + (i > 0 ? HudTheme.RowGap : 0);
         }
-        _scroll.CustomMinimumSize = new Vector2(
-            Mathf.Min(Mathf.Max(width, 320.0f), view.X * 0.9f),
-            Mathf.Min(height, view.Y * 0.7f));
+        _scroll.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Max(width, MinListWidth), view.X * MaxWidthShare), 0);
+        _content = height;
     }
 
     /// <summary>Headings become group titles; each group's lines wrap as tiles.</summary>
     private void BuildGrid(Vector2 view)
     {
-        float avail = view.X * 0.9f - 32.0f;
+        float avail = view.X * MaxWidthShare - 32.0f;
         int widest = 1; // the most tiles in one group: no wider than that
         int run = 0;
         for (int i = 0; i < _items.Count; i++)
@@ -357,7 +435,8 @@ public partial class MenuOverlay : CanvasLayer
 
         if (flow is not null)
             height += FlowHeight(inFlow);
-        _scroll.CustomMinimumSize = new Vector2(width, Mathf.Min(height, view.Y * 0.7f));
+        _scroll.CustomMinimumSize = new Vector2(width, 0);
+        _content = height;
     }
 
     private float FlowHeight(int tiles)
@@ -580,8 +659,21 @@ public partial class MenuOverlay : CanvasLayer
         FrameFooter();
     }
 
+    /// <summary>The title's rect on screen (for tests).</summary>
+    public Rect2 TitleRect() => _title.GetGlobalRect();
+
+    /// <summary>The OK/Close button's rect on screen (for tests).</summary>
+    public Rect2 FooterRect() => _okButton.GetGlobalRect();
+
+    /// <summary>Line i's control on screen (a Row, a tile), or an empty rect (for tests).</summary>
+    public Rect2 LineRect(int i) =>
+        i >= 0 && i < _rows.Count && _rows[i].AsGodotObject() is Control c ? c.GetGlobalRect() : new Rect2();
+
     /// <summary>The keys' or pad's line, -1 on the footer or nowhere (for tests).</summary>
     public int CursorLine() => _cursor;
+
+    /// <summary>True when tile i draws as marked: its frame lit (for tests; a grid menu).</summary>
+    public bool MarkShown(int i) => _tileMats.TryGetValue(i, out var m) && m.GetShaderParameter("active_t").AsSingle() > 0.5f;
 
     /// <summary>True when line i is marked (for tests).</summary>
     public bool IsMarked(int i) => i >= 0 && i < _selected.Count && _selected[i];
