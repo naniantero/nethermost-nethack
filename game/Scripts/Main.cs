@@ -117,23 +117,18 @@ public partial class Main : Node3D
     // The latest Snapshot's (every Snapshot carries both).
     private IReadOnlyList<SpellEntry> KnownSpells => _snap?.Spells ?? System.Array.Empty<SpellEntry>();
     private IReadOnlyList<InventoryItem> Pack => _snap?.Invent ?? System.Array.Empty<InventoryItem>();
-    private int _lastKey; // the last key sent: `_` makes getpos's button say "Travel here"
     private bool _pointer;
     private bool _promptRing;
     private TouchState _touch;
     private Vector2? _hoverAt;
     private ulong _padNext;
     private readonly TriggerPulls _triggers = new();
-    private string _pick = "";
     private float _stackTop = HudTheme.Edge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
-    private readonly Queue<Answer> _answers = new(); // a ring entry's replies to the Core's next questions (Unlock: dir, y)
+    private readonly PendingReplies _replies = new(); // what we owe the Core's next questions, and where the last move aimed
     private readonly LockedDoors _doors = new();
     private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
-    private TilePos? _aimed; // the Tile the last move aimed at (key, stick, click): which door said "locked"
-    private (TilePos Tile, int[] Keys)? _then;
     private readonly Queue<Snapshot> _stepQueue = new();
     private double _stepTimer;
-    private bool _sheetAsked; // Ctrl-X sent: its attributes window opens the Character sheet
 
     public override void _Ready()
     {
@@ -500,7 +495,7 @@ public partial class Main : Node3D
                 break;
             }
         }
-        var lockedDoor = _doors.Note(snap, _aimed);
+        var lockedDoor = _doors.Note(snap, _replies.Aimed);
         if (heroDied)
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
@@ -528,52 +523,7 @@ public partial class Main : Node3D
     /// <summary>What the Hero can do at Tile `t` now.</summary>
     private List<CommandEntry> CommandsAt(TilePos t) => TileCommands.ForTile(_snap!, t, _doors, _skills.Ready);
 
-    /// <summary>
-    /// The next of a ring entry's answers, when the Core asks its question; any other question (a "Lock it?"
-    /// on a door unlocked some other way) or none ends them, and the player answers.
-    /// </summary>
-    private bool AnswerNext(Snapshot snap)
-    {
-        if (_answers.Count == 0 || snap.Menu != null)
-            return false;
-        if (snap.Prompt.Length == 0 || snap.TextInput != null || snap.Getpos != null
-            || !snap.Prompt.Contains(_answers.Peek().Ask, System.StringComparison.Ordinal))
-        {
-            _answers.Clear();
-            return false;
-        }
-        SendKey(_answers.Dequeue().Key);
-        return true;
-    }
-
     public bool Staging() => Death.Staging();
-
-    /// <summary>
-    /// The Core's Ctrl-X window, after our Ctrl-X: show it as the Character sheet and answer the
-    /// window at once, so the Core does not wait while the sheet is open.
-    /// </summary>
-    private bool OpenSheet(Snapshot snap)
-    {
-        bool asked = _sheetAsked;
-        _sheetAsked = false;
-        if (!asked || snap.Menu == null || !CharacterSheet.IsAttributesText(snap.Menu))
-            return false;
-        Sheet.Open(snap, snap.Menu.Items.Select(i => i.Text).ToList());
-        SendMenu(System.Array.Empty<int>());
-        return true;
-    }
-
-    /// <summary>
-    /// The Core's "Things that are here:" window when the Here panel already lists them all: answer it
-    /// at once, the panel is enough (developer's choice 2026-12-10); folded on a phone, its title gives the count (one thing: its name) and a tap the list.
-    /// </summary>
-    private bool SkipHereList(Snapshot snap)
-    {
-        if (snap.Menu == null || !HereActions.PanelListsWindow(snap.Menu, snap, HerePanel.Rows))
-            return false;
-        SendMenu(System.Array.Empty<int>());
-        return true;
-    }
 
     private void ShowQuestions(Snapshot snap)
     {
@@ -585,7 +535,7 @@ public partial class Main : Node3D
         if (snap.Getpos is TilePos gp)
         {
             if (!Getpos.IsOpen())
-                Getpos.Open(Cam, gp, _lastKey == '_' ? "Travel here" : "Select");
+                Getpos.Open(Cam, gp, _replies.TravelAsked ? "Travel here" : "Select");
             else
                 Getpos.Sync(gp);
         }
@@ -593,8 +543,9 @@ public partial class Main : Node3D
         {
             Getpos.Close();
         }
-        if (AnswerNext(snap) || PickItem(snap) || AfterTravel(snap) || OpenSheet(snap) || SkipHereList(snap))
+        if (_replies.Next(snap, HerePanel.Rows) is { } reply)
         {
+            Send(reply, snap);
             Items.EndAsk();
             Spells.EndAsk();
             return;
@@ -641,27 +592,23 @@ public partial class Main : Node3D
         RefreshTip();
     }
 
-    private bool PickItem(Snapshot snap)
+    /// <summary>A reply owed to the Core's question, sent; the Character sheet opens on its Ctrl-X window's text.</summary>
+    private void Send(Reply reply, Snapshot snap)
     {
-        string letter = _pick;
-        _pick = "";
-        if (snap.Menu == null || ItemMenuPick.For(snap.Menu, letter) is not { } pick)
-            return false;
-        if (pick.Again)
-            _pick = letter; // the full list comes next, with "?" in place of "*": no loop
-        SendMenu(new[] { pick.Index });
-        return true;
-    }
-
-    private bool AfterTravel(Snapshot snap)
-    {
-        var then = _then;
-        _then = null;
-        if (then == null || snap.Hero != then.Value.Tile || snap.Prompt.Length > 0 || snap.Menu != null)
-            return false;
-        foreach (int k in then.Value.Keys)
-            SendKey(k);
-        return true;
+        switch (reply.Kind)
+        {
+            case ReplyKind.Keys:
+                foreach (int k in reply.Values)
+                    SendKey(k);
+                break;
+            case ReplyKind.Sheet:
+                Sheet.Open(snap, snap.Menu!.Items.Select(i => i.Text).ToList());
+                SendMenu(reply.Values); // none: the window is dismissed
+                break;
+            case ReplyKind.Menu:
+                SendMenu(reply.Values);
+                break;
+        }
     }
 
     private void OnGameEnded(int status)
@@ -688,6 +635,7 @@ public partial class Main : Node3D
         TextInput.Close();
         _doors.Clear();
         _skills.Clear();
+        _replies.Clear();
         Here.Reset();
         Vitals.SetCanEnhance(false);
     }
@@ -1358,7 +1306,7 @@ public partial class Main : Node3D
             return;
         _pointer = true;
         _awaiting = true;
-        _aimed = t;
+        _replies.Clicked(t);
         Bridge.SendClick(t.X, t.Y);
     }
 
@@ -1404,31 +1352,32 @@ public partial class Main : Node3D
         FlushSteps();
         _pointer = true;
         _promptRing = false;
-        _pick = entry.TryGetValue("pick", out var pickVar) ? pickVar.AsString() : ""; // an entry without one clears the last
-        _answers.Clear();
+        var answers = new List<Answer>();
         if (entry.TryGetValue("answers", out var ansVar))
         {
             foreach (var a in ansVar.AsGodotArray())
             {
                 var d = a.AsGodotDictionary();
-                _answers.Enqueue(new Answer(d["ask"].AsString(), d["key"].AsInt32()));
+                answers.Add(new Answer(d["ask"].AsString(), d["key"].AsInt32()));
             }
         }
+        _replies.Expect(new CommandEntry("", // its replies only: the label is the ring's
+            Pick: entry.TryGetValue("pick", out var pickVar) ? pickVar.AsString() : null, Answers: answers));
         if (entry.TryGetValue("travel", out var tv))
         {
             if (Staging() || Menu.IsOpen())
                 return;
             _awaiting = true;
             var target = tv.AsVector2I();
-            _aimed = new TilePos(target.X, target.Y);
+            int[]? then = null;
             if (entry.TryGetValue("then", out var thenVal))
             {
                 var arr = thenVal.AsGodotArray();
-                var keys = new int[arr.Count];
+                then = new int[arr.Count];
                 for (int i = 0; i < arr.Count; i++)
-                    keys[i] = arr[i].AsInt32();
-                _then = (new TilePos(target.X, target.Y), keys);
+                    then[i] = arr[i].AsInt32();
             }
+            _replies.Travel(new TilePos(target.X, target.Y), then);
             Bridge.SendClick(target.X, target.Y);
             return;
         }
@@ -1490,7 +1439,7 @@ public partial class Main : Node3D
         if (!Items.Asking() || _awaiting)
             return; // the next Snapshot ends the question
         if (pick.Again)
-            _pick = letter; // PickItem answers the full list that comes next
+            _replies.PickAgain(letter); // the full list that comes next is answered with it
         SendMenu(new[] { pick.Index });
     }
 
@@ -1544,10 +1493,7 @@ public partial class Main : Node3D
         if (Staging())
             return;
         _awaiting = true;
-        if (_snap is { Menu: null } && (_snap.Prompt.Length == 0 || _snap.Prompt.Contains("direction")))
-            _aimed = TileCommands.Step(k) is { } step ? _snap.Hero + step : null;
-        _lastKey = k;
-        _sheetAsked = k == KeyCodes.CtrlX;
+        _replies.Sent(_snap, k);
         Bridge.SendKey(k);
     }
 

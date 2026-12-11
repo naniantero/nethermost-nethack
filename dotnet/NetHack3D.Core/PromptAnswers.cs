@@ -12,6 +12,9 @@ public sealed record PromptRing(
 /// </summary>
 public static class PromptAnswers
 {
+    /// <summary>The word in every Core question that asks for a direction ("In what direction?").</summary>
+    public const string DirectionAsk = "direction";
+
     private static readonly Dictionary<char, string> Names = new()
     {
         ['y'] = "Yes",
@@ -42,7 +45,7 @@ public static class PromptAnswers
             return new PromptRing(entries, ShortTitle(prompt), null);
         }
 
-        if (prompt.Contains("direction", StringComparison.Ordinal))
+        if (prompt.Contains(DirectionAsk, StringComparison.Ordinal))
         {
             var entries = TileCommands.MoveKeys.Select(m => new CommandEntry(m.Label, Keys: new[] { (int)m.Key })).ToArray();
             var center = new CommandEntry("Self", Keys: new[] { (int)'.' });

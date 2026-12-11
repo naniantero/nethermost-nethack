@@ -1,6 +1,6 @@
 # 42 — Core: Main's pure logic (pending replies, question routing, tip text, key map), and commands as CommandEntry
 
-Status: ready-for-agent
+Status: claimed
 Category: core (test-first)
 Blocked by: 14, 26, 27
 Risk: medium-high: this is Main's core behaviour and has no fast test today. Each part is its own commit; write Core tests from the code's behaviour before moving.
@@ -19,3 +19,7 @@ f. `_promptRing` (S/Main.cs:129, reset by hand at 9 sites) → a `Purpose` set i
 
 ## Proof
 Core facts per part; `-- smoke`, `-- door` (Answers), `-- ring`, `-- hub`, `-- favs`, `-- spells`, `-- sheet`, `-- pad`, `-- getpos`, `-- restart`, then `-- all`.
+
+## Comments
+- 42a: Core `PendingReplies` (C/PendingReplies.cs) holds what Main kept loose (`_pick`, `_answers`, `_then`, `_sheetAsked`, `_lastKey`, `_aimed`): `Expect(CommandEntry)`, `Travel(to, then)`, `PickAgain(letter)`, `Clicked(t)`, `Sent(key, snapshot)`, `Aimed`, `TravelAsked`, `Next(Snapshot, hereRows) → Reply?` (`Keys` / `Menu` / `Sheet`), `Clear()`. `Next` keeps Main's order and short-circuit (answers, item letter, keys after travel, Character sheet, things-here window; each but the answers spent on the Snapshot that reaches it). Main's AnswerNext, PickItem, AfterTravel, OpenSheet's decision and SkipHereList went; `Send(Reply)` does the sending. Until 42e the ring still hands Main a Dictionary, so OnRingChosen builds the CommandEntry for `Expect`. Changed on purpose: `ResetForNewGame` now clears what is pending (the ticket asks). Kept as it was, pinned by a fact: a travel without keys leaves the last travel's keys waiting. Facts written from the code, each guard broken once.
+  Review: facts for the order past the answers (an item letter and the Character sheet wait behind an earlier reply) and for Ctrl-X followed by another window; `PromptAnswers.DirectionAsk` now names the "direction" phrase for PromptAnswers, TileCommands' Unlock answer and PendingReplies' aim rule; `Sent(Snapshot?, key)` puts the Snapshot first, as LockedDoors.Note does.
