@@ -82,5 +82,27 @@ public class ItemsListTests
         Assert.Equal("", ItemsList.WornAs(Pack[2]));
     }
 
+    [Fact]
+    public void A_short_name_drops_the_article_or_count_the_BUC_word_and_the_worn_note()
+    {
+        // The caption of a slot, a context list or a favourite: what the thing is, nothing else.
+        Assert.Equal("+1 Long sword", ItemsList.ShortName("a blessed +1 long sword (weapon in hand)"));
+        Assert.Equal("Daggers", ItemsList.ShortName("3 uncursed daggers"));
+        Assert.Equal("+0 Ring mail", ItemsList.ShortName("an uncursed +0 ring mail (being worn)"));
+        Assert.Equal("Amulet of Yendor", ItemsList.ShortName("the Amulet of Yendor"));
+        Assert.Equal("Scroll of fire", ItemsList.ShortName("a cursed scroll of fire"));
+        Assert.Equal("Gold pieces", ItemsList.ShortName("42 gold pieces"));
+    }
+
+    [Fact]
+    public void No_article_keeps_the_count_BUC_and_worn_note()
+    {
+        Assert.Equal("+1 long sword (weapon in hand)", ItemsList.NoArticle("a +1 long sword (weapon in hand)"));
+        Assert.Equal("apple", ItemsList.NoArticle("an apple"));
+        Assert.Equal("Amulet of Yendor", ItemsList.NoArticle("the Amulet of Yendor"));
+        Assert.Equal("3 uncursed daggers", ItemsList.NoArticle("3 uncursed daggers"));
+        Assert.Equal("another", ItemsList.NoArticle("another"));
+    }
+
     private static string[] Letters(IReadOnlyList<ItemRow> rows) => rows.Select(r => r.Item.Letter).ToArray();
 }

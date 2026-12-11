@@ -641,7 +641,7 @@ public partial class ItemsView : CanvasLayer
             t = t[1..^1];
         if (t.StartsWith("your ", System.StringComparison.Ordinal))
             t = t[5..];
-        return ItemText.Capitalise(t);
+        return ItemsList.Capitalise(t);
     }
 
     private void Select(int i)
@@ -695,7 +695,7 @@ public partial class ItemsView : CanvasLayer
         if (it == null || _ask != null)
             return;
         _infoName.Text = ItemsList.RowName(it); // what it's worn as goes on its own line
-        _infoBuc.Text = it.Buc == "" ? "BUC unknown" : ItemText.Capitalise(it.Buc);
+        _infoBuc.Text = it.Buc == "" ? "BUC unknown" : ItemsList.Capitalise(it.Buc);
         _infoBuc.AddThemeColorOverride("font_color", ItemText.BucTextColor(it.Buc));
         string worn = ItemsList.WornAs(it);
         _infoWorn.Text = worn;

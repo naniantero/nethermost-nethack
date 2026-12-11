@@ -263,7 +263,7 @@ public partial class FavouritesView : CanvasLayer
         _verbKeys.Clear();
         if (_item != null)
         {
-            _title.Text = ItemText.ShortName(_item.Name);
+            _title.Text = ItemsList.ShortName(_item.Name);
             foreach (var entry in ItemVerbs.ForItem(_item))
             {
                 int idx = _verbs.Count;

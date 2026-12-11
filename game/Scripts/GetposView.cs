@@ -132,7 +132,7 @@ public partial class GetposView : CanvasLayer
         if (Cursor == null)
             return;
         string text = Describe(Cursor.At);
-        _info.Text = text.Length == 0 ? "Unexplored" : char.ToUpperInvariant(text[0]) + text[1..];
+        _info.Text = text.Length == 0 ? "Unexplored" : ItemsList.Capitalise(text);
         _frame.At = Cursor.At;
         _frame.QueueRedraw();
         _box.ResetSize();

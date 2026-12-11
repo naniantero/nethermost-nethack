@@ -26,11 +26,12 @@ public sealed record ItemRow(InventoryItem Item, bool Lit);
 /// <summary>
 /// The Items view's lists (Hub ←): the class tabs the pack fills and the rows of one tab. In prompt mode
 /// (the Core asks for one item, an ItemQuestion) the offered items are lit and come first; the rest
-/// follow dimmed, still pickable, as NetHack's `*` allows.
+/// follow dimmed, still pickable, as NetHack's `*` allows. Also how an item's name is cut for any view.
 /// </summary>
 public static class ItemsList
 {
     private static readonly Regex Article = new(@"^(an? |the )", RegexOptions.Compiled);
+    private static readonly Regex ArticleOrCount = new(@"^(an? |the |\d+ )", RegexOptions.Compiled);
     private static readonly Regex Buc = new(@"^(\d+ )?(blessed|uncursed|cursed) ", RegexOptions.Compiled);
 
     public static ItemClassTab ClassOf(string itemClass) => itemClass switch
@@ -92,6 +93,23 @@ public static class ItemsList
             return "";
         return Capitalise(it.Name[(p + 2)..^1]);
     }
+
+    /// <summary>
+    /// "a blessed +1 long sword (weapon in hand)" → "+1 Long sword": the name without article, count,
+    /// BUC word or worn note, for a slot, a context list or a favourite.
+    /// </summary>
+    public static string ShortName(string name)
+    {
+        string n = name;
+        int p = n.IndexOf(" (", StringComparison.Ordinal);
+        if (p > 0)
+            n = n[..p];
+        n = Buc.Replace(ArticleOrCount.Replace(n, ""), "");
+        return Capitalise(n);
+    }
+
+    /// <summary>"a +1 long sword (weapon in hand)" → "+1 long sword (weapon in hand)": only the article goes.</summary>
+    public static string NoArticle(string name) => Article.Replace(name, "");
 
     /// <summary>"gold pieces" → "Gold pieces", "+1 spear" → "+1 Spear": the first letter up.</summary>
     public static string Capitalise(string n)

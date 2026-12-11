@@ -391,7 +391,7 @@ public partial class MenuOverlay : CanvasLayer
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
         string icon = ItemText.ClassIcon(glyphCh); // the map symbol is the class's: [ armour, ! potion…
-        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemText.Capitalise(NoArticle(text)), letterText,
+        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemsList.Capitalise(ItemsList.NoArticle(text)), letterText,
             HudTheme.BronzeMid, 1.5f, icon != "" ? icon : null);
 
         _rows.Add(t);
@@ -399,10 +399,6 @@ public partial class MenuOverlay : CanvasLayer
         ShowRow(i);
         return t;
     }
-
-    /// <summary>"a sky blue potion" -> "sky blue potion", for the item tiles and the Here panel's rows; counts and BUC stay.</summary>
-    internal static string NoArticle(string name) =>
-        System.Text.RegularExpressions.Regex.Replace(name, "^(an? |the )", "");
 
     public bool IsOpen() => _how >= 0;
 

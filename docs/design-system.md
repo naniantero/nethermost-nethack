@@ -60,7 +60,7 @@ One item tile, `ItemTile.Fill`, for the pick-up menu: a well on the left with th
 
 In a NetHack menu (`MenuOverlay`) the item tiles sit in sections: the `Heading` `HeadingGap` above its tiles, sections `GroupGap` apart. A menu of lines (no items) has a `Row` per pickable line, its letter in a keycap before the words; headings, lines to read and lines without a letter line up with the lettered Rows' words (`HudButton.SetIndent`). A picked line in a pick-any menu has the selected Row's look (gold text over the selected mark), kept under hover; under the cursor the mark's line and pip rise inside the cursor frame, so the pick still shows; a hovered line only gets the faint Row hover, so it never reads as picked (developer's choices 2026-12-09, mark 2026-12-10).
 
-Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`ItemText.Capitalise`).
+Item names are shown with a capital first letter: "Gold pieces", "+1 Spear" (`ItemsList.Capitalise`).
 Section headings use title case ("Comestibles").
 
 ## Surfaces

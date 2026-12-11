@@ -80,7 +80,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 12 | Repo hygiene | hygiene | resolved |
 | 13 | Stale plans and statuses | hygiene | ready-for-human |
 | 14 | One CommandEntry → Dictionary converter | dup | resolved |
-| 15 | Item names to the Core | dup/core | ready-for-agent |
+| 15 | Item names to the Core | dup/core | resolved |
 | 16 | Clear-children helper | dup | ready-for-agent |
 | 17 | Back/Confirm keycaps | dup | ready-for-agent |
 | 18 | Tip placement | dup | ready-for-agent |

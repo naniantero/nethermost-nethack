@@ -43,7 +43,7 @@ public partial class ContextList : PanelContainer
         }
 
         var head = HudText.Make(TextRole.Heading);
-        head.Text = ItemText.ShortName(item.Name);
+        head.Text = ItemsList.ShortName(item.Name);
         _box.AddChild(head);
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", HudTheme.RowGap);

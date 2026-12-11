@@ -1,6 +1,6 @@
 # 15 — Item-name surgery lives in the Core's ItemsList
 
-Status: ready-for-agent
+Status: resolved
 Category: dup / core (test-first, `mattpocock-skills:tdd`)
 Risk: low-medium. The copies disagree on the count ("3 daggers": `ShortName` drops it, `RowName` keeps it): pin today's output of each call site in a Core test before moving, and keep each site's output.
 Audit: hud-views-a #33, #34, #44; hud-views-b §2 (article stripping), §3 (GetposView capitalise), §4 (NoArticle); main-bridge-core 2.12
@@ -20,3 +20,13 @@ C/ItemsList.cs (Core, tested).
 
 ## Proof
 New Core tests green; `-- menu`, `-- hub`, `-- sheet`, `-- favs`, `-- getpos`.
+
+## Comments
+- Core tests first (`ItemsListTests`: ShortName, NoArticle), red, then `ItemsList.ShortName`/`NoArticle`; view copies
+  (`ItemText.ShortName`, `ArticleRegex`, `ItemText.Capitalise`, `MenuOverlay.NoArticle`) deleted; callers use `ItemsList.*`.
+- ShortName keeps the view copy's one article-or-count prefix (`ArticleOrCount`), then the BUC word through the existing `Buc`
+  regex: same output for every name NetHack writes (they differ only on "a 3 blessed …" or two BUC words, which it never writes).
+- GetposView: `ItemsList.Capitalise` ups the first letter, the old code the first character; the text is "You", "locked door"
+  or a glyph name, none of which starts with a non-letter.
+- design-system.md names `ItemsList.Capitalise`.
+- Proof: core 154 (+2), build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, sheet 28, favs 26, getpos 17.

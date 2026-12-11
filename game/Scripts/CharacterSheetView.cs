@@ -369,7 +369,7 @@ public partial class CharacterSheetView : CanvasLayer
         _slots[slot.Id] = tile;
 
         var caption = HudText.Make(TextRole.SlotLabel, color: it != null ? HudTheme.ParchmentText : Faded);
-        caption.Text = it != null ? ItemText.ShortName(it.Name) : slot.Name;
+        caption.Text = it != null ? ItemsList.ShortName(it.Name) : slot.Name;
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.CustomMinimumSize = new Vector2(size + 24, 0);
         caption.ClipText = true;

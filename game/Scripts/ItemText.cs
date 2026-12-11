@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Godot;
 using Godot.Collections;
 using NetHack3D.Core;
@@ -6,13 +5,11 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// How an inventory item reads in the HUD: names, BUC colours and worn badges,
+/// How an inventory item reads in the HUD: BUC colours, class icons and worn badges,
 /// shared by the Items view, the Here panel, the pick-up menu, Favourites and the Character sheet.
 /// </summary>
 public static class ItemText
 {
-    private static readonly Regex ArticleRegex = new(@"^(an? |the |\d+ )", RegexOptions.Compiled);
-
     /// <summary>The colour of a BUC line in text: blessed and cursed in their frame colours, the rest quiet.</summary>
     public static Color BucTextColor(string buc) => buc switch
     {
@@ -60,30 +57,6 @@ public static class ItemText
     /// </summary>
     public static string RowIcon(InventoryItem it) =>
         it.Slot is "quiver" or "eyewear" ? BadgeIcon(it.Slot) : ClassIcon(it.ItemClass);
-
-    /// <summary>
-    /// "a blessed +1 long sword (weapon in hand)" -> "+1 Long sword": the name without article,
-    /// count, BUC or the worn note, for a slot or tile.
-    /// </summary>
-    public static string ShortName(string name)
-    {
-        string n = name;
-        int p = n.IndexOf(" (", System.StringComparison.Ordinal);
-        if (p > 0)
-            n = n[..p];
-        var m = ArticleRegex.Match(n);
-        if (m.Success)
-            n = n[m.Length..];
-        foreach (string w in new[] { "blessed ", "uncursed ", "cursed " })
-        {
-            if (n.StartsWith(w, System.StringComparison.Ordinal))
-                n = n[w.Length..];
-        }
-        return Capitalise(n);
-    }
-
-    /// <summary>"gold pieces" -> "Gold pieces", "+1 spear" -> "+1 Spear": the first letter up.</summary>
-    public static string Capitalise(string n) => ItemsList.Capitalise(n);
 
     /// <summary>Command entries as the array the Command ring opens with.</summary>
     public static Godot.Collections.Array ToEntryArray(IReadOnlyList<CommandEntry> entries)

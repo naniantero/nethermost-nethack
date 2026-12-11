@@ -383,7 +383,7 @@ public partial class HerePanel : PanelContainer
         return name;
     }
 
-    private static string Name(InventoryItem it) => ItemText.Capitalise(MenuOverlay.NoArticle(it.Name));
+    private static string Name(InventoryItem it) => ItemsList.Capitalise(ItemsList.NoArticle(it.Name));
 
     /// <summary>A long name ends in "…" instead of widening the panel over the bottom centre.</summary>
     private static void Clip(Label l)
