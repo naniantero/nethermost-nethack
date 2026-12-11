@@ -1,6 +1,6 @@
 # 40 — Core: what each status condition means
 
-Status: ready-for-agent
+Status: resolved
 Category: core (test-first)
 Blocked by: 32
 Risk: medium
@@ -19,3 +19,9 @@ Audit: hud-views-b §4 (Vitals `IconDefs`, parsing, low-HP threshold, `_icons` a
 
 ## Proof
 Core facts from today's tables (every key of `IconDefs` has a fact); `-- layout` (hovers an icon), `-- smoke`.
+
+## Comments
+- Already done before this ticket by 32/35: status parsing lives in Core `StatusLine` (Field, Number, Pw), which the ticket's "StatusFields" bullet asked for; LevelInfo reads it; `"Not Hungry"`, the static/instance `IconTile` clash and the Dictionary `_icons` were gone.
+- Core `Conditions` (C/Conditions.cs): `ConditionKind`, `Condition(Name, Kind, Tip)`, `Meaning(name)` (the old IconDefs, word for word, built once), `Of(Snapshot)` (hunger, cap via StatusLine, then the conditions, blanks left out), `LowHp(hp, max)` (the 0.30 share). Vitals keeps `KindColors` per ConditionKind and `IconNames` (art per word); `_icons` is `List<Condition>`. 40 Theory rows, one per old key; guards broken once and seen red.
+- The static class shares its name with `Snapshot.Conditions` and `CharacterSheet.Conditions` (the ticket's name): inside those types `Conditions.Of` would need qualifying. Nothing calls it there today.
+

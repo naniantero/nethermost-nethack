@@ -32,64 +32,15 @@ public partial class Vitals : Control
     private const float XpHeight = 4.0f;
     private const float XpTop = 29.0f; // the XP bar's frame below the bars' top
     private const float XpFrame = 2.0f; // the frame round the XP bar
-    private const float LowHpShare = 0.30f; // HP at or under this share of its max pulses the bar
 
     private static readonly Color MarkPulseLow = new(1, 1, 1, 0.55f); // the ▲ enhance mark's pulse, at its faintest
     private static readonly Color DeadlyPulseHigh = new(1.18f, 0.88f, 0.88f, 1.0f); // a deadly icon's pulse, at its reddest
 
-    private static readonly System.Collections.Generic.Dictionary<string, Color> KindColors = new()
+    private static readonly System.Collections.Generic.Dictionary<ConditionKind, Color> KindColors = new()
     {
-        ["deadly"] = HudTheme.StatusDeadly,
-        ["bad"] = HudTheme.StatusBad,
-        ["info"] = HudTheme.StatusNote,
-    };
-
-    /// <summary>
-    /// What each status word means and how to fix it, and how urgent it is: deadly ones kill soon,
-    /// bad ones hurt, info ones only tell. Keys are the Core's texts: hunger, burden, conditions.
-    /// </summary>
-    public static readonly System.Collections.Generic.Dictionary<string, (string Kind, string Tip)> IconDefs = new()
-    {
-        ["Satiated"] = ("info", "Satiated: eating more can choke you."),
-        ["Hungry"] = ("info", "Hungry: eat something soon."),
-        ["Weak"] = ("bad", "Weak: you are starving. Eat something now."),
-        ["Fainting"] = ("deadly", "Fainting: you are starving. Eat something or pray."),
-        ["Fainted"] = ("deadly", "Fainted: you are starving. Eat something or pray."),
-        ["Burdened"] = ("info", "Burdened: you carry too much and move slower. Drop something."),
-        ["Stressed"] = ("bad", "Stressed: you carry far too much. Drop something."),
-        ["Strained"] = ("bad", "Strained: you carry far too much. Drop something."),
-        ["Overtaxed"] = ("deadly", "Overtaxed: you can barely move. Drop something."),
-        ["Overloaded"] = ("deadly", "Overloaded: you can't move. Drop something."),
-        ["Stone"] = ("deadly", "Stoning: you are turning to stone. Eat a lizard corpse or something acidic, or pray."),
-        ["Slime"] = ("deadly", "Sliming: you are turning into green slime. Burn it off with fire, or pray."),
-        ["Strngl"] = ("deadly", "Strangled: take off the amulet, or pray."),
-        ["FoodPois"] = ("deadly", "Food poisoning: deadly soon. Pray, apply a unicorn horn, or drink healing."),
-        ["TermIll"] = ("deadly", "Terminally ill: deadly soon. Pray, apply a unicorn horn, or drink healing."),
-        ["InLava"] = ("deadly", "In lava: get out now."),
-        ["Grab"] = ("deadly", "Grabbed: it can drown you. Kill it or get away from the water."),
-        ["Submrg"] = ("bad", "Underwater: get out before you drown."),
-        ["Conf"] = ("bad", "Confused: you stumble and some spells and scrolls go wrong. Wait, or apply a unicorn horn."),
-        ["Stun"] = ("bad", "Stunned: you move at random. Wait, or apply a unicorn horn."),
-        ["Blind"] = ("bad", "Blind: you can't see. Wait, take off the blindfold, or apply a unicorn horn."),
-        ["Hallu"] = ("bad", "Hallucinating: what you see is wrong. Wait, or apply a unicorn horn."),
-        ["Parlyz"] = ("bad", "Paralyzed: you can't move."),
-        ["Zzz"] = ("bad", "Asleep: you can't move."),
-        ["Out"] = ("bad", "Unconscious: you can't move."),
-        ["Held"] = ("bad", "Held: a monster holds you. Kill it to get free."),
-        ["Trap"] = ("bad", "Trapped: keep moving to get free."),
-        ["Teth"] = ("bad", "Tethered to a buried ball: keep moving to get free."),
-        ["WLegs"] = ("bad", "Wounded legs: you can't kick or ride. Rest or heal."),
-        ["Iron"] = ("bad", "Iron burns you: let go of the iron."),
-        ["Deaf"] = ("info", "Deaf: you can't hear."),
-        ["Lev"] = ("info", "Levitating: you can't pick things up or go down stairs."),
-        ["Fly"] = ("info", "Flying."),
-        ["Ride"] = ("info", "Riding."),
-        ["Slip"] = ("info", "Slippery fingers: you will drop what you hold."),
-        ["Glow"] = ("info", "Glowing hands: your next hit confuses the monster."),
-        ["Icy"] = ("info", "On ice: you may slip."),
-        ["UHold"] = ("info", "You hold a monster."),
-        ["Bare"] = ("info", "Bare-handed."),
-        ["Busy"] = ("info", "Busy."),
+        [ConditionKind.Deadly] = HudTheme.StatusDeadly,
+        [ConditionKind.Bad] = HudTheme.StatusBad,
+        [ConditionKind.Info] = HudTheme.StatusNote,
     };
 
     private int _hp;
@@ -99,7 +50,7 @@ public partial class Vitals : Control
     private int _level;
     private float _xp; // progress to the next level, 0..1
     private bool _hasApplied;
-    private readonly List<string> _icons = new(); // the status words shown as icons, in order
+    private readonly List<Condition> _icons = new(); // the status words shown as icons, in order (Conditions.Of)
 
     private readonly Bar _hpBar;
     private readonly Bar _pwBar;
@@ -368,21 +319,15 @@ public partial class Vitals : Control
         int expPercent = s.StatusInfo.TryGetValue("exp", out var exp) ? exp.Percent : 0;
         _xp = Mathf.Clamp(expPercent / 100.0f, 0.0f, 1.0f);
 
-        var words = new List<string>
-        {
-            s.Status.GetValueOrDefault("hunger", ""),
-            s.Status.GetValueOrDefault("cap", ""),
-        };
-        words.AddRange(s.Conditions);
-        words.RemoveAll(string.IsNullOrEmpty); // not hungry, unburdened: the Core sends blanks
+        var icons = Conditions.Of(s);
         // The same icons keep their tiles (and a deadly one its pulse); a new list builds the row again.
-        if (!words.SequenceEqual(_icons))
+        if (!icons.SequenceEqual(_icons))
         {
             _icons.Clear();
-            _icons.AddRange(words);
+            _icons.AddRange(icons);
             HudTheme.Clear(_iconRow);
-            foreach (string w in _icons)
-                _iconRow.AddChild(MakeIcon(w));
+            foreach (var c in _icons)
+                _iconRow.AddChild(MakeIcon(c));
         }
         DrawValues();
     }
@@ -400,7 +345,7 @@ public partial class Vitals : Control
             SetProcess(true);
 
         _hpBar.Show(hpFrac, HpText());
-        _hpBar.Pulse(hpFrac > 0f && hpFrac <= LowHpShare);
+        _hpBar.Pulse(Conditions.LowHp(_hp, _hpMax));
         _pwBar.Show(pwFrac, PwText());
 
         _levelLabel.Text = _level.ToString();
@@ -410,24 +355,24 @@ public partial class Vitals : Control
     /// <summary>
     /// A framed square with the icon's symbol, coloured by how urgent it is; hovering shows its tip.
     /// </summary>
-    private static Control MakeIcon(string name)
+    private static Control MakeIcon(Condition cond)
     {
         var tile = new TipPanel { CustomMinimumSize = new Vector2(ICON, ICON) };
-        var (kind, tip) = IconDefs.TryGetValue(name, out var def) ? def : ("info", name);
-        Color c = KindColors[kind];
+        bool deadly = cond.Kind == ConditionKind.Deadly;
+        Color c = KindColors[cond.Kind];
         Color bg = new(c.R * 0.22f, c.G * 0.20f, c.B * 0.18f, 0.92f);
         HudTheme.ApplyPanelShader(
             tile,
             bg,
             borderPx: HudTheme.SlotBorder,
             cornerRadius: HudTheme.SlotRadius,
-            cornerAccent: kind == "deadly" ? 1.0f : 0.45f,
+            cornerAccent: deadly ? 1.0f : 0.45f,
             margin: 0,
-            frameMid: kind == "deadly" ? c : HudTheme.BronzeMid,
-            frameBright: kind == "deadly" ? c.Lightened(0.25f) : HudTheme.BronzeBright);
-        tile.TooltipText = tip;
+            frameMid: deadly ? c : HudTheme.BronzeMid,
+            frameBright: deadly ? c.Lightened(0.25f) : HudTheme.BronzeBright);
+        tile.TooltipText = cond.Tip;
 
-        TextureRect? svg = IconNames.TryGetValue(name, out var iconKey)
+        TextureRect? svg = IconNames.TryGetValue(cond.Name, out var iconKey)
             ? HudTheme.MakeIconRect(iconKey, new Vector2(20, 20), c)
             : null;
         if (svg != null)
@@ -437,7 +382,7 @@ public partial class Vitals : Control
         }
         else
         {
-            var l = HudText.Glyph(name.Length >= 2 ? name[..2] : name,
+            var l = HudText.Glyph(cond.Name.Length >= 2 ? cond.Name[..2] : cond.Name,
                 HudTheme.GlyphRow, c);
             l.HorizontalAlignment = HorizontalAlignment.Center;
             l.VerticalAlignment = VerticalAlignment.Center;
@@ -445,7 +390,7 @@ public partial class Vitals : Control
             tile.AddChild(l);
         }
 
-        if (kind == "deadly")
+        if (deadly)
         {
             tile.TreeEntered += () =>
             {
