@@ -6,8 +6,9 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Core's messages over the 3D view: the newest at the bottom of a short
-/// list in the top-right corner, right-aligned, older ones fading out. A prompt waits on its
-/// own line over the bottom centre's stack, or beside a prompt's ring while one is open, until the Core gets its answer.
+/// list in the top-right corner, right-aligned, older ones fading out, the oldest dropped where they'd reach the bottom
+/// centre's stack or the prompt line. A prompt waits on its own line over the stack, or beside a prompt's ring while one
+/// is open, until the Core gets its answer.
 /// </summary>
 [GlobalClass]
 public partial class MessageLog : CanvasLayer
@@ -22,7 +23,8 @@ public partial class MessageLog : CanvasLayer
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
-    private readonly List<(Label Label, float Age)> _entries = new();
+    private readonly List<(Label Label, float Age, float Height)> _entries = new(); // as _lines' children, oldest first
+    private CanvasLayer _promptLayer = null!; // over a prompt's ring's blur while beside it
 
     /// <summary>Every message this game, for the history window.</summary>
     public MessageHistory History { get; private set; } = new();
@@ -43,21 +45,84 @@ public partial class MessageLog : CanvasLayer
         _maxWidth = Mathf.Clamp(maxWidth, MinLineWidth, MaxLineWidth);
         if (_lines == null)
             return;
-        foreach (Node c in _lines.GetChildren())
-            if (c is Label l)
-                FitWidth(l);
+        for (int i = 0; i < _entries.Count; i++)
+            _entries[i] = _entries[i] with { Height = FitWidth(_entries[i].Label) };
         PlaceLines();
+        QueueFit();
     }
+
+    /// <summary>The log's lines stop `fromBottom` pixels above the screen's bottom (over the bottom centre's stack or the
+    /// getpos bar; Main).</summary>
+    public void SetBottom(float fromBottom)
+    {
+        _bottom = fromBottom;
+        QueueFit();
+    }
+
+    private float _bottom;
+
+    /// <summary>Fits the lines once this frame, after the prompt line has its place (Main sets it beside the ring after Apply).</summary>
+    private void QueueFit()
+    {
+        if (_fitQueued)
+            return;
+        _fitQueued = true;
+        Callable.From(FitHeight).CallDeferred();
+    }
+
+    private bool _fitQueued;
+
+    /// <summary>
+    /// The oldest lines go (the history keeps them) while the lines would reach past their bottom, or the prompt line,
+    /// PanelGap over it, wherever it stands across the log's widest reach.
+    /// </summary>
+    private void FitHeight()
+    {
+        _fitQueued = false;
+        var vp = GetViewport().GetVisibleRect().Size;
+        float bottom = vp.Y - _bottom;
+        var prompt = PromptBox(vp);
+        if (_prompt.Visible && prompt.End.X > vp.X - _right - _maxWidth)
+            bottom = Mathf.Min(bottom, prompt.Position.Y - HudTheme.PanelGap);
+        float used = -HudTheme.RowGap;
+        foreach (var e in _entries)
+            used += e.Height + HudTheme.RowGap;
+        while (_entries.Count > 0 && _top + used > bottom)
+        {
+            used -= _entries[0].Height + HudTheme.RowGap;
+            Drop();
+        }
+    }
+
+    /// <summary>The prompt line's box on screen: over the stack it's laid out on the next frame, so it's worked out here.</summary>
+    private Rect2 PromptBox(Vector2 vp)
+    {
+        if (_beside != null)
+            return _prompt.GetRect();
+        var size = _prompt.GetCombinedMinimumSize();
+        return new Rect2((vp.X - size.X) / 2, vp.Y - _promptBottom - size.Y, size);
+    }
+
+    /// <summary>The oldest line leaves the log.</summary>
+    private void Drop()
+    {
+        var old = _entries[0].Label;
+        _entries.RemoveAt(0);
+        _lines.RemoveChild(old);
+        old.QueueFree();
+    }
+
 
     private float _top = HudTheme.Edge, _right = HudTheme.Edge, _maxWidth = MaxLineWidth;
 
-    /// <summary>A line wider than the log's width wraps to it, word by word, still right-aligned.</summary>
-    private void FitWidth(Label l)
+    /// <summary>A line wider than the log's width wraps to it, word by word, still right-aligned; its height on screen.</summary>
+    private float FitWidth(Label l)
     {
         float w = HudButton.SerifFont.GetStringSize(l.Text, HorizontalAlignment.Left, -1, HudTheme.TextLarge).X;
         bool wrap = w > _maxWidth;
         l.AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
         l.CustomMinimumSize = new Vector2(wrap ? _maxWidth : 0, 0);
+        return HudText.WrappedHeight(l, wrap ? _maxWidth : -1);
     }
 
     private void PlaceLines()
@@ -72,6 +137,7 @@ public partial class MessageLog : CanvasLayer
     {
         _promptBottom = fromBottom;
         PlacePrompt();
+        QueueFit();
     }
 
     private float _promptBottom = 152; // until Main places it (SetPromptBottom)
@@ -84,6 +150,7 @@ public partial class MessageLog : CanvasLayer
     {
         _beside = ring;
         PlacePrompt();
+        QueueFit();
     }
 
     private Rect2? _beside;
@@ -95,6 +162,7 @@ public partial class MessageLog : CanvasLayer
     {
         if (_prompt == null)
             return;
+        _promptLayer.Layer = _beside == null ? Layer : HudLayers.Prompt; // over a prompt's ring's blur, else with the log
         _prompt.AutowrapMode = TextServer.AutowrapMode.Off;
         _prompt.CustomMinimumSize = Vector2.Zero;
         if (_beside is not Rect2 ring)
@@ -127,6 +195,14 @@ public partial class MessageLog : CanvasLayer
             ring.GetCenter().Y - h / 2);
     }
 
+    /// <summary>The prompt's answer is on its way: the line hides until the Core's next Snapshot (which may ask again).</summary>
+    public void EndPrompt()
+    {
+        _prompt.Text = "";
+        _prompt.Hide();
+        QueueFit();
+    }
+
     /// <summary>The prompt line on screen, for tests (empty while hidden).</summary>
     public Rect2 PromptRect() => _prompt.Visible ? _prompt.GetGlobalRect() : new Rect2();
 
@@ -145,7 +221,10 @@ public partial class MessageLog : CanvasLayer
         _prompt = new Label();
         Style(_prompt, HudTheme.TextTitle, HudTheme.GoldAccent);
         _prompt.Hide();
-        AddChild(_prompt);
+        _promptLayer = new CanvasLayer { Layer = Layer };
+        AddChild(_promptLayer);
+        _promptLayer.AddChild(_prompt);
+        VisibilityChanged += () => _promptLayer.Visible = Visible; // a layer's Visible doesn't reach the layers in it
         PlacePrompt();
         SetProcess(false);
     }
@@ -157,9 +236,12 @@ public partial class MessageLog : CanvasLayer
     {
         foreach (string m in s.Messages)
             AddMessage(m);
+        if (s.Messages.Count == 0 && _prompt.Text == s.Prompt)
+            return; // nothing new: most travel steps
         _prompt.Text = s.Prompt;
         _prompt.Visible = s.Prompt != "";
         PlacePrompt();
+        QueueFit();
     }
 
     /// <summary>
@@ -187,16 +269,11 @@ public partial class MessageLog : CanvasLayer
                 : HudTheme.ParchmentText);
         Style(l, HudTheme.TextLarge, tint);
         l.HorizontalAlignment = HorizontalAlignment.Right;
-        FitWidth(l);
+        float h = FitWidth(l);
         _lines.AddChild(l);
-        _entries.Add((l, 0.0f));
-        while (_lines.GetChildCount() > MAX_LINES)
-        {
-            var old = (Label)_lines.GetChild(0);
-            _entries.RemoveAt(0);
-            _lines.RemoveChild(old);
-            old.QueueFree();
-        }
+        _entries.Add((l, 0.0f, h));
+        while (_entries.Count > MAX_LINES)
+            Drop();
         SetProcess(true);
     }
 
@@ -206,9 +283,9 @@ public partial class MessageLog : CanvasLayer
         bool anyVisible = false;
         for (int i = 0; i < _entries.Count; i++)
         {
-            var (l, age) = _entries[i];
+            var (l, age, h) = _entries[i];
             age += dt;
-            _entries[i] = (l, age);
+            _entries[i] = (l, age, h);
             float fadeIn = Mathf.Clamp(age / FADE_IN, 0.0f, 1.0f);
             float fadeOut = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
             float a = Mathf.Min(fadeIn, fadeOut);

@@ -176,7 +176,7 @@ public static class HudTheme
     private static Shader BlurShader => _blurShader ??= GD.Load<Shader>("res://Shaders/hud_blur.gdshader");
 
     /// <summary>
-    /// The Hub's and its views' backdrop: the world and HUD behind, blurred (hud_blur.gdshader), full
+    /// The Hub's, its views' and a prompt's ring's backdrop: the world and HUD behind, blurred (hud_blur.gdshader), full
     /// rect, the clicks let through. Its material's `amount` 0..1 fades it (the Hub opens so).
     /// </summary>
     public static ColorRect Blur()
@@ -186,7 +186,7 @@ public static class HudTheme
         return r;
     }
 
-    /// <summary>How long the Hub's and the Main menu's backdrop takes to blur in.</summary>
+    /// <summary>How long the Hub's, the Main menu's and a prompt's ring's backdrop takes to blur in.</summary>
     public const float BlurInTime = 0.22f;
 
     /// <summary>Blurs a <see cref="Blur"/> backdrop in, from `from` to full, over <see cref="BlurInTime"/> in tween `t`.</summary>

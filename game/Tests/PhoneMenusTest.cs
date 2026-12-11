@@ -144,6 +144,7 @@ public static class PhoneMenusTest
         main.Messages.Apply(new Snapshot { Prompt = "In what direction?" });
         await ctx.Settle();
         await ctx.Shot("phone_hud");
+        LogClear(ctx, "the open Here panel and the prompt line", main.Messages.LinesRect(), main.Messages.PromptRect(), main.Here.GetGlobalRect());
         Inside(ctx, "the Hub button", main.HubButton.GetGlobalRect());
         Inside(ctx, "the ★ button", main.FavButton.GetGlobalRect());
         Inside(ctx, "LevelInfo", main.LevelInfo.GetGlobalRect());
@@ -153,6 +154,14 @@ public static class PhoneMenusTest
         Inside(ctx, "the vitals", main.Vitals.ShownRect());
         Inside(ctx, "the Here panel", main.Here.GetGlobalRect());
         Inside(ctx, "the prompt line", main.Messages.PromptRect());
+        main.Here.Folds = true;
+        main.Messages.Apply(new Snapshot { Messages = new[] { "You hear some noises in the distance.", "You hear a door open." }, Prompt = "In what direction?" });
+        main.Here.Apply(new Snapshot { Hero = g.Snap.Hero, Depth = 99, HereFeature = "staircase up out of the dungeon", Here = new[] { dagger, dagger with { Name = "14 gold pieces" } }, HereTotal = 2 });
+        await ctx.Settle();
+        await ctx.Shot("phone_hud_folded");
+        ctx.Check("phone: the Here panel folds on a new Tile", main.Here.Folded);
+        ctx.Check("phone: the log shows lines over the folded Here panel", main.Messages.LinesRect().Size.Y > 0);
+        LogClear(ctx, "the folded Here panel and the prompt line", main.Messages.LinesRect(), main.Messages.PromptRect(), main.Here.GetGlobalRect());
         main.Messages.Apply(new Snapshot());
         main.Here.Folds = folds;
         main.Here.Hide();
@@ -168,6 +177,7 @@ public static class PhoneMenusTest
         await ctx.Settle();
         await ctx.Shot("phone_getpos");
         ctx.Check("phone: ; opens the getpos cursor", main.Getpos.IsOpen());
+        LogClear(ctx, "the getpos bar", main.Messages.LinesRect(), main.Getpos.BoxRect());
         Inside(ctx, "the getpos bar", main.Getpos.BoxRect());
         main.SendKey(KeyCodes.Esc);
         await g.NextSnap();
@@ -175,7 +185,35 @@ public static class PhoneMenusTest
         main.Ring.Open(Vector2.Zero, new[] { new CommandEntry("Search"), new CommandEntry("Look here") }, held: false);
         await ctx.Settle();
         Inside(ctx, "the Command ring opened at the top-left corner", main.Ring.RingRect());
+        ctx.Check("phone: a Tile's Command ring keeps the view clear (no blur)", !main.Ring.Blurs());
         main.Ring.Close();
+        await ctx.Settle();
+
+        main.Messages.Apply(new Snapshot { Messages = new[]
+        {
+            "You hear the footsteps of a guard on patrol.", "You hear some noises in the distance.",
+            "You hear a door open.", "You hear bubbling water.", "You hear a slow drip.",
+            "There is a staircase up out of the dungeon here. You see here a long-winded scroll labelled READ ME FIRST.",
+        }, Prompt = "In what direction?" });
+        main.Here.Folds = false;
+        main.Here.Apply(new Snapshot { Hero = g.Snap.Hero, HereFeature = "fountain" });
+        main.Ring.Open(main.GetViewport().GetVisibleRect().Size / 2, new[] { new CommandEntry("Here"), new CommandEntry("Up") }, held: false, purpose: RingPurpose.Prompt);
+        main.Messages.PromptBeside(main.Ring.RingRect());
+        await ctx.Settle();
+        await ctx.Shot("phone_prompt_ring");
+        LogClear(ctx, "the prompt line beside a prompt's ring", main.Messages.LinesRect(), main.Messages.PromptRect());
+        ctx.Check("phone: a prompt's ring blurs what's behind it", main.Ring.Blurs());
+        ctx.Check("phone: beside a prompt's ring the log keeps lines, the Here panel open (fitted where the prompt ends up)",
+            main.Messages.LinesRect().Size.Y > 0, $"{main.Messages.LinesRect()}");
+        main.Messages.EndPrompt();
+        main.Ring.Close();
+        await ctx.Settle();
+        ctx.Check("phone: an answered prompt's line hides, the log keeps its lines", main.Messages.PromptRect().Size == Vector2.Zero && main.Messages.LinesRect().Size.Y > 0);
+        main.Here.Folds = folds;
+        main.Here.Hide();
+        main.Ring.Close();
+        main.Messages.PromptBeside(null);
+        main.Messages.Apply(new Snapshot());
         await ctx.Settle();
 
         main.OpenFavourites();
@@ -212,6 +250,11 @@ public static class PhoneMenusTest
         main.CloseViews();
         await ctx.Settle();
     }
+
+    /// <summary>The message log's lines stop PanelGap clear of each of `others` (the bottom centre's stack and what sits over it).</summary>
+    private static void LogClear(TestContext ctx, string what, Rect2 lines, params Rect2[] others) =>
+        ctx.Check($"phone: the message log stops over {what}", others.All(o => !lines.Intersects(o.Grow(HudTheme.PanelGap - 1))),
+            $"{lines} vs {string.Join(" ", others)}");
 
     /// <summary>`r` lies `Edge` in from the phone's safe area on every side.</summary>
     private static void Inside(TestContext ctx, string what, Rect2 r)

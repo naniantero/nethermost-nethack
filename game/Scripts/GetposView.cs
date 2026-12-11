@@ -22,7 +22,7 @@ public partial class GetposView : CanvasLayer
     /// <summary>What the info line says about a tile.</summary>
     public Func<TilePos, string> Describe { get; set; } = _ => "";
 
-    /// <summary>The info line's box on screen, for tests.</summary>
+    /// <summary>The info line's box on screen (Main keeps the message log over it; tests).</summary>
     public Rect2 BoxRect() => _box.GetGlobalRect();
 
     /// <summary>The top of what shows at the bottom centre (the vitals over the Here panel): the box sits PanelGap above it.</summary>

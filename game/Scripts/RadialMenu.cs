@@ -101,6 +101,8 @@ public partial class RadialMenu : CanvasLayer
     private float _dwell;
     private Vector2 _pressedAt = Vector2.Zero; // near the screen edge the ring opens away from it
     private CommandEntry? _centerEntry;
+    private ColorRect _blur = null!;
+    private Tween? _blurTween;
     private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
 
     public override void _Ready()
@@ -109,6 +111,9 @@ public partial class RadialMenu : CanvasLayer
         _canvas = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _canvas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_canvas);
+
+        _blur = HudTheme.Blur(); // behind a prompt's ring: the question and its answers alone stay sharp
+        _canvas.AddChild(_blur);
 
         _ringRoot = new Control
         {
@@ -158,6 +163,9 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>A prompt's ring is open: the Core waits on its question.</summary>
     public bool AsksPrompt() => IsOpen() && Purpose == RingPurpose.Prompt;
 
+    /// <summary>The world and the HUD behind the open ring are blurred (a prompt's ring). For tests.</summary>
+    public bool Blurs() => IsOpen() && _blur.Visible;
+
     /// <summary>The ring's disc on screen, at its full size (the pop-in scales up to it).</summary>
     public Rect2 RingRect() => new(_center - new Vector2(OUTER, OUTER), new Vector2(2 * OUTER, 2 * OUTER));
 
@@ -176,7 +184,15 @@ public partial class RadialMenu : CanvasLayer
         _pressedAt = at;
         _centerEntry = center;
         _stickFree = held || (PadInput.Stick(false) == Vector2.Zero && PadInput.Move() == Vector2.Zero);
+        bool blurred = _canvas.Visible && _blur.Visible; // the Core asks again: the blur stays
         _canvas.Show();
+        _blur.Visible = purpose == RingPurpose.Prompt; // a Tile's Commands keep the view (developer's choice 2026-12-11)
+        if (_blur.Visible && !blurred && IsInsideTree())
+        {
+            _blurTween?.Kill();
+            _blurTween = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); // as the Hub's
+            HudTheme.FadeBlur(_blur, _blurTween, 0f);
+        }
         ShowRing(entries, title);
         SetProcess(_held);
     }

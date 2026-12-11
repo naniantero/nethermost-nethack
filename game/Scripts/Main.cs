@@ -262,6 +262,11 @@ public partial class Main : Node3D
         Ring.Chosen += Run;
         Ring.cancelled += OnRingCancelled;
         Ring.Closed += PromptOverStack;
+        Ring.Chosen += _ =>
+        {
+            if (Ring.Purpose == RingPurpose.Prompt)
+                Messages.EndPrompt(); // answered: not back over the stack until the Core's next Snapshot
+        };
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
         Sheet.Chosen += Run;
@@ -276,6 +281,7 @@ public partial class Main : Node3D
             Minimap.View.QueueRedraw();
             MapScreen.View.Cursor = t;
             MapScreen.View.QueueRedraw();
+            PlaceLogBottom(); // the bar opened, closed, moved or changed its size
         };
         Getpos.Confirmed += ClickTile;
         Getpos.Cancelled += () => SendKey(KeyCodes.Esc);
@@ -1389,6 +1395,16 @@ public partial class Main : Node3D
         LevelInfo.Position = new Vector2(FavButton.Position.X + h + HudTheme.SpaceM, s.Position.Y);
         float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left row
         Messages.SetTopRight(s.Position.Y, vp.X - s.End.X, s.End.X - clear);
+        PlaceLogBottom();
+    }
+
+    /// <summary>The log's lines stop PanelGap over the bottom centre's stack, or over the getpos bar while it's open.</summary>
+    private void PlaceLogBottom()
+    {
+        float fromBottom = _stackTop;
+        if (Getpos.IsOpen())
+            fromBottom = Mathf.Max(fromBottom, GetViewport().GetVisibleRect().Size.Y - Getpos.BoxRect().Position.Y);
+        Messages.SetBottom(fromBottom + HudTheme.PanelGap);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>
@@ -1478,6 +1494,7 @@ public partial class Main : Node3D
             top += Hints.BannerHeight() + HudTheme.PanelGap;
         _stackTop = top - HudTheme.PanelGap;
         Messages.SetPromptBottom(top);
+        PlaceLogBottom();
     }
 
     /// <summary>`~` or F1: Favourites. `~` is unbound in our NetHack; F1–F12 are bound to nothing else.</summary>

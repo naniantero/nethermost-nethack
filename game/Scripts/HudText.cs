@@ -33,6 +33,21 @@ public enum TextRole
 /// </summary>
 public static class HudText
 {
+    private static readonly StringName FontName = "font", FontSize = "font_size", LineSpacing = "line_spacing";
+
+    /// <summary>
+    /// A Label's height wrapped at `width` (-1: one row), from its font: its rows and the spacing between them. A wrapping
+    /// Label not yet laid out at its width measures itself too tall.
+    /// </summary>
+    public static float WrappedHeight(Label l, float width)
+    {
+        var font = l.GetThemeFont(FontName);
+        int size = l.GetThemeFontSize(FontSize);
+        float text = font.GetMultilineStringSize(l.Text, HorizontalAlignment.Left, width, size).Y;
+        int rows = Mathf.Max(1, Mathf.RoundToInt(text / font.GetHeight(size)));
+        return text + (rows - 1) * l.GetThemeConstant(LineSpacing);
+    }
+
     public static int Size(TextRole role) => role switch
     {
         TextRole.Title or TextRole.Figure => HudTheme.TextTitle,

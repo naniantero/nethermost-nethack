@@ -420,10 +420,7 @@ public partial class TextPrompt : CanvasLayer
     {
         float room = HudTheme.ScreenRect(GetViewport().GetVisibleRect().Size).Size.Y;
         _scroll.CustomMinimumSize = Vector2.Zero;
-        // A wrapping title not yet laid out at its width measures too tall: its height at that width, from its font.
-        float titleWidth = _panel.CustomMinimumSize.X - 2 * HudTheme.DialogPad;
-        float title = _title.GetThemeFont("font").GetMultilineStringSize(_title.Text, HorizontalAlignment.Left, titleWidth,
-            _title.GetThemeFontSize("font_size")).Y;
+        float title = HudText.WrappedHeight(_title, _panel.CustomMinimumSize.X - 2 * HudTheme.DialogPad);
         float chrome = _panel.GetCombinedMinimumSize().Y - _scroll.GetCombinedMinimumSize().Y - _title.GetCombinedMinimumSize().Y + title;
         float content = _list.GetCombinedMinimumSize().Y;
         _scroll.CustomMinimumSize = new Vector2(0, Mathf.Min(content, Mathf.Max(room - chrome, MinListHeight)));
