@@ -36,14 +36,19 @@ public partial class LevelView : Node3D
     public const int TorchShadows = 2;
     public const float TorchShadowBlur = 1.5f;
     public const float TorchVolumetricEnergy = 2.4f;
-    private const float TorchEnergyFlicker = 0.4f;
+    public const float TorchEnergyFlicker = 0.4f;
     private static readonly StringName TorchMotionParameter = "flicker_motion";
     private static readonly StringName TorchFadeParameter = "discovery_fade";
+    private static readonly StringName SurfaceParameter = "surface";
+    private static readonly StringName GlowInViewParameter = "glow_in_view";
+    private static readonly StringName GlowRememberedParameter = "glow_remembered";
+    private static readonly StringName RememberedShadeParameter = "remembered_shade";
+    private static readonly StringName ColdFillParameter = "cold_fill";
 
     public static readonly Color HeroLightColor = new(1.0f, 0.85f, 0.7f);
     public const float HeroLightEnergy = 0.8f;
-    private const float HeroLightNearTorch = 0.25f;
-    private const float HeroLightResponse = 0.12f;
+    public const float HeroLightNearTorch = 0.25f;
+    public const float HeroLightResponse = 0.12f;
     public const float HeroLightRange = 2.0f;
     public const float HeroLightVolumetricEnergy = 0.35f;
     public const float HeroLightY = 1.4f;
@@ -1032,6 +1037,61 @@ void fragment() {
     public float GetLightBaseEnergy(int index) => _lightStates[index].BaseEnergy;
     public float GetLightUp(int index) => _lightStates[index].Up;
 
+    /// <summary>For tests: what a block's material tells the block shader; null for a block with its own shader (stairs
+    /// arrows, the fx_ streams and flames).</summary>
+    public BlockLook? BlockLookOf(string block)
+    {
+        if (Blocks[block].MaterialOverride is not ShaderMaterial m || m.Shader != _blockShader)
+            return null;
+        return new BlockLook(m.GetShaderParameter(SurfaceParameter).AsInt32(), m.GetShaderParameter(GlowInViewParameter).AsSingle(),
+            m.GetShaderParameter(GlowRememberedParameter).AsSingle(), m.GetShaderParameter(RememberedShadeParameter).AsSingle(),
+            m.GetShaderParameter(ColdFillParameter).AsVector3());
+    }
+
+    /// <summary>A block material's surface kind (<see cref="SurfFloor"/>…) and fog look, as <see cref="BlockLookOf"/> reads it.</summary>
+    public readonly record struct BlockLook(int Surface, float GlowInView, float GlowRemembered, float RememberedShade, Vector3 ColdFill);
+
+    /// <summary>The flame mesh of wall torch <paramref name="torch"/>.</summary>
+    public MeshInstance3D TorchFlame(int torch) => Torches[torch].GetNode<MeshInstance3D>("Flame");
+
+    /// <summary>For tests: how far wall torch <paramref name="torch"/>'s flame has faded in since it was discovered, 0..1.</summary>
+    public float TorchFlameFade(int torch) => TorchFlame(torch).GetInstanceShaderParameter(TorchFadeParameter).AsSingle();
+
+    /// <summary>For tests: the flicker phase wall torch <paramref name="torch"/>'s flame and light share this frame.</summary>
+    public float TorchFlameMotion(int torch) => TorchFlame(torch).GetInstanceShaderParameter(TorchMotionParameter).AsSingle();
+
+    /// <summary>For tests: whether wall torch <paramref name="torch"/>'s embers are emitting.</summary>
+    public bool TorchEmbersOn(int torch) => _torchEmbers[torch].Emitting;
+
+    /// <summary>For tests: the light of wall torch <paramref name="torch"/> (after the light sources' lights).</summary>
+    public OmniLight3D TorchLight(int torch) => Lights[_firstTorchLight + torch];
+
+    /// <summary>For tests: the energy of the fill light the hero carries.</summary>
+    public float HeroFillEnergy() => _heroLight.LightEnergy;
+
+    /// <summary>For tests: every pool mist volume made so far, shown or hidden, in the order they were made.</summary>
+    public IReadOnlyList<FogVolume> MistVolumes() => _poolMist.Volumes;
+
+    /// <summary>For tests: dash and vanish trails still on screen.</summary>
+    public int TrailCount()
+    {
+        int n = 0;
+        foreach (var c in GetChildren())
+            if (c is MeshInstance3D { MaterialOverride: ShaderMaterial sm } && sm.Shader == DashTrail.GetShader())
+                n++;
+        return n;
+    }
+
+    /// <summary>For tests: the text of every Card on screen.</summary>
+    public List<string> CardsShown()
+    {
+        var shown = new List<string>();
+        foreach (var c in Cards)
+            if (c.Visible)
+                shown.Add(c.Text);
+        return shown;
+    }
+
     private Shader? _blockShader;
     private ImageTexture? _softDotTex;
     private ParticleProcessMaterial? _emberProcessMat;
@@ -1040,6 +1100,7 @@ void fragment() {
     private ShaderMaterial? _torchFlameMaterial;
     private readonly List<GpuParticles3D> _torchEmbers = new();
     private readonly List<LightState> _lightStates = new();
+    private int _firstTorchLight;
     private double _time;
     private Node3D _hero = null!;
     private OmniLight3D _heroLight = null!;
@@ -1954,12 +2015,18 @@ void fragment() {
             tw.Kill();
     }
 
+    /// <summary>A monster's key in <see cref="ModelScenes"/> and <see cref="Models"/>, and its model file's name.</summary>
+    public static string ModelId(int mon) => NetHackBridgeClient.MonsterName(mon).Replace(' ', '_');
+
+    /// <summary>The model file of the monster whose <see cref="ModelId"/> is <paramref name="id"/>.</summary>
+    public static string ModelPath(string id) => $"res://models/monsters/{id}.glb";
+
     private string SpeciesId(int mon)
     {
-        string id = NetHackBridgeClient.MonsterName(mon).Replace(' ', '_');
+        string id = ModelId(mon);
         if (!ModelScenes.ContainsKey(id))
         {
-            string path = $"res://models/monsters/{id}.glb";
+            string path = ModelPath(id);
             ModelScenes[id] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
         }
         if (!Models.ContainsKey(id))
@@ -2100,6 +2167,7 @@ void fragment() {
             EnsureLight(idx);
             SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Z + 2.0f, 0.8f, true, SourceVolumetricEnergy);
         }
+        _firstTorchLight = used;
 
         var torches = LightLayout.Torches(terrain, flags);
         var hero = new Vector2(_heroTile.X, _heroTile.Y);
@@ -2134,7 +2202,7 @@ void fragment() {
             bool litSideVisible = (flags[(w + d).Index] & (byte)TileFlags.CanSee) != 0;
             SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
                 TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
-                t.GetNode<MeshInstance3D>("Flame"), litSideVisible);
+                TorchFlame(k), litSideVisible);
         }
 
         for (int j = torches.Count; j < Torches.Count; j++)
@@ -2555,13 +2623,13 @@ void fragment() {
         _blockShader ??= new Shader { Code = BlockShaderCode };
         var m = new ShaderMaterial { Shader = _blockShader };
         m.SetShaderParameter("base", color);
-        m.SetShaderParameter("surface", surface);
+        m.SetShaderParameter(SurfaceParameter, surface);
         m.SetShaderParameter("wall_height", WallH);
-        m.SetShaderParameter("glow_in_view", GlowInView);
-        m.SetShaderParameter("glow_remembered", GlowRemembered);
-        m.SetShaderParameter("remembered_shade", RememberedShade);
+        m.SetShaderParameter(GlowInViewParameter, GlowInView);
+        m.SetShaderParameter(GlowRememberedParameter, GlowRemembered);
+        m.SetShaderParameter(RememberedShadeParameter, RememberedShade);
         var fill = ColdFill * ColdFillStrength;
-        m.SetShaderParameter("cold_fill", new Vector3(fill.R, fill.G, fill.B));
+        m.SetShaderParameter(ColdFillParameter, new Vector3(fill.R, fill.G, fill.B));
         return m;
     }
 

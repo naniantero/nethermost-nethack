@@ -1,9 +1,7 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
-using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
@@ -39,22 +37,19 @@ public static class LevelViewTests
             ["water"] = LevelView.SurfWater, ["lava"] = LevelView.SurfLava,
         };
         foreach (var kv in want)
+            ctx.Check($"{kv.Key} surface", view.BlockLookOf(kv.Key)?.Surface == kv.Value);
+        var fill = LevelView.ColdFill * LevelView.ColdFillStrength;
+        var wantFill = new Vector3(fill.R, fill.G, fill.B);
+        foreach (var block in view.Blocks.Keys)
         {
-            var m = (ShaderMaterial)view.Blocks[kv.Key].MaterialOverride;
-            ctx.Check($"{kv.Key} surface", m.GetShaderParameter("surface").AsInt32() == kv.Value);
-        }
-        var wantFill = new Vector3(0.3f, 0.4f, 0.7f) * 0.05f;
-        foreach (var kv in view.Blocks)
-        {
-            if (kv.Key.StartsWith("arrow_") || kv.Key.StartsWith("fx_"))
+            if (block.StartsWith("arrow_") || block.StartsWith("fx_"))
                 continue; // stairs arrows, falling water, flames: their own shaders, not the block one
-            var m = (ShaderMaterial)kv.Value.MaterialOverride;
-            ctx.Check($"{kv.Key} keeps fog glow",
-                Mathf.IsEqualApprox(m.GetShaderParameter("glow_in_view").AsSingle(), 0.08f)
-                && Mathf.IsEqualApprox(m.GetShaderParameter("glow_remembered").AsSingle(), 0.12f)
-                && Mathf.IsEqualApprox(m.GetShaderParameter("remembered_shade").AsSingle(), 0.55f));
-            var gotFill = m.GetShaderParameter("cold_fill").AsVector3();
-            ctx.Check($"{kv.Key} has cold fill", gotFill.IsEqualApprox(wantFill), gotFill.ToString());
+            var look = view.BlockLookOf(block);
+            ctx.Check($"{block} keeps fog glow", look is { } l
+                && Mathf.IsEqualApprox(l.GlowInView, LevelView.GlowInView)
+                && Mathf.IsEqualApprox(l.GlowRemembered, LevelView.GlowRemembered)
+                && Mathf.IsEqualApprox(l.RememberedShade, LevelView.RememberedShade), look == null ? "not the block shader" : "");
+            ctx.Check($"{block} has cold fill", look?.ColdFill.IsEqualApprox(wantFill) == true, look?.ColdFill.ToString() ?? "");
         }
         var blockShader = ((ShaderMaterial)view.Blocks["water"].MaterialOverride).Shader;
         ctx.Check("block shader compiles", blockShader != null && blockShader.GetShaderUniformList().Count > 0);
@@ -144,13 +139,12 @@ public static class LevelViewTests
         int onLights = view.Lights.Count(l => l.Visible);
         int onTorches = view.Torches.Count(tr => tr.Visible);
         ctx.Check("one light per torch, no fills", onTorches > 0 && onLights == onTorches, $"{onLights} lights, {onTorches} torches");
-        bool embersMatch = view.Torches.All(tr =>
-            tr.GetNodeOrNull<GpuParticles3D>("Embers") is GpuParticles3D ep && ep.Emitting == tr.Visible);
+        bool embersMatch = Enumerable.Range(0, view.Torches.Count).All(i => view.TorchEmbersOn(i) == view.Torches[i].Visible);
         ctx.Check("torch embers match visibility", embersMatch);
         ctx.Check("ambient dust emits after apply", view.AmbientDust != null && view.AmbientDust.Emitting);
         bool allHalf = true;
         for (int i = 0; i < view.Lights.Count; i++)
-            if (view.Lights[i].Visible && !Mathf.IsEqualApprox(view.GetLightBaseEnergy(i), 1.5f))
+            if (view.Lights[i].Visible && !Mathf.IsEqualApprox(view.GetLightBaseEnergy(i), LevelView.TorchEnergy))
                 allHalf = false;
         ctx.Check("torches at half strength", allHalf);
 
@@ -180,9 +174,8 @@ public static class LevelViewTests
         ctx.Check("rebuilding lights preserves discovery fade",
             Enumerable.Range(0, view.Lights.Count).Where(i => view.Lights[i].Visible)
                 .All(i => Mathf.IsEqualApprox(view.GetLightUp(i), 0.5f))
-            && view.Torches.Where(t => t.Visible).All(t =>
-                t.GetNodeOrNull<MeshInstance3D>("Flame") is { } flame
-                && Mathf.IsEqualApprox(flame.GetInstanceShaderParameter("discovery_fade").AsSingle(), 0.5f)));
+            && Enumerable.Range(0, view.Torches.Count).Where(i => view.Torches[i].Visible)
+                .All(i => Mathf.IsEqualApprox(view.TorchFlameFade(i), 0.5f)));
         view._Process(LevelView.LightFade);
         bool cameUp = true;
         for (int i = 0; i < view.Lights.Count; i++)
@@ -190,15 +183,13 @@ public static class LevelViewTests
         ctx.Check("new torches come up", cameUp);
         ctx.Check("only two wall torches cast shadows", view.Lights.Count(l => l.Visible && l.ShadowEnabled) == 2);
 
-        var first = view.Torches[0].GetNodeOrNull<MeshInstance3D>("Flame");
-        var second = view.Torches[1].GetNodeOrNull<MeshInstance3D>("Flame");
+        var first = view.TorchFlame(0);
+        var second = view.TorchFlame(1);
         ctx.Check("wall flames share a mesh and spatial material",
-            first?.Mesh is ArrayMesh && first.Mesh == second?.Mesh && first.MaterialOverride == second.MaterialOverride
+            first.Mesh is ArrayMesh && first.Mesh == second.Mesh && first.MaterialOverride == second.MaterialOverride
             && first.MaterialOverride is ShaderMaterial);
         bool CheckTorchSlots(int sourceCount)
         {
-            if (first == null || second == null)
-                return false;
             var dst = RoomSnap(new Vector2I(25, 10), depth: 2);
             var terrain = dst["terrain"].AsByteArray();
             terrain[10 * C + 25] = (byte)TerrainKind.Feature; // altar after the wall lights
@@ -209,11 +200,10 @@ public static class LevelViewTests
             dst["lights"] = sources;
             view.Apply(dst);
             view._Process(0.13);
-            float Motion(MeshInstance3D flame) => flame.GetInstanceShaderParameter("flicker_motion").AsSingle();
-            float Energy(float motion) => LevelView.TorchEnergy * (1f + 0.4f * LightLayout.FlickerAmplitude * motion);
-            return !Mathf.IsEqualApprox(Motion(first), Motion(second))
-                && Mathf.IsEqualApprox(view.Lights[sourceCount].LightEnergy, Energy(Motion(first)))
-                && Mathf.IsEqualApprox(view.Lights[sourceCount + 1].LightEnergy, Energy(Motion(second)));
+            float Energy(float motion) => LevelView.TorchEnergy * (1f + LevelView.TorchEnergyFlicker * LightLayout.FlickerAmplitude * motion);
+            return !Mathf.IsEqualApprox(view.TorchFlameMotion(0), view.TorchFlameMotion(1))
+                && Mathf.IsEqualApprox(view.TorchLight(0).LightEnergy, Energy(view.TorchFlameMotion(0)))
+                && Mathf.IsEqualApprox(view.TorchLight(1).LightEnergy, Energy(view.TorchFlameMotion(1)));
         }
         bool shifted = CheckTorchSlots(2);
         bool restored = CheckTorchSlots(0);
@@ -244,39 +234,39 @@ public static class LevelViewTests
             return snap;
         }
 
-        var fill = view.Hero.GetChildren().OfType<OmniLight3D>().Single();
+        const float Dark = LevelView.HeroLightEnergy, NearTorch = LevelView.HeroLightNearTorch;
         float Settle(Dictionary snap)
         {
             view.Apply(snap);
             view._Process(2.0);
-            return fill.LightEnergy;
+            return view.HeroFillEnergy();
         }
         bool AtEnergy(float actual, float want) => Mathf.IsEqualApprox(actual, want);
-        ctx.Check("beyond torch range the hero keeps the dark fill", AtEnergy(Settle(FillSnap(far)), 0.8f));
-        ctx.Check("beside a lit torch the hero settles to the low fill", AtEnergy(Settle(FillSnap(near)), 0.25f));
+        ctx.Check("beyond torch range the hero keeps the dark fill", AtEnergy(Settle(FillSnap(far)), Dark));
+        ctx.Check("beside a lit torch the hero settles to the low fill", AtEnergy(Settle(FillSnap(near)), NearTorch));
 
         view.Apply(FillSnap(near + Vector2I.Down));
         view._Process(0.03);
-        ctx.Check("torch influence starts from the drawn hero position", AtEnergy(fill.LightEnergy, 0.25f));
+        ctx.Check("torch influence starts from the drawn hero position", AtEnergy(view.HeroFillEnergy(), NearTorch));
         await ctx.WaitSeconds(LevelView.HeroStep + 0.05);
         view._Process(2.0);
-        ctx.Check("torch influence follows the hero as the step ends", fill.LightEnergy > 0.25f && fill.LightEnergy < 0.8f);
+        ctx.Check("torch influence follows the hero as the step ends", view.HeroFillEnergy() > NearTorch && view.HeroFillEnergy() < Dark);
 
         view.AnimateMovement = false;
         Vector2I across = new(x0, row + 2);
-        ctx.Check("an open door admits torch influence", Settle(FillSnap(across, barrier: TerrainKind.DoorOpen)) < 0.8f);
+        ctx.Check("an open door admits torch influence", Settle(FillSnap(across, barrier: TerrainKind.DoorOpen)) < Dark);
         ctx.Check("a closed door blocks torch influence",
-            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.DoorClosed)), 0.8f));
+            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.DoorClosed)), Dark));
         ctx.Check("a solid wall blocks torch influence",
-            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.Wall)), 0.8f));
+            AtEnergy(Settle(FillSnap(across, barrier: TerrainKind.Wall)), Dark));
         ctx.Check("a remembered torch cannot lower the fill",
-            AtEnergy(Settle(FillSnap(near, remembered: true)), 0.8f) && view.Torches.Count(t => t.Visible) == 1);
+            AtEnergy(Settle(FillSnap(near, remembered: true)), Dark) && view.Torches.Count(t => t.Visible) == 1);
 
         Vector2I overlap = new((x0 + x1) / 2, row + 2);
         float one = Settle(FillSnap(overlap));
         float other = Settle(FillSnap(overlap, firstTorch: false, secondTorch: true));
         float both = Settle(FillSnap(overlap, secondTorch: true));
-        ctx.Check("overlapping torches use the strongest influence", one < 0.8f && other < 0.8f
+        ctx.Check("overlapping torches use the strongest influence", one < Dark && other < Dark
             && AtEnergy(both, Mathf.Min(one, other)));
 
         Settle(FillSnap(near));
@@ -286,14 +276,14 @@ public static class LevelViewTests
         noTorchTerrain[row * C + x0 + 1] = (byte)TerrainKind.Feature; // default altar
         noTorch["terrain"] = noTorchTerrain;
         view.Apply(noTorch);
-        view._Process(0.12);
+        view._Process(LevelView.HeroLightResponse); // one time constant of the fill's easing
         ctx.Check("removing the last torch eases toward the dark fill",
-            AtEnergy(fill.LightEnergy, Mathf.Lerp(0.25f, 0.8f, 1f - Mathf.Exp(-1f))));
+            AtEnergy(view.HeroFillEnergy(), Mathf.Lerp(NearTorch, Dark, 1f - Mathf.Exp(-1f))));
         ctx.Check("source lights and altars do not substitute for a wall torch",
-            AtEnergy(Settle(noTorch), 0.8f));
+            AtEnergy(Settle(noTorch), Dark));
         Settle(FillSnap(near));
         view.Apply(FillSnap(far, depth: 4, firstTorch: false));
-        ctx.Check("a depth change immediately resets the hero fill", AtEnergy(fill.LightEnergy, 0.8f));
+        ctx.Check("a depth change immediately resets the hero fill", AtEnergy(view.HeroFillEnergy(), Dark));
 
         view.QueueFree();
     }
@@ -335,7 +325,7 @@ public static class LevelViewTests
             return snap;
         }
 
-        FogVolume[] Volumes() => view.FindChildren("*", "FogVolume", true, false).OfType<FogVolume>().ToArray();
+        FogVolume[] Volumes() => view.MistVolumes().ToArray();
         FogVolume[] Active() => Volumes().Where(v => v.IsVisibleInTree()).ToArray();
         bool Covers(FogVolume v, int x, int y) =>
             Mathf.Abs(v.GlobalPosition.X - (col + x)) < v.Size.X / 2f
@@ -383,33 +373,17 @@ public static class LevelViewTests
 
     public static async Task RunLevelDash(TestContext ctx)
     {
-        const int C = MapConstants.Cols;
         const int Y = 5;
-        const int jackal = 0;
 
         var view = new LevelView();
         ctx.Root.AddChild(view);
         await ctx.WaitFrame();
+        string id = TestContext.UseJackal(view);
 
-        string id = NetHackBridgeClient.MonsterName(jackal).Replace(' ', '_');
-        view.ModelScenes[id] = GD.Load<PackedScene>("res://models/monsters/jackal.glb");
-        view.Models[id] = new List<Node3D>();
+        Dictionary DashSnap(int mx, int depth = 1) =>
+            TestContext.WithJackals(TestContext.MakeSnap(hero: new Vector2I(3, Y), depth: depth), new Vector2I(mx, Y));
 
-        Dictionary DashSnap(int mx, int depth = 1)
-        {
-            var s = TestContext.MakeSnap(hero: new Vector2I(3, Y), depth: depth);
-            var g = s["gclass"].AsByteArray();
-            var m = s["monsters"].AsInt32Array();
-            var ch = s["chars"].AsInt32Array();
-            g[Y * C + mx] = (byte)GlyphClass.Monster;
-            m[Y * C + mx] = jackal;
-            ch[Y * C + mx] = 100;
-            s["gclass"] = g; s["monsters"] = m; s["chars"] = ch;
-            return s;
-        }
-
-        int CountTrails() => view.GetChildren().Count(c =>
-            c is MeshInstance3D mi && mi.MaterialOverride is ShaderMaterial sm && sm.Shader == DashTrail.GetShader());
+        int CountTrails() => view.TrailCount();
 
         view.Apply(DashSnap(10));
         ctx.Check("dash: first sight places model", view.Models[id].Count == 1 && view.Models[id][0].Visible);
@@ -429,7 +403,7 @@ public static class LevelViewTests
         ctx.Check("dash: >14 tiles snaps without trail", CountTrails() - before == 0 && view.Models[id][0].Position.IsEqualApprox(new Vector3(35, 0, Y)));
 
         var vs = DashSnap(35, 2);
-        vs["vanishes"] = new Godot.Collections.Array { new Dictionary { ["from_x"] = 10, ["from_y"] = Y, ["x"] = 14, ["y"] = Y, ["mon"] = jackal } };
+        vs["vanishes"] = new Godot.Collections.Array { new Dictionary { ["from_x"] = 10, ["from_y"] = Y, ["x"] = 14, ["y"] = Y, ["mon"] = TestContext.Jackal } };
         view.Apply(DashSnap(35, 2));
         before = CountTrails();
         view.Apply(vs);
@@ -441,79 +415,49 @@ public static class LevelViewTests
 
     public static async Task RunCombatFx(TestContext ctx)
     {
-        const int C = MapConstants.Cols;
         var hero = new Vector2I(19, 10);
         var jt = new Vector2I(20, 10);
-        const int jackal = 0;
 
         var view = new LevelView();
         ctx.Root.AddChild(view);
         await ctx.WaitFrame();
+        TestContext.UseJackal(view);
 
-        string id = NetHackBridgeClient.MonsterName(jackal).Replace(' ', '_');
-        view.ModelScenes[id] = GD.Load<PackedScene>("res://models/monsters/jackal.glb");
-        view.Models[id] = new List<Node3D>();
+        Dictionary CombatSnap(Vector2I[] jackals, Godot.Collections.Array? events = null, int depth = 1) =>
+            TestContext.WithJackals(TestContext.MakeSnap(hero: hero, depth: depth, events: events), jackals);
 
-        Dictionary CombatSnap(Vector2I[] jackals, Godot.Collections.Array? events = null, int depth = 1)
+        Dictionary Ev(string kind, Vector2I at, Vector2I from) => new()
         {
-            var s = TestContext.MakeSnap(hero: hero, depth: depth, events: events);
-            var g = s["gclass"].AsByteArray();
-            var m = s["monsters"].AsInt32Array();
-            var ch = s["chars"].AsInt32Array();
-            foreach (var p in jackals)
-            {
-                int i = p.Y * C + p.X;
-                g[i] = (byte)GlyphClass.Monster;
-                m[i] = jackal;
-                ch[i] = 100;
-            }
-            s["gclass"] = g; s["monsters"] = m; s["chars"] = ch;
-            return s;
-        }
-
-        Dictionary Ev(string kind, Vector2I at, Vector2I from) =>
-            new() { ["kind"] = kind, ["x"] = at.X, ["y"] = at.Y, ["from_x"] = from.X, ["from_y"] = from.Y, ["mon"] = jackal };
-
-        List<Label3D> Words() => view.Fx.FindChildren("*", "Label3D", true, false).OfType<Label3D>().Where(l => l.Visible).ToList();
-        Material? OverlayOf(Node3D model) => model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First().MaterialOverlay;
+            ["kind"] = kind, ["x"] = at.X, ["y"] = at.Y, ["from_x"] = from.X, ["from_y"] = from.Y, ["mon"] = TestContext.Jackal,
+        };
 
         view.Apply(CombatSnap(new[] { jt }));
         var jm = view.ModelAt(jt);
         ctx.Check("combat: ModelAt finds jackal", jm != null && jm.Position.IsEqualApprox(new Vector3(20, 0, 10)));
         ctx.Check("combat: ModelAt finds Hero", view.ModelAt(hero) == view.Hero);
-        bool HasRim(Node3D model) => CombatFx.Meshes(model).Any(mi =>
-            mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0
-            && mi.GetActiveMaterial(0)?.NextPass is ShaderMaterial sm
-            && sm.Shader == CombatFx.GetRimShader());
-        ctx.Check("combat: hero has fresnel rim", HasRim(view.HeroBody));
-        ctx.Check("combat: monster has fresnel rim", HasRim(jm!));
+        ctx.Check("combat: hero has fresnel rim", CombatFx.HasRim(view.HeroBody));
+        ctx.Check("combat: monster has fresnel rim", CombatFx.HasRim(jm!));
 
         view.Apply(CombatSnap(new[] { jt }, new Godot.Collections.Array { Ev("hit", jt, hero) }));
         await ctx.WaitSeconds(0.05);
-        var w = Words();
-        ctx.Check("combat: hit shows word", w.Count == 1 && w[0].Text == "Hit");
-        ctx.Check("combat: hit flashes target", OverlayOf(jm!) != null);
+        var w = view.Fx.WordsShown();
+        ctx.Check("combat: hit shows word", w.Count == 1 && w[0] == "Hit");
+        ctx.Check("combat: hit flashes target", CombatFx.IsFlashing(jm!));
         await ctx.WaitSeconds(CombatFx.FlashTime + 0.1);
-        ctx.Check("combat: flash clears", OverlayOf(jm!) == null);
+        ctx.Check("combat: flash clears", !CombatFx.IsFlashing(jm!));
         await ctx.WaitSeconds(CombatFx.WordTime);
-        ctx.Check("combat: word goes away", Words().Count == 0);
+        ctx.Check("combat: word goes away", view.Fx.WordsShown().Count == 0);
 
         view.Apply(CombatSnap(System.Array.Empty<Vector2I>(), new Godot.Collections.Array { Ev("kill", jt, jt) }));
         ctx.Check("combat: killed monster falls at Tile", GodotObject.IsInstanceValid(jm) && jm!.Visible);
-        bool hasDissolve = CombatFx.Meshes(jm!).Any(mi =>
-            mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0
-            && mi.GetActiveMaterial(0) is ShaderMaterial sm
-            && sm.Shader == CombatFx.GetDissolveShader());
-        ctx.Check("combat: killed monster uses dissolve shader", hasDissolve);
+        ctx.Check("combat: killed monster uses dissolve shader", CombatFx.IsDissolving(jm!));
         await ctx.WaitSeconds(CombatFx.FallTime + CombatFx.SinkTime + 0.2);
         ctx.Check("combat: killed monster freed after sink", !GodotObject.IsInstanceValid(jm));
-        int decals = view.Fx.FindChildren("*", "Decal", true, false).OfType<Decal>().Count(d => d.Visible);
-        ctx.Check("combat: kill leaves blood", decals == 1);
+        ctx.Check("combat: kill leaves blood", view.Fx.BloodShown() == 1);
 
         view.Apply(CombatSnap(System.Array.Empty<Vector2I>(), null, depth: 2));
         await ctx.WaitFrame();
-        decals = view.Fx.FindChildren("*", "Decal", true, false).OfType<Decal>().Count(d => d.Visible);
-        ctx.Check("combat: level change clears blood", decals == 0);
+        ctx.Check("combat: level change clears blood", view.Fx.BloodShown() == 0);
 
         view.QueueFree();
     }
@@ -528,14 +472,15 @@ public static class LevelViewTests
         fx.AddChild(body);
         await ctx.WaitFrame();
 
-        // 1. Overlapping hit-stops: only the newest restores Engine.TimeScale to 1.0.
-        fx.HitStop(0.06f, 0.08f);
+        // 1. Overlapping hit-stops: only the newest restores Engine.TimeScale to 1.0. Hit-stop runs on real time, so the
+        // waits leave 0.2 s either side of each edge: a slow frame cannot land a check on the wrong side.
+        fx.HitStop(0.3f, 0.08f);
         ctx.Check("feel: hit-stop slows time", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
-        await ctx.WaitSeconds(0.03, realTime: true);
-        fx.HitStop(0.08f, 0.05f);
-        await ctx.WaitSeconds(0.04, realTime: true); // past first stop (0.06s), still inside second (0.03 + 0.08 = 0.11s)
+        await ctx.WaitSeconds(0.1, realTime: true);
+        fx.HitStop(0.6f, 0.05f);
+        await ctx.WaitSeconds(0.4, realTime: true); // past the first stop (0.3 s), inside the second (0.1 + 0.6 = 0.7 s)
         ctx.Check("feel: overlapping hit-stop holds until newest", Engine.TimeScale < 0.2, $"{Engine.TimeScale}");
-        await ctx.WaitSeconds(0.07, realTime: true);
+        await ctx.WaitSeconds(0.4, realTime: true);
         ctx.Check("feel: overlapping hit-stop restores time scale to 1.0",
             Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
 
@@ -578,11 +523,11 @@ public static class LevelViewTests
         // 4. Tiered feedback bundle wires trauma, hit-stop, and spark particles together.
         fx.Camera = cam;
         fx.Feedback(CombatFx.FeedbackTier.Medium, Vector3.Zero);
-        int sparks = fx.GetChildren().OfType<CpuParticles3D>().Count();
+        int sparks = fx.BurstCount();
         ctx.Check("feel: medium bundle triggers trauma, hit-stop, sparks",
             cam.Trauma > 0.0f && Engine.TimeScale < 1.0 && sparks >= 1,
             $"trauma={cam.Trauma}, ts={Engine.TimeScale}, sparks={sparks}");
-        await ctx.WaitSeconds(0.1, realTime: true);
+        await ctx.WaitSeconds(0.3, realTime: true); // well past the medium hit-stop
         ctx.Check("feel: bundle hit-stop restores time scale",
             Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f), $"{Engine.TimeScale}");
 

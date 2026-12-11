@@ -15,6 +15,9 @@ internal sealed class PoolMist(Node3D owner)
     private ImageTexture? _mask;
     private ShaderMaterial? _material;
 
+    /// <summary>For tests: every mist volume made so far, shown or hidden, in the order they were made.</summary>
+    public IReadOnlyList<FogVolume> Volumes => _volumes;
+
     public void Rebuild(byte[] terrain, byte[] flags, float surfaceY)
     {
         bool changed = false;

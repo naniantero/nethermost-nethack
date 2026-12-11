@@ -40,3 +40,18 @@ LevelView/CombatFx test queries, 11d SnapshotParser suite.
 - SkillTest clicks `Vitals.DiamondCenter()` (new, for tests) instead of `Position.Y + 26`.
 - HintsTest: 800 / 450 → `Root.Size / 2`. Kept `> 200` and `< 500` in "a card about a tile is a callout beside it": loose
   bounds (not the top banner, near the hero), not layout numbers a HudTheme constant names.
+
+11c (`-- level` 160, `-- mesh` 204, same names):
+- B7: LevelViewTests and MeshAndFogTests read LevelView/CombatFx through "for tests" queries: `BlockLookOf`,
+  `TorchFlame`/`TorchFlameFade`/`TorchFlameMotion`/`TorchEmbersOn`/`TorchLight`, `HeroFillEnergy()`, `MistVolumes()`,
+  `TrailCount()`, `CardsShown()`; `CombatFx.HasRim`/`IsDissolving`/`IsFlashing`/`WordsShown`/`BloodShown`/`BurstCount`.
+  The block shader's parameter names are `StringName` fields, as the torch ones were.
+- U21: `HeroLightNearTorch`, `HeroLightResponse`, `TorchEnergyFlicker` public; the tests use them and the other public
+  constants instead of 0.8 / 0.25 / 0.4 / 1.5 / the cold-fill and glow numbers.
+- U10: `TestContext.UseJackal` / `WithJackals` / `Jackal`. UseJackal still loads `jackal.glb` by name: without a Core,
+  `MonsterName` is "" so LevelView's own first-sight load has no file (`LevelView.ModelId`/`ModelPath` keep the id rule in one place).
+- B5, not as the ticket says: `CombatFx.HitStop` runs on a real-time timer by design, so `_Process` cannot drive it; the
+  hit-stop checks keep real time with 0.2 s either side of each edge. The hero-step checks (`step ends on new Tile`,
+  `torch influence follows the hero as the step ends`) wait game time, which the step's Tween also runs on: kept.
+- Kept: `block shader compiles` reads the water block's material (a compile check, not a look); `dungeon global fog
+  density is 0.006` reads main.tscn's Environment node (the number lives only in the scene).

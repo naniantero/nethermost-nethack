@@ -265,6 +265,40 @@ public sealed class TestContext
         return MakeSnap(terrain, flags, hero, depth);
     }
 
+    /// <summary>Monster index 0, the jackal: the one monster the level tests place.</summary>
+    public const int Jackal = 0;
+
+    /// <summary>
+    /// Loads the jackal's model into <paramref name="view"/> under the jackal's model id, and returns the id. Without a
+    /// running Core the monster names are empty (so is the id), and LevelView's own load on first sight would find no file.
+    /// </summary>
+    public static string UseJackal(LevelView view)
+    {
+        string id = LevelView.ModelId(Jackal);
+        view.ModelScenes[id] = GD.Load<PackedScene>(LevelView.ModelPath("jackal"));
+        view.Models[id] = new System.Collections.Generic.List<Node3D>();
+        return id;
+    }
+
+    /// <summary>Puts a seen jackal (<see cref="Jackal"/>, 'd') on each of <paramref name="tiles"/> in <paramref name="snap"/>.</summary>
+    public static Dictionary WithJackals(Dictionary snap, params Vector2I[] tiles)
+    {
+        var gclass = snap["gclass"].AsByteArray();
+        var monsters = snap["monsters"].AsInt32Array();
+        var chars = snap["chars"].AsInt32Array();
+        foreach (var t in tiles)
+        {
+            int i = new TilePos(t.X, t.Y).Index;
+            gclass[i] = (byte)GlyphClass.Monster;
+            monsters[i] = Jackal;
+            chars[i] = 'd';
+        }
+        snap["gclass"] = gclass; // Variant copies arrays: fill first, then store
+        snap["monsters"] = monsters;
+        snap["chars"] = chars;
+        return snap;
+    }
+
     public static Dictionary MakeSnap(
         byte[]? terrain = null,
         byte[]? flags = null,

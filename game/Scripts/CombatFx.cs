@@ -146,6 +146,60 @@ void fragment() {
     public static Shader GetRimShader() => _rimShader ??= new Shader { Code = RimShaderCode };
     public static Shader GetDissolveShader() => _dissolveShader ??= new Shader { Code = DissolveShaderCode };
 
+    /// <summary>For tests: whether <paramref name="model"/> wears the Fresnel rim of <see cref="ApplyRim"/>.</summary>
+    public static bool HasRim(Node3D model) => AnySurfaceMaterial(model, m => m.NextPass is ShaderMaterial sm && sm.Shader == GetRimShader());
+
+    /// <summary>For tests: whether <paramref name="model"/> wears the dissolve of <see cref="PrepareDissolve"/>.</summary>
+    public static bool IsDissolving(Node3D model) => AnySurfaceMaterial(model, m => m is ShaderMaterial sm && sm.Shader == GetDissolveShader());
+
+    /// <summary>For tests: whether an overlay covers <paramref name="model"/>: a hit's red flash on a live model (a corpse
+    /// keeps its shade overlay).</summary>
+    public static bool IsFlashing(Node3D model)
+    {
+        foreach (var mi in Meshes(model))
+            if (mi.MaterialOverlay != null)
+                return true;
+        return false;
+    }
+
+    private static bool AnySurfaceMaterial(Node3D model, System.Func<Material, bool> test)
+    {
+        foreach (var mi in Meshes(model))
+            if (mi.Mesh != null && mi.Mesh.GetSurfaceCount() > 0 && mi.GetActiveMaterial(0) is { } m && test(m))
+                return true;
+        return false;
+    }
+
+    /// <summary>For tests: the text of every combat word (Hit, Miss, Killed…) on screen.</summary>
+    public List<string> WordsShown()
+    {
+        var shown = new List<string>();
+        foreach (var c in GetChildren())
+            if (c is Label3D { Visible: true } l)
+                shown.Add(l.Text);
+        return shown;
+    }
+
+    /// <summary>For tests: blood decals on screen.</summary>
+    public int BloodShown()
+    {
+        int n = 0;
+        foreach (var c in GetChildren())
+            if (c is Decal { Visible: true })
+                n++;
+        return n;
+    }
+
+    /// <summary>For tests: spark and dust bursts still playing.</summary>
+    public int BurstCount()
+    {
+        int n = 0;
+        foreach (var c in GetChildren())
+            if (c is CpuParticles3D)
+                n++;
+        return n;
+    }
+
     /// <summary>
     /// Attaches an additive Fresnel rim NextPass to every opaque surface of a live
     /// character model without touching MaterialOverlay (so combat flashes still work).

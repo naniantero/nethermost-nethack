@@ -209,13 +209,8 @@ public static class MeshAndFogTests
         ctx.Check("seen item custom_data.a == 1.0 and red > blue", Mathf.IsEqualApprox(cdSeen.A, 1.0f) && cdSeen.R > cdSeen.B, cdSeen.ToString());
         ctx.Check("remembered item custom_data.a == 0.0 and blue > red", Mathf.IsEqualApprox(cdRem.A, 0.0f) && cdRem.B > cdRem.R, cdRem.ToString());
 
-        int visibleCards = 0;
-        string cardText = "";
-        foreach (var c in v.Cards)
-        {
-            if (c.Visible) { visibleCards++; cardText = c.Text; }
-        }
-        ctx.Check("only unknown object uses Card", visibleCards == 1 && cardText == "]", $"{visibleCards} cards ({cardText})");
+        var cards = v.CardsShown();
+        ctx.Check("only unknown object uses Card", cards.Count == 1 && cards[0] == "]", string.Join(",", cards));
         v.QueueFree();
     }
 
