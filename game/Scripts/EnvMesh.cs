@@ -50,7 +50,7 @@ public static class EnvMesh
             float angle = Mathf.Tau * (i + rng.NextSingle() * 0.4f) / sides;
             outline[i] = Vector2.FromAngle(angle) * (0.65f + 0.35f * rng.NextSingle());
         }
-        var size = slab ? new Vector3(0.19f, 0.043f, 0.13f) : new Vector3(0.105f, 0.085f, 0.09f);
+        var size = slab ? new Vector3(DebrisSlabReach, 0.043f, 0.13f) : new Vector3(DebrisStoneReach, 0.085f, 0.09f);
         float topWidth = slab ? 0.94f : 0.46f;
         var centre = Vector3.Zero;
         // SurfFlat reads red as the material selector and green as cavity shading.
@@ -536,6 +536,9 @@ public static class EnvMesh
     // Sink heights above the floor (world y; its water block sits at y 0) and the spout.
     private const float SinkWaterY = 0.37f;
     private const float SinkBowlZ = -0.02f;
+    // A debris piece's reach from its centre along x at scale 1: a slab's, a stone's (LevelView keeps them inside the Tile).
+    internal const float DebrisSlabReach = 0.19f;
+    internal const float DebrisStoneReach = 0.105f;
     internal static readonly Vector3 SinkNozzle = new(0.0f, 0.52f, -0.19f); // its stream lands under it (LevelView's rings)
 
     /// <summary>

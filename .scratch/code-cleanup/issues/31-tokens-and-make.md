@@ -1,6 +1,6 @@
 # 31 — Names for numbers and colours that have none (values unchanged)
 
-Status: claimed
+Status: resolved
 Category: pattern
 Risk: low when the value stays the same. Any site where naming would mean changing a value (two near-equal numbers becoming one) is left as it is and listed under Comments for decision 4 in ticket 52.
 Audit: hud-views-a #52-54, #65, #66; hud-views-b §3 (tokens, colours, outline), §4 (magic numbers, layers); world3d 4.7
@@ -46,8 +46,12 @@ docs/design-system.md: sizes `HudTheme.Text*`/`Glyph*`, spacing `HudTheme.Space*
   `NetHackPalette.Gray`, MapScreen, LevelInfo's paddings, TextPrompt's sizes, `ListRow.PageRows`/`CapAir`
   (GlyphColumn's `+ 4` is `SpaceS`), MessageLog `FADE_IN`, CharacterSheetView, HubView (`HubDead`, `HubReach`, …),
   ItemTile. Left: MessageLog's Style outline/shadow sizes and Vitals' status icon 20 px (not in the audit's lists).
-- World (world3d 4.7) not done here: LevelView.cs carries another session's uncommitted debug lines; it goes with
-  ticket 46/47's split of LevelView, or a 31c once the file is free.
+- 31c, world (world3d 4.7): the values that appear twice are named: LevelView `DoorH` (its centre was 0.65),
+  `FrontDoorH`, `OpenDoorShift`; `EnvMesh.DebrisSlabReach/DebrisStoneReach` (the mesh's x reach and LevelView's
+  placement radius). Already named: the monster step timings. Left, unify nothing: the "remembered" dimming values and
+  the Fx literals per event kind (one use each; decision 4). LevelView.cs held another session's debug lines: the
+  commit has only these hunks (blob from HEAD).
+- Proof 31c: bit-identical floats (1.3f/2 is 0.65f), build 0 errors, fast suites green, mesh 205, level 160, door 10.
 - Proof 31b: every swap checked value for value and type (reviewer and by hand); build 0 errors, fast suites green,
   layout 77, hub 69, settings 55, text 33, sheet 31, spells 20, hints 16, skill 9, getpos 17, favs 29 (a spell-cast
   flake once, green twice alone).

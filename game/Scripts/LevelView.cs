@@ -18,6 +18,9 @@ public partial class LevelView : Node3D
     public const float WallH = 1.6f;
     public const int WallCourses = 5;
     public const float FrontWallH = 0.25f;
+    private const float DoorH = 1.3f; // a door in a full wall
+    private const float FrontDoorH = FrontWallH + 0.05f; // a door in a front wall, a little over it
+    private const float OpenDoorShift = 0.42f; // an open door stands this far off its Tile's centre, against the jamb
     private const float WaterCenterY = -0.15f;
     private const float WaterThickness = 0.05f;
 
@@ -1172,8 +1175,8 @@ void fragment() {
         ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_top_wobble", 0.03f);
         ((ShaderMaterial)Blocks["rock"].MaterialOverride).SetShaderParameter("rock_height", WallH);
         ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_height", FrontWallH);
-        AddBlock("door", EnvMesh.Door(1.3f, 2), DoorColor, 0.65f, SurfDoor);
-        AddBlock("front_door", EnvMesh.Door(FrontWallH + 0.05f, 1), DoorColor, (FrontWallH + 0.05f) / 2.0f, SurfDoor);
+        AddBlock("door", EnvMesh.Door(DoorH, 2), DoorColor, DoorH / 2.0f, SurfDoor);
+        AddBlock("front_door", EnvMesh.Door(FrontDoorH, 1), DoorColor, FrontDoorH / 2.0f, SurfDoor);
         ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
         AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), -EnvMesh.StairsBase);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
@@ -1538,7 +1541,7 @@ void fragment() {
             int variant = slab ? rng.Next(StoneVariants, DebrisMeshes.Length) : rng.Next(StoneVariants);
             float scale = i == 0 ? 0.78f + rng.NextSingle() * 0.4f : 0.32f + rng.NextSingle() * 0.44f;
             var offset = anchor + Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) * (i == 0 ? 0 : 0.09f + rng.NextSingle() * 0.15f);
-            AddDebrisPiece(DebrisMeshes[variant], x, y, offset, Vector3.One * scale, slab ? 0.19f : 0.105f, rng);
+            AddDebrisPiece(DebrisMeshes[variant], x, y, offset, Vector3.One * scale, slab ? EnvMesh.DebrisSlabReach : EnvMesh.DebrisStoneReach, rng);
         }
     }
 
@@ -1585,7 +1588,7 @@ void fragment() {
                 across = -across;
             float drift = rockfall ? centre + (rng.NextSingle() - 0.5f) * 0.50f : rng.NextSingle() - 0.5f;
             AddDebrisPiece(DebrisMeshes[variant], x, y, normal * across + along * drift, scale,
-                slab ? 0.19f : 0.105f, rng);
+                slab ? EnvMesh.DebrisSlabReach : EnvMesh.DebrisStoneReach, rng);
         }
     }
 
@@ -1813,7 +1816,7 @@ void fragment() {
         var b = alongX ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2.0f);
         var pos = TileCentre(x, y);
         if (open)
-            pos += !alongX ? new Vector3(-0.42f, 0, 0) : new Vector3(0, 0, -0.42f);
+            pos += !alongX ? new Vector3(-OpenDoorShift, 0, 0) : new Vector3(0, 0, -OpenDoorShift);
         return new Transform3D(b, pos);
     }
 
