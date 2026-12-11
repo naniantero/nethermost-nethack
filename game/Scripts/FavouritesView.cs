@@ -225,9 +225,8 @@ public partial class FavouritesView : CanvasLayer
             Close();
             return;
         }
-        if (!KeyCodes.Printable((int)k.Unicode))
+        if (HudButton.Typed(k) is not { } letter)
             return;
-        string letter = ((char)k.Unicode).ToString();
         if (_item != null)
         {
             if (_verbs.FindIndex(l => l.Key == letter) is int v and >= 0)

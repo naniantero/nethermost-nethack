@@ -471,9 +471,8 @@ public partial class ItemsView : CanvasLayer
             ToggleStar();
             return;
         }
-        if (!KeyCodes.Printable((int)k.Unicode))
+        if (HudButton.Typed(k) is not { } letter)
             return;
-        string letter = ((char)k.Unicode).ToString();
         if (_ask == null && _verbs.FindIndex(v => v.Line.Key == letter) is int v and >= 0)
         {
             PickVerb(v); // a verb's keycap runs it on the selected item, rows or verbs; it wins over the item letter
@@ -607,13 +606,7 @@ public partial class ItemsView : CanvasLayer
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>
-    private static string BucMark(string buc) => buc switch
-    {
-        "blessed" => "BLESSED",
-        "uncursed" => "UNCURSED",
-        "cursed" => "CURSED",
-        _ => "",
-    };
+    private static string BucMark(Buc buc) => ItemsList.BucWord(buc).ToUpperInvariant();
 
     private void Select(int i)
     {
@@ -642,7 +635,7 @@ public partial class ItemsView : CanvasLayer
         if (it == null || _ask != null)
             return;
         _infoName.Text = ItemsList.RowName(it); // what it's worn as goes on its own line
-        _infoBuc.Text = it.Buc == "" ? "BUC unknown" : ItemsList.Capitalise(it.Buc);
+        _infoBuc.Text = it.Buc == Buc.Unknown ? "BUC unknown" : ItemsList.Capitalise(ItemsList.BucWord(it.Buc));
         _infoBuc.AddThemeColorOverride("font_color", ItemText.BucTextColor(it.Buc));
         string worn = ItemsList.WornAs(it);
         _infoWorn.Text = worn;

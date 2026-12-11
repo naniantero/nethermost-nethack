@@ -57,7 +57,7 @@ internal static class Fixtures
         string cls = ")",
         string name = "a thing",
         string slot = "",
-        string buc = "",
+        Buc buc = Buc.Unknown,
         int glyph = 0,
         long qty = 1) =>
         new(letter, cls, glyph, cls, 7, qty, buc, slot, name);

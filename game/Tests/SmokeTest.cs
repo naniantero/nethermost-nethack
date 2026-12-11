@@ -131,7 +131,7 @@ public static class SmokeTest
             col.SelectLetter(letter);
             col.PickVerb(System.Array.IndexOf(col.VerbLabels(), verb));
         }
-        var loose = g.Snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");
+        var loose = g.Snap.Invent.FirstOrDefault(it => it.Slot == "" && !ItemsList.IsGold(it.ItemClass));
         if (loose != null)
         {
             string dropLetter = loose.Letter;

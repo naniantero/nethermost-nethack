@@ -32,7 +32,22 @@ public static class ItemsList
 {
     private static readonly Regex Article = new(@"^(an? |the )", RegexOptions.Compiled);
     private static readonly Regex ArticleOrCount = new(@"^(an? |the |\d+ )", RegexOptions.Compiled);
-    private static readonly Regex Buc = new(@"^(\d+ )?(blessed|uncursed|cursed) ", RegexOptions.Compiled);
+    private static readonly Regex BucPrefix = new(@"^(\d+ )?(blessed|uncursed|cursed) ", RegexOptions.Compiled);
+
+    /// <summary>The Bridge's BUC word (`nhb_buc_name`, bridge/nhbridge.h) as a Buc; an unknown word is Unknown.</summary>
+    public static Buc ParseBuc(string word) => Enum.GetValues<Buc>().FirstOrDefault(b => BucWord(b) == word);
+
+    /// <summary>A Buc as NetHack (and `nhb_buc_name`) words it: "blessed", "uncursed", "cursed"; "" unknown.</summary>
+    public static string BucWord(Buc buc) => buc switch
+    {
+        Buc.Blessed => "blessed",
+        Buc.Uncursed => "uncursed",
+        Buc.Cursed => "cursed",
+        _ => "",
+    };
+
+    /// <summary>The gold class ("$"): the coin, not a class tab of its own.</summary>
+    public static bool IsGold(string itemClass) => itemClass == "$";
 
     public static ItemClassTab ClassOf(string itemClass) => itemClass switch
     {
@@ -80,7 +95,7 @@ public static class ItemsList
         if (p > 0)
             n = n[..p];
         n = Article.Replace(n, "");
-        if (Buc.Match(n) is { Success: true } m && m.Groups[2].Value == it.Buc)
+        if (BucPrefix.Match(n) is { Success: true } m && ParseBuc(m.Groups[2].Value) == it.Buc)
             n = m.Groups[1].Value + n[m.Length..]; // only what the BUC column shows: never hides a word
         return Capitalise(n);
     }
@@ -104,7 +119,7 @@ public static class ItemsList
         int p = n.IndexOf(" (", StringComparison.Ordinal);
         if (p > 0)
             n = n[..p];
-        n = Buc.Replace(ArticleOrCount.Replace(n, ""), "");
+        n = BucPrefix.Replace(ArticleOrCount.Replace(n, ""), "");
         return Capitalise(n);
     }
 

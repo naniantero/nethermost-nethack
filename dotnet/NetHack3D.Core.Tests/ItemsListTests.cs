@@ -8,9 +8,9 @@ public class ItemsListTests
     private static readonly InventoryItem[] Pack =
     {
         Fixtures.Item("$", "$", "13 gold pieces", qty: 13),
-        Fixtures.Item("a", ")", "a +1 long sword (weapon in hand)", slot: "weapon", buc: "uncursed"),
-        Fixtures.Item("b", ")", "3 uncursed daggers", buc: "uncursed", qty: 3),
-        Fixtures.Item("c", "[", "an uncursed +0 ring mail (being worn)", slot: "body", buc: "uncursed"),
+        Fixtures.Item("a", ")", "a +1 long sword (weapon in hand)", slot: "weapon", buc: Buc.Uncursed),
+        Fixtures.Item("b", ")", "3 uncursed daggers", buc: Buc.Uncursed, qty: 3),
+        Fixtures.Item("c", "[", "an uncursed +0 ring mail (being worn)", slot: "body", buc: Buc.Uncursed),
         Fixtures.Item("d", "!", "a smoky potion"),
         Fixtures.Item("e", "%", "2 food rations", qty: 2),
     };
@@ -68,10 +68,10 @@ public class ItemsListTests
         Assert.Equal("3 Daggers", ItemsList.RowName(Pack[2]));
         Assert.Equal("+1 Long sword", ItemsList.RowName(Pack[1]));
         Assert.Equal("+0 Ring mail", ItemsList.RowName(Pack[3]));
-        Assert.Equal("+2 Elven mithril-coat", ItemsList.RowName(Fixtures.Item("f", "[", "a cursed +2 elven mithril-coat", buc: "cursed")));
+        Assert.Equal("+2 Elven mithril-coat", ItemsList.RowName(Fixtures.Item("f", "[", "a cursed +2 elven mithril-coat", buc: Buc.Cursed)));
         // Only the word the BUC column shows goes.
         Assert.Equal("Blessed scroll of remove curse", ItemsList.RowName(Fixtures.Item("g", "?", "a blessed scroll of remove curse")));
-        Assert.Equal("2 Potions of holy water", ItemsList.RowName(Fixtures.Item("h", "!", "2 potions of holy water", buc: "blessed")));
+        Assert.Equal("2 Potions of holy water", ItemsList.RowName(Fixtures.Item("h", "!", "2 potions of holy water", buc: Buc.Blessed)));
     }
 
     [Fact]
@@ -105,4 +105,23 @@ public class ItemsListTests
     }
 
     private static string[] Letters(IReadOnlyList<ItemRow> rows) => rows.Select(r => r.Item.Letter).ToArray();
+
+    [Theory]
+    [InlineData("blessed", Buc.Blessed)]
+    [InlineData("uncursed", Buc.Uncursed)]
+    [InlineData("cursed", Buc.Cursed)]
+    [InlineData("", Buc.Unknown)]
+    public void The_Bridges_BUC_word_reads_as_a_Buc_and_back(string word, Buc buc)
+    {
+        Assert.Equal(buc, ItemsList.ParseBuc(word));
+        Assert.Equal(word, ItemsList.BucWord(buc));
+    }
+
+    [Fact]
+    public void Only_the_dollar_class_is_gold()
+    {
+        Assert.True(ItemsList.IsGold("$"));
+        Assert.False(ItemsList.IsGold("*"));
+        Assert.False(ItemsList.IsGold(""));
+    }
 }

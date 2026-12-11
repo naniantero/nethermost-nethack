@@ -32,6 +32,14 @@ public class KeyCodesTests
     public void Printable_IsVisibleAscii(int key, bool printable) => Assert.Equal(printable, KeyCodes.Printable(key));
 
     [Theory]
+    [InlineData('w', "w")]
+    [InlineData('#', "#")]
+    [InlineData(' ', null)]
+    [InlineData(27, null)]
+    [InlineData(0xE5, null)] // M-e
+    public void Cap_IsThePrintableKeyAsText(int key, string? cap) => Assert.Equal(cap, KeyCodes.Cap(key));
+
+    [Theory]
     [InlineData(',', ",")]
     [InlineData('>', ">")]
     [InlineData(0xEC, "M-l")]

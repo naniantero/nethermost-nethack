@@ -42,10 +42,10 @@ public static class SnapshotParserTest
         Check("combat events come back", s.Events.SequenceEqual(new[] { new CombatEvent("hit", 5, 6, 4, 7, 9) }), "events");
         Check("vanishes come back", s.Vanishes.SequenceEqual(new[] { new MonsterVanish(10, 5, 14, 6, 3) }), "vanishes");
         Check("the pack comes back",
-            s.Invent.SequenceEqual(new[] { new InventoryItem("a", ")", 1234, ")", 6, 2, "uncursed", "weapon in hand", "long sword") }),
+            s.Invent.SequenceEqual(new[] { new InventoryItem("a", ")", 1234, ")", 6, 2, Buc.Uncursed, "weapon in hand", "long sword") }),
             "invent");
         Check("what is here comes back, without letters or slots",
-            s.Here.SequenceEqual(new[] { new InventoryItem("", "%", 77, "%", 2, 3, "", "", "3 apples") })
+            s.Here.SequenceEqual(new[] { new InventoryItem("", "%", 77, "%", 2, 3, Buc.Unknown, "", "3 apples") })
             && s.HereTotal == 4 && s.HereFeature == "fountain", "here", "here_total", "here_feature");
         Check("status fields come back", s.Status.Count == 2 && s.Status["hp"] == "9" && s.Status["gold"] == "40", "status");
         Check("status colours come back", s.StatusInfo.Count == 1 && s.StatusInfo["hp"] == new StatusFieldInfo(1, 56, -1),

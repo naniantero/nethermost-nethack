@@ -177,7 +177,7 @@ public static class SnapshotParser
                 GetOrDefault(it, "glyph_ch", "").AsString(),
                 GetOrDefault(it, "glyph_color", 0).AsInt32(),
                 GetOrDefault(it, "quantity", 1L).AsInt64(),
-                GetOrDefault(it, "buc", "").AsString(),
+                ItemsList.ParseBuc(GetOrDefault(it, "buc", "").AsString()),
                 GetOrDefault(it, "slot", "").AsString(),
                 GetOrDefault(it, "name", "").AsString());
         }

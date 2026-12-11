@@ -344,9 +344,8 @@ public partial class SpellsView : CanvasLayer
             ToggleStar();
             return;
         }
-        if (!KeyCodes.Printable((int)k.Unicode))
+        if (HudButton.Typed(k) is not { } letter)
             return;
-        string letter = ((char)k.Unicode).ToString();
         if (_ask == null)
             SelectLetter(letter);
         else if (_lines.FindIndex(l => l.Letter == letter) is int i and >= 0)

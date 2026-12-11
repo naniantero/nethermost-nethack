@@ -49,7 +49,7 @@ public static class FavouritesTest
         ctx.Check("favs: opening it sent the Core nothing", g.Count == sent, $"{g.Count - sent} Snapshots");
 
         // ── star an item in the Items view ──
-        var loose = g.Snap.Invent.FirstOrDefault(it => it.Slot == "" && it.ItemClass != "$");
+        var loose = g.Snap.Invent.FirstOrDefault(it => it.Slot == "" && !ItemsList.IsGold(it.ItemClass));
         ctx.Check("favs: the Wizard carries a loose item", loose != null);
         if (loose == null)
         {

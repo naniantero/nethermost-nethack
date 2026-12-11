@@ -149,4 +149,15 @@ public class TileCommandsTests
         Assert.True(TileCommands.IsPlain(s, east, _ => throw new Exception("should not be called")));
         Assert.Equal("", TileCommands.Describe(s, east, _ => throw new Exception("should not be called")));
     }
+
+    [Fact]
+    public void An_entrys_keycap_is_its_first_key_when_that_can_stand_on_a_keycap()
+    {
+        Assert.Equal("w", new CommandEntry("Wield", new[] { (int)'w' }).KeyCap);
+        Assert.Equal("#", new CommandEntry("Rub", new[] { (int)'#', (int)'r' }).KeyCap);
+        Assert.Equal("", new CommandEntry("Travel").KeyCap);
+        Assert.Equal("", new CommandEntry("Nothing", System.Array.Empty<int>()).KeyCap);
+        Assert.Equal("", new CommandEntry("Space", new[] { (int)' ' }).KeyCap);
+        Assert.Equal("", new CommandEntry("Ctrl", new[] { KeyCodes.Ctrl('d') }).KeyCap);
+    }
 }

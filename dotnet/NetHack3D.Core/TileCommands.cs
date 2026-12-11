@@ -11,7 +11,11 @@ public sealed record CommandEntry(
     int[]? Then = null,
     IReadOnlyList<CommandEntry>? More = null,
     string? Pick = null,
-    IReadOnlyList<Answer>? Answers = null);
+    IReadOnlyList<Answer>? Answers = null)
+{
+    /// <summary>The keycap a list shows for it: its first key when that can stand on a keycap, else "".</summary>
+    public string KeyCap => Keys is { Length: > 0 } k ? KeyCodes.Cap(k[0]) ?? "" : "";
+}
 
 /// <summary>
 /// What the Hero can do at a Tile, as Command ring entries.

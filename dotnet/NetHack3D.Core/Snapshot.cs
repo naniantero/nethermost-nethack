@@ -18,6 +18,9 @@ public readonly record struct MonsterVanish(int FromX, int FromY, int X, int Y, 
 
 public readonly record struct StatusFieldInfo(int Color, int Percent, int Change);
 
+/// <summary>What the Hero knows of an item's blessing: unknown until seen.</summary>
+public enum Buc { Unknown, Blessed, Uncursed, Cursed }
+
 public sealed record InventoryItem(
     string Letter,
     string ItemClass,
@@ -25,7 +28,7 @@ public sealed record InventoryItem(
     string GlyphCh,
     int GlyphColor,
     long Quantity,
-    string Buc,
+    Buc Buc,
     string Slot,
     string Name);
 

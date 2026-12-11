@@ -35,4 +35,7 @@ public static class KeyCodes
 
     /// <summary>A visible ASCII character, not space: one that can stand on a keycap.</summary>
     public static bool Printable(int key) => key is > 32 and < 127;
+
+    /// <summary>A key as the text on its keycap: the character when Printable, else null.</summary>
+    public static string? Cap(int key) => Printable(key) ? ((char)key).ToString() : null;
 }

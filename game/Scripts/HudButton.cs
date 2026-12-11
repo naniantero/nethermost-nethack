@@ -1,4 +1,5 @@
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -608,6 +609,9 @@ public static class HudButton
 
     /// <summary>The keycap of Star for the device last used: Ⓨ or *.</summary>
     public static string StarKey() => _padKeys ? "Ⓨ" : "*";
+
+    /// <summary>The character a key types when it can stand on a keycap (a list's letter, a verb's key); else null.</summary>
+    public static string? Typed(InputEventKey k) => KeyCodes.Cap((int)k.Unicode);
 
     /// <summary>The device the player last used changed: surfaces set their keys again.</summary>
     public static event System.Action? PadKeysChanged;

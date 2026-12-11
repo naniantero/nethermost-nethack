@@ -11,11 +11,11 @@ namespace NetHack3D;
 public static class ItemText
 {
     /// <summary>The colour of a BUC line in text: blessed and cursed in their frame colours, the rest quiet.</summary>
-    public static Color BucTextColor(string buc) => buc switch
+    public static Color BucTextColor(Buc buc) => buc switch
     {
-        "blessed" => HudTheme.BucBlessed,
-        "cursed" => HudTheme.BucCursed,
-        "uncursed" => HudTheme.ParchmentText,
+        Buc.Blessed => HudTheme.BucBlessed,
+        Buc.Cursed => HudTheme.BucCursed,
+        Buc.Uncursed => HudTheme.ParchmentText,
         _ => HudTheme.MutedSepia,
     };
 
@@ -35,7 +35,7 @@ public static class ItemText
     private static string BadgeIcon(string slot) => BadgeIcons.TryGetValue(slot, out var ik) ? ik : "badge_shield";
 
     /// <summary>The icon of an item's class (gold: the coin); "" for Other, which keeps its glyph.</summary>
-    public static string ClassIcon(string itemClass) => itemClass == "$" ? "stat_gold" : ItemsList.ClassOf(itemClass) switch
+    public static string ClassIcon(string itemClass) => ItemsList.IsGold(itemClass) ? "stat_gold" : ItemsList.ClassOf(itemClass) switch
     {
         ItemClassTab.Weapons => "badge_weapon",
         ItemClassTab.Armour => "badge_shield",

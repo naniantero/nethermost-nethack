@@ -161,7 +161,7 @@ public static class HudLayoutTest
                  : !main.Minimap.IsVisibleInTree(), $"map {map}");
         await ctx.Shot($"bottom_none_{at}");
 
-        var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, "", "", "a scroll labeled HAPAX LEGOMENON");
+        var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, NetHack3D.Core.Buc.Unknown, "", "a scroll labeled HAPAX LEGOMENON");
         main.Here.Apply(new NetHack3D.Core.Snapshot { Here = new[] { scroll }, HereTotal = 1 });
         await ctx.Settle();
         Rect2 here = main.Here.GetGlobalRect();
@@ -241,7 +241,7 @@ public static class HudLayoutTest
                 !main.Here.Folded && main.Here.ButtonsShown() && Mathf.Abs(open.Size.X - HerePanel.Width) < 1, $"open {open}");
             await ctx.Shot("phone_here_open");
 
-            var dagger = new NetHack3D.Core.InventoryItem("", ")", 0, ")", 0, 1, "", "", "a dagger");
+            var dagger = new NetHack3D.Core.InventoryItem("", ")", 0, ")", 0, 1, NetHack3D.Core.Buc.Unknown, "", "a dagger");
             main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = stairs.Hero, HereFeature = stairs.HereFeature, Here = new[] { dagger }, HereTotal = 1 });
             await ctx.Settle();
             ctx.Check("phone: a new Snapshot on the same Tile keeps the panel open", !main.Here.Folded);
