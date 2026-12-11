@@ -1,0 +1,9 @@
+# Damp patches on corridor floors
+
+At normal gameplay zoom, a stretch of packed earth occasionally reveals a darker patch of damp stone. When the player pauses, a soft highlight slowly catches the light and recedes. The outline of the patch stays still.
+
+1. Capture a baseline at a lit corridor bend with a dropped item in view. Use the same camera and light for tuning.
+2. In the inline terrain shader in `game/Scripts/LevelView.cs`, derive a soft dampness mask inside `surf_corridor` from its existing world-space noise, wall proximity and exposed-stone mask. Return dampness separately so stone tint retains its current input. Start with patches roughly half a tile across, covering about 5–10% of a typical corridor. Cluster them along one side occasionally and leave stretches dry.
+3. Use the mask to darken the surface slightly and lower roughness from the current 0.9 toward 0.4 at the wettest points. Let the existing lights supply the highlight. Give the wet surface a tiny, slow normal variation through the existing height-to-normal calculation. Offset its phase by world position so neighboring patches catch light at different times. Aim for a change visible over several seconds while standing still.
+4. Scale the animated contribution by the existing visibility and lighting values, fading it out in remembered terrain. Attenuate fine detail using the corridor pixel footprint at distant zoom. Keep bank shading on its existing path and check the transition to water and room floors.
+5. Build and launch with the gameplay renderer. Compare the baseline against a short stationary clip and a slow pan. At normal zoom a lit patch should catch the eye once during the clip, the dropped item should remain easier to spot, and wet stone should still read as walkable ground. Check for seams at tile boundaries, flicker at distant zoom and moving highlights beyond visible terrain.
