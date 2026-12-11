@@ -25,7 +25,7 @@ public partial class ContextList : PanelContainer
 
     /// <summary>The item's verbs (ItemVerbs) as the Context list, the Items view and Favourites list them.</summary>
     public static List<VerbLine> Entries(InventoryItem item) =>
-        ItemVerbs.ForItem(item).Select(e => new VerbLine(e, e.Keys is { Length: > 0 } keys && keys[0] > 32 && keys[0] < 127 ? ((char)keys[0]).ToString() : "")).ToList();
+        ItemVerbs.ForItem(item).Select(e => new VerbLine(e, e.Keys is { Length: > 0 } keys && KeyCodes.Printable(keys[0]) ? ((char)keys[0]).ToString() : "")).ToList();
 
     public ContextList()
     {

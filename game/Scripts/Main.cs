@@ -279,7 +279,7 @@ public partial class Main : Node3D
         Sheet.chosen += OnItemVerb;
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
-        TextInput.Cancelled += () => SendKey(27);
+        TextInput.Cancelled += () => SendKey(KeyCodes.Esc);
         Getpos.Describe = t => _snap == null ? "" : TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors);
         MapScreen.Doors = _doors;
         Getpos.Moved += t =>
@@ -290,7 +290,7 @@ public partial class Main : Node3D
             MapScreen.View.QueueRedraw();
         };
         Getpos.Confirmed += ClickTile;
-        Getpos.Cancelled += () => SendKey(27);
+        Getpos.Cancelled += () => SendKey(KeyCodes.Esc);
         MapScreen.View.TileClicked += t =>
         {
             CloseMap();
@@ -765,7 +765,7 @@ public partial class Main : Node3D
             }
             else if (ik.Pressed && IsMapKey(ik) && !asking)
                 OpenView(HubTab.Map);
-            else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == 24 && !asking)
+            else if (ik.Pressed && !ik.Echo && KeyToCommand(ik) == KeyCodes.CtrlX && !asking)
                 OpenView(HubTab.Character); // Ctrl-X still opens the Character sheet
             else if (ik.Pressed && Items.IsOpen())
                 Items.Key(ik);
@@ -816,7 +816,7 @@ public partial class Main : Node3D
         {
             // Esc or Ctrl-X closes; any other key closes and goes on as usual.
             Sheet.Close();
-            if (keySheet.Keycode != Key.Escape && KeyToCommand(keySheet) != 24)
+            if (keySheet.Keycode != Key.Escape && KeyToCommand(keySheet) != KeyCodes.CtrlX)
             {
                 _UnhandledInput(e);
                 return;
@@ -847,7 +847,7 @@ public partial class Main : Node3D
                 switch (GetposCursor.KeyAction(k))
                 {
                     case GetposKey.Confirm: Getpos.Confirm(); break;
-                    case GetposKey.Cancel: SendKey(27); break;
+                    case GetposKey.Cancel: SendKey(KeyCodes.Esc); break;
                     default: SendKey(k); break;
                 }
             }
@@ -1154,7 +1154,7 @@ public partial class Main : Node3D
             if (b == JoyButton.A)
                 Getpos.Confirm();
             else if (b == JoyButton.B)
-                SendKey(27);
+                SendKey(KeyCodes.Esc);
             return;
         }
         if (MapScreen.IsOpen())
@@ -1190,7 +1190,7 @@ public partial class Main : Node3D
         {
             case JoyButton.DpadUp: OpenFavourites(); break; // the D-pad walks no more: the left stick does
             case JoyButton.A: OpenHereOther(true); break;
-            case JoyButton.B: SendKey(27); break;
+            case JoyButton.B: SendKey(KeyCodes.Esc); break;
             case JoyButton.X:
                 // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
                 if (Here.Actions.Count > 0)
@@ -1470,11 +1470,11 @@ public partial class Main : Node3D
         if (_promptRing)
         {
             _promptRing = false;
-            SendKey(27);
+            SendKey(KeyCodes.Esc);
         }
     }
 
-    private void OnMenuCancelled() => SendKey(27);
+    private void OnMenuCancelled() => SendKey(KeyCodes.Esc);
 
     /// <summary>The ring closed: the prompt line, if it stood beside it, goes back over the bottom stack.</summary>
     private void PromptOverStack() => Messages.PromptBeside(null);
@@ -1516,7 +1516,7 @@ public partial class Main : Node3D
     {
         if (!Items.Asking() || _awaiting)
             return;
-        SendKey(27);
+        SendKey(KeyCodes.Esc);
     }
 
     /// <summary>Answers the Core's Z Menu from the Spells view's prompt mode.</summary>
@@ -1531,7 +1531,7 @@ public partial class Main : Node3D
     {
         if (!Spells.Asking() || _awaiting)
             return;
-        SendKey(27);
+        SendKey(KeyCodes.Esc);
     }
 
     public void SendMenu(int[] picks)
@@ -1549,12 +1549,12 @@ public partial class Main : Node3D
     {
         if (_snap is not { Menu: null, TextInput: null } || _snap.Prompt.Length > 0)
             return;
-        OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Enhance", TileCommands.Meta('e'))));
+        OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Enhance", KeyCodes.Meta('e'))));
     }
 
     public void SendKey(int k)
     {
-        if (k == 16) // Ctrl-P from the ring: our history window
+        if (k == KeyCodes.CtrlP) // from the ring: our history window
         {
             History.Toggle(Messages.History);
             return;
@@ -1573,7 +1573,7 @@ public partial class Main : Node3D
         if (_snap is { Menu: null } && (_snap.Prompt.Length == 0 || _snap.Prompt.Contains("direction")))
             _aimed = TileCommands.Step(k) is { } step ? _snap.Hero + step : null;
         _lastKey = k;
-        _sheetAsked = k == 24; // Ctrl-X
+        _sheetAsked = k == KeyCodes.CtrlX;
         Bridge.SendKey(k);
     }
 
@@ -1685,7 +1685,7 @@ public partial class Main : Node3D
                 Spells.Open();
                 break;
             case HubTab.Character:
-                SendKey(24); // Ctrl-X: the sheet opens with the Core's answer, no turn taken
+                SendKey(KeyCodes.CtrlX); // the sheet opens with the Core's answer, no turn taken
                 break;
             case HubTab.Map:
                 ToggleMap(HudButton.PadKeys() ? _snap?.Hero : null);
@@ -1760,13 +1760,13 @@ public partial class Main : Node3D
             return e.ShiftPressed ? char.ToUpperInvariant(d) : d;
         switch (e.Keycode)
         {
-            case Key.Escape: return 27;
+            case Key.Escape: return KeyCodes.Esc;
             case Key.Enter:
-            case Key.KpEnter: return 13;
-            case Key.Backspace: return 8;
+            case Key.KpEnter: return KeyCodes.Enter;
+            case Key.Backspace: return KeyCodes.Backspace;
         }
         if (e.CtrlPressed && e.Keycode >= Key.A && e.Keycode <= Key.Z)
-            return (int)e.Keycode - (int)Key.A + 1;
+            return KeyCodes.Ctrl(char.ToLowerInvariant((char)e.Keycode));
         if (e.Unicode > 0 && e.Unicode < 128)
             return (int)e.Unicode;
         return 0;

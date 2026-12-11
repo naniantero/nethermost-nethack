@@ -516,7 +516,7 @@ public partial class RadialMenu : CanvasLayer
         if (!e.TryGetValue("keys", out var kv) || kv.AsGodotArray().Count != 1)
             return null;
         int key = kv.AsGodotArray()[0].AsInt32();
-        return key is > 32 and < 127 ? ((char)key).ToString() : null;
+        return KeyCodes.Printable(key) ? ((char)key).ToString() : null;
     }
 
     /// <summary>`text` at TextBody if it fits `width`, else TextSmall, else TextSmall cut short with "…".</summary>

@@ -22,21 +22,21 @@ public static class HereActions
         if (s.Here.Count > 0)
             list.Add(TileCommands.KeysEntry("Pick up", ","));
         if (s.Here.Any(IsContainer))
-            list.Add(TileCommands.KeysEntry("Loot", TileCommands.Meta('l')));
+            list.Add(TileCommands.KeysEntry("Loot", KeyCodes.Meta('l')));
         if (f == "fountain")
         {
             list.Add(TileCommands.KeysEntry("Quaff", "q"));
-            list.Add(TileCommands.KeysEntry("Dip", TileCommands.Meta('d')));
+            list.Add(TileCommands.KeysEntry("Dip", KeyCodes.Meta('d')));
         }
         else if (f == "sink")
             list.Add(TileCommands.KeysEntry("Quaff", "q"));
         else if (f.Contains("altar", StringComparison.Ordinal))
         {
             list.Add(TileCommands.KeysEntry("Drop items", "D"));
-            list.Add(TileCommands.KeysEntry("Offer", TileCommands.Meta('o')));
+            list.Add(TileCommands.KeysEntry("Offer", KeyCodes.Meta('o')));
         }
         else if (f.Contains("throne", StringComparison.Ordinal))
-            list.Add(TileCommands.KeysEntry("Sit", TileCommands.Meta('s')));
+            list.Add(TileCommands.KeysEntry("Sit", KeyCodes.Meta('s')));
         return list.Count > Max ? list.GetRange(0, Max) : list;
     }
 
@@ -89,12 +89,6 @@ public static class HereActions
         && m.Items.Any(i => i.Text.TrimEnd() is "Things that are here:" or "Things that you feel here:")
         && s.Here.Count > 0
         && Total(s) <= rows;
-
-    /// <summary>A key sequence as NetHack's own help writes it: ",", "M-l", "^D".</summary>
-    public static string KeyLabel(IReadOnlyList<int> keys) =>
-        string.Concat(keys.Select(k => k >= 0x80 ? "M-" + (char)(k & 0x7F)
-            : k < 32 ? "^" + (char)(k + 64)
-            : ((char)k).ToString()));
 
     private static bool IsContainer(InventoryItem it) =>
         it.ItemClass == "(" && (it.Name.Contains("box", StringComparison.Ordinal)

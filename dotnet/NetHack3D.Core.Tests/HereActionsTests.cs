@@ -37,7 +37,7 @@ public class HereActionsTests
     {
         var s = Here("", Item("a large box", "("), Item("a dagger"));
         Assert.Equal(new[] { "Pick up", "Loot" }, Labels(s));
-        Assert.Equal(new[] { TileCommands.Meta('l') }, HereActions.For(s)[1].Keys);
+        Assert.Equal(new[] { KeyCodes.Meta('l') }, HereActions.For(s)[1].Keys);
     }
 
     [Fact]
@@ -68,14 +68,6 @@ public class HereActionsTests
         Assert.False(HereActions.Worth(Here("open door")));
         Assert.True(HereActions.Worth(Here("open door", Item("a dagger"))));
     }
-
-    [Theory]
-    [InlineData(',', ",")]
-    [InlineData('>', ">")]
-    [InlineData(0xEC, "M-l")]
-    [InlineData(4, "^D")]
-    public void KeyLabel_AsNetHackWritesIt(int key, string label) =>
-        Assert.Equal(label, HereActions.KeyLabel(new[] { key }));
 
     [Fact]
     public void Title_CountFirst_FeatureLeads_OneThingByName()

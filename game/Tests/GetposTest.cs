@@ -45,7 +45,7 @@ public static class GetposTest
         // ESC cancels.
         main.SendKey(';');
         await g.NextSnap();
-        main.SendKey(27);
+        main.SendKey(KeyCodes.Esc);
         await g.NextSnap();
         ctx.Check("getpos: ESC cancels", g.Snap.Getpos == null && g.Snap.Prompt.Length == 0, $"{g.Snap.Getpos} '{g.Snap.Prompt}'");
 

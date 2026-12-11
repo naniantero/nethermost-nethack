@@ -35,7 +35,7 @@ public static class DoorTest
             await g.Until(() => g.Snap.TextInput is { Kind: "getlin" });
             main.Bridge.SendText("doortest");
             await ctx.WaitSeconds(0.5);
-            main.SendKey(6); // ^F: the new level in view (the load doesn't redraw)
+            main.SendKey(KeyCodes.Ctrl('f')); // the new level in view (the load doesn't redraw)
             var door = hero + new TilePos(1, 0);
             await g.Until(() => (TerrainKind)g.Snap.Terrain[door.Index] == TerrainKind.DoorClosed);
             return door;
@@ -55,7 +55,7 @@ public static class DoorTest
 
         // ── with a key, Unlock: its number key unlocks the door ──
         main.Ring.Close();
-        main.SendKey(23); // ^W
+        main.SendKey(KeyCodes.Ctrl('w'));
         await g.Until(() => g.Snap.TextInput != null);
         main.Bridge.SendText("blessed skeleton key");
         ctx.Check("door: a key wished for", await g.Until(() => g.Snap.Invent.Any(it => it.Name.Contains("key"))),

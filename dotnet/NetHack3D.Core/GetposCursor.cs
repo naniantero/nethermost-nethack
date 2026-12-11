@@ -51,7 +51,7 @@ public sealed class GetposCursor
     public static GetposKey KeyAction(int key) => key switch
     {
         '.' or ',' or ';' or ':' or '\r' or '\n' => GetposKey.Confirm,
-        27 => GetposKey.Cancel,
+        KeyCodes.Esc => GetposKey.Cancel,
         _ => GetposKey.ToCore,
     };
 }

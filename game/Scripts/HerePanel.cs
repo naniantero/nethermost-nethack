@@ -420,7 +420,7 @@ public partial class HerePanel : PanelContainer
         for (int i = 0; i < _actions.Count; i++)
         {
             var e = _actions[i];
-            string key = HudButton.PadKeys() ? (i == 0 ? "Ⓧ" : "") : HereActions.KeyLabel(e.Keys ?? Array.Empty<int>());
+            string key = HudButton.PadKeys() ? (i == 0 ? "Ⓧ" : "") : KeyCodes.Label(e.Keys ?? Array.Empty<int>());
             AddButton(e.Label, key, i == 0 ? ButtonKind.Primary : ButtonKind.Secondary, () =>
             {
                 KeysStop(); // the action goes to the game, and so do the keys

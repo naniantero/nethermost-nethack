@@ -27,7 +27,7 @@ public static class PromptAnswers
         if (string.IsNullOrEmpty(prompt))
             return null;
 
-        int escIdx = choices.IndexOf((char)27);
+        int escIdx = choices.IndexOf((char)KeyCodes.Esc);
         string visible = escIdx >= 0 ? choices[..escIdx] : choices;
         if (!string.IsNullOrEmpty(visible))
         {

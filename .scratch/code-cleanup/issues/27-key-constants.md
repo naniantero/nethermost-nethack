@@ -1,6 +1,6 @@
 # 27 — Key codes by name
 
-Status: ready-for-agent
+Status: resolved
 Category: pattern
 Risk: low
 Audit: main-bridge-core 3.1, 1a (`TileCommands.Esc`)
@@ -19,3 +19,14 @@ Core tests; `grep -nE '\b(27|24|16)\b' game/Scripts/Main.cs` shows no key use; `
 
 ## Comments
 - From cleanup 20: `ContextList.Entries` gives a verb a keycap only for a printable first key (`> 32 && < 127`), and the Items and Favourites key handlers repeat `k.Unicode <= 32 || k.Unicode >= 127`: name the printable range here too.
+- Done: `KeyCodes` (C/KeyCodes.cs; not `Keys`, which `CommandEntry.Keys` and `Dictionary.Keys` would make read
+  ambiguously): `Backspace`, `Enter`, `Esc`, `CtrlP`, `CtrlX`, `Ctrl`/`Meta` moved from TileCommands (callers updated,
+  `TileCommands.Esc` gone), `Printable(int)` at ContextList, RadialMenu, Items, Favourites and Spells, and
+  `Label(keys)` moved from `HereActions.KeyLabel` (the reverse of Ctrl/Meta; HerePanel uses it). Main: every 27/24/16,
+  `KeyToCommand`'s 13/8 and its Ctrl arithmetic; GetposCursor, PromptAnswers; tests Smoke, Skill, Getpos (Esc), Door
+  (^F, ^W). Left: TileCommandsTests `(char)4` and LockedDoorsTests `'u' | 0x80` pin the raw bytes on purpose;
+  MenuOverlay's `Unicode <= 0` and KeyToCommand's `< 128` are other tests. Ticket 02's note "TileCommands.Esc: ticket
+  27 starts using it" is history: it is gone instead.
+- Proof: core 205 (7 new facts in KeyCodesTests, KeyLabel's 4 moved there), build 0 errors, fast suites green, hub 69,
+  text 33, getpos 17, door 10, skill 9, smoke 26 (", picks up" and once "s searches" flaked, green on rerun).
+

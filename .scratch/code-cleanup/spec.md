@@ -92,7 +92,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 24 | Core grid helpers, direction table | dup/core | resolved |
 | 25 | Commands table | dup/core | ready-for-agent (after 27) |
 | 26 | Main.cs repeated blocks | dup | ready-for-agent |
-| 27 | Key codes by name | pattern | ready-for-agent |
+| 27 | Key codes by name | pattern | resolved |
 | 28 | ViewTabs listens | pattern | ready-for-agent |
 | 29 | Character sheet cursor | pattern | ready-for-agent |
 | 30 | Event lifetimes | pattern | ready-for-agent |

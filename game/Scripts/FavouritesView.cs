@@ -217,7 +217,7 @@ public partial class FavouritesView : CanvasLayer
             Close();
             return;
         }
-        if (k.Unicode <= 32 || k.Unicode >= 127)
+        if (!KeyCodes.Printable((int)k.Unicode))
             return;
         string letter = ((char)k.Unicode).ToString();
         if (_item != null)

@@ -52,7 +52,7 @@ public static class SkillTest
             ctx.Check("skill: \"Current skills:\" (nothing to raise) takes the mark away", !main.Vitals.CanEnhance);
         else if (g.Snap.Menu?.Prompt.StartsWith("Pick a skill to advance:") == true)
             ctx.Skip("skill: \"Current skills:\" (nothing to raise) takes the mark away", "the Core offers a skill to raise");
-        main.SendKey(27);
+        main.SendKey(KeyCodes.Esc);
         await g.Until(() => g.Snap.Menu == null);
 
         main.Skills.Note(new Snapshot { Messages = new[] { "You feel more confident in your weapon skills." } });

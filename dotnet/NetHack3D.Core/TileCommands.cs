@@ -19,8 +19,6 @@ public sealed record CommandEntry(
 /// </summary>
 public static class TileCommands
 {
-    public const int Esc = 27;
-
     /// <summary>NetHack's eight move keys, clockwise from north: the step (up is -1), the key, the compass label.</summary>
     public static readonly IReadOnlyList<(TilePos Step, char Key, string Label)> MoveKeys = new (TilePos, char, string)[]
     {
@@ -62,12 +60,6 @@ public static class TileCommands
         throw new ArgumentOutOfRangeException(nameof(d), d, "not a step to a neighbouring Tile");
     }
 
-    /// <summary>Ctrl-&lt;letter&gt;.</summary>
-    public static int Ctrl(char c) => c - 96;
-
-    /// <summary>Meta-&lt;letter&gt;: NetHack's default keys for #pray, #chat and friends.</summary>
-    public static int Meta(char c) => c | 0x80;
-
     public static CommandEntry KeysEntry(string label, string keys)
     {
         var arr = new int[keys.Length];
@@ -100,7 +92,7 @@ public static class TileCommands
         if (tile == hero)
         {
             if (canEnhance)
-                list.Add(KeysEntry("Enhance", Meta('e')));
+                list.Add(KeysEntry("Enhance", KeyCodes.Meta('e')));
             if (terrain == TerrainKind.StairsDown)
                 list.Add(KeysEntry("Go down", ">"));
             else if (terrain == TerrainKind.StairsUp)
@@ -109,7 +101,7 @@ public static class TileCommands
             list.Add(KeysEntry("Search", "s"));
             list.Add(KeysEntry("Look here", ":"));
             list.Add(KeysEntry("Inventory", "i"));
-            list.Add(KeysEntry("Pray", Meta('p')));
+            list.Add(KeysEntry("Pray", KeyCodes.Meta('p')));
         }
         else
         {
@@ -126,7 +118,7 @@ public static class TileCommands
                 if (monster)
                 {
                     list.Add(KeysEntry("Attack", "F" + dir));
-                    list.Add(KeysEntry("Chat", Meta('c'), dir));
+                    list.Add(KeysEntry("Chat", KeyCodes.Meta('c'), dir));
                 }
                 if (terrain == TerrainKind.DoorClosed)
                     list.Add(KeysEntry("Open", "o" + dir));
@@ -136,7 +128,7 @@ public static class TileCommands
                     list.Add(KeysEntry("Step", dir));
                 if (g == GlyphClass.Object)
                     list.Add(KeysEntry("Step, pick up", dir + ","));
-                list.Add(KeysEntry("Kick", Ctrl('d'), dir));
+                list.Add(KeysEntry("Kick", KeyCodes.Ctrl('d'), dir));
             }
             else
             {
@@ -153,10 +145,10 @@ public static class TileCommands
     /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>
     private static void LockedDoorRing(Snapshot s, string dir, List<CommandEntry> list)
     {
-        list.Add(KeysEntry("Kick", Ctrl('d'), dir));
+        list.Add(KeysEntry("Kick", KeyCodes.Ctrl('d'), dir));
         if (UnlockingTool(s.Invent) is { } tool)
             list.Add(KeysEntry("Unlock", "a") with { Pick = tool.Letter, Answers = new[] { new Answer("direction", dir[0]), new Answer("Unlock it?", 'y') } });
-        list.Add(KeysEntry("Check for traps", Meta('u'), dir));
+        list.Add(KeysEntry("Check for traps", KeyCodes.Meta('u'), dir));
         if (s.Spells.Count > 0)
             list.Add(KeysEntry("Cast", "Z"));
     }
@@ -210,20 +202,20 @@ public static class TileCommands
         {
             KeysEntry("Fire", "f"),
             KeysEntry("Cast", "Z"),
-            KeysEntry("Kick", Ctrl('d')),
-            KeysEntry("Chat", Meta('c')),
-            KeysEntry("Loot", Meta('l')),
-            KeysEntry("Offer", Meta('o')),
-            KeysEntry("Sit", Meta('s')),
-            KeysEntry("Enhance", Meta('e')),
+            KeysEntry("Kick", KeyCodes.Ctrl('d')),
+            KeysEntry("Chat", KeyCodes.Meta('c')),
+            KeysEntry("Loot", KeyCodes.Meta('l')),
+            KeysEntry("Offer", KeyCodes.Meta('o')),
+            KeysEntry("Sit", KeyCodes.Meta('s')),
+            KeysEntry("Enhance", KeyCodes.Meta('e')),
         }),
         new("Info", More: new[]
         {
             KeysEntry("Look here", ":"),
             KeysEntry("Discoveries", "\\"),
-            KeysEntry("Messages", Ctrl('p')),
-            KeysEntry("Attributes", Ctrl('x')),
-            KeysEntry("Overview", Ctrl('o')),
+            KeysEntry("Messages", KeyCodes.Ctrl('p')),
+            KeysEntry("Attributes", KeyCodes.Ctrl('x')),
+            KeysEntry("Overview", KeyCodes.Ctrl('o')),
             KeysEntry("Help", "?"),
         }),
     };

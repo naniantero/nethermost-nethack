@@ -332,7 +332,7 @@ public partial class SpellsView : CanvasLayer
             ToggleStar();
             return;
         }
-        if (k.Unicode <= 32 || k.Unicode >= 127)
+        if (!KeyCodes.Printable((int)k.Unicode))
             return;
         string letter = ((char)k.Unicode).ToString();
         if (_ask == null)
