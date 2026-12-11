@@ -106,9 +106,9 @@ public partial class MessageLog : CanvasLayer
             _prompt.HorizontalAlignment = HorizontalAlignment.Center;
             return;
         }
-        float viewW = GetViewport().GetVisibleRect().Size.X;
-        float rightRoom = viewW - HudTheme.Edge - (ring.End.X + HudTheme.PanelGap);
-        float leftRoom = ring.Position.X - HudTheme.PanelGap - HudTheme.Edge;
+        var screen = HudTheme.ScreenRect(GetViewport().GetVisibleRect().Size);
+        float rightRoom = screen.End.X - (ring.End.X + HudTheme.PanelGap);
+        float leftRoom = ring.Position.X - HudTheme.PanelGap - screen.Position.X;
         float w = _prompt.GetCombinedMinimumSize().X;
         bool right = w <= rightRoom || rightRoom >= leftRoom;
         float room = Mathf.Max(right ? rightRoom : leftRoom, MinPromptWidth);

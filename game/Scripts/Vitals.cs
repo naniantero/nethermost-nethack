@@ -163,7 +163,7 @@ public partial class Vitals : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         OffsetLeft = -WIDTH / 2.0f;
         OffsetRight = WIDTH / 2.0f;
-        SetBottom(HudTheme.Edge);
+        SetBottom(HudTheme.BottomEdge); // Main.LayoutBottom again on every resize
 
         _iconRow = new HBoxContainer
         {

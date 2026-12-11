@@ -17,7 +17,6 @@ public partial class HintView : CanvasLayer
     private const float BannerWidth = HerePanel.Width; // in the Here panel's column
     private const float NoteWidth = 380;
     private const float Gap = 60;
-    private const float ScreenMargin = 8; // how near a screen edge the card may sit
     private const float ArrowInset = 20; // the arrow's foot, in from the card's near corner
     private const float ArrowHalf = 10; // half the arrow's foot
     private const float ArrowDrop = 2; // the foot below the card's top edge, under its frame
@@ -38,7 +37,7 @@ public partial class HintView : CanvasLayer
     public Func<TilePos, Vector2?> ScreenOf { get; set; } = _ => null;
 
     /// <summary>The banner's bottom, pixels above the screen's bottom (Main.LayoutBottom).</summary>
-    public float BannerFromBottom { get; set; } = HudTheme.Edge;
+    public float BannerFromBottom { get; set; } = HudTheme.BottomEdge;
 
     /// <summary>The banner gives way (hides, takes no room) while this holds: Main sets it while the Here panel's
     /// Other… is open, which reaches up to the Hero on a small screen. A hint on a Tile still shows.</summary>
@@ -217,7 +216,7 @@ public partial class HintView : CanvasLayer
         bool right = p.X >= view.X / 2;
         float x = right ? p.X + Gap : p.X - Gap - size.X;
         float y = p.Y + Gap / 2;
-        (x, y) = HudTip.KeepOnScreen(new Vector2(x, y), size, view, ScreenMargin);
+        (x, y) = HudTip.KeepInSafeArea(new Vector2(x, y), size, view);
         _panel.Position = new Vector2(x, y);
         float ex = right ? x + ArrowInset : x + size.X - ArrowInset;
         _arrow.Polygon = new[] { new Vector2(ex - ArrowHalf, y + ArrowDrop), new Vector2(ex + ArrowHalf, y + ArrowDrop), p + (new Vector2(ex, y) - p).Normalized() * ArrowReach };

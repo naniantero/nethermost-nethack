@@ -113,7 +113,7 @@ public partial class Main : Node3D
     private Vector2? _hoverAt;
     private ulong _padNext;
     private readonly TriggerPulls _triggers = new();
-    private float _stackTop = HudTheme.Edge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
+    private float _stackTop = HudTheme.BottomEdge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
     private readonly PendingReplies _replies = new(); // what we owe the Core's next questions, and where the last move aimed
     private readonly LockedDoors _doors = new();
     private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
@@ -1368,26 +1368,27 @@ public partial class Main : Node3D
     private void PromptOverStack() => Messages.PromptBeside(null);
 
     /// <summary>
-    /// The top corners: one row in the top left, the Hub button, the ★ button and LevelInfo (nothing lower down
-    /// the left edge, where a phone's camera cutout sits in landscape); the messages right-aligned in the top
-    /// right. The buttons are as tall as LevelInfo.
+    /// The top corners, in the safe area (HudTheme.ScreenRect): one row in the top left, the Hub button, the ★
+    /// button and LevelInfo (nothing lower down the left edge, where a phone's camera cutout sits in landscape); the
+    /// messages right-aligned in the top right. The buttons are as tall as LevelInfo.
     /// </summary>
     private void PlaceCorners()
     {
         if (FavButton == null || HubButton == null)
             return; // the deferred first call places them
         float h = LevelInfo.Size.Y;
-        float w = GetViewport().GetVisibleRect().Size.X;
+        var vp = GetViewport().GetVisibleRect().Size;
         foreach (var b in new[] { HubButton, FavButton })
         {
             b.CustomMinimumSize = new Vector2(h, h);
             b.Size = new Vector2(h, h);
         }
-        HubButton.Position = new Vector2(HudTheme.Edge, HudTheme.Edge);
-        FavButton.Position = new Vector2(HubButton.Position.X + h + HudTheme.SpaceM, HudTheme.Edge);
-        LevelInfo.Position = new Vector2(FavButton.Position.X + h + HudTheme.SpaceM, HudTheme.Edge);
+        var s = HudTheme.ScreenRect(vp); // clear of a phone's camera cutout
+        HubButton.Position = s.Position;
+        FavButton.Position = new Vector2(HubButton.Position.X + h + HudTheme.SpaceM, s.Position.Y);
+        LevelInfo.Position = new Vector2(FavButton.Position.X + h + HudTheme.SpaceM, s.Position.Y);
         float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left row
-        Messages.SetTopRight(HudTheme.Edge, HudTheme.Edge, w - HudTheme.Edge - clear);
+        Messages.SetTopRight(s.Position.Y, vp.X - s.End.X, s.End.X - clear);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>
@@ -1459,14 +1460,15 @@ public partial class Main : Node3D
         e.Keycode == Key.P && (e.CtrlPressed || e.MetaPressed) && !e.Echo;
 
     /// <summary>
-    /// The bottom centre's stack, PanelGap apart: the vitals on the bottom line (they never move), the Here
-    /// panel over them (it places itself), a hint banner over that (not while Other… is open). The getpos bar and the Core's prompt line
-    /// sit PanelGap over the stack's top (developer's choice 2026-12-10).
+    /// The bottom centre's stack, PanelGap apart: the vitals `BottomEdge` up, over a phone's home indicator (they never
+    /// move), the Here panel over them (it places itself), a hint banner over that (not while Other… is open). The getpos
+    /// bar and the Core's prompt line sit PanelGap over the stack's top (developer's choice 2026-12-10).
     /// </summary>
     private void LayoutBottom()
     {
         if (Hints == null)
             return; // _Ready builds the hints last
+        Vitals.SetBottom(HudTheme.BottomEdge); // over a phone's home indicator
         float top = HerePanel.FromBottom; // the stack's top so far, PanelGap included, from the screen's bottom
         if (Here.Visible)
             top += Here.Size.Y + HudTheme.PanelGap;

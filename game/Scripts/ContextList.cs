@@ -70,7 +70,7 @@ public partial class ContextList : PanelContainer
         Vector2 sz = GetCombinedMinimumSize();
         Vector2 view = GetViewportRect().Size;
         float x = at.End.X + HudTheme.TipGap;
-        GlobalPosition = HudTip.KeepOnScreen(new Vector2(x, at.Position.Y), sz, view, HudTheme.Edge);
+        GlobalPosition = HudTip.KeepInSafeArea(new Vector2(x, at.Position.Y), sz, view);
         Show();
     }
 

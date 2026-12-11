@@ -24,7 +24,7 @@ public partial class HerePanel : PanelContainer
     public const int Rows = 4;
     public const float Width = Vitals.WIDTH;
     /// <summary>The panel's bottom, pixels above the screen's bottom: PanelGap over the vitals.</summary>
-    public const float FromBottom = HudTheme.Edge + Vitals.HEIGHT + HudTheme.PanelGap;
+    public static float FromBottom => HudTheme.BottomEdge + Vitals.HEIGHT + HudTheme.PanelGap;
     private const float OtherColumn = 160; // the Other… Rows go in columns at least this wide, so the panel stays low
 
     private readonly Label _title = HudText.Make(TextRole.Subtitle);

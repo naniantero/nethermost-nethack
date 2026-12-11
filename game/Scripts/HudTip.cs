@@ -41,9 +41,16 @@ public static class HudTip
     }
 
     /// <summary>`at` moved as little as it takes for `size` to fit in `view`, `margin` from its edges (the top left wins).</summary>
-    public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Vector2 view, float margin) => new(
-        Mathf.Clamp(at.X, margin, Mathf.Max(margin, view.X - size.X - margin)),
-        Mathf.Clamp(at.Y, margin, Mathf.Max(margin, view.Y - size.Y - margin)));
+    public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Vector2 view, float margin) =>
+        KeepOnScreen(at, size, new Rect2(margin, margin, view.X - 2 * margin, view.Y - 2 * margin));
+
+    /// <summary>`at` moved as little as it takes for `size` to fit in `room` (the top left wins).</summary>
+    public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Rect2 room) => new(
+        Mathf.Clamp(at.X, room.Position.X, Mathf.Max(room.Position.X, room.End.X - size.X)),
+        Mathf.Clamp(at.Y, room.Position.Y, Mathf.Max(room.Position.Y, room.End.Y - size.Y)));
+
+    /// <summary>`at` kept in the window's safe area, `Edge` in (<see cref="HudTheme.ScreenRect"/>), for `size` in a window of `view`.</summary>
+    public static Vector2 KeepInSafeArea(Vector2 at, Vector2 size, Vector2 view) => KeepOnScreen(at, size, HudTheme.ScreenRect(view));
 }
 
 /// <summary>

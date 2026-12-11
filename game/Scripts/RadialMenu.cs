@@ -168,9 +168,8 @@ public partial class RadialMenu : CanvasLayer
     {
         Purpose = purpose;
         Vector2 size = _canvas.GetViewportRect().Size;
-        _center = new Vector2(
-            Mathf.Clamp(at.X, OUTER + HudTheme.Edge, Mathf.Max(OUTER + HudTheme.Edge, size.X - OUTER - HudTheme.Edge)),
-            Mathf.Clamp(at.Y, OUTER + HudTheme.Edge, Mathf.Max(OUTER + HudTheme.Edge, size.Y - OUTER - HudTheme.Edge)));
+        var disc = new Vector2(OUTER, OUTER);
+        _center = HudTip.KeepInSafeArea(at - disc, 2 * disc, size) + disc; // clear of a phone's camera cutout
         _ringRoot.Position = _center - new Vector2(RING_R, RING_R);
         _stack.Clear();
         _held = held;

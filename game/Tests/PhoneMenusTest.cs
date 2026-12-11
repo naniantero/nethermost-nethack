@@ -7,8 +7,9 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// Every menu at a phone's size (852×393 points, no key hints): the Hub views, the Core's menus, the Main menu,
-/// Settings, the message history and the text prompt. With HUB_SHOTS set to a folder (and a window), saves each.
+/// The HUD and every menu at a phone's size (852×393 points, no key hints, an iPhone's safe-area insets): the corners,
+/// the bottom centre, the ring and Favourites; the Hub views, the Core's menus, the Main menu, Settings, the message
+/// history and the text prompt. With HUB_SHOTS set to a folder (and a window), saves each.
 /// </summary>
 public static class PhoneMenusTest
 {
@@ -40,6 +41,7 @@ public static class PhoneMenusTest
 
     private static async Task Surfaces(TestContext ctx, GameSession g, Main main)
     {
+        await Hud(ctx, g, main);
         main.Items.Apply(LongPack(g.Snap.Invent));
         main.OpenView(HubTab.Items);
         await ctx.Settle();
@@ -121,6 +123,67 @@ public static class PhoneMenusTest
         Inside(ctx, "the # prompt", main.TextInput.PanelRect());
         ctx.Check("phone: the # prompt shows its commands", main.TextInput.ListRect().Size.Y >= HudTheme.ButtonLarge, $"{main.TextInput.ListRect()}");
         ctx.Check("phone: the # prompt's Cancel button cancels it (no Esc on a touch screen)", Pressed(main.TextInput.CancelButton, () => !main.TextInput.IsOpen()));
+        await ctx.Settle();
+    }
+
+    /// <summary>
+    /// The HUD over the 3D view: the top-left row (Hub, ★, LevelInfo), the message log, the bottom centre's stack
+    /// (vitals, Here panel, prompt line), the getpos bar and the Favourites popover, each in the safe area.
+    /// </summary>
+    private static async Task Hud(TestContext ctx, GameSession g, Main main)
+    {
+        main.Messages.Apply(new Snapshot { Messages = new[]
+        {
+            "You hear the footsteps of a guard on patrol.",
+            "There is a staircase up out of the dungeon here. You see here a long-winded scroll labelled READ ME FIRST.",
+        } });
+        var dagger = new InventoryItem("", ")", 0, ")", 0, 1, Buc.Unknown, "", "2 uncursed daggers");
+        bool folds = main.Here.Folds;
+        main.Here.Folds = false;
+        main.Here.Apply(new Snapshot { Hero = g.Snap.Hero, HereFeature = "staircase up out of the dungeon", Here = new[] { dagger, dagger with { Name = "14 gold pieces" } }, HereTotal = 2 });
+        main.Messages.Apply(new Snapshot { Prompt = "In what direction?" });
+        await ctx.Settle();
+        await ctx.Shot("phone_hud");
+        Inside(ctx, "the Hub button", main.HubButton.GetGlobalRect());
+        Inside(ctx, "the ★ button", main.FavButton.GetGlobalRect());
+        Inside(ctx, "LevelInfo", main.LevelInfo.GetGlobalRect());
+        Inside(ctx, "the message log", main.Messages.LinesRect());
+        ctx.Check("phone: the message log keeps right of LevelInfo",
+            main.Messages.LinesRect().Position.X >= main.LevelInfo.GetGlobalRect().End.X, $"{main.Messages.LinesRect()} {main.LevelInfo.GetGlobalRect()}");
+        Inside(ctx, "the vitals", main.Vitals.ShownRect());
+        Inside(ctx, "the Here panel", main.Here.GetGlobalRect());
+        Inside(ctx, "the prompt line", main.Messages.PromptRect());
+        main.Messages.Apply(new Snapshot());
+        main.Here.Folds = folds;
+        main.Here.Hide();
+        await ctx.Settle();
+
+        main.SendKey(';');
+        await g.NextSnap();
+        if (g.Snap.Menu != null) // the Core's one-time farlook tip comes first
+        {
+            main.SendMenu(System.Array.Empty<int>());
+            await g.NextSnap();
+        }
+        await ctx.Settle();
+        await ctx.Shot("phone_getpos");
+        ctx.Check("phone: ; opens the getpos cursor", main.Getpos.IsOpen());
+        Inside(ctx, "the getpos bar", main.Getpos.BoxRect());
+        main.SendKey(KeyCodes.Esc);
+        await g.NextSnap();
+
+        main.Ring.Open(Vector2.Zero, new[] { new CommandEntry("Search"), new CommandEntry("Look here") }, held: false);
+        await ctx.Settle();
+        Inside(ctx, "the Command ring opened at the top-left corner", main.Ring.RingRect());
+        main.Ring.Close();
+        await ctx.Settle();
+
+        main.OpenFavourites();
+        await ctx.Settle();
+        await ctx.Shot("phone_favourites");
+        ctx.Check("phone: Favourites opens", main.Favs.IsOpen());
+        Inside(ctx, "the Favourites popover", main.Favs.PanelRect());
+        main.Favs.Close();
         await ctx.Settle();
     }
 

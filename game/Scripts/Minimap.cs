@@ -192,15 +192,20 @@ public partial class Minimap : PanelContainer
 
     public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
 
-    /// <summary>Shown only on a screen at least FITS wide; Edge in from the bottom-left corner.</summary>
+    /// <summary>
+    /// Shown only where the screen leaves FITS beside the safe area's left inset; Edge in from the safe area's
+    /// bottom-left corner (a phone's camera cutout and home indicator).
+    /// </summary>
     private void Fit()
     {
-        Visible = GetViewportRect().Size.X >= FITS;
+        var vp = GetViewportRect().Size;
+        var s = HudTheme.ScreenRect(vp);
+        Visible = vp.X - 2 * WindowFit.Insets().Left >= FITS; // the vitals are centred on the window
         ResetSize();
-        OffsetLeft = HudTheme.Edge;
-        OffsetRight = HudTheme.Edge + Size.X;
-        OffsetBottom = -HudTheme.Edge;
-        OffsetTop = -HudTheme.Edge - Size.Y;
+        OffsetLeft = s.Position.X;
+        OffsetRight = s.Position.X + Size.X;
+        OffsetBottom = -HudTheme.BottomEdge;
+        OffsetTop = -HudTheme.BottomEdge - Size.Y;
     }
 
     public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));

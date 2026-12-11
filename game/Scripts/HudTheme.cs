@@ -148,6 +148,9 @@ public static class HudTheme
         return new Rect2(pos, vp - pos - new Vector2(i.Right + Edge, i.Bottom + Edge));
     }
 
+    /// <summary>How far over the window's bottom the HUD's bottom pieces stand: `Edge` over a phone's home indicator.</summary>
+    public static float BottomEdge => WindowFit.Insets().Bottom + Edge;
+
     /// <summary>The screen's rect is shorter than this (a phone in landscape): the Hub views go compact.</summary>
     public const float CompactHeight = 480;
 
