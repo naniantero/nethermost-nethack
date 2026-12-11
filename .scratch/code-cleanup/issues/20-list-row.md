@@ -1,6 +1,6 @@
 # 20 — One list-row builder for Items, Spells and Favourites
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Blocked by: 16, 17
 Risk: medium: layout is pixel-tested (`SpellsView.FailColumns`, T/HudLayoutTest widths). Record every row's and column's global rect before; they must match after.
@@ -25,3 +25,24 @@ Audit: hud-views-a #22-26, #31, #43, #57, #60, #73
 
 ## Proof
 `-- hub`, `-- spells`, `-- favs`, `-- layout`, `-- sheet` same counts; screenshots `HUB_SHOTS=<dir>` of Items, Spells, Favourites before and after, compared side by side.
+
+## Comments
+- Done: new `ListRow` (game/Scripts/ListRow.cs): `Make(key, height, px)` (Favourites' general skeleton; "" leaves the
+  keycap column empty), `Name(role, text)`, `Show(rows, cursor, prompt, keysHere)`, `ScrollTo(scroll, rows, i)`,
+  `Width(names, params columns)` (one gap per fixed column: Items' 4, Spells' 6 as before), and the shared consts and star
+  helpers out of ItemsView. `FailColor` is `HudTheme.FailColor` beside `SchoolColor`. `ViewTabs.AskRect(vp)`.
+  `ContextList.VerbLine(Entry, Key)` and `ContextList.Entries(item)` feed the Context list, Items and Favourites verbs;
+  the parallel lists are one list each (Items keeps `(Line, Button)` pairs); the entry dictionary is made when a verb is
+  picked (`ItemText.ToEntryDict` is pure). Favourites' `GetChild<HBoxContainer>(0)` is gone: `Line` returns the box.
+- `Select` stays in each view (it calls the view's own ShowRows/ShowInfo); the shared part is `ListRow.ScrollTo`.
+  Favourites' `ShowCursor` stays: its cursor name is `CursorGold`, not `HoverGold`.
+- Step 5 skipped: the constructors share the frame/scroll/info-pane shell, but the differences are interleaved (Items'
+  class column before the list, Spells' header and its scrollbar room between title and scroll, different info lines
+  and Cast vs the verb box), so a shared shell would need a hook per gap.
+- Left for later (reviewer): the verb keycap rule (first key if printable, bare 32/127) is one copy now but view-side,
+  and the key handlers repeat the range: ticket 27 (key codes by name). `FailColor`'s 10/50 thresholds are a
+  classification a Core `SpellsList` could own: not done here (moved as is).
+- Proof: a throwaway no-Core probe (fixed pack, spells, favourites) dumped every visible Control's global rect for Items
+  (list, a selected row, its verbs), Spells, Favourites and the Context list at 1600×900 and 1280×800: identical before
+  and after each step (12 dumps). Probe removed. Gate: core 155, build 0 errors, mesh 204, level 160, parser 26, menu 16,
+  ring 8, hub 69, spells 20, favs 26 (flaked once with 3, green on rerun), layout 75, sheet 28.

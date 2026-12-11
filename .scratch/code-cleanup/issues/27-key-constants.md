@@ -16,3 +16,6 @@ New C/Keys.cs: `Keys.Esc`, `Enter`, `Backspace`, `CtrlX`, `CtrlP`, plus `Ctrl(ch
 
 ## Proof
 Core tests; `grep -nE '\b(27|24|16)\b' game/Scripts/Main.cs` shows no key use; `-- smoke`, `-- hub`, `-- text`, `-- getpos`.
+
+## Comments
+- From cleanup 20: `ContextList.Entries` gives a verb a keycap only for a printable first key (`> 32 && < 127`), and the Items and Favourites key handlers repeat `k.Unicode <= 32 || k.Unicode >= 127`: name the printable range here too.

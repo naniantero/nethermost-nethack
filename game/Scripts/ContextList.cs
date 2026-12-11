@@ -15,7 +15,17 @@ public partial class ContextList : PanelContainer
     public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
 
     private readonly VBoxContainer _box;
-    private readonly List<Godot.Collections.Dictionary> _verbs = new();
+    private readonly List<VerbLine> _verbs = new();
+
+    /// <summary>An item verb as a list shows it: the Core's entry, and the keycap its first key gives ("" when none).</summary>
+    public sealed record VerbLine(CommandEntry Entry, string Key)
+    {
+        public string Label => Entry.Label;
+    }
+
+    /// <summary>The item's verbs (ItemVerbs) as the Context list, the Items view and Favourites list them.</summary>
+    public static List<VerbLine> Entries(InventoryItem item) =>
+        ItemVerbs.ForItem(item).Select(e => new VerbLine(e, e.Keys is { Length: > 0 } keys && keys[0] > 32 && keys[0] < 127 ? ((char)keys[0]).ToString() : "")).ToList();
 
     public ContextList()
     {
@@ -33,8 +43,7 @@ public partial class ContextList : PanelContainer
     public void Open(InventoryItem item, Rect2 at)
     {
         _verbs.Clear();
-        foreach (var entry in ItemVerbs.ForItem(item))
-            _verbs.Add(ItemText.ToEntryDict(entry));
+        _verbs.AddRange(Entries(item));
 
         HudTheme.Clear(_box); // out now, so the size below is the new list's
 
@@ -50,7 +59,7 @@ public partial class ContextList : PanelContainer
             int idx = i;
             var b = new Button
             {
-                Text = _verbs[i]["label"].AsString(),
+                Text = _verbs[i].Label,
                 Alignment = HorizontalAlignment.Left,
             };
             HudButton.Style(b, ButtonKind.Row, HudTheme.TextBody);
@@ -73,7 +82,7 @@ public partial class ContextList : PanelContainer
         if (!IsOpen())
             return result;
         foreach (var v in _verbs)
-            result.Add(v["label"]);
+            result.Add(v.Label);
         return result;
     }
 
@@ -82,7 +91,7 @@ public partial class ContextList : PanelContainer
     {
         if (!IsOpen() || i < 0 || i >= _verbs.Count)
             return;
-        Godot.Collections.Dictionary e = _verbs[i];
+        var e = ItemText.ToEntryDict(_verbs[i].Entry);
         Close();
         EmitSignal(SignalName.chosen, e);
     }

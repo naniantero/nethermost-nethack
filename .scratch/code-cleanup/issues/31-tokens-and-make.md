@@ -10,7 +10,7 @@ docs/design-system.md: sizes `HudTheme.Text*`/`Glyph*`, spacing `HudTheme.Space*
 
 ## Sites and change
 - `new Button { … }` + `HudButton.Style`: S/SettingsView.cs:18-20, 52, 151; S/ContextList.cs:55-60 → `HudButton.Make`.
-- Icon sizes: `ItemsView.BadgeSize = 14` (S/ItemsView.cs:26), `IconSize = 22` (:30), raw `new Vector2(14, 14)` at S/CharacterSheetView.cs:406, S/LevelInfo.cs:44, 47; `22` at S/HudButton.cs:346 → `HudTheme.IconBadge = 14`, `HudTheme.IconCommand = 22`. `ItemTile.IconSize = 16` and `HubView.IconSize = 40` keep their values, named in HudTheme too.
+- Icon sizes: `ListRow.BadgeSize = 14` (S/ListRow.cs, since cleanup 20), `IconSize = 22` (:30), raw `new Vector2(14, 14)` at S/CharacterSheetView.cs:406, S/LevelInfo.cs:44, 47; `22` at S/HudButton.cs:346 → `HudTheme.IconBadge = 14`, `HudTheme.IconCommand = 22`. `ItemTile.IconSize = 16` and `HubView.IconSize = 40` keep their values, named in HudTheme too.
 - CanvasLayer numbers: S/HintView.cs:63 (1), S/TileTip.cs:25 (1), S/MenuOverlay.cs:122 (2), S/RadialMenu.cs:91 (3), FavouritesView (5), Hub views (6), S/MapScreen.cs:25 (6), S/GetposView.cs:38 (7), S/MessageHistoryWindow.cs:41 (20), S/TextPrompt.cs:40 (21), S/HudTip.cs:80 (30) → one `HudLayers` static with a comment per layer saying what it sits over.
 - Outline `4` + `new Color(0.02f, 0.015f, 0.01f, 0.92f)` at S/RadialMenu.cs:452, 476, 492 → `HudTheme.OverViewOutline`/`OverViewOutlineColor` only if the values are equal; else Comments.
 - S/GetposView.cs:171 → `new Color(HudTheme.CursorGold, 0.18f)`; `MinimapView.CursorColor` alias (S/Minimap.cs:27) → the token. S/MenuOverlay.cs:401 `1.5f` → `HudTheme.SlotBorder`; :295 `32.0f` → `2 * HudTheme.DialogPad`. S/RadialMenu.cs:147-148 `12.0f` → `HudTheme.Edge`.

@@ -43,7 +43,7 @@ Read-only commands only. You may run `dotnet test /Users/janimatkala/dev/nethack
 | Place a tip or popover, keep it on screen | `HudTip.Place` |
 | Keycap and hint words by device, Back/Confirm keys | `HudButton.PadKeys`, `SetKey`, `HudText.SetKeyHint` |
 | Keys'/pad cursor that hides after pointer use | `KeyCursor`, `HudButton.PointerLast` / `PointerUsed` |
-| A list row (keycap column, name, cursor/selected look) | the row builder shared by Items/Spells/Favourites |
+| A list row (keycap column, name, cursor/selected look) | `ListRow` (`Make`, `Name`, `Show`, `Width`) |
 | An item's name for display (article, BUC, capital) | Core `ItemsList` (`RowName`, `ShortName`, `NoArticle`, `Capitalise`) |
 | An item's or tile's commands; a command's label and key | Core `ItemVerbs`, `TileCommands`, `HereActions`; `TileCommands.KeysEntry`, `Ctrl`, `Meta` |
 | Direction ↔ key, stick → step | Core `TileCommands.Dirs`, `PadDirection` |

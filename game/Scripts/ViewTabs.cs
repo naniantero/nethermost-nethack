@@ -19,6 +19,13 @@ public partial class ViewTabs : CanvasLayer
         return new Rect2(HudTheme.Edge, top, vp.X - 2 * HudTheme.Edge, vp.Y - top - HudTheme.Edge);
     }
 
+    /// <summary>A view's frame while the Core asks in it: no tabs, so up to `Edge` from the top.</summary>
+    public static Rect2 AskRect(Vector2 vp)
+    {
+        var r = ViewRect(vp);
+        return new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge);
+    }
+
     /// <summary>
     /// The end of every Hub view's key hint: the next view, and back to the game; `closeKey` is the view's
     /// own key that also closes it (the Map's Ctrl-M), named before Esc.

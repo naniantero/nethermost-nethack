@@ -277,11 +277,11 @@ public static class HudLayoutTest
             HudButton.SetKey(b, "a");
             var cap = HudButton.Keycap("a", HudTheme.BronzeMid, 1);
             ctx.Check("touch: a button keeps its key but shows no keycap", HudButton.KeyOf(b) == "a" && !HudButton.HasCap(b));
-            ctx.Check("touch: a keycap is hidden, no room kept for it", !cap.Visible && ItemsView.CapColumn == 0 && HudButton.KeyRoomFor("a") == 0);
+            ctx.Check("touch: a keycap is hidden, no room kept for it", !cap.Visible && ListRow.CapColumn == 0 && HudButton.KeyRoomFor("a") == 0);
             b.Free();
             cap.Free();
             HudButton.KeysShown = true;
-            ctx.Check("desktop: the letter column and key room are there", ItemsView.CapColumn > 0 && HudButton.KeyRoomFor("a") > 0);
+            ctx.Check("desktop: the letter column and key room are there", ListRow.CapColumn > 0 && HudButton.KeyRoomFor("a") > 0);
         }
         finally
         {

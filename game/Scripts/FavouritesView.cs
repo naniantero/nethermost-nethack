@@ -34,8 +34,7 @@ public partial class FavouritesView : CanvasLayer
     private IReadOnlyList<SpellEntry> _spells = System.Array.Empty<SpellEntry>();
     private readonly List<Favourite> _rows = new();
     private readonly List<Button> _buttons = new();
-    private readonly List<Dictionary> _verbs = new();
-    private readonly List<string> _verbKeys = new();
+    private readonly List<ContextList.VerbLine> _verbs = new(); // an item's verbs, while they show
     private InventoryItem? _item; // the item whose verbs show, or null on the list
     private int _cursor;
 
@@ -141,7 +140,7 @@ public partial class FavouritesView : CanvasLayer
         : _rows.Select(r => (r.Item != null ? "item " : "spell ") + r.Letter).ToArray();
 
     /// <summary>The verbs on show, or [] on the list.</summary>
-    public string[] VerbLabels() => _verbs.Select(v => v["label"].AsString()).ToArray();
+    public string[] VerbLabels() => _verbs.Select(v => v.Label).ToArray();
 
     public string Title() => _title.Text;
 
@@ -159,7 +158,7 @@ public partial class FavouritesView : CanvasLayer
         if (_item != null)
         {
             if (i >= 0 && i < _verbs.Count)
-                Chosen?.Invoke(_verbs[i]);
+                Chosen?.Invoke(ItemText.ToEntryDict(_verbs[i].Entry));
             return;
         }
         if (i < 0 || i >= _rows.Count)
@@ -223,7 +222,7 @@ public partial class FavouritesView : CanvasLayer
         string letter = ((char)k.Unicode).ToString();
         if (_item != null)
         {
-            if (_verbKeys.IndexOf(letter) is int v and >= 0)
+            if (_verbs.FindIndex(l => l.Key == letter) is int v and >= 0)
                 Activate(v);
             return;
         }
@@ -256,17 +255,14 @@ public partial class FavouritesView : CanvasLayer
         _buttons.Clear();
         _rows.Clear();
         _verbs.Clear();
-        _verbKeys.Clear();
         if (_item != null)
         {
             _title.Text = ItemsList.ShortName(_item.Name);
-            foreach (var entry in ItemVerbs.ForItem(_item))
+            foreach (var verb in ContextList.Entries(_item))
             {
                 int idx = _verbs.Count;
-                _verbs.Add(ItemText.ToEntryDict(entry));
-                string key = entry.Keys is { Length: > 0 } keys && keys[0] > 32 && keys[0] < 127 ? ((char)keys[0]).ToString() : "";
-                _verbKeys.Add(key);
-                var b = Line(key, null, entry.Label); // lined up with the list's rows
+                _verbs.Add(verb);
+                var (b, _) = Line(verb.Key, null, verb.Label); // lined up with the list's rows
                 b.Pressed += () => Activate(idx);
                 _list.AddChild(b);
                 _buttons.Add(b);
@@ -298,14 +294,13 @@ public partial class FavouritesView : CanvasLayer
         var glyph = f.Item != null
             ? HudText.Glyph(f.Item.GlyphCh, HudTheme.GlyphRow, NetHackPalette.At(f.Item.GlyphColor))
             : HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(f.Spell!.School));
-        var b = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
+        var (b, h) = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
         if (f.Spell is SpellEntry sp)
         {
-            var h = b.GetChild<HBoxContainer>(0);
             var pw = Column($"{sp.Pw} Pw", Fit("99 Pw"), sp.Pw > Pw() ? HudTheme.DangerRed : HudTheme.ParchmentText);
             pw.Name = "Pw";
             h.AddChild(pw);
-            var fail = Column($"{sp.Fail}% fail", Fit("100% fail"), SpellsView.FailColor(sp.Fail)); // no header here: the word says what it is
+            var fail = Column($"{sp.Fail}% fail", Fit("100% fail"), HudTheme.FailColor(sp.Fail)); // no header here: the word says what it is
             fail.Name = "Fail";
             h.AddChild(fail);
         }
@@ -329,41 +324,18 @@ public partial class FavouritesView : CanvasLayer
     }
 
     /// <summary>A line of the popover, row or verb: the key's cap, the glyph's column (empty for a verb), the words.</summary>
-    private static Button Line(string key, Label? glyph, string text)
+    private static (Button Row, HBoxContainer Box) Line(string key, Label? glyph, string text)
     {
-        var b = HudButton.Make(ButtonKind.Row, "", HudTheme.TextBody);
-        b.CustomMinimumSize = new Vector2(0, HudTheme.ButtonBody);
-        b.FocusMode = Control.FocusModeEnum.None;
-        var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        h.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        h.OffsetLeft = HudButton.RowInset;
-        h.OffsetRight = -HudButton.RowInset;
-        b.AddChild(h);
-
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
-        if (key != "")
-        {
-            var cap = HudButton.Keycap(key, HudTheme.BronzeMid, 1, inline: true);
-            cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            capBox.AddChild(cap);
-        }
-        h.AddChild(capBox);
+        var (b, h) = ListRow.Make(key, HudTheme.ButtonBody, HudTheme.TextBody);
 
         glyph ??= HudText.Glyph("", HudTheme.GlyphRow, HudTheme.ParchmentText);
-        glyph.CustomMinimumSize = new Vector2(ItemsView.GlyphColumn, 0);
+        glyph.CustomMinimumSize = new Vector2(ListRow.GlyphColumn, 0);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         h.AddChild(glyph);
 
-        var name = HudText.Make(TextRole.ItemName, text);
-        name.Name = "Name";
-        name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        name.VerticalAlignment = VerticalAlignment.Center;
-        name.ClipText = true;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        h.AddChild(name);
-        return b;
+        h.AddChild(ListRow.Name(TextRole.ItemName, text));
+        return (b, h);
     }
 
     private void ShowCursor()

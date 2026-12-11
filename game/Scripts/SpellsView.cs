@@ -19,8 +19,6 @@ namespace NetHack3D;
 /// </summary>
 public partial class SpellsView : CanvasLayer
 {
-    private const float InfoWidth = ItemsView.InfoWidth;
-    private const float RowHeight = ItemsView.RowHeight;
     private const float LevelWidth = 56;
     private const float SchoolWidth = 120;
     private const float FailWidth = 56;
@@ -118,12 +116,12 @@ public partial class SpellsView : CanvasLayer
 
         _infoDivider = HudTheme.Divider(vertical: true);
         body.AddChild(_infoDivider);
-        _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(InfoWidth, 0) };
+        _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0) };
         _infoPane.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         body.AddChild(_infoPane);
         _infoName = HudText.Make(TextRole.Subtitle);
         _infoName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _infoName.CustomMinimumSize = new Vector2(InfoWidth, 0);
+        _infoName.CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0);
         _infoPane.AddChild(_infoName);
         _infoSchool = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoSchool);
@@ -133,7 +131,7 @@ public partial class SpellsView : CanvasLayer
         _infoPane.AddChild(_infoFail);
         _infoRetention = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoRetention);
-        _star = ItemsView.StarButton(ToggleStar);
+        _star = ListRow.StarButton(ToggleStar);
         _infoPane.AddChild(_star);
         _infoPane.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.SpaceS) });
         _infoPane.AddChild(HudTheme.Divider());
@@ -359,14 +357,14 @@ public partial class SpellsView : CanvasLayer
     private void BuildHeader()
     {
         // Lined up over the rows' columns: keycap and star, name, then the numbers.
-        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset + (HudButton.KeysShown ? ItemsView.CapColumn + HudTheme.SpaceM : 0) /* a hidden cap column takes its row gap too */ + ItemsView.GlyphColumn, 0) });
+        _header.AddChild(new Control { CustomMinimumSize = new Vector2(HudButton.RowInset + (HudButton.KeysShown ? ListRow.CapColumn + HudTheme.SpaceM : 0) /* a hidden cap column takes its row gap too */ + ListRow.GlyphColumn, 0) });
         _header.AddChild(Column("SPELL", 0, HorizontalAlignment.Left, expand: true)); // Caption: capitals
         _header.AddChild(Column("LEVEL", LevelWidth, HorizontalAlignment.Center));
         _header.AddChild(Column("SCHOOL", SchoolWidth, HorizontalAlignment.Left));
         var failHead = Column("FAIL", FailWidth, HorizontalAlignment.Right);
         failHead.Name = "FAIL";
         _header.AddChild(failHead);
-        _header.AddChild(new Control { CustomMinimumSize = new Vector2(ItemsView.BadgeSize, 0) }); // the rows' star column
+        _header.AddChild(new Control { CustomMinimumSize = new Vector2(ListRow.BadgeSize, 0) }); // the rows' star column
         _headerEnd.CustomMinimumSize = new Vector2(HudButton.RowInset - HudTheme.SpaceM, 0);
         _header.AddChild(_headerEnd);
     }
@@ -420,50 +418,26 @@ public partial class SpellsView : CanvasLayer
 
     private Button MakeRow(SpellEntry sp, int i)
     {
-        var b = HudButton.Make(ButtonKind.Row, "", HudTheme.TextLarge);
-        b.CustomMinimumSize = new Vector2(0, RowHeight);
-        b.FocusMode = Control.FocusModeEnum.None; // the cursor is ours, not Godot focus
+        var (b, h) = ListRow.Make(sp.Letter, ListRow.RowHeight, HudTheme.TextLarge);
         b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the list
         b.Pressed += () => Activate(i);
-        var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        h.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        h.OffsetLeft = HudButton.RowInset;
-        h.OffsetRight = -HudButton.RowInset;
-        b.AddChild(h);
-
-        var cap = HudButton.Keycap(sp.Letter, HudTheme.BronzeMid, 1, inline: true);
-        cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(ItemsView.CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
-        capBox.AddChild(cap);
-        h.AddChild(capBox);
 
         var star = HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(sp.School));
-        star.CustomMinimumSize = new Vector2(ItemsView.GlyphColumn, 0);
+        star.CustomMinimumSize = new Vector2(ListRow.GlyphColumn, 0);
         star.HorizontalAlignment = HorizontalAlignment.Center;
         star.VerticalAlignment = VerticalAlignment.Center;
         h.AddChild(star);
 
-        var name = Column(SpellsList.RowName(sp), 0, HorizontalAlignment.Left, expand: true, TextRole.Row);
-        name.Name = "Name";
-        h.AddChild(name);
+        h.AddChild(ListRow.Name(TextRole.Row, SpellsList.RowName(sp)));
         h.AddChild(Column(sp.Level.ToString(), LevelWidth, HorizontalAlignment.Center, role: TextRole.Row));
         h.AddChild(Column(ItemsList.Capitalise(sp.School), SchoolWidth, HorizontalAlignment.Left, role: TextRole.Row));
         var fail = Column($"{sp.Fail}%", FailWidth, HorizontalAlignment.Right, role: TextRole.Row);
         fail.Name = "Fail";
-        fail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
+        fail.AddThemeColorOverride("font_color", HudTheme.FailColor(sp.Fail));
         h.AddChild(fail);
-        h.AddChild(ItemsView.StarMark(_ask == null && Stars?.IsStarred(sp) == true));
+        h.AddChild(ListRow.StarMark(_ask == null && Stars?.IsStarred(sp) == true));
         return b;
     }
-
-    /// <summary>A sure spell reads plain; a chancy one in amber, a likely failure in red.</summary>
-    public static Color FailColor(int fail) => fail switch
-    {
-        <= 10 => HudTheme.ParchmentText,
-        < 50 => HudTheme.WarnAmber,
-        _ => HudTheme.DangerRed,
-    };
 
     /// <summary>
     /// The selected row has the selected mark, and the keys' cursor too unless a click or a touch came
@@ -472,28 +446,14 @@ public partial class SpellsView : CanvasLayer
     private void ShowRows()
     {
         bool keysHere = !HudButton.PointerLast();
-        for (int r = 0; r < _rows.Count; r++)
-        {
-            bool on = r == _cursor;
-            if (_ask != null)
-                HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as the Items view's prompt mode)
-            else
-            {
-                HudButton.SetSelected(_rows[r], on);
-                if (on && keysHere)
-                    HudButton.SetCursor(_rows[r], true);
-            }
-            if (_rows[r].FindChild("Name", true, false) is Label n)
-                n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
-        }
+        ListRow.Show(_rows, _cursor, _ask != null, keysHere);
     }
 
     private void Select(int i)
     {
         _cursor = i;
         ShowRows();
-        if (i < _rows.Count)
-            HudTheme.ScrollToLater(_scroll, () => i < _rows.Count ? _rows[i] : null);
+        ListRow.ScrollTo(_scroll, _rows, i);
         ShowInfo();
     }
 
@@ -508,10 +468,10 @@ public partial class SpellsView : CanvasLayer
         _infoPw.Text = short_ ? $"Costs {sp.Pw} Pw (you have {_pw})" : $"Costs {sp.Pw} Pw";
         _infoPw.AddThemeColorOverride("font_color", short_ ? HudTheme.DangerRed : HudTheme.ParchmentText);
         _infoFail.Text = $"Fails {sp.Fail}% of the time";
-        _infoFail.AddThemeColorOverride("font_color", FailColor(sp.Fail));
+        _infoFail.AddThemeColorOverride("font_color", HudTheme.FailColor(sp.Fail));
         _infoRetention.Text = sp.Retention is { Length: > 0 } r ? $"Remembered: {r}" : "";
         _infoRetention.Visible = _infoRetention.Text != "";
-        ItemsView.ShowStar(_star, Stars?.IsStarred(sp) == true);
+        ListRow.ShowStar(_star, Stars?.IsStarred(sp) == true);
     }
 
     private void ShowKeys()
@@ -520,7 +480,7 @@ public partial class SpellsView : CanvasLayer
         HudButton.SetKey(_cancel, HudButton.BackKey());
         HudButton.SetKey(_cast, HudButton.ConfirmKey());
         if (_ask == null && _cursor < _lines.Count)
-            ItemsView.ShowStar(_star, Stars?.IsStarred(_lines[_cursor]) == true);
+            ListRow.ShowStar(_star, Stars?.IsStarred(_lines[_cursor]) == true);
         if (_ask != null)
             HudText.SetKeyHint(_hint, pad ? "{Ⓐ} casts  ·  {Ⓑ} cancels" : "A {letter} or {Enter} casts  ·  {Esc} cancels");
         else if (_lines.Count == 0)
@@ -534,18 +494,14 @@ public partial class SpellsView : CanvasLayer
     private void Layout()
     {
         var vp = _root.GetViewportRect().Size;
-        var r = ViewTabs.ViewRect(vp);
-        if (_ask != null)
-            r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
+        var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
         ViewTabs.FitPanel(_panel, r, _scroll, _lines.Count > 0 ? ListWidth() : 0); // wider when the names need it
     }
 
-    /// <summary>The width the rows need to show their longest name whole, at least ItemsView.MinListWidth.</summary>
+    /// <summary>The width the rows need to show their longest name whole, at least ListRow.MinListWidth.</summary>
     private float ListWidth()
     {
-        int px = HudText.Size(TextRole.Row);
-        float name = _lines.Count == 0 ? 0 : _lines.Max(sp => HudButton.SerifFont.GetStringSize(SpellsList.RowName(sp), HorizontalAlignment.Left, -1, px).X);
-        float cols = ItemsView.CapColumn + ItemsView.GlyphColumn + name + LevelWidth + SchoolWidth + FailWidth + ItemsView.BadgeSize + 6 * HudTheme.SpaceM;
-        return Mathf.Max(ItemsView.MinListWidth, 2 * HudButton.RowInset + cols + HudTheme.SpaceM + 1); // + room for the scroll bar
+        return ListRow.Width(_lines.Select(SpellsList.RowName),
+            ListRow.CapColumn, ListRow.GlyphColumn, LevelWidth, SchoolWidth, FailWidth, ListRow.BadgeSize);
     }
 }

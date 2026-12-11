@@ -21,15 +21,8 @@ namespace NetHack3D;
 public partial class ItemsView : CanvasLayer
 {
     private const float ClassWidth = 168;
-    public const float InfoWidth = 320;
-    public const float RowHeight = HudTheme.ButtonLarge;
-    public const float BadgeSize = 14; // a badge icon's size (design system: icons at 14 or 22)
     private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
-    /// <summary>A row's letter keycap column, centred (Items, Spells, Favourites); none when keys are hidden.</summary>
-    public static float CapColumn => HudButton.KeysShown ? HudButton.KeycapHeight + 6 : 0;
-    public const float GlyphColumn = HudTheme.GlyphRow + 4;    // a row's glyph or school star (Spells, Favourites)
     private const float IconSize = 22;                          // a row's class icon (design system: icons at 14 or 22)
-    public const float MinListWidth = 400;                     // the rows' column when the names are short
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<Dictionary>? VerbChosen;
@@ -68,9 +61,7 @@ public partial class ItemsView : CanvasLayer
     private ItemClassTab _class = ItemClassTab.All;
     private readonly List<Line> _lines = new();
     private readonly List<Button> _rows = new();
-    private readonly List<Button> _verbs = new();
-    private readonly List<Dictionary> _verbEntries = new();
-    private readonly List<string> _verbKeys = new(); // each verb's keycap ("" without one)
+    private readonly List<(ContextList.VerbLine Line, Button Button)> _verbs = new(); // the selected item's verbs
     private int _cursor;
     private int _verb = -1; // the verb the keys/pad are on, -1 while they're on the rows
     private bool _onClasses; // the keys/pad are on the class tabs (← from the rows), not the rows
@@ -126,18 +117,18 @@ public partial class ItemsView : CanvasLayer
 
         _infoDivider = HudTheme.Divider(vertical: true);
         body.AddChild(_infoDivider);
-        _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(InfoWidth, 0) };
+        _infoPane = new VBoxContainer { CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0) };
         _infoPane.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         body.AddChild(_infoPane);
         _infoName = HudText.Make(TextRole.Subtitle);
         _infoName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _infoName.CustomMinimumSize = new Vector2(InfoWidth, 0);
+        _infoName.CustomMinimumSize = new Vector2(ListRow.InfoWidth, 0);
         _infoPane.AddChild(_infoName);
         _infoBuc = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoBuc);
         _infoWorn = HudText.Make(TextRole.Body);
         _infoPane.AddChild(_infoWorn);
-        _star = StarButton(ToggleStar);
+        _star = ListRow.StarButton(ToggleStar);
         _infoPane.AddChild(_star);
         _infoPane.AddChild(new Control { CustomMinimumSize = new Vector2(0, HudTheme.SectionGap - HudTheme.SpaceS) });
         _infoPane.AddChild(HudTheme.Divider());
@@ -236,7 +227,7 @@ public partial class ItemsView : CanvasLayer
     public string Title() => _title.Text;
 
     /// <summary>The selected item's verbs, in order ([] in prompt mode).</summary>
-    public string[] VerbLabels() => _verbEntries.Select(v => v["label"].AsString()).ToArray();
+    public string[] VerbLabels() => _verbs.Select(v => v.Line.Label).ToArray();
 
     public bool VerbsFocused() => _verb >= 0;
 
@@ -307,9 +298,9 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Picks verb i of the selected item: its keys go out through VerbChosen.</summary>
     public void PickVerb(int i)
     {
-        if (i < 0 || i >= _verbEntries.Count)
+        if (i < 0 || i >= _verbs.Count)
             return;
-        VerbChosen?.Invoke(_verbEntries[i]);
+        VerbChosen?.Invoke(ItemText.ToEntryDict(_verbs[i].Line.Entry));
     }
 
     /// <summary>Pad Y, `*`, the Star button: the selected item into Favourites, or out.</summary>
@@ -459,7 +450,7 @@ public partial class ItemsView : CanvasLayer
         if (k.Unicode <= 32 || k.Unicode >= 127)
             return;
         string letter = ((char)k.Unicode).ToString();
-        if (_ask == null && _verbKeys.IndexOf(letter) is int v and >= 0)
+        if (_ask == null && _verbs.FindIndex(v => v.Line.Key == letter) is int v and >= 0)
         {
             PickVerb(v); // a verb's keycap runs it on the selected item, rows or verbs; it wins over the item letter
             return;
@@ -539,35 +530,13 @@ public partial class ItemsView : CanvasLayer
 
     private Button MakeRow(Line line, int i)
     {
-        var b = HudButton.Make(ButtonKind.Row, "", HudTheme.TextLarge);
-        b.CustomMinimumSize = new Vector2(0, RowHeight);
-        b.FocusMode = Control.FocusModeEnum.None; // the cursor is ours, not Godot focus
+        var (b, h) = ListRow.Make(line.Letter, ListRow.RowHeight, HudTheme.TextLarge);
         b.MouseFilter = Control.MouseFilterEnum.Pass; // a touch drag still scrolls the list
         b.Pressed += () => Activate(i);
-        var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", HudTheme.SpaceM);
-        h.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        h.OffsetLeft = HudButton.RowInset;
-        h.OffsetRight = -HudButton.RowInset;
-        b.AddChild(h);
-
-        var cap = HudButton.Keycap(line.Letter, HudTheme.BronzeMid, 1, inline: true);
-        cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var capBox = new CenterContainer { CustomMinimumSize = new Vector2(CapColumn, 0), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = HudButton.KeysShown };
-        capBox.AddChild(cap);
-        h.AddChild(capBox);
 
         var it = line.Item;
         h.AddChild(RowIcon(it));
-
-        var name = HudText.Make(TextRole.Row);
-        name.Name = "Name";
-        name.Text = it != null ? ItemsList.RowName(it) : ExtraLabel(line.Extra!.Text);
-        name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        name.VerticalAlignment = VerticalAlignment.Center;
-        name.ClipText = true;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        h.AddChild(name);
+        h.AddChild(ListRow.Name(TextRole.Row, it != null ? ItemsList.RowName(it) : ExtraLabel(line.Extra!.Text)));
 
         if (it != null)
         {
@@ -581,7 +550,7 @@ public partial class ItemsView : CanvasLayer
                 h.AddChild(buc);
             }
             if (Stars?.IsStarred(it) == true)
-                h.AddChild(StarMark(true));
+                h.AddChild(ListRow.StarMark(true));
         }
         if (!line.Lit)
         {
@@ -609,18 +578,11 @@ public partial class ItemsView : CanvasLayer
         return box;
     }
 
-    /// <summary>The width the rows need to show their longest name whole, at least MinListWidth.</summary>
+    /// <summary>The width the rows need to show their longest name whole, at least ListRow.MinListWidth.</summary>
     private float ListWidth()
     {
-        int px = HudText.Size(TextRole.Row);
-        float name = 0;
-        foreach (var l in _lines)
-        {
-            string text = l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text);
-            name = Mathf.Max(name, HudButton.SerifFont.GetStringSize(text, HorizontalAlignment.Left, -1, px).X);
-        }
-        float cols = CapColumn + IconSize + 4 + name + BucWidth + BadgeSize + 4 * HudTheme.SpaceM;
-        return Mathf.Max(MinListWidth, 2 * HudButton.RowInset + cols + HudTheme.SpaceM + 1); // + room for the scroll bar
+        return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : ExtraLabel(l.Extra!.Text)),
+            ListRow.CapColumn, IconSize + 4, BucWidth, ListRow.BadgeSize);
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>
@@ -647,8 +609,7 @@ public partial class ItemsView : CanvasLayer
     {
         _cursor = i;
         ShowRows();
-        if (i < _rows.Count)
-            HudTheme.ScrollToLater(_scroll, () => i < _rows.Count ? _rows[i] : null);
+        ListRow.ScrollTo(_scroll, _rows, i);
         ShowInfo();
     }
 
@@ -659,28 +620,13 @@ public partial class ItemsView : CanvasLayer
     private void ShowRows()
     {
         bool keysHere = !_onClasses && _verb < 0 && !HudButton.PointerLast();
-        for (int r = 0; r < _rows.Count; r++)
-        {
-            bool on = r == _cursor;
-            if (_ask != null)
-                HudButton.SetCursor(_rows[r], on); // the keys' place, not "picked" (as MenuOverlay's cursor)
-            else
-            {
-                HudButton.SetSelected(_rows[r], on);
-                if (on && keysHere)
-                    HudButton.SetCursor(_rows[r], true);
-            }
-            if (_rows[r].FindChild("Name", true, false) is Label n)
-                n.AddThemeColorOverride("font_color", on ? HudTheme.HoverGold : HudTheme.ParchmentText);
-        }
+        ListRow.Show(_rows, _cursor, _ask != null, keysHere);
     }
 
     private void ShowInfo()
     {
         HudTheme.Clear(_verbBox);
         _verbs.Clear();
-        _verbEntries.Clear();
-        _verbKeys.Clear();
         var it = SelectedItem;
         _infoPane.Modulate = it == null ? Colors.Transparent : Colors.White;
         if (it == null || _ask != null)
@@ -691,22 +637,18 @@ public partial class ItemsView : CanvasLayer
         string worn = ItemsList.WornAs(it);
         _infoWorn.Text = worn;
         _infoWorn.Visible = worn != "";
-        ShowStar(_star, Stars?.IsStarred(it) == true);
-        foreach (var entry in ItemVerbs.ForItem(it))
+        ListRow.ShowStar(_star, Stars?.IsStarred(it) == true);
+        foreach (var verb in ContextList.Entries(it))
         {
-            var d = ItemText.ToEntryDict(entry);
-            int idx = _verbEntries.Count;
-            _verbEntries.Add(d);
-            var b = HudButton.Make(ButtonKind.Row, entry.Label, HudTheme.TextLarge);
+            int idx = _verbs.Count;
+            var b = HudButton.Make(ButtonKind.Row, verb.Label, HudTheme.TextLarge);
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = Control.FocusModeEnum.None;
-            string key = entry.Keys is { Length: > 0 } keys && keys[0] > 32 && keys[0] < 127 ? ((char)keys[0]).ToString() : "";
-            _verbKeys.Add(key);
-            if (key != "")
-                HudButton.SetKey(b, key);
+            if (verb.Key != "")
+                HudButton.SetKey(b, verb.Key);
             b.Pressed += () => PickVerb(idx);
             _verbBox.AddChild(b);
-            _verbs.Add(b);
+            _verbs.Add((verb, b));
         }
         if (_verb >= _verbs.Count)
             _verb = -1;
@@ -732,34 +674,7 @@ public partial class ItemsView : CanvasLayer
     private void ShowVerbCursor()
     {
         for (int i = 0; i < _verbs.Count; i++)
-            HudButton.SetCursor(_verbs[i], i == _verb);
-    }
-
-    /// <summary>The info pane's Star button: Star, or Unstar when the row is in Favourites.</summary>
-    public static Button StarButton(System.Action toggle)
-    {
-        var b = HudButton.Make(ButtonKind.Secondary, "Star", HudTheme.TextLarge);
-        b.Name = "Star";
-        b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-        b.FocusMode = Control.FocusModeEnum.None;
-        b.Pressed += toggle;
-        return b;
-    }
-
-    public static void ShowStar(Button b, bool starred)
-    {
-        b.Text = starred ? "Unstar" : "Star";
-        HudButton.SetKey(b, HudButton.StarKey());
-    }
-
-    /// <summary>A row's star column: the gold star when it is in Favourites, empty room otherwise.</summary>
-    public static Control StarMark(bool starred)
-    {
-        var box = new CenterContainer { Name = "Star", CustomMinimumSize = new Vector2(BadgeSize, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        if (HudTheme.MakeIconRect("badge_star", new Vector2(BadgeSize, BadgeSize), HudTheme.GoldAccent) is { } icon)
-            box.AddChild(icon);
-        box.Modulate = starred ? Colors.White : Colors.Transparent; // keeps its room: the columns stay lined up
-        return box;
+            HudButton.SetCursor(_verbs[i].Button, i == _verb);
     }
 
     private void ShowKeys()
@@ -767,7 +682,7 @@ public partial class ItemsView : CanvasLayer
         bool pad = HudButton.PadKeys();
         HudButton.SetKey(_cancel, HudButton.BackKey());
         if (_ask == null && SelectedItem is { } starIt)
-            ShowStar(_star, Stars?.IsStarred(starIt) == true);
+            ListRow.ShowStar(_star, Stars?.IsStarred(starIt) == true);
         string hint;
         if (_ask != null)
             hint = pad
@@ -785,9 +700,7 @@ public partial class ItemsView : CanvasLayer
     private void Layout()
     {
         var vp = _root.GetViewportRect().Size;
-        var r = ViewTabs.ViewRect(vp);
-        if (_ask != null)
-            r = new Rect2(r.Position.X, HudTheme.Edge, r.Size.X, r.End.Y - HudTheme.Edge); // no tabs while the Core asks
+        var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
         ViewTabs.FitPanel(_panel, r, _scroll, ListWidth()); // wider when the names need it
     }
 }

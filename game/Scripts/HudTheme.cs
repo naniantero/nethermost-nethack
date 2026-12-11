@@ -42,6 +42,14 @@ public static class HudTheme
 
     public static Color SchoolColor(string school) => SchoolColors.TryGetValue(school, out var c) ? c : ParchmentText;
 
+    /// <summary>A spell's fail figure: a sure spell reads plain; a chancy one in amber, a likely failure in red.</summary>
+    public static Color FailColor(int fail) => fail switch
+    {
+        <= 10 => ParchmentText,
+        < 50 => WarnAmber,
+        _ => DangerRed,
+    };
+
     // Spacing: a 4-px grid. See docs/design-system.md for which goes where.
     public const int SpaceXs = 2;
     public const int SpaceS = 4;
