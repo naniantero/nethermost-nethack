@@ -28,7 +28,7 @@ public partial class LevelView : Node3D
     public static readonly Color RockColor = new(0.24f, 0.22f, 0.2f);
     private static readonly Color WallColor = new(0.55f, 0.52f, 0.48f);
     private static readonly Color DoorColor = new(0.45f, 0.28f, 0.12f);
-    private static readonly Color WaterColor = new(0.1f, 0.25f, 0.6f);
+    private static readonly Color WaterColor = new(0.24f, 0.24f, 0.24f);
     /// <summary>The dark outline of text standing in the world: combat words and Cards.</summary>
     public static readonly Color WordOutline = new(0, 0, 0, 0.8f);
     public static readonly Color TorchColor = new(1.0f, 0.62f, 0.3f);
@@ -748,17 +748,12 @@ void fragment() {
 			float ripple = fhg.x;
 			float caustic = fhg.z;
 			float depth_n = noise(wpos.xz * 0.9 + vec2(3.7, 8.1));
-			vec3 deep = base * vec3(0.45, 0.62, 0.88);
-			vec3 shallow = base * vec3(0.85, 1.35, 1.48);
-			vec3 c = mix(deep, shallow, clamp(ripple * 0.65 + depth_n * 0.25 + caustic * 0.45, 0.0, 1.0));
-			c += vec3(0.24, 0.45, 0.62) * caustic * 0.55;
-			float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-			float fresnel = pow(1.0 - ndv, 3.0);
+			float variation = clamp(ripple * 0.65 + depth_n * 0.25 + caustic * 0.45, 0.0, 1.0);
+			vec3 c = base * mix(0.5, 1.35, variation) + vec3(0.12 * caustic);
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 			ROUGHNESS = mix(0.08, 0.22, 1.0 - water_fine);
 			SPECULAR = 0.85;
 			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
-			EMISSION += (vec3(0.14, 0.30, 0.44) * caustic + vec3(0.10, 0.18, 0.28) * fresnel) * in_view;
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		} else if (surface == SURF_LAVA) {
 			float grain = fhg.x;
@@ -959,7 +954,7 @@ float fx_vis(vec3 o) {
     /// </summary>
     private static readonly string StreamShaderCode = """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 """ + FxCommonCode + """
 varying vec3 lp;
 void vertex() {
@@ -977,8 +972,9 @@ void fragment() {
 	a *= smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.82, 1.0, t) * 0.6);
 	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	a *= 0.55 + 0.45 * (1.0 - ndv); // thicker-looking at the sheet's edges
-	vec3 c = mix(vec3(0.20, 0.42, 0.62), vec3(0.75, 0.90, 1.0), smoothstep(0.55, 0.95, strands * 0.6 + fine * 0.5));
-	ALBEDO = c * mix(0.25, 1.0, vis);
+	float brightness = mix(0.25, 0.85, smoothstep(0.55, 0.95, strands * 0.6 + fine * 0.5));
+	ALBEDO = vec3(brightness * mix(0.25, 1.0, vis));
+	ROUGHNESS = 0.15;
 	ALPHA = clamp(a, 0.0, 1.0) * 0.6;
 }
 """;
@@ -1221,7 +1217,7 @@ void fragment() {
         SetAccent("throne", new Color(0.45f, 0.04f, 0.06f), 0.0f, 0.85f, new Color(0.42f, 0.41f, 0.40f), 0.0f, 0.9f); // velvet, dais
         AddBlock("sink", EnvMesh.Sink(), new Color(0.62f, 0.64f, 0.66f), -EnvMesh.FeatureBase);
         SetAccent("sink", new Color(0.72f, 0.55f, 0.30f), 0.85f, 0.32f, new Color(0.1f, 0.1f, 0.1f), 0.0f, 0.9f); // brass tap
-        AddBlock("sink_water", EnvMesh.SinkWater(), new Color(0.12f, 0.27f, 0.55f), 0.0f, SurfWater);
+        AddBlock("sink_water", EnvMesh.SinkWater(), WaterColor, 0.0f, SurfWater);
         SetWaterRings("sink_water", 1.0f, new Vector2(EnvMesh.SinkNozzle.X, EnvMesh.SinkNozzle.Z), 0.0f);
         AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), -EnvMesh.FeatureBase);
         SetAccent("grave", new Color(0.40f, 0.31f, 0.22f), 0.0f, 0.95f, new Color(0.30f, 0.44f, 0.16f), 0.0f, 0.85f); // earth, grass
