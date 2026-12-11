@@ -155,4 +155,50 @@ public class FogAndLightTests
         }
         Assert.True(differ);
     }
+
+    [Fact]
+    public void A_torch_is_seen_along_open_ground_and_from_its_own_tile()
+    {
+        var known = Level(TerrainKind.Floor, 0).Terrain;
+        Assert.True(LightLayout.HasSight(known, 10f, 5f, 15f, 5f));
+        Assert.True(LightLayout.HasSight(known, 10f, 5f, 14f, 8f));
+        Assert.True(LightLayout.HasSight(known, 10.2f, 5.1f, 10.4f, 4.9f));
+    }
+
+    [Theory]
+    [InlineData(TerrainKind.Wall, false)]
+    [InlineData(TerrainKind.Stone, false)]
+    [InlineData(TerrainKind.None, false)] // never seen: dark
+    [InlineData(TerrainKind.DoorClosed, false)]
+    [InlineData(TerrainKind.Tree, false)]
+    [InlineData(TerrainKind.DoorOpen, true)]
+    [InlineData(TerrainKind.Water, true)]
+    public void Walls_stone_the_unknown_closed_doors_and_trees_block_a_torch(TerrainKind between, bool seen)
+    {
+        var known = Level(TerrainKind.Floor, 0).Terrain;
+        known[new TilePos(12, 5).Index] = (byte)between;
+        Assert.Equal(seen, LightLayout.HasSight(known, 10f, 5f, 15f, 5f));
+    }
+
+    [Fact]
+    public void A_ray_through_a_corner_is_blocked_by_either_tile_beside_it()
+    {
+        var known = Level(TerrainKind.Floor, 0).Terrain;
+        Assert.True(LightLayout.HasSight(known, 10f, 5f, 12f, 7f));
+        known[new TilePos(11, 5).Index] = (byte)TerrainKind.Wall; // east of the first corner
+        Assert.False(LightLayout.HasSight(known, 10f, 5f, 12f, 7f));
+        known[new TilePos(11, 5).Index] = (byte)TerrainKind.Floor;
+        known[new TilePos(10, 6).Index] = (byte)TerrainKind.Wall; // south of it
+        Assert.False(LightLayout.HasSight(known, 10f, 5f, 12f, 7f));
+    }
+
+    [Fact]
+    public void The_torchs_own_wall_blocks_unless_the_ray_ends_short_of_it()
+    {
+        var known = Level(TerrainKind.Floor, 0).Terrain;
+        known[new TilePos(15, 5).Index] = (byte)TerrainKind.Wall;
+        Assert.False(LightLayout.HasSight(known, 10f, 5f, 15f, 5f)); // the end Tile is checked
+        Assert.True(LightLayout.HasSight(known, 10f, 5f, 14.4f, 5f)); // a flame 0.6 out from the wall rounds to the Tile before
+        Assert.False(LightLayout.HasSight(known, 10f, 5f, 14.5f, 5f)); // half way rounds up, onto the wall
+    }
 }

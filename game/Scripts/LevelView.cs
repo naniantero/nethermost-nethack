@@ -1014,8 +1014,14 @@ void fragment() {
 }
 """;
 
+    private enum LightKind { Source, Torch, Candle }
+
+    /// <summary>Which light this is from one Snapshot to the next: its kind, its Tile and (a torch) the way it faces.</summary>
+    private readonly record struct LightKey(LightKind Kind, TilePos Tile, TilePos Facing);
+
     private struct LightState
     {
+        public LightKey Key;
         public Color BaseColor;
         public float BaseEnergy;
         public float Phase;
@@ -1138,7 +1144,7 @@ void fragment() {
     private AnimationPlayer? _heroAnim;
     private Vector2I _heroTile = new(-1, -1);
     private Tween? _heroTween;
-    private readonly Dictionary<Vector3, float> _previousLightFade = new();
+    private readonly Dictionary<LightKey, float> _previousLightFade = new();
     private ImageTexture? _fogNow;
     private ImageTexture? _fogWas;
     private Image? _fogImg;
@@ -2068,14 +2074,15 @@ void fragment() {
         if (_sameLevel)
             for (int i = 0; i < Lights.Count; i++)
                 if (Lights[i].Visible)
-                    _previousLightFade[Lights[i].Position] = _lightStates[i].Up;
+                    _previousLightFade[_lightStates[i].Key] = _lightStates[i].Up;
 
         int used = 0;
         foreach (var src in sources)
         {
             int idx = used++;
             EnsureLight(idx);
-            SetLight(idx, new Vector3(src.X, 1.0f, src.Y), SourceColor, SourceEnergy, src.Radius + 2.0f, 0.8f, true, SourceVolumetricEnergy);
+            SetLight(idx, new LightKey(LightKind.Source, new TilePos(src.X, src.Y), TilePos.Zero), new Vector3(src.X, 1.0f, src.Y),
+                SourceColor, SourceEnergy, src.Radius + 2.0f, 0.8f, true, SourceVolumetricEnergy);
         }
         _firstTorchLight = used;
 
@@ -2110,7 +2117,7 @@ void fragment() {
             int idx = used++;
             EnsureLight(idx);
             bool litSideVisible = MapConstants.CanSee(flags, (w + d).Index);
-            SetLight(idx, new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
+            SetLight(idx, new LightKey(LightKind.Torch, w, d), new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
                 TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
                 TorchFlame(k), litSideVisible);
         }
@@ -2129,7 +2136,8 @@ void fragment() {
             int idx = used++;
             EnsureLight(idx);
             var p = TilePos.FromIndex(i);
-            SetLight(idx, new Vector3(p.X, CandleLightY, p.Y - 0.1f), CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
+            SetLight(idx, new LightKey(LightKind.Candle, p, TilePos.Zero), new Vector3(p.X, CandleLightY, p.Y - 0.1f),
+                CandleColor, CandleEnergy, CandleRange, 1.4f, false, 0.0f);
         }
         for (int j = used; j < Lights.Count; j++)
         {
@@ -2138,7 +2146,7 @@ void fragment() {
         }
     }
 
-    private void SetLight(int idx, Vector3 at, Color color, float energy, float reach, float attenuation,
+    private void SetLight(int idx, LightKey key, Vector3 at, Color color, float energy, float reach, float attenuation,
         bool shadows, float volumetricEnergy, MeshInstance3D? flame = null, bool affectsHero = false)
     {
         var l = Lights[idx];
@@ -2153,10 +2161,11 @@ void fragment() {
         l.ShadowBlur = TorchShadowBlur;
         _lightStates[idx] = new LightState
         {
+            Key = key,
             BaseColor = color,
             BaseEnergy = energy,
             Phase = Mathf.PosMod(at.X * 12.9898f + at.Z * 78.233f, Mathf.Tau),
-            Up = _previousLightFade.GetValueOrDefault(at),
+            Up = _previousLightFade.GetValueOrDefault(key),
             Flame = flame,
             AffectsHero = affectsHero,
         };
@@ -2178,8 +2187,6 @@ void fragment() {
         color.G *= variation;
         light.LightColor = color;
     }
-
-    public static float Flicker(float t, float phase) => LightLayout.Flicker(t, phase);
 
     public override void _Process(double delta)
     {
@@ -2224,37 +2231,11 @@ void fragment() {
             float distance = hero.DistanceTo(torch);
             float falloff = 1.0f - Mathf.SmoothStep(1.0f, TorchRange, distance);
             float influence = falloff * Mathf.SmoothStep(0.0f, 1.0f, state.Up);
-            if (influence > strongest && HasTorchSight(hero, torch))
+            if (influence > strongest && LightLayout.HasSight(_memory.Known, hero.X, hero.Y, torch.X, torch.Y))
                 strongest = influence;
         }
         return Mathf.Lerp(HeroLightEnergy, HeroLightNearTorch, strongest);
     }
-
-    // Tiles are centered on integers. Walk the grid boundaries crossed by the light ray.
-    private bool HasTorchSight(Vector2 from, Vector2 to)
-    {
-        int x = Mathf.FloorToInt(from.X + 0.5f), z = Mathf.FloorToInt(from.Y + 0.5f);
-        int endX = Mathf.FloorToInt(to.X + 0.5f), endZ = Mathf.FloorToInt(to.Y + 0.5f);
-        int stepX = Math.Sign(endX - x), stepZ = Math.Sign(endZ - z);
-        var ray = to - from;
-        while (x != endX || z != endZ)
-        {
-            float crossX = x == endX ? float.PositiveInfinity : (x + 0.5f * stepX - from.X) / ray.X;
-            float crossZ = z == endZ ? float.PositiveInfinity : (z + 0.5f * stepZ - from.Y) / ray.Y;
-            if (crossX == crossZ && (BlocksTorch(x + stepX, z) || BlocksTorch(x, z + stepZ)))
-                return false;
-            if (crossX <= crossZ)
-                x += stepX;
-            if (crossZ <= crossX)
-                z += stepZ;
-            if (BlocksTorch(x, z))
-                return false;
-        }
-        return true;
-    }
-
-    private bool BlocksTorch(int x, int z) => MapConstants.TerrainAt(_memory.Known, x, z) is
-        TerrainKind.None or TerrainKind.Stone or TerrainKind.Wall or TerrainKind.DoorClosed or TerrainKind.Tree;
 
     private void EnsureLight(int i)
     {

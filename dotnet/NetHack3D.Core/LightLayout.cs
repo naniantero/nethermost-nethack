@@ -54,6 +54,36 @@ public static class LightLayout
         return list;
     }
 
+    /// <summary>
+    /// A torch's light reaches from (fromX, fromZ) to (toX, toZ) over the known terrain: no wall, stone, unknown
+    /// Tile, closed door or tree on the Tiles the ray crosses (Tiles centred on integers), the end Tile included; a
+    /// ray through a corner is stopped by either Tile beside it.
+    /// </summary>
+    public static bool HasSight(ReadOnlySpan<byte> known, float fromX, float fromZ, float toX, float toZ)
+    {
+        int x = (int)MathF.Floor(fromX + 0.5f), z = (int)MathF.Floor(fromZ + 0.5f);
+        int endX = (int)MathF.Floor(toX + 0.5f), endZ = (int)MathF.Floor(toZ + 0.5f);
+        int stepX = Math.Sign(endX - x), stepZ = Math.Sign(endZ - z);
+        float rayX = toX - fromX, rayZ = toZ - fromZ;
+        while (x != endX || z != endZ)
+        {
+            float crossX = x == endX ? float.PositiveInfinity : (x + 0.5f * stepX - fromX) / rayX;
+            float crossZ = z == endZ ? float.PositiveInfinity : (z + 0.5f * stepZ - fromZ) / rayZ;
+            if (crossX == crossZ && (BlocksTorch(known, x + stepX, z) || BlocksTorch(known, x, z + stepZ)))
+                return false;
+            if (crossX <= crossZ)
+                x += stepX;
+            if (crossZ <= crossX)
+                z += stepZ;
+            if (BlocksTorch(known, x, z))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool BlocksTorch(ReadOnlySpan<byte> known, int x, int z) => MapConstants.TerrainAt(known, x, z) is
+        TerrainKind.None or TerrainKind.Stone or TerrainKind.Wall or TerrainKind.DoorClosed or TerrainKind.Tree;
+
     public static float Flicker(float t, float phase)
     {
         float n = 0.5f * MathF.Sin(t * 7.3f + phase)
