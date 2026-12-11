@@ -196,7 +196,7 @@ public partial class Main : Node3D
         Spells.CastChosen += e =>
         {
             CloseViews(); // the player sees the spell go off (or the direction prompt)
-            OnItemVerb(ToEntryDict(e));
+            OnItemVerb(ItemText.ToEntryDict(e));
         };
         Hub = new HubView { Name = "Hub" };
         AddChild(Hub);
@@ -514,7 +514,7 @@ public partial class Main : Node3D
         _promptRing = false;
         Tip.HideTip();
         Ring.Open(Cam.UnprojectPosition(new Vector3(t.X, 0, t.Y)),
-            ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
+            ItemText.ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);
     }
@@ -617,10 +617,10 @@ public partial class Main : Node3D
         {
             _promptRing = true;
             Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-                ToEntryArray(answers.Entries),
+                ItemText.ToEntryArray(answers.Entries),
                 answers.Title,
                 false,
-                answers.Center != null ? ToEntryDict(answers.Center) : null,
+                answers.Center != null ? ItemText.ToEntryDict(answers.Center) : null,
                 numbers: false); // its answers keep their own keys (y, n, a direction)
         }
         else if (_promptRing)
@@ -1217,7 +1217,7 @@ public partial class Main : Node3D
         Tip.HideTip();
         var entries = new List<Dictionary>();
         foreach (var entry in TileCommands.ForTile(_snap, t, _doors, _skills.Ready))
-            entries.Add(ToEntryDict(entry));
+            entries.Add(ItemText.ToEntryDict(entry));
         Here.OpenOther(entries, pad);
     }
 
@@ -1230,7 +1230,7 @@ public partial class Main : Node3D
         _promptRing = false;
         Tip.HideTip();
         Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-            ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
+            ItemText.ToEntryArray(TileCommands.ForTile(_snap, t, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, t, NetHackBridgeClient.GlyphName, _doors),
             false);
     }
@@ -1408,7 +1408,7 @@ public partial class Main : Node3D
         var tp = new TilePos(t.Value.X, t.Value.Y);
         _promptRing = false;
         Ring.Open(at,
-            ToEntryArray(TileCommands.ForTile(_snap, tp, _doors, _skills.Ready)),
+            ItemText.ToEntryArray(TileCommands.ForTile(_snap, tp, _doors, _skills.Ready)),
             TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors),
             true);
         return true;
@@ -1766,46 +1766,5 @@ public partial class Main : Node3D
         if (e.Unicode > 0 && e.Unicode < 128)
             return (int)e.Unicode;
         return 0;
-    }
-
-    public static Godot.Collections.Array ToEntryArray(IReadOnlyList<CommandEntry> entries)
-    {
-        var arr = new Godot.Collections.Array();
-        foreach (var e in entries)
-            arr.Add(ToEntryDict(e));
-        return arr;
-    }
-
-    public static Dictionary ToEntryDict(CommandEntry e)
-    {
-        var d = new Dictionary { ["label"] = e.Label };
-        if (e.Keys != null)
-        {
-            var keys = new Godot.Collections.Array();
-            foreach (int k in e.Keys)
-                keys.Add(k);
-            d["keys"] = keys;
-        }
-        if (e.Travel.HasValue)
-            d["travel"] = new Vector2I(e.Travel.Value.X, e.Travel.Value.Y);
-        if (e.Then != null)
-        {
-            var then = new Godot.Collections.Array();
-            foreach (int k in e.Then)
-                then.Add(k);
-            d["then"] = then;
-        }
-        if (e.More != null)
-            d["more"] = ToEntryArray(e.More);
-        if (e.Pick != null)
-            d["pick"] = e.Pick;
-        if (e.Answers != null)
-        {
-            var answers = new Godot.Collections.Array();
-            foreach (var a in e.Answers)
-                answers.Add(new Dictionary { ["ask"] = a.Ask, ["key"] = a.Key });
-            d["answers"] = answers;
-        }
-        return d;
     }
 }

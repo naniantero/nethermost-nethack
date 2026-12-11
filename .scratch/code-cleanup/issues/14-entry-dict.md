@@ -1,6 +1,6 @@
 # 14 — One CommandEntry → Dictionary converter
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Risk: medium-low. First check that `OnRingChosen` reads "keys" the same way for both shapes (S/Main.cs:1441-1474: PackedInt32Array from ItemText's vs Godot Array from Main's).
 Audit: hud-views-a #32; main-bridge-core 2.1
@@ -17,3 +17,12 @@ Move Main's `ToEntryDict`/`ToEntryArray` to ItemText (it is the view layer's Com
 
 ## Proof
 `-- hub`, `-- favs`, `-- spells`, `-- sheet`, `-- ring`, `-- door` (the locked-door entry carries `Answers`).
+
+## Comments
+- Main's complete `ToEntryDict`/`ToEntryArray` now live in ItemText; the lossy copy is gone; every caller (Main, ContextList,
+  FavouritesView, ItemsView) uses `ItemText.*`.
+- Behaviour: the callers that had the lossy copy pass only `KeysEntry` entries (Keys set; no Travel/Then/More/Answers; Pick an
+  item/spell letter or null). "keys" was a PackedInt32Array, is now an Array: the only readers use `AsGodotArray()`.
+- Proof: core 152, build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, favs 26, spells 20, sheet 28,
+  door 10. Door flaked twice on "You swap places with your little dog" (the pet stands in the way): random map, not this
+  change; one clean 10/10 run.
