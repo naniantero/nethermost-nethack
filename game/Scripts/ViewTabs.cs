@@ -8,7 +8,7 @@ namespace NetHack3D;
 /// The Hub views' title bar, across the top while a view (Items, Character, Spells, Map) is open: the
 /// four views as tabs in compass order, the open one selected. A click or tap on a tab moves to that
 /// view; LB/RB and Tab/Shift-Tab do the same through Main. Close, at the right, goes back to the game.
-/// Hidden while the Core asks in the Items view.
+/// Hidden while the Core asks in the Items or Spells view, and during getpos.
 /// </summary>
 public partial class ViewTabs : CanvasLayer
 {
@@ -65,9 +65,6 @@ public partial class ViewTabs : CanvasLayer
         [HubTab.Map] = "Map",
     };
 
-    /// <summary>The open view, or null (the bar hides).</summary>
-    public System.Func<HubTab?> Current { get; set; } = () => null;
-
     public event System.Action<HubTab>? Picked;
 
     /// <summary>The bar's Close: back to the game (a touch screen has no Esc or Ⓑ).</summary>
@@ -79,7 +76,6 @@ public partial class ViewTabs : CanvasLayer
     private readonly PanelContainer _next;
     private readonly Button _close;
     private HubTab? _shown;
-    private bool _pad;
 
     public ViewTabs()
     {
@@ -123,23 +119,34 @@ public partial class ViewTabs : CanvasLayer
 
     public Button CloseButton => _close;
 
-    public override void _Process(double delta)
+    public override void _EnterTree()
     {
-        var now = Current();
-        Visible = now != null;
-        if (now == _shown && HudButton.PadKeys() == _pad)
-            return;
-        _shown = now;
-        _pad = HudButton.PadKeys();
-        HudButton.SetKeycapKey(_prev, _pad ? "LB" : "⇧Tab");
-        HudButton.SetKeycapKey(_next, _pad ? "RB" : "Tab");
-        HudButton.SetKey(_close, HudButton.BackKey());
+        HudButton.PadKeysChanged += ShowKeys;
+        ShowKeys();
+    }
+
+    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowKeys;
+
+    /// <summary>The open view, selected; null hides the bar (no view, or the Core asks, or getpos). Not CanvasLayer.Show().</summary>
+    public void Show(HubTab? tab)
+    {
+        _shown = tab;
+        Visible = tab != null;
         foreach (var (t, b) in _tabs)
-            HudButton.SetSelected(b, t == now, centred: true);
+            HudButton.SetSelected(b, t == tab, centred: true);
+    }
+
+    private void ShowKeys()
+    {
+        bool pad = HudButton.PadKeys();
+        HudButton.SetKeycapKey(_prev, pad ? "LB" : "⇧Tab");
+        HudButton.SetKeycapKey(_next, pad ? "RB" : "Tab");
+        HudButton.SetKey(_close, HudButton.BackKey());
     }
 
     /// <summary>The tab of a view (for tests and input).</summary>
     public Button Tab(HubTab t) => _tabs[t];
 
-    public HubTab? Selected() => Visible ? _shown : null;
+    /// <summary>The selected tab, or null while the bar is hidden (for tests).</summary>
+    public HubTab? Selected() => _shown;
 }

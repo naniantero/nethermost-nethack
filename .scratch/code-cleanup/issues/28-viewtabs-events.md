@@ -1,6 +1,6 @@
 # 28 — ViewTabs listens instead of polling
 
-Status: ready-for-agent
+Status: resolved
 Category: pattern
 Risk: medium: Main has several open/close paths; a missed one leaves the tabs showing or hidden wrongly
 Audit: hud-views-a #48, #76
@@ -18,3 +18,16 @@ Siblings subscribe `HudButton.PadKeysChanged` in `_EnterTree` and unsubscribe in
 
 ## Proof
 `-- hub`, `-- spells`, `-- sheet`, `-- getpos` (the tabs hide during getpos), `-- pad`; tests read `Tabs.Selected()`.
+
+## Comments
+- Not a `Show` call at each open/close site: the views also close themselves (ItemsView/SpellsView `Back()`,
+  the sheet's verb pick), which Main never sees. Main joins `VisibilityChanged` of the five layers that feed the bar
+  (Items, Spells, Sheet, MapScreen, Getpos) to `ShowTabs()` → `Tabs.Show(Getpos.IsOpen() ? null : OpenViewTab())`.
+  Paths checked (all change one of those `Visible`s): `OpenView`, `CloseViews`, `ToggleMap`/`CloseMap`, `OpenSheet`
+  (Core's Ctrl-X answer), `Getpos.Open/Close` in ShowQuestions, `Items/Spells.Ask` (ShowQuestions closes a browsing
+  view first) and `EndAsk`; each view sets `_ask` before `Visible`. Godot emits the signal synchronously, so the bar
+  follows in the same call, not on the next frame.
+- `_shown` stays: `Selected()` reads it (same as `Visible ? _shown : null`, since only `Show` sets `Visible`).
+- Keycaps in `ShowKeys()` on `PadKeysChanged`, also run once in `_EnterTree`.
+- Proof: build 0 errors, fast suites green, hub 69, spells 20, sheet 28, getpos 17, pad 23 (`Tabs.Selected()` checks in
+  hub and spells). No test opens getpos over a Hub view; the getpos rule is the same expression as before.

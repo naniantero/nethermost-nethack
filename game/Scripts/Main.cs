@@ -203,8 +203,11 @@ public partial class Main : Node3D
         Hub = new HubView { Name = "Hub" };
         AddChild(Hub);
         Hub.Picked += t => OpenView(t);
-        Tabs = new ViewTabs { Name = "Tabs", Current = () => Getpos.IsOpen() ? null : OpenViewTab() }; // getpos's map is no Hub view
+        Tabs = new ViewTabs { Name = "Tabs" };
         AddChild(Tabs);
+        // Whatever opens or closes a view (Main, the view itself, the Core asking) shows or hides one of these.
+        foreach (var view in new CanvasLayer[] { Items, Spells, Sheet, MapScreen, Getpos })
+            view.VisibilityChanged += ShowTabs;
         Tabs.Picked += t => OpenView(t);
         Tabs.Closed += CloseViews;
         FavButton = HudButton.Icon("cmd_favourites", "Favourites\n~ · F1 · D-pad ↑", HudTheme.IconButtonSize);
@@ -1607,6 +1610,12 @@ public partial class Main : Node3D
         : Sheet.IsOpen() ? HubTab.Character
         : MapScreen.IsOpen() ? HubTab.Map
         : null;
+
+    /// <summary>
+    /// The tabs follow the open view; getpos's map is no Hub view. A view sets its Ask state before it shows or hides, and
+    /// ShowQuestions hides a browsing view before asking in it, so a visibility change always comes with the new state.
+    /// </summary>
+    private void ShowTabs() => Tabs.Show(Getpos.IsOpen() ? null : OpenViewTab());
 
     /// <summary>Not while the Core waits on a Menu, getpos, text, an item or a spell, nor with the Main menu or Settings open.</summary>
     public bool CanOpenHub() =>
