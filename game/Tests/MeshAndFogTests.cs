@@ -139,6 +139,8 @@ public static class MeshAndFogTests
 
     public static async Task RunItemMesh(TestContext ctx)
     {
+        ctx.Check("an item mesh for every inventory class",
+            ItemMesh.ItemChars.Keys.Order().SequenceEqual(MapConstants.InventoryOrder.Select(c => (int)c).Order()));
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
             var mesh = ItemMesh.Build(kind);

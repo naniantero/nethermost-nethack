@@ -93,10 +93,10 @@ public sealed class MinimapModel
         {
             TerrainKind.StairsDown => MinimapMarkerKind.StairsDown,
             TerrainKind.StairsUp => MinimapMarkerKind.StairsUp,
-            TerrainKind.Feature => s.Chars[i] switch
+            TerrainKind.Feature => FeatureKinds.Of(s.Chars[i]) switch
             {
-                '_' => MinimapMarkerKind.Altar,
-                '{' => MinimapMarkerKind.Fountain,
+                FeatureKind.Altar => MinimapMarkerKind.Altar,
+                FeatureKind.Fountain => MinimapMarkerKind.Fountain,
                 _ => MinimapMarkerKind.Feature,
             },
             _ => null,

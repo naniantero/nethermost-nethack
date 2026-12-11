@@ -97,4 +97,13 @@ public class MapConstantsTests
     [InlineData(-3, 3, 0)]
     [InlineData(-7, 3, 2)]
     public void PosMod_IsNeverNegative(int a, int b, int m) => Assert.Equal(m, MapConstants.PosMod(a, b));
+
+    [Theory]
+    [InlineData('_', FeatureKind.Altar)]
+    [InlineData('{', FeatureKind.Fountain)]
+    [InlineData('\\', FeatureKind.Throne)]
+    [InlineData('#', FeatureKind.Sink)]
+    [InlineData('|', FeatureKind.Grave)]
+    [InlineData('.', FeatureKind.Other)]
+    public void FeatureKinds_FromTheMapSymbol(char ch, FeatureKind kind) => Assert.Equal(kind, FeatureKinds.Of(ch));
 }

@@ -119,9 +119,6 @@ public sealed class Favourites
 
     private void Save()
     {
-        string? dir = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(dir))
-            Directory.CreateDirectory(dir);
         var sb = new StringBuilder();
         foreach (var kv in _items)
             sb.Append("item ").Append(kv.Key).Append(' ').Append(kv.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -129,6 +126,6 @@ public sealed class Favourites
             sb.Append("spell ").Append(kv.Key).Append(' ').Append(kv.Value).Append('\n');
         foreach (var kv in _seen)
             sb.Append("seen ").Append(kv.Key).Append(' ').Append(kv.Value).Append('\n');
-        File.WriteAllText(_path, sb.ToString());
+        CoreFiles.WriteAll(_path, sb.ToString());
     }
 }

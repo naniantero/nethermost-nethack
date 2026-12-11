@@ -1639,19 +1639,19 @@ void fragment() {
                         break;
                     case TerrainKind.Feature:
                         _blockTransforms["floor"].Add(rotated);
-                        string fk = FeatureBlock(_featureChars.GetValueOrDefault(y * MapConstants.Cols + x, '_'));
-                        _blockTransforms[fk].Add(at);
-                        if (fk == "fountain")
+                        var feature = FeatureAt(y * MapConstants.Cols + x);
+                        _blockTransforms[FeatureBlock(feature)].Add(at);
+                        if (feature == FeatureKind.Fountain)
                         {
                             _blockTransforms["fountain_water"].Add(at);
                             _blockTransforms["fx_fountain_stream"].Add(at);
                         }
-                        else if (fk == "sink")
+                        else if (feature == FeatureKind.Sink)
                         {
                             _blockTransforms["sink_water"].Add(at);
                             _blockTransforms["fx_sink_stream"].Add(at);
                         }
-                        else if (_featureChars.GetValueOrDefault(y * MapConstants.Cols + x, '_') == '_')
+                        else if (feature == FeatureKind.Altar)
                             _blockTransforms["fx_altar_flame"].Add(at);
                         break;
                     case TerrainKind.Tree:
@@ -1714,7 +1714,7 @@ void fragment() {
     }
 
     /// <summary>
-    /// Feature symbols (altar _, fountain {, throne \, sink #, grave |) per Tile of this Level, kept
+    /// Feature symbols (FeatureKinds.Of) per Tile of this Level, kept
     /// from when the Tile last showed its terrain, so an object dropped on an altar keeps it an altar.
     /// </summary>
     private void RememberFeatures(Godot.Collections.Dictionary s, bool changed)
@@ -1738,12 +1738,15 @@ void fragment() {
         }
     }
 
-    private static string FeatureBlock(int ch) => ch switch
+    /// <summary>The feature remembered at a Tile; an altar until its symbol is known.</summary>
+    private FeatureKind FeatureAt(int i) => _featureChars.TryGetValue(i, out int ch) ? FeatureKinds.Of(ch) : FeatureKind.Altar;
+
+    private static string FeatureBlock(FeatureKind kind) => kind switch
     {
-        '{' => "fountain",
-        '\\' => "throne",
-        '#' => "sink",
-        '|' => "grave",
+        FeatureKind.Fountain => "fountain",
+        FeatureKind.Throne => "throne",
+        FeatureKind.Sink => "sink",
+        FeatureKind.Grave => "grave",
         _ => "feature",
     };
 
@@ -1893,7 +1896,7 @@ void fragment() {
                 int i = y * MapConstants.Cols + x;
                 var g = (GlyphClass)gclass[i];
                 bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
-                    || (g == GlyphClass.Terrain && chars[i] == 94); // stairs and features read as 3D; traps keep their Card
+                    || (g == GlyphClass.Terrain && chars[i] == '^'); // stairs and features read as 3D; traps keep their Card
                 var pos2 = new Vector2I(x, y);
                 if (!card || pos2 == _heroTile)
                     continue;
@@ -2230,7 +2233,7 @@ void fragment() {
         // altar candles: a small warm light over each known altar, no shadows
         for (int i = 0; i < terrain.Length; i++)
         {
-            if ((TerrainKind)terrain[i] != TerrainKind.Feature || _featureChars.GetValueOrDefault(i, '_') != '_')
+            if ((TerrainKind)terrain[i] != TerrainKind.Feature || FeatureAt(i) != FeatureKind.Altar)
                 continue;
             int idx = used++;
             EnsureLight(idx);

@@ -115,11 +115,8 @@ public sealed class NewcomerHints
 
     private void Save()
     {
-        string? dir = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(dir))
-            Directory.CreateDirectory(dir);
         var ids = _seen.OrderBy(x => x, StringComparer.Ordinal);
-        File.WriteAllText(_path, $"[hints]\non={(On ? "true" : "false")}\nseen=\"{string.Join(",", ids)}\"\n");
+        CoreFiles.WriteAll(_path, $"[hints]\non={(On ? "true" : "false")}\nseen=\"{string.Join(",", ids)}\"\n");
     }
 
     private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName, bool canEnhance)

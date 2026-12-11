@@ -20,21 +20,21 @@ public static class ItemMesh
 
     public static readonly IReadOnlyDictionary<int, string> ItemChars = new Dictionary<int, string>
     {
-        [33] = "potion",    // '!'
-        [63] = "scroll",    // '?'
-        [36] = "gold",      // '$'
-        [42] = "gem",       // '*'
-        [41] = "weapon",    // ')'
-        [91] = "armor",     // '['
-        [47] = "wand",      // '/'
-        [61] = "ring",      // '='
-        [34] = "amulet",    // '"'
-        [37] = "food",      // '%'
-        [40] = "tool",      // '('
-        [43] = "spellbook", // '+'
-        [96] = "rock",      // '`'
-        [48] = "ball",      // '0'
-        [95] = "chain",     // '_'
+        ['!'] = "potion",
+        ['?'] = "scroll",
+        ['$'] = "gold",
+        ['*'] = "gem",
+        [')'] = "weapon",
+        ['['] = "armor",
+        ['/'] = "wand",
+        ['='] = "ring",
+        ['"'] = "amulet",
+        ['%'] = "food",
+        ['('] = "tool",
+        ['+'] = "spellbook",
+        ['`'] = "rock",
+        ['0'] = "ball",
+        ['_'] = "chain",
     };
 
     public static ArrayMesh Build(string kind) => kind switch

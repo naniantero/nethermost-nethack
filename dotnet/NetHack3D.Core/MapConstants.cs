@@ -34,6 +34,32 @@ public enum TerrainKind : byte
     Lava = 14,
 }
 
+/// <summary>What a <see cref="TerrainKind.Feature"/> Tile holds, by its map symbol.</summary>
+public enum FeatureKind
+{
+    Other,
+    Altar,
+    Fountain,
+    Throne,
+    Sink,
+    Grave,
+}
+
+/// <summary>Map symbol → <see cref="FeatureKind"/>, for every view that draws or marks features.</summary>
+public static class FeatureKinds
+{
+    /// <summary>The feature a map symbol shows (NetHack's default symbols).</summary>
+    public static FeatureKind Of(int ch) => ch switch
+    {
+        '_' => FeatureKind.Altar,
+        '{' => FeatureKind.Fountain,
+        '\\' => FeatureKind.Throne,
+        '#' => FeatureKind.Sink,
+        '|' => FeatureKind.Grave,
+        _ => FeatureKind.Other,
+    };
+}
+
 /// <summary>NHB_G_* in bridge/nhbridge.h.</summary>
 public enum GlyphClass : byte
 {

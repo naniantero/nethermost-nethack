@@ -1,6 +1,6 @@
 # 24 — Core: one direction table, one of each grid helper
 
-Status: claimed
+Status: resolved
 Category: dup / core (test-first)
 Risk: low: every copy is pinned by a Core test today
 Audit: main-bridge-core 2.2, 2.4, 2.13; world3d 2.11-2.13, 3.3, 3.8
@@ -32,4 +32,15 @@ Core tests green (new facts for the table, `FromIndex`, `IsDoor`, `FeatureKinds.
   `continue`s left as they are.
 - Proof 24a: core 168 → 190 (18 new facts here, 4 from another session's commit), build 0 errors, mesh 204, level 160,
   parser 26, menu 16, ring 8, minimap 7, hints 16, door 10, pad 21 + 2 skipped, travel 13, smoke 26.
+- 24b: Core `enum FeatureKind` + `FeatureKinds.Of(int ch)` (MapConstants.cs, beside TerrainKind); MinimapModel's
+  markers and LevelView (`FeatureAt(i)`: an unknown symbol still counts as an altar; `FeatureBlock(FeatureKind)`, the
+  fountain/sink/altar branches, the altar candles) map the enum. `ItemMesh.ItemChars` keyed by char literals, same
+  order; the mesh suite checks its keys against `MapConstants.InventoryOrder` (+1 check). `chars[i] == '^'`.
+  `CoreFiles.WriteAll` (internal) for Favourites and NewcomerHints saves.
+- Skipped: stairs in HereActions. Look-here text (`HereFeature`) and map terrain are different sources (a blind Hero,
+  remembered vs current terrain): not provably the same, so a rule change, not a cleanup. NewcomerHints'
+  fountain/sink test reads glyph names, not symbols: left. Bare ASCII codes in game/Tests item fixtures
+  (MeshAndFogTests ~16 tuples) are inputs, outside the list: left.
+- Proof 24b: core 196 (6 new facts), build 0 errors, mesh 205, level 160, parser 26, menu 16, ring 8, minimap 7,
+  hints 16, door 10 (pet "in the way" flaked once, green on rerun).
 
