@@ -326,24 +326,15 @@ public static class HudTheme
         mat.SetShaderParameter("frame_bright", bright ?? BronzeBright);
     }
 
-    /// <summary>Creates a ShaderMaterial for an animated HP / Pw / XP bar.</summary>
-    public static ShaderMaterial MakeBarMaterial(
-        Vector2 size,
-        Color fillTop,
-        Color fillBottom,
-        Color trough,
-        bool mirrorX = false)
+    /// <summary>Creates a ShaderMaterial for the XP bar (hud_bar.gdshader): a plain animated fill, `fill_ratio` full.</summary>
+    public static ShaderMaterial MakeBarMaterial(Vector2 size, Color fillTop, Color fillBottom, Color trough)
     {
         var mat = new ShaderMaterial { Shader = BarShader };
         mat.SetShaderParameter("size_px", size);
         mat.SetShaderParameter("fill_ratio", 1.0f);
-        mat.SetShaderParameter("lag_ratio", 1.0f);
-        mat.SetShaderParameter("mirror_x", mirrorX ? 1.0f : 0.0f);
         mat.SetShaderParameter("fill_top", fillTop);
         mat.SetShaderParameter("fill_bottom", fillBottom);
         mat.SetShaderParameter("trough_color", trough);
-        mat.SetShaderParameter("pulse_strength", 0.0f);
-        mat.SetShaderParameter("heal_flash", 0.0f);
         return mat;
     }
 
@@ -369,7 +360,6 @@ public static class HudTheme
         mat.SetShaderParameter("cylinder", 0.6f);
         mat.SetShaderParameter("spec_strength", 1.0f);
         mat.SetShaderParameter("rim_strength", 0.6f);
-        mat.SetShaderParameter("gloss", 0.0f);
         mat.SetShaderParameter("pulse_strength", 0.0f);
         mat.SetShaderParameter("heal_flash", 0.0f);
         return mat;

@@ -14,10 +14,7 @@ uniform float hover_t : hint_range(0.0, 1.0) = 0.0;
 uniform float press_t : hint_range(0.0, 1.0) = 0.0;
 uniform float active_t : hint_range(0.0, 1.0) = 0.0;
 
-float sd_rounded_box(vec2 p, vec2 b, float r) {
-	vec2 q = abs(p) - b + vec2(r);
-	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
+#include "res://Shaders/hud_common.gdshaderinc"
 
 void fragment() {
 	vec2 px = UV * size_px;

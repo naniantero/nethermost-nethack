@@ -294,10 +294,8 @@ public partial class Vitals : Control
             new Vector2(XpWidth, XpHeight),
             HudTheme.XpFillTop,
             HudTheme.XpFillBottom,
-            HudTheme.XpTrough,
-            mirrorX: false);
+            HudTheme.XpTrough);
         _xpMat.SetShaderParameter("fill_ratio", 0.0f);
-        _xpMat.SetShaderParameter("lag_ratio", 0.0f);
         var xpRect = new ColorRect
         {
             Position = new Vector2((WIDTH - XpWidth) / 2.0f, y + XpTop + XpFrame),
@@ -407,7 +405,6 @@ public partial class Vitals : Control
 
         _levelLabel.Text = _level.ToString();
         _xpMat.SetShaderParameter("fill_ratio", _xp);
-        _xpMat.SetShaderParameter("lag_ratio", _xp);
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ shader_type canvas_item;
 // Glass: walls `wall_px` thick that the liquid sits inside, shaded as a cylinder, a crisp specular
 // streak along the top, a faint reflected line along the bottom, a bright rim. With `refract` > 0
 // the empty tube and the walls show what is behind them (the 3D view), bent and blurred.
-// Kept from hud_bar: the damage-lag bar, mirroring (Pw), the low-HP pulse and the heal flash.
+// Also: the damage-lag bar, mirroring (Pw), the low-HP pulse and the heal flash.
 uniform vec2 size_px = vec2(250.0, 20.0);       // the tube, without the margin
 uniform float margin_px = 4.0;
 uniform float fill_ratio : hint_range(0.0, 1.0) = 1.0;
@@ -21,7 +21,6 @@ uniform float glass_alpha : hint_range(0.0, 1.0) = 0.35;  // the empty tube's op
 uniform float cylinder : hint_range(0.0, 1.0) = 0.6;      // round shading across the tube
 uniform float spec_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float rim_strength : hint_range(0.0, 2.0) = 0.6;
-uniform float gloss : hint_range(0.0, 2.0) = 0.0;         // a broad soft gloss spot near the far end
 uniform float refract : hint_range(0.0, 1.0) = 0.0;       // show the view behind, bent
 uniform float blur : hint_range(0.0, 4.0) = 1.5;          // its blur (mip level)
 uniform float shadow_strength : hint_range(0.0, 1.0) = 0.5;
@@ -103,9 +102,6 @@ void fragment() {
 	col = mix(col, vec3(1.0), sheen * 0.16 * spec_strength);   // the soft reflection over the top half
 	col = mix(col, vec3(1.0), streak * 0.8 * spec_strength);   // the crisp window of light in it
 	alpha = max(alpha, max(streak * 0.8, sheen * 0.16) * spec_strength);
-	float spot = exp(-pow((y - 0.3) / 0.2, 2.0)) * exp(-pow((bx - 0.88) / 0.07, 2.0));
-	col = mix(col, vec3(1.0), spot * 0.45 * gloss);
-	alpha = max(alpha, spot * 0.45 * gloss);
 	// The reflection low down: thin, faint, cool.
 	float low = exp(-pow((y - 0.84) / 0.035, 2.0)) * along;
 	col += glass_tint.rgb * low * 0.22 * spec_strength;

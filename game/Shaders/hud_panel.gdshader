@@ -11,16 +11,7 @@ uniform float corner_radius : hint_range(0.0, 12.0) = 3.0;
 uniform float corner_accent : hint_range(0.0, 1.0) = 0.85;
 uniform float grain_strength : hint_range(0.0, 0.15) = 0.032;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float sd_rounded_box(vec2 p, vec2 b, float r) {
-	vec2 q = abs(p) - b + vec2(r);
-	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
+#include "res://Shaders/hud_common.gdshaderinc"
 
 void fragment() {
 	vec2 px = UV * size_px;

@@ -19,11 +19,7 @@ uniform vec4 bronze_mid : source_color = vec4(0.56, 0.43, 0.24, 1.0);
 uniform vec4 bronze_dark : source_color = vec4(0.22, 0.16, 0.09, 1.0);
 uniform vec4 gold_accent : source_color = vec4(1.0, 0.86, 0.48, 1.0);
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+#include "res://Shaders/hud_common.gdshaderinc"
 
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * (radius_px * 2.0);

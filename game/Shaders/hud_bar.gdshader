@@ -1,21 +1,15 @@
 shader_type canvas_item;
 
-// Forged RPG Resource Bar (HP / Pw / XP)
-// Supports animated liquid shimmer, specular glass ridge, trailing damage-lag bar,
-// heal flash, right-to-left mirroring (for Pw), and low-HP heartbeat pulse.
+// The XP bar: a recessed trough holding a liquid fill with an animated shimmer, a specular ridge
+// along the top and a bright meniscus at the fill's edge. (HP and Pw are hud_glass_bar.)
 uniform vec2 size_px = vec2(250.0, 20.0);
 uniform float fill_ratio : hint_range(0.0, 1.0) = 1.0;
-uniform float lag_ratio : hint_range(0.0, 1.0) = 1.0;
-uniform float mirror_x : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 fill_top : source_color = vec4(0.88, 0.22, 0.16, 1.0);
 uniform vec4 fill_bottom : source_color = vec4(0.42, 0.05, 0.05, 1.0);
-uniform vec4 lag_color : source_color = vec4(0.98, 0.82, 0.45, 0.92);
 uniform vec4 trough_color : source_color = vec4(0.05, 0.035, 0.03, 0.92);
-uniform float pulse_strength : hint_range(0.0, 1.0) = 0.0;
-uniform float heal_flash : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
-	float x = mix(UV.x, 1.0 - UV.x, mirror_x);
+	float x = UV.x;
 	float y = UV.y;
 	vec2 px = UV * size_px;
 
@@ -24,17 +18,9 @@ void fragment() {
 	vec3 col = trough_color.rgb * trough_shade;
 	float alpha = trough_color.a;
 
-	// Soft pixel-crisp edge transition at fill and lag boundaries
+	// Soft pixel-crisp edge transition at the fill boundary
 	float aa = max(1.0 / max(size_px.x, 1.0), 0.002);
-	float lag_mask = 1.0 - smoothstep(lag_ratio - aa, lag_ratio + aa, x);
 	float fill_mask = 1.0 - smoothstep(fill_ratio - aa, fill_ratio + aa, x);
-
-	// Trailing damage-lag bar (visible when lag > fill)
-	if (lag_mask > 0.001 && lag_ratio > fill_ratio + 0.002) {
-		vec3 lag_col = lag_color.rgb * mix(1.15, 0.72, y);
-		col = mix(col, lag_col, lag_mask * lag_color.a);
-		alpha = max(alpha, lag_mask * lag_color.a);
-	}
 
 	// Main resource liquid fill
 	if (fill_mask > 0.001) {
@@ -59,18 +45,6 @@ void fragment() {
 			float edge_dist = abs(x - fill_ratio) * size_px.x;
 			float meniscus = 1.0 - smoothstep(0.0, 3.5, edge_dist);
 			liquid += (fill_top.rgb + vec3(0.45)) * meniscus * 0.55;
-		}
-
-		// Low-HP heartbeat pulse
-		if (pulse_strength > 0.001) {
-			float beat = pow(max(0.0, sin(TIME * 4.8)), 4.0) * 0.65
-				+ pow(max(0.0, sin(TIME * 4.8 - 0.9)), 6.0) * 0.35;
-			liquid += vec3(0.45, 0.08, 0.05) * beat * pulse_strength;
-		}
-
-		// Heal / gain flash
-		if (heal_flash > 0.001) {
-			liquid += vec3(0.55, 0.50, 0.38) * heal_flash;
 		}
 
 		col = mix(col, liquid, fill_mask);
