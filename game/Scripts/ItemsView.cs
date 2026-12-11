@@ -43,6 +43,7 @@ public partial class ItemsView : CanvasLayer
     private readonly VBoxContainer _col;
     private readonly HBoxContainer _body;
     private readonly ScrollContainer _classScroll;
+    private readonly ScrollEdges _classEdges; // on a phone, shows the row of tabs has more past an end
     private readonly BoxContainer _classes;
     private readonly ScrollContainer _infoScroll;
     private readonly ColorRect _classDivider;
@@ -95,7 +96,8 @@ public partial class ItemsView : CanvasLayer
         _classes.AddThemeConstantOverride("separation", HudTheme.RowGap);
         _classScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _classScroll.AddChild(_classes);
-        body.AddChild(_classScroll);
+        _classEdges = new ScrollEdges(_classScroll);
+        body.AddChild(_classEdges);
         _classDivider = HudTheme.Divider(vertical: true);
         body.AddChild(_classDivider);
 
@@ -390,10 +392,13 @@ public partial class ItemsView : CanvasLayer
             if (_focus.Column == ItemsColumn.Classes && open)
                 HudButton.SetCursor(b, true);
             if (open)
-                HudTheme.ScrollToLater(_classScroll, () => b);
+                _classEdges.RevealLater(() => b);
         }
         ShowRows();
     }
+
+    /// <summary>The ends of the class tabs' row: what's past them, their chevrons (for tests).</summary>
+    public ScrollEdges ClassEnds() => _classEdges;
 
     /// <summary>The tab of a class (for tests).</summary>
     public Button ClassTab(ItemClassTab c) => _classes.GetChild<Button>(_classTabs.ToList().IndexOf(c));
@@ -663,19 +668,18 @@ public partial class ItemsView : CanvasLayer
             return;
         _classes.Vertical = !above;
         _classes.CustomMinimumSize = above ? Vector2.Zero : new Vector2(ClassWidth, 0);
-        _classScroll.HorizontalScrollMode = above ? ScrollContainer.ScrollMode.ShowNever : ScrollContainer.ScrollMode.Disabled; // a drag or the keys scroll it
-        _classScroll.VerticalScrollMode = above ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto;
         _classDivider.Visible = !above;
-        _classScroll.GetParent().RemoveChild(_classScroll);
+        _classEdges.On = above; // a drag, the keys or a chevron slide the row
+        _classEdges.GetParent().RemoveChild(_classEdges);
         if (above)
         {
-            _col.AddChild(_classScroll);
-            _col.MoveChild(_classScroll, _body.GetIndex());
+            _col.AddChild(_classEdges);
+            _col.MoveChild(_classEdges, _body.GetIndex());
         }
         else
         {
-            _body.AddChild(_classScroll);
-            _body.MoveChild(_classScroll, 0);
+            _body.AddChild(_classEdges);
+            _body.MoveChild(_classEdges, 0);
         }
         ShowClassTabs();
     }

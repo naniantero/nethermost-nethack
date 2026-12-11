@@ -44,6 +44,43 @@ public static class PhoneMenusTest
         }
     }
 
+    /// <summary>
+    /// The class tabs' row cut at its right end: a chevron there slides it; a tab opened past an end slides clear of
+    /// its fade; at the row's end its chevron hides.
+    /// </summary>
+    private static async Task ClassRowEnds(TestContext ctx, ItemsView items)
+    {
+        var ends = items.ClassEnds();
+        var (left, right) = ends.More();
+        ctx.Check("phone: the class tabs' row, cut at its right end, shows a chevron there and none at the left",
+            !left && right && ends.EndChevron(+1).Visible && !ends.EndChevron(-1).Visible, $"more {left}/{right}");
+        await ctx.Click(ends.EndChevron(+1).GetGlobalRect().GetCenter());
+        for (int i = 0; i < 60 && ends.More().Right; i++) // the slide eases out over a few frames
+            await ctx.WaitFrame();
+        (left, right) = ends.More();
+        ctx.Check("phone: a tap on the right chevron slides the row, and a chevron shows at the left",
+            left && ends.EndChevron(-1).Visible, $"more {left}/{right}");
+        var first = items.ClassTab(items.Classes()[1]);
+        if (first.GetGlobalRect().Position.X < ends.FadeLeftEnd())
+        {
+            items.SetClass(items.Classes()[1]);
+            await ctx.Settle();
+            var opened = items.ClassTab(items.Classes()[1]).GetGlobalRect(); // the tabs are built again on a class change
+            ctx.Check("phone: opening a tab under the left end's fade slides it clear of the fade",
+                opened.Position.X >= ends.FadeLeftEnd() || !ends.More().Left, $"tab {opened} fade to {ends.FadeLeftEnd()}");
+        }
+        else
+            ctx.Skip("phone: opening a tab under the left end's fade slides it clear of the fade", "the slide left the second tab in view");
+        items.SetClass(items.Classes()[^1]);
+        await ctx.Settle();
+        await ctx.Shot("phone_items_end");
+        (_, right) = ends.More();
+        ctx.Check("phone: at the row's end the right chevron hides", !right && !ends.EndChevron(+1).Visible,
+            $"tab {items.ClassTab(items.Classes()[^1]).GetGlobalRect()} row {ends.GetGlobalRect()}");
+        items.SetClass(ItemClassTab.All);
+        await ctx.Settle();
+    }
+
     private static async Task Surfaces(TestContext ctx, GameSession g, Main main)
     {
         await Hud(ctx, g, main);
@@ -55,6 +92,7 @@ public static class PhoneMenusTest
         ctx.Check("phone: the Items view's class tabs sit in a row over the rows",
             main.Items.ClassTab(ItemClassTab.All).GetGlobalRect().End.Y <= main.Items.Row(main.Items.RowLetters()[0])!.GetGlobalRect().Position.Y
                 && Mathf.IsEqualApprox(main.Items.ClassTab(ItemClassTab.All).GetGlobalRect().Position.Y, main.Items.ClassTab(main.Items.Classes()[1]).GetGlobalRect().Position.Y));
+        await ClassRowEnds(ctx, main.Items);
         Inside(ctx, "the views' tabs' Close", main.Tabs.CloseButton.GetGlobalRect());
         Inside(ctx, "the views' Items tab", main.Tabs.Tab(HubTab.Items).GetGlobalRect());
         main.Items.SelectLetter(main.Items.RowLetters()[0]);
