@@ -46,7 +46,7 @@ public class ItemsListTests
     [Fact]
     public void In_prompt_mode_the_offered_items_are_lit_and_listed_first_the_rest_dimmed_after()
     {
-        var menu = new MenuData(1, "What do you want to wield?", new[]
+        var menu = new MenuData(MenuHow.One, "What do you want to wield?", new[]
         {
             Fixtures.Obj("a", "a +1 long sword (weapon in hand)"),
             Fixtures.Obj("b", "3 uncursed daggers"),

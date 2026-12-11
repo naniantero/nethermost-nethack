@@ -140,13 +140,13 @@ public class CharacterSheetTests
     [Fact]
     public void The_Ctrl_X_window_is_a_text_window_whose_first_line_names_the_attributes()
     {
-        var ctrlX = new MenuData(0, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Head(""), Fixtures.Head("Background:") });
-        var other = new MenuData(0, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Head("a dagger") });
-        var pick = new MenuData(1, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Pick("", "a - sword") });
+        var ctrlX = new MenuData(MenuHow.None, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Head(""), Fixtures.Head("Background:") });
+        var other = new MenuData(MenuHow.None, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Head("a dagger") });
+        var pick = new MenuData(MenuHow.One, "", new[] { Fixtures.Head("Hero the Valkyrie's attributes:"), Fixtures.Pick("", "a - sword") });
 
         Assert.True(CharacterSheet.IsAttributesText(ctrlX));
         Assert.False(CharacterSheet.IsAttributesText(other));
         Assert.False(CharacterSheet.IsAttributesText(pick));
-        Assert.False(CharacterSheet.IsAttributesText(new MenuData(0, "", new MenuLine[0])));
+        Assert.False(CharacterSheet.IsAttributesText(new MenuData(MenuHow.None, "", new MenuLine[0])));
     }
 }

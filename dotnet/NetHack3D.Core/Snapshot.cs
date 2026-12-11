@@ -37,7 +37,15 @@ public sealed record MenuLine(
     int GlyphColor,
     bool IsObject);
 
-public sealed record MenuData(int How, string Prompt, IReadOnlyList<MenuLine> Items);
+/// <summary>How many lines a Menu takes (PICK_NONE/ONE/ANY in include/wintype.h): none (a text window), one (answers at once), any.</summary>
+public enum MenuHow
+{
+    None = 0,
+    One = 1,
+    Any = 2,
+}
+
+public sealed record MenuData(MenuHow How, string Prompt, IReadOnlyList<MenuLine> Items);
 
 /// <summary>
 /// A text question the Core waits on: "getlin" (its Prompt asks for a line of

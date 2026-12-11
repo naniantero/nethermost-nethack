@@ -1,6 +1,7 @@
-using Godot;
-using Godot.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
 
@@ -25,7 +26,7 @@ public static class MenuKeysTest
         TestContext.UseKeys();
 
         // Pick-any: OK is the Primary.
-        menu.Apply(Menu(MenuOverlay.PICK_ANY));
+        menu.Apply(Menu(MenuHow.Any));
         await ctx.WaitFrame();
         ctx.Check("menu: the cursor starts on OK", menu.CursorText() == "OK", menu.CursorText());
         Press(menu, Godot.Key.Tab);
@@ -43,20 +44,20 @@ public static class MenuKeysTest
         ctx.Check("menu: Enter on a line answers with the Primary (OK)", picked is { Length: 1 } && picked[0] == 1 && !menu.IsOpen());
 
         picked = null;
-        menu.Apply(Menu(MenuOverlay.PICK_ANY));
+        menu.Apply(Menu(MenuHow.Any));
         Press(menu, Godot.Key.Tab);
         Press(menu, Godot.Key.Enter);
         ctx.Check("menu: Enter on Cancel cancels", cancelled && picked == null && !menu.IsOpen());
 
         cancelled = false;
-        menu.Apply(Menu(MenuOverlay.PICK_ANY));
+        menu.Apply(Menu(MenuHow.Any));
         Press(menu, Godot.Key.B);
         Press(menu, Godot.Key.Space);
         ctx.Check("menu: untouched, Space answers as before (letters still mark)", picked is { Length: 1 } && picked[0] == 2);
 
         // Pick-one: no Primary, so the cursor starts nowhere and Tab enters the lines.
         picked = null;
-        menu.Apply(Menu(MenuOverlay.PICK_ONE));
+        menu.Apply(Menu(MenuHow.One));
         ctx.Check("menu: pick-one starts with no cursor", menu.CursorText() == "", menu.CursorText());
         Press(menu, Godot.Key.Tab);
         Press(menu, Godot.Key.Tab);
@@ -65,20 +66,20 @@ public static class MenuKeysTest
 
         // A menu to read: Close is the Primary.
         cancelled = false;
-        menu.Apply(Menu(MenuOverlay.PICK_NONE));
+        menu.Apply(Menu(MenuHow.None));
         ctx.Check("menu: a menu to read starts on Close", menu.CursorText() == "Close", menu.CursorText());
         Press(menu, Godot.Key.Enter);
         ctx.Check("menu: Enter closes it", cancelled && !menu.IsOpen());
 
         // The mouse hides the cursor; Tab brings it back.
-        menu.Apply(Menu(MenuOverlay.PICK_ANY));
+        menu.Apply(Menu(MenuHow.Any));
         TestContext.UsePointer();
         ctx.Check("menu: a click hides the cursor", menu.CursorText() == "", menu.CursorText());
         Press(menu, Godot.Key.Tab);
         ctx.Check("menu: Tab after the mouse starts at the first line", menu.CursorLine() == 1, menu.CursorText());
         menu.Cancel();
         TestContext.UseKeys();
-        menu.Apply(Menu(MenuOverlay.PICK_ANY));
+        menu.Apply(Menu(MenuHow.Any));
         ctx.Check("menu: opened after a key, the cursor shows again", menu.CursorText() == "OK", menu.CursorText());
         menu.Cancel();
 
@@ -126,41 +127,52 @@ public static class MenuKeysTest
         menu.Cancel();
         ctx.Root.Size = TestContext.DefaultSize;
 
+        // GDScript's way in (the ux-reviewer's screenshot recipe): a Snapshot Dictionary in the Bridge's keys.
+        menu.Apply(new Godot.Collections.Dictionary
+        {
+            ["menu"] = new Godot.Collections.Dictionary
+            {
+                ["how"] = (int)MenuHow.Any,
+                ["prompt"] = "Pick up what?",
+                ["items"] = new Godot.Collections.Array
+                {
+                    new Godot.Collections.Dictionary { ["text"] = "Potions", ["selectable"] = false, ["selected"] = false },
+                    new Godot.Collections.Dictionary { ["text"] = "a sky blue potion", ["selectable"] = true, ["is_object"] = true, ["glyph_ch"] = "!", ["glyph_color"] = 14, ["letter"] = "b", ["selected"] = false },
+                },
+            },
+        });
+        ctx.Check("menu: a Snapshot Dictionary (GDScript) opens it", menu.IsOpen() && menu.CursorText() == "OK", menu.CursorText());
+        menu.Cancel();
+
         menu.QueueFree();
         await ctx.WaitFrame();
     }
 
-    private static Dictionary Long(bool objects)
+    private static MenuData Long(bool objects)
     {
-        var items = new Godot.Collections.Array();
+        var items = new List<MenuLine>();
         for (int i = 0; i < 40; i++)
         {
             if (i % 8 == 0)
                 items.Add(Line($"Group {i / 8}", "", false));
             var l = Line($"{(char)('a' + i % 26)} - thing {i}", ((char)('a' + i % 26)).ToString(), true);
             if (objects)
-            {
-                l["is_object"] = true;
-                l["glyph_ch"] = ")";
-                l["glyph_color"] = 7;
-            }
+                l = l with { IsObject = true, GlyphCh = ")", GlyphColor = NetHackPalette.Gray };
             items.Add(l);
         }
-        return new Dictionary { ["menu"] = new Dictionary { ["how"] = MenuOverlay.PICK_ANY, ["items"] = items, ["prompt"] = "Pick up what?" } };
+        return new MenuData(MenuHow.Any, "Pick up what?", items);
     }
 
-    private static Dictionary Menu(int how)
+    private static MenuData Menu(MenuHow how) => new(how, "Pick", new[]
     {
-        var items = new Godot.Collections.Array();
-        items.Add(Line("Weapons", "", false));
-        items.Add(Line("a dagger", "a", true));
-        items.Add(Line("b dagger", "b", true));
-        items.Add(Line("c dagger", "c", true));
-        return new Dictionary { ["menu"] = new Dictionary { ["how"] = how, ["items"] = items, ["prompt"] = "Pick" } };
-    }
+        Line("Weapons", "", false),
+        Line("a dagger", "a", true),
+        Line("b dagger", "b", true),
+        Line("c dagger", "c", true),
+    });
 
-    private static Dictionary Line(string text, string letter, bool selectable) =>
-        new() { ["text"] = text, ["letter"] = letter, ["selectable"] = selectable, ["selected"] = false };
+    private static MenuLine Line(string text, string letter, bool selectable) =>
+        new(letter, text, selectable, Selected: false, GlyphCh: "", GlyphColor: NetHackPalette.Gray, IsObject: false);
 
     private static void Press(MenuOverlay m, Godot.Key k, bool shift = false)
     {

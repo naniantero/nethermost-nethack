@@ -95,15 +95,15 @@ public class HereActionsTests
     public void ThingsHereWindow_SkippedWhenThePanelListsThemAll()
     {
         var two = Here("", Item("an orcish helm"), Item("a dark potion"));
-        var list = new MenuData(0, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Head("an orcish helm"), Fixtures.Head("a dark potion") });
+        var list = new MenuData(MenuHow.None, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Head("an orcish helm"), Fixtures.Head("a dark potion") });
         Assert.True(HereActions.PanelListsWindow(list, two, rows: 4));
 
-        var withFeature = new MenuData(0, "", new[] { Fixtures.Head("There is a fountain here."), Fixtures.Head(""), Fixtures.Head("Things that are here:"), Fixtures.Head("a dagger") });
+        var withFeature = new MenuData(MenuHow.None, "", new[] { Fixtures.Head("There is a fountain here."), Fixtures.Head(""), Fixtures.Head("Things that are here:"), Fixtures.Head("a dagger") });
         Assert.True(HereActions.PanelListsWindow(withFeature, Here("fountain", Item("a dagger")), rows: 4));
 
         var five = Here("", Item("a"), Item("b"), Item("c"), Item("d"), Item("e"));
         Assert.False(HereActions.PanelListsWindow(list, five, rows: 4)); // the panel shows "+N more"
-        Assert.False(HereActions.PanelListsWindow(new MenuData(0, "", new[] { Fixtures.Head("Hero's attributes:") }), two, rows: 4));
-        Assert.False(HereActions.PanelListsWindow(new MenuData(1, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Pick("a", "a dagger") }), two, rows: 4));
+        Assert.False(HereActions.PanelListsWindow(new MenuData(MenuHow.None, "", new[] { Fixtures.Head("Hero's attributes:") }), two, rows: 4));
+        Assert.False(HereActions.PanelListsWindow(new MenuData(MenuHow.One, "", new[] { Fixtures.Head("Things that are here:"), Fixtures.Pick("a", "a dagger") }), two, rows: 4));
     }
 }

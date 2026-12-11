@@ -11,7 +11,7 @@ public class SkillAdvanceTests
     private static Snapshot With(params string[] messages) => new() { Messages = messages };
 
     private static Snapshot WithMenu(string prompt) =>
-        new() { Menu = new MenuData(1, prompt, Array.Empty<MenuLine>()) };
+        new() { Menu = new MenuData(MenuHow.One, prompt, Array.Empty<MenuLine>()) };
 
     [Fact]
     public void NothingToRaise_AtFirst()

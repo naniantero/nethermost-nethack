@@ -211,8 +211,8 @@ public static class SnapshotParser
         if (!d.TryGetValue("menu", out var v))
             return null;
         var md = v.AsGodotDictionary();
-        if (md.Count == 0)
-            return null;
+        if (!md.TryGetValue("how", out var how))
+            return null; // the Bridge sends "how" with every menu; an empty "menu" is none
         var itemsArr = GetOrDefault(md, "items", new Godot.Collections.Array()).AsGodotArray();
         var items = new MenuLine[itemsArr.Count];
         for (int i = 0; i < itemsArr.Count; i++)
@@ -228,7 +228,7 @@ public static class SnapshotParser
                 GetOrDefault(it, "is_object", false).AsBool());
         }
         return new MenuData(
-            GetOrDefault(md, "how", -1).AsInt32(),
+            (MenuHow)how.AsInt32(),
             GetOrDefault(md, "prompt", "").AsString(),
             items);
     }

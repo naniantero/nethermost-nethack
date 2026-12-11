@@ -5,7 +5,7 @@ namespace NetHack3D.Core.Tests;
 
 public class ItemMenuPickTests
 {
-    private static MenuData Menu(params MenuLine[] lines) => new(1, "What do you want to throw?", lines);
+    private static MenuData Menu(params MenuLine[] lines) => new(MenuHow.One, "What do you want to throw?", lines);
 
     [Fact]
     public void PicksTheLetterWhenListed()

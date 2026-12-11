@@ -504,9 +504,9 @@ public partial class Main : Node3D
         }
         var lockedDoor = _doors.Note(snap, _aimed);
         if (heroDied)
-            Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap, raw)));
+            Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
-            ShowQuestions(snap, raw);
+            ShowQuestions(snap);
         if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null)
             OpenTileRing(door);
     }
@@ -577,7 +577,7 @@ public partial class Main : Node3D
         return true;
     }
 
-    private void ShowQuestions(Snapshot snap, Dictionary raw)
+    private void ShowQuestions(Snapshot snap)
     {
         Messages.Apply(snap);
         if (snap.TextInput != null)
@@ -622,7 +622,7 @@ public partial class Main : Node3D
             return;
         }
         Spells.EndAsk();
-        Menu.Apply(raw);
+        Menu.Apply(snap.Menu);
         var answers = PromptAnswers.ForPrompt(snap);
         if (_pointer && answers != null)
         {

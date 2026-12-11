@@ -55,7 +55,7 @@ public static class SnapshotParserTest
         Check("the prompt and its choices come back", s.Prompt == "Really attack?" && s.Choices == "yn", "prompt", "choices");
         Check("spells come back",
             s.Spells.SequenceEqual(new[] { new SpellEntry("a", "force bolt", 1, "attack", 5, 10, "100%") }), "spells");
-        Check("the menu comes back", s.Menu is { How: 1, Prompt: "Pick one" } m
+        Check("the menu comes back", s.Menu is { How: MenuHow.One, Prompt: "Pick one" } m
             && m.Items.SequenceEqual(new[] { new MenuLine("b", "a long sword", true, true, ")", 6, false) }), "menu");
         Check("the text input comes back", s.TextInput is { Kind: "ext", Prompt: "#" } t
             && t.Commands.SequenceEqual(new[] { new ExtCommand("pray", "pray to your god") }), "text_input");

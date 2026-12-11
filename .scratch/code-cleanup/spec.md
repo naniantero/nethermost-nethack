@@ -98,7 +98,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 30 | Event lifetimes | pattern | resolved |
 | 31 | Names for numbers and colours | pattern | resolved |
 | 32 | Typed Snapshot: Vitals, LevelInfo, MessageLog | pattern | resolved |
-| 33 | Typed Menu | pattern | ready-for-agent |
+| 33 | Typed Menu | pattern | resolved |
 | 34 | Typed Snapshot: LevelView, CombatFx | pattern | ready-for-agent |
 | 35 | Per-frame work | pattern | ready-for-agent |
 | 36 | Shader constants and caches | pattern | ready-for-agent |

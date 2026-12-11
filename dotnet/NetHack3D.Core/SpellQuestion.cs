@@ -8,8 +8,6 @@ namespace NetHack3D.Core;
 /// </summary>
 public sealed class SpellQuestion
 {
-    private const int PickOne = 1;
-
     private readonly Dictionary<string, int> _index;
 
     public string Title { get; }
@@ -25,7 +23,7 @@ public sealed class SpellQuestion
 
     public static SpellQuestion? From(MenuData menu, IReadOnlyList<SpellEntry> spells)
     {
-        if (menu.How != PickOne)
+        if (menu.How != MenuHow.One)
             return null;
         var names = spells.ToDictionary(s => s.Letter, s => s.Name);
         var index = new Dictionary<string, int>();

@@ -11,7 +11,7 @@ public class SpellQuestionTests
         new("b", "sleep", 3, "enchantment", 15, 42, "76%-100%"),
     };
 
-    private static MenuData CastMenu() => new(1, "Choose which spell to cast", new[]
+    private static MenuData CastMenu() => new(MenuHow.One, "Choose which spell to cast", new[]
     {
         Fixtures.Head("    Name                 Level Category     Fail Retention"),
         Fixtures.Pick("a", "force bolt             1   attack         0%      100%"),
@@ -32,7 +32,7 @@ public class SpellQuestionTests
     [Fact]
     public void The_spell_view_Menu_with_its_sort_line_stays_a_dialog()
     {
-        var menu = new MenuData(1, "Currently known spells", new[]
+        var menu = new MenuData(MenuHow.One, "Currently known spells", new[]
         {
             Fixtures.Head("    Name                 Level Category     Fail Retention"),
             Fixtures.Pick("a", "force bolt             1   attack         0%      100%"),
@@ -45,8 +45,8 @@ public class SpellQuestionTests
     [Fact]
     public void A_pick_none_Menu_or_one_whose_lines_are_not_the_spells_stays_a_dialog()
     {
-        Assert.Null(SpellQuestion.From(CastMenu() with { How = 0 }, Book));
-        var other = new MenuData(1, "Choose which spell to cast", new[] { Fixtures.Pick("a", "a crossbow bolt") });
+        Assert.Null(SpellQuestion.From(CastMenu() with { How = MenuHow.None }, Book));
+        var other = new MenuData(MenuHow.One, "Choose which spell to cast", new[] { Fixtures.Pick("a", "a crossbow bolt") });
         Assert.Null(SpellQuestion.From(other, Book));
         Assert.Null(SpellQuestion.From(CastMenu(), System.Array.Empty<SpellEntry>()));
     }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Godot.Collections;
+using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -26,10 +27,6 @@ public partial class MenuOverlay : CanvasLayer
     [Signal]
     public delegate void cancelledEventHandler();
 
-    public const int PICK_NONE = 0;
-    public const int PICK_ONE = 1;
-    public const int PICK_ANY = 2;
-
     public static readonly Vector2 TILE = new(232, ItemTile.Height);
     public const int TILE_GAP = HudTheme.TileGap;
     private const float PageStep = 0.8f; // of the list's height PgUp/PgDn scrolls
@@ -37,8 +34,8 @@ public partial class MenuOverlay : CanvasLayer
     private const float MaxWidthShare = 0.9f; // of the screen's width, the widest a menu goes
     private const float MinScrollHeight = TILE_GAP + ItemTile.Height; // on the shortest screen, about one line or tile still shows
 
-    private int _how = -1; // PICK_*; -1 while closed
-    private Godot.Collections.Array _items = new();
+    private MenuHow? _how; // null while closed
+    private IReadOnlyList<MenuLine> _items = System.Array.Empty<MenuLine>();
     private readonly Array<bool> _selected = new();
     private readonly Godot.Collections.Array _rows = new(); // per line: a Row button (pickable list line), a Label (heading, text), a tile (grid); null for skipped lines
     private int _cursor = -1; // the keys' or pad's line; -1 when the cursor is on the footer or nowhere
@@ -83,7 +80,7 @@ public partial class MenuOverlay : CanvasLayer
         if (_okButton == null || _cancelButton == null)
             return;
         bool pad = HudButton.PadKeys();
-        HudButton.SetKey(_okButton, _how == PICK_NONE ? HudButton.BackKey() : (pad ? "Start" : "Enter"));
+        HudButton.SetKey(_okButton, _how == MenuHow.None ? HudButton.BackKey() : (pad ? "Start" : "Enter"));
         HudButton.SetKey(_cancelButton, HudButton.BackKey());
     }
 
@@ -96,16 +93,16 @@ public partial class MenuOverlay : CanvasLayer
         if (_hint == null)
             return;
         bool pad = HudButton.PadKeys();
-        string verb = _how == PICK_ANY ? "select" : "pick";
+        string verb = _how == MenuHow.Any ? "select" : "pick";
         string text = "";
-        if (_how is PICK_ONE or PICK_ANY)
+        if (_how is MenuHow.One or MenuHow.Any)
         {
             var letters = new List<string>();
             for (int i = 0; i < _items.Count; i++)
             {
-                var it = _items[i].AsGodotDictionary();
-                if (it["selectable"].AsBool() && it["letter"].AsString() != "")
-                    letters.Add(it["letter"].AsString());
+                var it = _items[i];
+                if (it.Selectable && it.Letter != "")
+                    letters.Add(it.Letter);
             }
             string keys = letters.Count switch
             {
@@ -117,7 +114,7 @@ public partial class MenuOverlay : CanvasLayer
                 : pad ? $"{{Ⓐ}} {verb}s"
                 : keys == "" ? $"Click to {verb}"
                 : $"Click or press {keys} to {verb}";
-            if (_how == PICK_ANY && !pad && HudButton.KeysShown)
+            if (_how == MenuHow.Any && !pad && HudButton.KeysShown)
                 text += "   {.} all   {-} none";
         }
         HudText.SetKeycapHint(_hint, text);
@@ -180,35 +177,34 @@ public partial class MenuOverlay : CanvasLayer
         _root.Hide();
     }
 
+    /// <summary>
+    /// <see cref="Apply(MenuData?)"/> for a Snapshot Dictionary in the Bridge's keys: GDScript's way in (the
+    /// ux-reviewer's screenshot recipe shows a menu without a game).
+    /// </summary>
+    public void Apply(Dictionary snapshot) => Apply(SnapshotParser.Parse(snapshot).Menu);
+
     /// <summary>Show the Snapshot's menu, or close when it has none.</summary>
-    public void Apply(Dictionary s)
+    public void Apply(MenuData? m)
     {
-        if (!s.TryGetValue("menu", out var menuVar))
-        {
-            Close();
-            return;
-        }
-        var m = menuVar.AsGodotDictionary();
-        if (m.Count == 0)
+        if (m == null)
         {
             Close();
             return;
         }
 
-        _how = m["how"].AsInt32();
-        _items = m["items"].AsGodotArray();
+        _how = m.How;
+        _items = m.Items;
         _selected.Clear();
-        for (int i = 0; i < _items.Count; i++)
-            _selected.Add(_items[i].AsGodotDictionary()["selected"].AsBool());
+        foreach (var line in _items)
+            _selected.Add(line.Selected);
 
-        string prompt = m["prompt"].AsString();
-        _title.Text = prompt;
-        _title.Visible = prompt != "";
-        _okButton.Text = _how == PICK_NONE ? "Close" : "OK";
+        _title.Text = m.Prompt;
+        _title.Visible = m.Prompt != "";
+        _okButton.Text = _how == MenuHow.None ? "Close" : "OK";
         ShowHint();
         Keys();
-        _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
-        _cancelButton.Visible = _how != PICK_NONE;
+        _okButton.Visible = _how != MenuHow.One;   // one pick answers at once
+        _cancelButton.Visible = _how != MenuHow.None;
 
         Build();
         _scroll.ScrollVertical = 0;
@@ -279,10 +275,9 @@ public partial class MenuOverlay : CanvasLayer
 
         _grid = false;
         _list.AddThemeConstantOverride("separation", HudTheme.RowGap);
-        for (int i = 0; i < _items.Count; i++)
+        foreach (var line in _items)
         {
-            var it = _items[i].AsGodotDictionary();
-            if (it.TryGetValue("is_object", out var isObj) && isObj.AsBool())
+            if (line.IsObject)
             {
                 _grid = true;
                 break;
@@ -324,15 +319,15 @@ public partial class MenuOverlay : CanvasLayer
         float indent = 0.0f;
         for (int i = 0; i < _items.Count; i++)
         {
-            var it = _items[i].AsGodotDictionary();
-            if (_how != PICK_NONE && it["selectable"].AsBool() && it["letter"].AsString() != "")
-                indent = Mathf.Max(indent, HudButton.KeyRoomFor(it["letter"].AsString()));
+            var it = _items[i];
+            if (_how != MenuHow.None && it.Selectable && it.Letter != "")
+                indent = Mathf.Max(indent, HudButton.KeyRoomFor(it.Letter));
         }
         for (int i = 0; i < _items.Count; i++)
         {
             int idx = i;
             Control row;
-            if (_how != PICK_NONE && _items[i].AsGodotDictionary()["selectable"].AsBool())
+            if (_how != MenuHow.None && _items[i].Selectable)
             {
                 var b = HudButton.Make(ButtonKind.Row, "");
                 b.Alignment = HorizontalAlignment.Left;
@@ -369,10 +364,10 @@ public partial class MenuOverlay : CanvasLayer
         int run = 0;
         for (int i = 0; i < _items.Count; i++)
         {
-            var it = _items[i].AsGodotDictionary();
-            if (it["selectable"].AsBool())
+            var it = _items[i];
+            if (it.Selectable)
                 run++;
-            else if (it["text"].AsString().Trim() != "")
+            else if (it.Text.Trim() != "")
                 run = 0;
             widest = Mathf.Max(widest, run);
         }
@@ -397,11 +392,11 @@ public partial class MenuOverlay : CanvasLayer
 
         for (int i = 0; i < _items.Count; i++)
         {
-            var it = _items[i].AsGodotDictionary();
-            if (!it["selectable"].AsBool())
+            var it = _items[i];
+            if (!it.Selectable)
             {
                 _names.Add(null);
-                if (it["text"].AsString().Trim() == "")
+                if (it.Text.Trim() == "")
                 {
                     _rows.Add(default);
                     continue;
@@ -451,26 +446,21 @@ public partial class MenuOverlay : CanvasLayer
     /// </summary>
     private Control MakeTile(int i)
     {
-        var it = _items[i].AsGodotDictionary();
-        string text = it["text"].AsString();
-        string letterText = it["letter"].AsString();
-        string glyphCh = it.TryGetValue("glyph_ch", out var gchVar) ? gchVar.AsString() : "";
-        int glyphColor = it.TryGetValue("glyph_color", out var gcVar) ? gcVar.AsInt32() : NetHackPalette.Gray;
-
+        var it = _items[i];
         int idx = i;
         var t = new TipPanel
         {
             CustomMinimumSize = TILE,
             MouseFilter = Control.MouseFilterEnum.Stop,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-            TooltipText = text,
+            TooltipText = it.Text,
         };
         var mat = HudTheme.ApplySlotShader(t, HudTheme.BronzeMid, filled: true, borderPx: HudTheme.SlotBorder, cornerRadius: HudTheme.SlotRadius);
         HudTheme.AttachSlotJuice(t, mat);
         _tileMats[idx] = mat;
         t.GuiInput += (e) => OnRowInput(e, idx);
-        string icon = ItemText.ClassIcon(glyphCh); // the map symbol is the class's: [ armour, ! potion…
-        var nm = ItemTile.Fill(t, TILE, glyphCh, NetHackPalette.At(glyphColor), ItemsList.Capitalise(ItemsList.NoArticle(text)), letterText,
+        string icon = ItemText.ClassIcon(it.GlyphCh); // the map symbol is the class's: [ armour, ! potion…
+        var nm = ItemTile.Fill(t, TILE, it.GlyphCh, NetHackPalette.At(it.GlyphColor), ItemsList.Capitalise(ItemsList.NoArticle(it.Text)), it.Letter,
             HudTheme.BronzeMid, HudTheme.SlotBorder, icon != "" ? icon : null);
 
         _rows.Add(t);
@@ -485,11 +475,11 @@ public partial class MenuOverlay : CanvasLayer
     /// </summary>
     public void Close()
     {
-        _how = -1;
+        _how = null;
         _root.Hide();
     }
 
-    public bool IsOpen() => _how >= 0;
+    public bool IsOpen() => _how != null;
 
     /// <summary>A key while the menu is open; every key is the menu's while it shows.</summary>
     public void HandleKey(InputEventKey e)
@@ -503,7 +493,7 @@ public partial class MenuOverlay : CanvasLayer
             case Key.KpEnter:
                 if (FooterAt() is Button eb)
                     eb.EmitSignal(BaseButton.SignalName.Pressed);
-                else if (_how == PICK_ONE && _cursor >= 0)
+                else if (_how == MenuHow.One && _cursor >= 0)
                     Press(_cursor); // no Primary to press: the line is the answer
                 else
                     ConfirmInternal();
@@ -535,16 +525,16 @@ public partial class MenuOverlay : CanvasLayer
             return;
 
         string c = char.ConvertFromUtf32((int)e.Unicode);
-        if (_how == PICK_NONE)
+        if (_how == MenuHow.None)
         {
             AnswerCancel();
         }
-        else if (_how == PICK_ANY && (c == "." || c == "-"))
+        else if (_how == MenuHow.Any && (c == "." || c == "-"))
         {
             bool mark = c == ".";
             for (int i = 0; i < _items.Count; i++)
             {
-                if (_items[i].AsGodotDictionary()["selectable"].AsBool())
+                if (_items[i].Selectable)
                 {
                     _selected[i] = mark;
                     ShowRow(i);
@@ -555,8 +545,8 @@ public partial class MenuOverlay : CanvasLayer
         {
             for (int i = 0; i < _items.Count; i++)
             {
-                var it = _items[i].AsGodotDictionary();
-                if (it["selectable"].AsBool() && it["letter"].AsString() == c)
+                var it = _items[i];
+                if (it.Selectable && it.Letter == c)
                 {
                     Press(i);
                     return;
@@ -587,10 +577,10 @@ public partial class MenuOverlay : CanvasLayer
         for (int k = 0; k < n; k++)
         {
             i = i >= 0 ? Mathf.PosMod(i + step, n) : (step > 0 ? 0 : n - 1);
-            if (_items[i].AsGodotDictionary()["selectable"].AsBool())
+            if (_items[i].Selectable)
                 break;
         }
-        if (i < 0 || !_items[i].AsGodotDictionary()["selectable"].AsBool())
+        if (i < 0 || !_items[i].Selectable)
             return;
         SetCursor(i);
     }
@@ -638,9 +628,9 @@ public partial class MenuOverlay : CanvasLayer
     private void StepCursor(int d)
     {
         var stops = new List<int>(); // a line's index, or -1 - k for footer button k
-        if (_how != PICK_NONE)
+        if (_how != MenuHow.None)
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].AsGodotDictionary()["selectable"].AsBool())
+                if (_items[i].Selectable)
                     stops.Add(i);
         int lines = stops.Count;
         for (int k = 0; k < Footer().Count; k++)
@@ -692,7 +682,7 @@ public partial class MenuOverlay : CanvasLayer
     public string CursorText() =>
         FooterAt() is Button f ? f.Text
         : _cursor >= 0 && _rows[_cursor].AsGodotObject() is Button b ? b.Text
-        : _cursor >= 0 ? _items[_cursor].AsGodotDictionary()["text"].AsString()
+        : _cursor >= 0 ? _items[_cursor].Text
         : "";
 
     /// <summary>
@@ -761,7 +751,7 @@ public partial class MenuOverlay : CanvasLayer
     {
         if (FooterAt() is Button f)
             f.EmitSignal(BaseButton.SignalName.Pressed);
-        else if (_how == PICK_NONE)
+        else if (_how == MenuHow.None)
             AnswerCancel();
         else if (_cursor >= 0)
             Press(_cursor);
@@ -779,9 +769,9 @@ public partial class MenuOverlay : CanvasLayer
             || (e is InputEventScreenTouch st && st.Pressed))
         {
             GetViewport().SetInputAsHandled();
-            if (_how == PICK_NONE)
+            if (_how == MenuHow.None)
                 AnswerCancel();
-            else if (_items[i].AsGodotDictionary()["selectable"].AsBool())
+            else if (_items[i].Selectable)
                 Press(i);
         }
     }
@@ -790,11 +780,11 @@ public partial class MenuOverlay : CanvasLayer
     {
         if (_grid && _rows[i].AsGodotObject() is Control tile)
             HudTheme.PunchSlot(tile);
-        if (_how == PICK_ONE)
+        if (_how == MenuHow.One)
         {
             Answer(new[] { i });
         }
-        else if (_how == PICK_ANY)
+        else if (_how == MenuHow.Any)
         {
             _selected[i] = !_selected[i];
             ShowRow(i);
@@ -803,7 +793,7 @@ public partial class MenuOverlay : CanvasLayer
 
     private void ConfirmInternal()
     {
-        if (_how == PICK_NONE)
+        if (_how == MenuHow.None)
         {
             AnswerCancel();
             return;
@@ -845,8 +835,8 @@ public partial class MenuOverlay : CanvasLayer
     {
         if (_rows[i].VariantType == Variant.Type.Nil)
             return;
-        var it = _items[i].AsGodotDictionary();
-        bool selectable = it["selectable"].AsBool();
+        var it = _items[i];
+        bool selectable = it.Selectable;
         var rowControl = (Control)_rows[i].AsGodotObject();
 
         if (_grid && selectable)
@@ -866,8 +856,8 @@ public partial class MenuOverlay : CanvasLayer
 
         if (rowControl is Button b)
         {
-            b.Text = it["text"].AsString();
-            HudButton.SetKey(b, it["letter"].AsString());
+            b.Text = it.Text;
+            HudButton.SetKey(b, it.Letter);
             bool cursor = i == _cursor;
             HudButton.SetCursor(b, cursor);
             if (_selected[i])
@@ -876,8 +866,8 @@ public partial class MenuOverlay : CanvasLayer
         }
 
         var l = (Label)rowControl;
-        string line = it["text"].AsString();
+        string line = it.Text;
         l.Text = line;
-        HudText.Apply(l, line != "" && _how != PICK_NONE ? TextRole.Heading : TextRole.Row);
+        HudText.Apply(l, line != "" && _how != MenuHow.None ? TextRole.Heading : TextRole.Row);
     }
 }

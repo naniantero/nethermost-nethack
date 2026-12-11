@@ -43,7 +43,7 @@ public class ItemQuestionTests
     [Fact]
     public void ListLikelyCandidatesIsNoExtra()
     {
-        var menu = new MenuData(1, "What do you want to use or apply?", new[]
+        var menu = new MenuData(MenuHow.One, "What do you want to use or apply?", new[]
         {
             Fixtures.Obj("a", "a +1 spear (weapon in right hand)"),
             Fixtures.Head("Special"),
@@ -56,7 +56,7 @@ public class ItemQuestionTests
         Assert.Null(q.Answer("d"));
     }
 
-    private static MenuData WieldWithEverything() => new(1, "What do you want to wield?", new[]
+    private static MenuData WieldWithEverything() => new(MenuHow.One, "What do you want to wield?", new[]
     {
         Fixtures.Head("Weapons"),
         Fixtures.Obj("a", "a +1 spear (weapon in right hand)"),
@@ -69,7 +69,7 @@ public class ItemQuestionTests
     [Fact]
     public void AMenuOfManyPicksStaysADialog()
     {
-        var menu = new MenuData(2, "What would you like to drop?", new[] { Fixtures.Obj("a", "a +1 spear (weapon in right hand)") });
+        var menu = new MenuData(MenuHow.Any, "What would you like to drop?", new[] { Fixtures.Obj("a", "a +1 spear (weapon in right hand)") });
         Assert.Null(ItemQuestion.From(menu, Pack));
     }
 
@@ -77,14 +77,14 @@ public class ItemQuestionTests
     public void ObjectsNotInThePackStayADialog()
     {
         // A floor or container list reuses letters a, b…: its names do not match the pack's.
-        var menu = new MenuData(1, "Take what?", new[] { Fixtures.Obj("a", "a crossbow bolt") });
+        var menu = new MenuData(MenuHow.One, "Take what?", new[] { Fixtures.Obj("a", "a crossbow bolt") });
         Assert.Null(ItemQuestion.From(menu, Pack));
     }
 
     [Fact]
     public void AMenuWithoutObjectsStaysADialog()
     {
-        var menu = new MenuData(1, "Choose which spell to cast", new[] { Fixtures.Pick("a", "force bolt") });
+        var menu = new MenuData(MenuHow.One, "Choose which spell to cast", new[] { Fixtures.Pick("a", "force bolt") });
         Assert.Null(ItemQuestion.From(menu, Pack));
     }
 }

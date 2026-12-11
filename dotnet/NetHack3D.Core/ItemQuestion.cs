@@ -10,8 +10,6 @@ public sealed record ItemQuestionExtra(int Index, string Letter, string Text);
 /// </summary>
 public sealed class ItemQuestion
 {
-    private const int PickOne = 1;
-
     private readonly Dictionary<string, int> _index;
     private readonly HashSet<string> _pack;
     private readonly int? _everything; // the "* (list everything)" line: the rest of the pack behind it
@@ -47,7 +45,7 @@ public sealed class ItemQuestion
 
     public static ItemQuestion? From(MenuData menu, IReadOnlyList<InventoryItem> pack)
     {
-        if (menu.How != PickOne)
+        if (menu.How != MenuHow.One)
             return null;
         var names = pack.ToDictionary(p => p.Letter, p => p.Name);
         var index = new Dictionary<string, int>();
