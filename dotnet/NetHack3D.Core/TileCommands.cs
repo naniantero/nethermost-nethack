@@ -158,7 +158,24 @@ public static class TileCommands
             ?? pack.FirstOrDefault(it => Named(it, "credit card"));
     }
 
-    /// <summary>The Tip's hint: the first two Commands of the Tile's ring, not Travel or More…</summary>
+    /// <summary>
+    /// A Tile's Tip: its name and, on the next line after <paramref name="hintPrefix"/>, its <see cref="Hint"/>
+    /// joined by " · " (no line when there is none); "" on a plain Tile. One wording for the mouse's Tip and the
+    /// map's pad Tip; the mouse adds its own prefix.
+    /// </summary>
+    public static string TipText(Snapshot s, TilePos tile, Func<int, string> glyphName, LockedDoors? locked = null,
+        bool canEnhance = false, string hintPrefix = "")
+    {
+        if (IsPlain(s, tile, glyphName))
+            return "";
+        string text = Describe(s, tile, glyphName, locked);
+        var hint = Hint(s, tile, locked, canEnhance);
+        if (hint.Count > 0)
+            text += "\n" + hintPrefix + string.Join(" · ", hint);
+        return text;
+    }
+
+    /// <summary>The Tip's hint: the first two Commands of the Tile's ring, not Travel or More… (public for tests: <see cref="TipText"/> is the way in).</summary>
     public static List<string> Hint(Snapshot s, TilePos tile, LockedDoors? locked = null, bool canEnhance = false)
     {
         var list = new List<string>(2);
@@ -233,7 +250,7 @@ public static class TileCommands
 
     /// <summary>
     /// True if the Tile is unexplored, bare stone, wall, floor or corridor: nothing worth a name.
-    /// Never the Hero's Tile.
+    /// Never the Hero's Tile. (Public for tests: <see cref="TipText"/> is the way in.)
     /// </summary>
     public static bool IsPlain(Snapshot s, TilePos tile, Func<int, string> glyphName)
     {

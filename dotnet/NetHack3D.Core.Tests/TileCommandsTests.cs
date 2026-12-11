@@ -151,6 +151,30 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void A_Tiles_tip_is_its_name_then_its_hint_line_and_nothing_on_a_plain_Tile()
+    {
+        var s = FloorRoom();
+        static string Name(int g) => g switch { 1 => "floor of a room", 3 => "arrow trap", _ => "dagger" };
+        var plain = new TilePos(11, 5);
+        s.Glyphs[plain.Index] = 1;
+        Assert.Equal("", TileCommands.TipText(s, plain, Name));
+
+        var near = new TilePos(10, 6); // a step away, a dagger on it
+        s.GClass[near.Index] = (byte)GlyphClass.Object;
+        s.Glyphs[near.Index] = 7;
+        Assert.Equal("dagger\nStep · Step, pick up", TileCommands.TipText(s, near, Name));
+        Assert.Equal("dagger\n🖱 right: Step · Step, pick up", TileCommands.TipText(s, near, Name, hintPrefix: "🖱 right: "));
+
+        var trap = new TilePos(30, 8); // far: Travel and More… only, no hint line
+        s.Glyphs[trap.Index] = 3;
+        Assert.Equal("arrow trap", TileCommands.TipText(s, trap, Name));
+        Assert.Equal("arrow trap", TileCommands.TipText(s, trap, Name, hintPrefix: "🖱 right: ")); // no hint, no prefix
+
+        Assert.DoesNotContain("Enhance", TileCommands.TipText(s, s.Hero, Name));
+        Assert.Contains("Enhance", TileCommands.TipText(s, s.Hero, Name, canEnhance: true));
+    }
+
+    [Fact]
     public void An_entrys_keycap_is_its_first_key_when_that_can_stand_on_a_keycap()
     {
         Assert.Equal("w", new CommandEntry("Wield", new[] { (int)'w' }).KeyCap);

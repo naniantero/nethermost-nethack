@@ -157,16 +157,8 @@ public partial class MapScreen : CanvasLayer
     public LockedDoors? Doors { get; set; }
 
     /// <summary>A map tile's name and hint line, as the map's Tile Tip says them ("" on a plain tile).</summary>
-    public static string TileTipText(Snapshot? s, TilePos tp, LockedDoors? doors = null)
-    {
-        if (s == null || TileCommands.IsPlain(s, tp, NetHackBridgeClient.GlyphName))
-            return "";
-        string text = TileCommands.Describe(s, tp, NetHackBridgeClient.GlyphName, doors);
-        var hint = TileCommands.Hint(s, tp, doors);
-        if (hint.Count > 0)
-            text += "\n" + string.Join(" · ", hint);
-        return text;
-    }
+    private static string TileTipText(Snapshot? s, TilePos tp, LockedDoors? doors = null) =>
+        s == null ? "" : TileCommands.TipText(s, tp, NetHackBridgeClient.GlyphName, doors);
 
     /// <summary>A cursor at rest for TipDelay shows its tile's tip.</summary>
     public override void _Process(double delta)

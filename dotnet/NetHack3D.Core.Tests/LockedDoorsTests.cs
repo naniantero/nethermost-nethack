@@ -105,6 +105,7 @@ public class LockedDoorsTests
         Assert.Equal("locked door", TileCommands.Describe(s, door, _ => "doorway", KnownLocked(s, door)));
         Assert.Equal("doorway", TileCommands.Describe(s, door, _ => "doorway", new LockedDoors()));
         Assert.Equal(new[] { "Kick", "Check for traps" }, TileCommands.Hint(s, door, KnownLocked(s, door)));
+        Assert.Equal("locked door\nKick · Check for traps", TileCommands.TipText(s, door, _ => "closed door", KnownLocked(s, door)));
     }
 
     [Fact]

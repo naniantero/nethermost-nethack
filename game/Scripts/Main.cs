@@ -942,17 +942,9 @@ public partial class Main : Node3D
             return;
         }
         var t = Level.TileAt(Cam, _hoverAt.Value);
-        string text = "";
-        if (t is { } tp)
-        {
-            if (!TileCommands.IsPlain(_snap, tp, NetHackBridgeClient.GlyphName))
-            {
-                text = TileCommands.Describe(_snap, tp, NetHackBridgeClient.GlyphName, _doors);
-                var hint = TileCommands.Hint(_snap, tp, _doors, _skills.Ready);
-                if (hint.Count > 0)
-                    text += "\n🖱 right: " + string.Join(" · ", hint);
-            }
-        }
+        string text = t is { } tp
+            ? TileCommands.TipText(_snap, tp, NetHackBridgeClient.GlyphName, _doors, _skills.Ready, hintPrefix: "🖱 right: ")
+            : "";
         Tip.Hover(_hoverAt.Value, t is { } at ? Variant.From(new Vector2I(at.X, at.Y)) : default, text);
     }
 
