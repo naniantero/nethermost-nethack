@@ -104,7 +104,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 36 | Shader constants and caches | pattern | resolved |
 | 37 | Core: list rules | core | resolved |
 | 38 | Core: ItemsFocus | core | resolved |
-| 39 | Core: MenuCursor | core | ready-for-agent |
+| 39 | Core: MenuCursor | core | resolved |
 | 40 | Core: Conditions | core | ready-for-agent |
 | 41 | Core: LevelMemory, TerrainShapes | core | ready-for-agent |
 | 42 | Core: PendingReplies, routing, Run(CommandEntry) | core | ready-for-agent |

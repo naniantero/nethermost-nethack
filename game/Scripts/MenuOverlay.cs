@@ -92,32 +92,7 @@ public partial class MenuOverlay : CanvasLayer
     {
         if (_hint == null)
             return;
-        bool pad = HudButton.PadKeys();
-        string verb = _how == MenuHow.Any ? "select" : "pick";
-        string text = "";
-        if (_how is MenuHow.One or MenuHow.Any)
-        {
-            var letters = new List<string>();
-            for (int i = 0; i < _items.Count; i++)
-            {
-                var it = _items[i];
-                if (it.Selectable && it.Letter != "")
-                    letters.Add(it.Letter);
-            }
-            string keys = letters.Count switch
-            {
-                0 => "",
-                1 => $"{{{letters[0]}}}",
-                _ => $"{{{letters[0]}}}–{{{letters[^1]}}}",
-            };
-            text = !HudButton.KeysShown ? $"Tap to {verb}"
-                : pad ? $"{{Ⓐ}} {verb}s"
-                : keys == "" ? $"Click to {verb}"
-                : $"Click or press {keys} to {verb}";
-            if (_how == MenuHow.Any && !pad && HudButton.KeysShown)
-                text += "   {.} all   {-} none";
-        }
-        HudText.SetKeycapHint(_hint, text);
+        HudText.SetKeycapHint(_hint, MenuCursor.Hint(_how ?? MenuHow.None, _items, HudButton.PadKeys(), HudButton.KeysShown));
     }
 
     public override void _Ready()
@@ -576,26 +551,11 @@ public partial class MenuOverlay : CanvasLayer
     {
         if (_grid)
         {
-            int to = GridStep(dir);
-            if (to >= 0)
+            if (MenuCursor.GridStep(_groups, _cursor, dir.X, dir.Y, _cols) is int to)
                 SetCursor(to);
-            return;
         }
-        if (dir.Y == 0)
-            return;
-
-        int step = dir.Y;
-        int n = _items.Count;
-        int i = _cursor;
-        for (int k = 0; k < n; k++)
-        {
-            i = i >= 0 ? Mathf.PosMod(i + step, n) : (step > 0 ? 0 : n - 1);
-            if (_items[i].Selectable)
-                break;
-        }
-        if (i < 0 || !_items[i].Selectable)
-            return;
-        SetCursor(i);
+        else if (MenuCursor.ListStep(_items, _cursor, dir.Y) is int i)
+            SetCursor(i);
     }
 
     private void SetCursor(int i)
@@ -640,24 +600,15 @@ public partial class MenuOverlay : CanvasLayer
     /// <summary>Tab (+1) / Shift-Tab (-1): the pickable lines in order, then the footer buttons, round again.</summary>
     private void StepCursor(int d)
     {
-        var stops = new List<int>(); // a line's index, or -1 - k for footer button k
-        if (_how != MenuHow.None)
-            for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Selectable)
-                    stops.Add(i);
-        int lines = stops.Count;
-        for (int k = 0; k < Footer().Count; k++)
-            stops.Add(-1 - k);
-        if (stops.Count == 0)
+        MenuStop? at = _foot >= 0 ? MenuStop.OnFooter(_foot) : _cursor >= 0 ? MenuStop.OnLine(_cursor) : null;
+        if (MenuCursor.Tab(_items, _how != MenuHow.None, Footer().Count, at, d) is not { } to)
             return;
-        int at = _foot >= 0 ? lines + _foot : _cursor >= 0 ? stops.IndexOf(_cursor) : -1;
-        int to = at < 0 ? (d > 0 ? 0 : stops.Count - 1) : Mathf.PosMod(at + d, stops.Count);
-        if (stops[to] >= 0)
-            SetCursor(stops[to]);
+        if (to.Line >= 0)
+            SetCursor(to.Line);
         else
         {
             SetCursor(-1);
-            _foot = -1 - stops[to];
+            _foot = to.Foot;
             FrameFooter();
         }
     }
@@ -697,67 +648,6 @@ public partial class MenuOverlay : CanvasLayer
         : _cursor >= 0 && _rows[_cursor].AsGodotObject() is Button b ? b.Text
         : _cursor >= 0 ? _items[_cursor].Text
         : "";
-
-    /// <summary>
-    /// The tile one step from the cursor in `dir`, or -1 to stay. Sideways
-    /// follows reading order across groups; up and down keep the column,
-    /// moving into the previous or next group past a group's edge.
-    /// </summary>
-    private int GridStep(Vector2I dir)
-    {
-        if (_groups.Count == 0)
-            return -1;
-        if (_cursor < 0)
-            return _groups[0][0];
-
-        int gi = -1;
-        int pos = -1;
-        for (int g = 0; g < _groups.Count; g++)
-        {
-            pos = _groups[g].IndexOf(_cursor);
-            if (pos >= 0)
-            {
-                gi = g;
-                break;
-            }
-        }
-        if (gi < 0)
-            return _groups[0][0];
-
-        var group = _groups[gi];
-        if (dir.X != 0)
-        {
-            var flat = new List<int>();
-            foreach (var g in _groups)
-                flat.AddRange(g);
-            int k = flat.IndexOf(_cursor) + dir.X;
-            return k >= 0 && k < flat.Count ? flat[k] : -1;
-        }
-        if (dir.Y > 0)
-        {
-            if (pos + _cols < group.Count)
-                return group[pos + _cols];
-            if (pos / _cols < (group.Count - 1) / _cols)
-                return group[^1]; // the last row is shorter
-            if (gi + 1 < _groups.Count)
-            {
-                var next = _groups[gi + 1];
-                return next[Mathf.Min(pos % _cols, next.Count - 1)];
-            }
-        }
-        else if (dir.Y < 0)
-        {
-            if (pos - _cols >= 0)
-                return group[pos - _cols];
-            if (gi > 0)
-            {
-                var prev = _groups[gi - 1];
-                int lastRow = (prev.Count - 1) / _cols;
-                return prev[Mathf.Min(lastRow * _cols + pos % _cols, prev.Count - 1)];
-            }
-        }
-        return -1;
-    }
 
     /// <summary>Gamepad: pick or mark the cursor's line (a list to read just closes).</summary>
     public void PressCursor()

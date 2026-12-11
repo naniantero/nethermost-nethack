@@ -127,6 +127,20 @@ public static class MenuKeysTest
         menu.Cancel();
         ctx.Root.Size = TestContext.DefaultSize;
 
+        // A grid (object lines as tiles, in groups): the arrows walk the tiles (MenuCursor.GridStep).
+        menu.Apply(Long(objects: true));
+        await ctx.WaitFrame();
+        Press(menu, Godot.Key.Right);
+        ctx.Check("menu: in a grid → from the footer goes to the first tile", menu.CursorLine() == 1, menu.CursorText());
+        Press(menu, Godot.Key.Right);
+        ctx.Check("menu: in a grid → walks to the next tile", menu.CursorLine() == 2, menu.CursorText());
+        Press(menu, Godot.Key.Down);
+        int below = menu.CursorLine();
+        ctx.Check("menu: in a grid ↓ goes a row down", below > 3 && below <= 17, menu.CursorText()); // a row of 2+ tiles on; 17: Long's group 1 ends
+        Press(menu, Godot.Key.Up);
+        ctx.Check("menu: in a grid ↑ comes back up the column", menu.CursorLine() == 2, menu.CursorText());
+        menu.Cancel();
+
         // GDScript's way in (the ux-reviewer's screenshot recipe): a Snapshot Dictionary in the Bridge's keys.
         menu.Apply(new Godot.Collections.Dictionary
         {
