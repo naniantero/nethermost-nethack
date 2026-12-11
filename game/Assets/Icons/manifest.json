@@ -1,6 +1,6 @@
 {
   "art_direction": "Forged Bronze & Obsidian HUD \u2014 24x24 monochrome white vector icons (1.85px rounded stroke + subtle 14-25% fill tint) modulated at runtime by Godot Control.Modulate.",
-  "count": 60,
+  "count": 62,
   "assets": [
     {
       "id": "badge_eyewear",
@@ -595,6 +595,26 @@
     {
       "id": "item_spellbook",
       "path": "game/Assets/Icons/item_spellbook.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "ui_chevron_down",
+      "path": "game/Assets/Icons/ui_chevron_down.svg",
+      "format": "svg",
+      "viewBox": "0 0 24 24",
+      "strokeWidth": 1.85,
+      "source": "project-original-svg",
+      "license": "project-internal",
+      "technical_checks_passed": true
+    },
+    {
+      "id": "ui_chevron_up",
+      "path": "game/Assets/Icons/ui_chevron_up.svg",
       "format": "svg",
       "viewBox": "0 0 24 24",
       "strokeWidth": 1.85,

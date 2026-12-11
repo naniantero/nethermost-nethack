@@ -8,7 +8,8 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: the corners (the Hub button and ★ top left,
 /// the messages top right, the minimap bottom left where it fits); one bottom-centre layout at every
-/// width (the vitals on the bottom line, always shown, the Here panel PanelGap above them); a long pack scrolls in the Items view.
+/// width (the vitals on the bottom line, always shown, the Here panel PanelGap above them); on a phone the Here panel
+/// folds to its title row on a new Tile; a long pack scrolls in the Items view.
 /// </summary>
 public static class HudLayoutTest
 {
@@ -39,6 +40,7 @@ public static class HudLayoutTest
 
         foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
+        await PhoneHere(ctx, main);
         ctx.Root.Size = new Vector2I(1600, 900);
         await ctx.Settle();
         main.Here.Hide();
@@ -201,6 +203,67 @@ public static class HudLayoutTest
         main.Here.CloseOther();
         main.Here.Hide();
         await ctx.Settle();
+    }
+
+    /// <summary>
+    /// On a phone the Here panel folds to its title row, centred PanelGap above the vitals, on every new Tile;
+    /// a tap opens it, a tap on its title row folds it, and it stays as it is while the Hero stays on the Tile.
+    /// A desktop never folds it.
+    /// </summary>
+    private static async Task PhoneHere(TestContext ctx, Main main)
+    {
+        var size = new Vector2I(852, 393); // an iPhone 15 Pro, in points
+        ctx.Root.Size = size;
+        var stairs = new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(10, 5), HereFeature = "staircase up out of the dungeon" };
+        bool was = main.Here.Folds;
+        try
+        {
+            main.Here.Folds = true;
+            main.Here.Apply(stairs);
+            await ctx.Settle();
+            Rect2 chip = main.Here.GetGlobalRect();
+            Rect2 vit = main.Vitals.GetGlobalRect();
+            ctx.Check("phone: on a new Tile the Here panel is folded to its title row, no buttons",
+                main.Here.Visible && main.Here.Folded && !main.Here.ButtonsShown(), $"chip {chip}");
+            ctx.Check("phone: folded, it is centred PanelGap above the vitals, narrower and lower than the panel",
+                Mathf.Abs(chip.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.Position.Y - chip.End.Y - HudTheme.PanelGap) < 1
+                    && chip.Size.X < HerePanel.Width && chip.Size.Y < HudTheme.BottomRow, $"chip {chip} vitals {vit}");
+            await ctx.Shot("phone_here_folded");
+
+            await ctx.Click(chip.GetCenter());
+            await ctx.Settle();
+            Rect2 open = main.Here.GetGlobalRect();
+            ctx.Check("phone: a tap opens the full panel, its buttons and its width",
+                !main.Here.Folded && main.Here.ButtonsShown() && Mathf.Abs(open.Size.X - HerePanel.Width) < 1, $"open {open}");
+            await ctx.Shot("phone_here_open");
+
+            var dagger = new NetHack3D.Core.InventoryItem("", ")", 0, ")", 0, 1, "", "", "a dagger");
+            main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = stairs.Hero, HereFeature = stairs.HereFeature, Here = new[] { dagger }, HereTotal = 1 });
+            await ctx.Settle();
+            ctx.Check("phone: a new Snapshot on the same Tile keeps the panel open", !main.Here.Folded);
+
+            await ctx.Click(main.Here.HeadRect().GetCenter());
+            await ctx.Settle();
+            ctx.Check("phone: a tap on the title row folds it again", main.Here.Folded && !main.Here.ButtonsShown());
+
+            await ctx.Click(main.Here.GetGlobalRect().GetCenter());
+            await ctx.Settle();
+            ctx.Check("phone: and a tap opens it again", !main.Here.Folded);
+            main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(11, 5), HereFeature = "fountain" });
+            await ctx.Settle();
+            ctx.Check("phone: the next Tile starts folded", main.Here.Folded);
+
+            main.Here.Folds = false;
+            main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(12, 5), HereFeature = "fountain" });
+            await ctx.Settle();
+            ctx.Check("desktop: the Here panel never folds",
+                !main.Here.Folded && main.Here.ButtonsShown() && Mathf.Abs(main.Here.GetGlobalRect().Size.X - HerePanel.Width) < 1);
+        }
+        finally
+        {
+            main.Here.Folds = was;
+            main.Here.Hide();
+        }
     }
 
     /// <summary>On a phone (KeysShown off) no keycap shows: a button keeps its key for a keyboard but draws no cap, rows lose their letter column.</summary>

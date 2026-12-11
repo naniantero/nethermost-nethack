@@ -15,6 +15,9 @@ namespace NetHack3D;
 /// Enter/Space press; Esc or any other key takes it away (.scratch/keyboard-cursor/spec.md).
 /// Hidden when the Tile holds nothing worth it. As wide as the vitals, at every screen width; it grows
 /// upward from PanelGap over the vitals (which keep to the screen's bottom line).
+/// On a phone or tablet (Folds) it folds to its title row on every new Tile, as wide as its words, so it doesn't
+/// cover the map: a tap opens it, a tap on the open panel's title row folds it again, and it stays as it is while
+/// the Hero stays on the Tile. While a pad is connected it doesn't fold: Ⓧ acts on a button that shows.
 /// </summary>
 public partial class HerePanel : PanelContainer
 {
@@ -23,6 +26,7 @@ public partial class HerePanel : PanelContainer
     /// <summary>The panel's bottom, pixels above the screen's bottom: PanelGap over the vitals.</summary>
     public const float FromBottom = HudTheme.Edge + Vitals.HEIGHT + HudTheme.PanelGap;
     private const float OtherColumn = 160; // the Other… Rows go in columns at least this wide, so the panel stays low
+    private const int ChevronPx = 22; // a command icon's size
 
     private readonly Label _title = HudText.Make(TextRole.Subtitle);
     private readonly VBoxContainer _rows = new();
@@ -34,6 +38,36 @@ public partial class HerePanel : PanelContainer
     private readonly List<Godot.Collections.Dictionary> _otherEntries = new();
     private readonly KeyCursor _cursor = new(0);
     private bool _keys; // Tab gave the panel the keys
+    // The title row: the title, then (Folds only) a chevron, down to fold, up to open; the whole row is the tap target.
+    private readonly HBoxContainer _head = new() { MouseFilter = MouseFilterEnum.Pass };
+    private readonly TextureRect _chevron = HudTheme.MakeIconRect("ui_chevron_down", new Vector2(ChevronPx, ChevronPx), HudTheme.BronzeBright)!;
+    private readonly ColorRect _divider = HudTheme.Divider();
+    private bool _folds = WindowFit.Mobile; // developer's choice 2026-12-11
+    private bool _folded;
+    private bool _pressing; // a press began on the title row: its release toggles the fold
+    private (int Dnum, int Depth, TilePos Hero)? _tile; // the last Snapshot's Tile: a new one folds the panel
+
+    /// <summary>Whether the panel folds to its title row on every new Tile: on a phone or tablet. Tests set it.</summary>
+    public bool Folds
+    {
+        get => _folds;
+        internal set
+        {
+            _folds = value;
+            if (!value)
+                SetFolded(false);
+            Fit();
+        }
+    }
+
+    /// <summary>Folded to its title row (Folds only). For tests.</summary>
+    public bool Folded => _folded;
+
+    /// <summary>Whether the action buttons show (not while folded). For tests.</summary>
+    public bool ButtonsShown() => _buttons.IsVisibleInTree();
+
+    /// <summary>The title row, the tap that folds or opens the panel. For tests.</summary>
+    public Rect2 HeadRect() => _head.GetGlobalRect();
 
     /// <summary>An action button: its entry's keys go to the Core.</summary>
     public event Action<CommandEntry>? Chosen;
@@ -53,9 +87,15 @@ public partial class HerePanel : PanelContainer
         v.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
         _rows.AddThemeConstantOverride("separation", HudTheme.RowGap);
         Clip(_title);
+        _title.VerticalAlignment = VerticalAlignment.Center;
+        _chevron.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _head.CustomMinimumSize = new Vector2(0, HudTheme.IconButton); // a finger's target
+        _head.AddThemeConstantOverride("separation", HudTheme.SpaceM);
+        _head.AddChild(_title);
+        _head.AddChild(_chevron);
         var what = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; // grows, so the buttons keep to the bottom
         what.AddThemeConstantOverride("separation", HudTheme.HeadingGap);
-        what.AddChild(_title);
+        what.AddChild(_head);
         what.AddChild(_rows);
         what.AddChild(_more);
         // The Rows' words line up with the title: their own inset goes into the panel's padding.
@@ -67,7 +107,7 @@ public partial class HerePanel : PanelContainer
         _otherPad.Hide();
         what.AddChild(_otherPad);
         v.AddChild(what);
-        v.AddChild(HudTheme.Divider());
+        v.AddChild(_divider);
         _buttons.AddThemeConstantOverride("separation", HudTheme.SpaceM);
         v.AddChild(_buttons);
         AddChild(v);
@@ -79,6 +119,7 @@ public partial class HerePanel : PanelContainer
     {
         if (!Visible)
             return;
+        SetFolded(false);
         _otherEntries.Clear();
         _otherEntries.AddRange(entries);
         foreach (var c in _other.GetChildren())
@@ -155,6 +196,7 @@ public partial class HerePanel : PanelContainer
     {
         if (!Visible)
             return;
+        SetFolded(false);
         _keys = true;
         Cursor();
         _cursor.Show();
@@ -189,23 +231,97 @@ public partial class HerePanel : PanelContainer
 
     private bool _hasRows, _hasMore;
 
-    /// <summary>The things on the Tile show unless Other… is open.</summary>
+    /// <summary>The things on the Tile show unless Other… is open or the panel is folded.</summary>
     private void Things()
     {
-        _rows.Visible = _hasRows && !OtherOpen(); // an empty list would still take its gap
-        _more.Visible = _hasMore && !OtherOpen();
+        _rows.Visible = _hasRows && !OtherOpen() && !_folded; // an empty list would still take its gap
+        _more.Visible = _hasMore && !OtherOpen() && !_folded;
+    }
+
+    /// <summary>A new game: the next Tile is a new one, the panel open until then.</summary>
+    public void Reset()
+    {
+        _tile = null;
+        SetFolded(false);
+    }
+
+    private void SetFolded(bool folded)
+    {
+        if (_folded == folded)
+            return;
+        _folded = folded;
+        if (folded)
+        {
+            KeysStop();
+            CloseOther();
+        }
+        _chevron.Texture = HudTheme.LoadIcon(folded ? "ui_chevron_up" : "ui_chevron_down");
+        Things();
+        Fit();
+        Callable.From(Place).CallDeferred();
+    }
+
+    /// <summary>Folded: the title row alone, as wide as its words (at most the panel's width). Open: the whole panel.</summary>
+    private void Fit()
+    {
+        _divider.Visible = !_folded;
+        _buttons.Visible = !_folded;
+        _chevron.Visible = _folds;
+        _head.MouseDefaultCursorShape = _folds ? CursorShape.PointingHand : CursorShape.Arrow;
+        CustomMinimumSize = _folded ? Vector2.Zero : new Vector2(Width, HudTheme.BottomRow);
+        _title.CustomMinimumSize = new Vector2(_folded ? TitleWidth() : 0, 0); // a clipped label asks for no width of its own
+    }
+
+    /// <summary>The title's words' width, at most what the panel's width leaves beside the chevron.</summary>
+    private float TitleWidth()
+    {
+        float words = HudButton.DisplayFont.GetStringSize(_title.Text, HorizontalAlignment.Left, -1, HudText.Size(TextRole.Subtitle)).X;
+        return Mathf.Min(Mathf.Ceil(words), Width - 2 * HudTheme.PanelPad - ChevronPx - HudTheme.SpaceM);
+    }
+
+    /// <summary>Folds: a press and release on the title row (anywhere on the folded panel) folds or opens it; the chevron lights while pressed.</summary>
+    public override void _GuiInput(InputEvent e)
+    {
+        if (!_folds || e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+            return;
+        var target = _folded ? new Rect2(Vector2.Zero, Size) : new Rect2(_head.GlobalPosition - GlobalPosition, _head.Size);
+        bool on = target.HasPoint(mb.Position);
+        if (mb.Pressed)
+        {
+            _pressing = on;
+            if (!on)
+                return;
+            _chevron.Modulate = HudTheme.HoverGold;
+            AcceptEvent();
+            return;
+        }
+        if (!_pressing)
+            return;
+        _pressing = false;
+        _chevron.Modulate = HudTheme.BronzeBright;
+        if (on)
+            SetFolded(!_folded);
+        AcceptEvent();
+    }
+
+    /// <summary>A pad came or went: with one the panel stays open, so Ⓧ's button shows.</summary>
+    private void PadChanged()
+    {
+        if (HudButton.PadKeys())
+            SetFolded(false);
+        Buttons();
     }
 
     public override void _EnterTree()
     {
-        HudButton.PadKeysChanged += Buttons;
+        HudButton.PadKeysChanged += PadChanged;
         HudButton.PointerUsed += KeysStop;
         GetViewport().SizeChanged += Place;
     }
 
     public override void _ExitTree()
     {
-        HudButton.PadKeysChanged -= Buttons;
+        HudButton.PadKeysChanged -= PadChanged;
         HudButton.PointerUsed -= KeysStop;
         GetViewport().SizeChanged -= Place;
     }
@@ -226,6 +342,10 @@ public partial class HerePanel : PanelContainer
     {
         _otherPad.Hide(); // a new Snapshot: the commands may have changed
         _otherEntries.Clear();
+        var tile = (s.Dnum, s.Depth, s.Hero);
+        if (_tile != tile && _folds && !HudButton.PadKeys())
+            SetFolded(true);
+        _tile = tile;
         if (!HereActions.Worth(s))
         {
             KeysStop();
@@ -249,6 +369,7 @@ public partial class HerePanel : PanelContainer
         _hasRows = shown > 0;
         Things();
         Buttons();
+        Fit();
         Show();
         Callable.From(Place).CallDeferred();
     }
@@ -317,7 +438,8 @@ public partial class HerePanel : PanelContainer
     private void Place()
     {
         var view = GetViewportRect().Size;
-        Size = new Vector2(Width, GetCombinedMinimumSize().Y);
-        Position = new Vector2((view.X - Width) / 2.0f, view.Y - Size.Y - FromBottom);
+        var min = GetCombinedMinimumSize();
+        Size = new Vector2(_folded ? min.X : Width, min.Y);
+        Position = new Vector2((view.X - Size.X) / 2.0f, view.Y - Size.Y - FromBottom);
     }
 }

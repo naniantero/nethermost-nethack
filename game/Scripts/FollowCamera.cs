@@ -15,8 +15,14 @@ public partial class FollowCamera : Camera3D
     [Export] public float ShakeMaxRoll { get; set; } = 0.045f;
     [Export(PropertyHint.Range, "0,1,0.05")] public float ShakeStrength { get; set; } = 1.0f;
 
+    /// <summary>The camera's distance on a phone or tablet, as a share of Offset: its screen is a few centimetres tall (developer's choice 2026-12-11).</summary>
+    private const float MobileDistance = 0.42f;
+
+    /// <summary>Scales the offset for the screen: 1 on a desktop, <see cref="MobileDistance"/> on a phone or tablet.</summary>
+    private readonly float _distance = WindowFit.Mobile ? MobileDistance : 1.0f;
+
     /// <summary>
-    /// Scales the offset: below 1 the camera is closer (the Hero's death).
+    /// Scales the offset on top of the screen's distance: below 1 the camera is closer (the Hero's death).
     /// </summary>
     public float Zoom { get; set; } = 1.0f;
 
@@ -80,7 +86,7 @@ public partial class FollowCamera : Camera3D
     public override void _Process(double delta)
     {
         _focus = _focus.Lerp(_target, 1.0f - Mathf.Exp(-Stiffness * (float)delta));
-        Vector3 restPos = _focus + Offset * Zoom;
+        Vector3 restPos = _focus + Offset * (_distance * Zoom);
         Position = restPos;
         LookAt(_focus, Vector3.Up);
 

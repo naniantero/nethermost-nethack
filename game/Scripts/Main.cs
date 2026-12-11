@@ -556,7 +556,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The Core's "Things that are here:" window when the Here panel already lists them all: answer it
-    /// at once, the panel is enough (developer's choice 2026-12-10).
+    /// at once, the panel is enough (developer's choice 2026-12-10); folded on a phone, its title gives the count and a tap the list.
     /// </summary>
     private bool SkipHereList(Snapshot snap)
     {
@@ -678,6 +678,7 @@ public partial class Main : Node3D
         TextInput.Close();
         _doors.Clear();
         _skills.Clear();
+        Here.Reset();
         Vitals.SetCanEnhance(false);
     }
 
