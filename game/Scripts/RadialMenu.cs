@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -12,7 +11,7 @@ namespace NetHack3D;
 ///   hold, drag towards an entry, release: picks it (release in the middle,
 ///   or without moving, keeps the ring open);
 ///   open, then click or tap an entry; the middle or outside, or Esc, closes.
-/// Resting on a "more" entry while holding opens its ring; picking it does
+/// Resting on a More… entry while holding opens its ring; picking it does
 /// too. Esc in a sub-ring goes back one ring. A ring may have a `center`
 /// entry, picked in the middle instead of closing. Any other key closes the
 /// ring and goes on to the game: the keyboard always works. 1…9 (the top row, not the keypad's
@@ -23,16 +22,13 @@ namespace NetHack3D;
 public partial class RadialMenu : CanvasLayer
 {
     [Signal]
-    public delegate void chosenEventHandler(Dictionary entry);
-
-    [Signal]
     public delegate void cancelledEventHandler();
 
     private const float INNER = 46.0f;
     private const float OUTER = 150.0f;
     private const float MidRadius = (INNER + OUTER) / 2.0f; // where the labels sit and pads aim
     private const float GAP = 0.03f; // radians between segments
-    private const float DWELL = 0.35f; // seconds resting on "more" while holding opens it
+    private const float DWELL = 0.35f; // seconds resting on a More… entry while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
     private const int LabelOutlineSize = 4;
     private const float LabelWidth = 104.0f; // a segment's label room: the keycap and the words
@@ -50,7 +46,7 @@ public partial class RadialMenu : CanvasLayer
     private const float RING_R = OUTER + RING_PAD;
 
     /// <summary>SVG icon name per Command (res://Assets/Icons/{name}.svg).</summary>
-    private static readonly System.Collections.Generic.Dictionary<string, string> CommandIcons = new()
+    private static readonly Dictionary<string, string> CommandIcons = new()
     {
         ["Search"] = "cmd_search", ["Pray"] = "cmd_pray", ["Kick"] = "cmd_kick",
         ["Force"] = "cmd_force", ["Loot"] = "cmd_loot", ["Enhance"] = "cmd_enhance",
@@ -66,7 +62,7 @@ public partial class RadialMenu : CanvasLayer
         ["Attributes"] = "cmd_attributes", ["Overview"] = "cmd_overview", ["Help"] = "cmd_help",
     };
 
-    private static readonly System.Collections.Generic.Dictionary<string, string> ExtraIcons = new()
+    private static readonly Dictionary<string, string> ExtraIcons = new()
     {
         ["More…"] = "cmd_overview",
         ["Go and pick up"] = "cmd_pickup",
@@ -86,14 +82,14 @@ public partial class RadialMenu : CanvasLayer
     private ShaderMaterial _ringMat = null!;
     private Control _labelsLayer = null!;
     private Tween? _popTween;
-    private Godot.Collections.Array _entries = new();
-    private readonly Stack<(Godot.Collections.Array Entries, string Title)> _stack = new();
+    private IReadOnlyList<CommandEntry> _entries = System.Array.Empty<CommandEntry>();
+    private readonly Stack<(IReadOnlyList<CommandEntry> Entries, string Title)> _stack = new();
     private string _title = "";
     private int _hover = -1;
     private bool _held; // the right button is still down since the ring opened
     private float _dwell;
     private Vector2 _pressedAt = Vector2.Zero; // near the screen edge the ring opens away from it
-    private Dictionary _centerEntry = new();
+    private CommandEntry? _centerEntry;
     private bool _numbers = true;
     private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
 
@@ -151,7 +147,7 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
     /// <param name="numbers">1…9 pick the entries (a Command ring); false on a prompt's ring, whose answers keep their own keys.</param>
-    public void Open(Vector2 at, Godot.Collections.Array entries, string title = "", bool held = true, Dictionary? center = null,
+    public void Open(Vector2 at, IReadOnlyList<CommandEntry> entries, string title = "", bool held = true, CommandEntry? center = null,
         bool numbers = true)
     {
         _numbers = numbers;
@@ -163,12 +159,15 @@ public partial class RadialMenu : CanvasLayer
         _stack.Clear();
         _held = held;
         _pressedAt = at;
-        _centerEntry = center ?? new Dictionary();
+        _centerEntry = center;
         _stickFree = held || (PadInput.Stick(false) == Vector2.Zero && PadInput.Move() == Vector2.Zero);
         _canvas.Show();
         ShowRing(entries, title);
         SetProcess(_held);
     }
+
+    /// <summary>An entry picked (not a More… one: that opens its ring).</summary>
+    public event System.Action<CommandEntry>? Chosen;
 
     /// <summary>The ring closed (picked, cancelled, or closed by another key or view).</summary>
     public event System.Action? Closed;
@@ -193,7 +192,7 @@ public partial class RadialMenu : CanvasLayer
         return result;
     }
 
-    private void ShowRing(Godot.Collections.Array entries, string title)
+    private void ShowRing(IReadOnlyList<CommandEntry> entries, string title)
     {
         _entries = entries;
         _title = title;
@@ -209,7 +208,7 @@ public partial class RadialMenu : CanvasLayer
         _ringMat.SetShaderParameter("count", _entries.Count);
         _ringMat.SetShaderParameter("hover_idx", _hover);
         _ringMat.SetShaderParameter("dwell_ratio", Mathf.Clamp(_dwell / DWELL, 0.0f, 1.0f));
-        bool centerActive = _stack.Count > 0 || _centerEntry.Count > 0;
+        bool centerActive = _stack.Count > 0 || _centerEntry != null;
         _ringMat.SetShaderParameter("center_active", centerActive ? 1.0f : 0.0f);
     }
 
@@ -312,9 +311,9 @@ public partial class RadialMenu : CanvasLayer
             {
                 Pick(k);
             }
-            else if (left && middle && _centerEntry.Count > 0 && _stack.Count == 0)
+            else if (left && middle && _centerEntry is { } center && _stack.Count == 0)
             {
-                PickCenter();
+                PickCenter(center);
             }
             else if (left && middle && _stack.Count > 0)
             {
@@ -341,9 +340,9 @@ public partial class RadialMenu : CanvasLayer
                 {
                     Pick(_hover);
                 }
-                else if (_centerEntry.Count > 0 && _stack.Count == 0)
+                else if (_centerEntry is { } center && _stack.Count == 0)
                 {
-                    PickCenter();
+                    PickCenter(center);
                 }
                 return;
             }
@@ -388,10 +387,10 @@ public partial class RadialMenu : CanvasLayer
     }
 
     /// <summary>The middle entry (Self in a direction ring) picked.</summary>
-    private void PickCenter()
+    private void PickCenter(CommandEntry center)
     {
         Close();
-        EmitSignal(SignalName.chosen, _centerEntry);
+        Chosen?.Invoke(center);
     }
 
     /// <summary>Esc or B: the ring this one opened from, or none.</summary>
@@ -403,7 +402,7 @@ public partial class RadialMenu : CanvasLayer
             Back();
     }
 
-    private string LabelOf(int k) => _entries[k].AsGodotDictionary()["label"].AsString();
+    private string LabelOf(int k) => _entries[k].Label;
 
     private void Dismiss()
     {
@@ -415,8 +414,7 @@ public partial class RadialMenu : CanvasLayer
     {
         if (!IsOpen() || !_held || _hover < 0)
             return;
-        var entry = _entries[_hover].AsGodotDictionary();
-        if (!entry.ContainsKey("more"))
+        if (_entries[_hover].More == null)
             return;
         _dwell += (float)delta;
         SyncShader();
@@ -426,18 +424,18 @@ public partial class RadialMenu : CanvasLayer
 
     private void Pick(int k)
     {
-        var entry = _entries[k].AsGodotDictionary();
-        if (entry.TryGetValue("more", out var moreVar))
+        var entry = _entries[k];
+        if (entry.More is { } more)
         {
             _stack.Push((_entries, _title));
-            string label = entry["label"].AsString();
+            string label = entry.Label;
             if (label.EndsWith("…"))
                 label = label[..^1];
-            ShowRing(moreVar.AsGodotArray(), label);
+            ShowRing(more, label);
             return;
         }
         Close();
-        EmitSignal(SignalName.chosen, entry);
+        Chosen?.Invoke(entry);
     }
 
     private void Back()
@@ -514,11 +512,7 @@ public partial class RadialMenu : CanvasLayer
             return null;
         if (_numbers)
             return k < 9 ? (k + 1).ToString() : null;
-        var e = _entries[k].AsGodotDictionary();
-        if (!e.TryGetValue("keys", out var kv) || kv.AsGodotArray().Count != 1)
-            return null;
-        int key = kv.AsGodotArray()[0].AsInt32();
-        return KeyCodes.Cap(key);
+        return _entries[k].Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
     }
 
     /// <summary>`text` at TextBody if it fits `width`, else TextSmall, else TextSmall cut short with "…".</summary>

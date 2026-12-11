@@ -2,8 +2,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using NetHack3D.Core;
-using Array = Godot.Collections.Array;
-using Dictionary = Godot.Collections.Dictionary;
 
 namespace NetHack3D.Tests;
 
@@ -14,13 +12,8 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class RingKeysTest
 {
-    private static Array Entries(params string[] labels)
-    {
-        var a = new Array();
-        foreach (var l in labels)
-            a.Add(new Dictionary { ["label"] = l, ["keys"] = new Array { (int)'x' } });
-        return a;
-    }
+    private static CommandEntry[] Entries(params string[] labels) =>
+        labels.Select(l => new CommandEntry(l, new[] { (int)'x' })).ToArray();
 
     public static async Task Run(TestContext ctx)
     {
@@ -46,7 +39,7 @@ public static class RingKeysTest
         ctx.Root.AddChild(ring);
         await ctx.WaitFrame();
         string picked = "";
-        ring.chosen += e => picked = e["label"].AsString();
+        ring.Chosen += e => picked = e.Label;
 
         ring.Open(new Vector2(640, 400), Entries("Kick", "Unlock", "Check for traps"), "locked door", false);
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '1'));

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -18,8 +17,8 @@ public partial class FavouritesView : CanvasLayer
 {
     private const float Width = 300;
 
-    /// <summary>An item's verb or a spell's Cast, as the dictionary Main.OnRingChosen takes.</summary>
-    public event System.Action<Dictionary>? Chosen;
+    /// <summary>An item's verb or a spell's Cast picked, for Main.Run.</summary>
+    public event System.Action<CommandEntry>? Chosen;
 
     private readonly Control _root;
     private readonly PanelContainer _panel;
@@ -166,7 +165,7 @@ public partial class FavouritesView : CanvasLayer
         if (_item != null)
         {
             if (i >= 0 && i < _verbs.Count)
-                Chosen?.Invoke(ItemText.ToEntryDict(_verbs[i].Entry));
+                Chosen?.Invoke(_verbs[i].Entry);
             return;
         }
         if (i < 0 || i >= _rows.Count)
@@ -174,7 +173,7 @@ public partial class FavouritesView : CanvasLayer
         var row = _rows[i];
         if (row.Spell != null)
         {
-            Chosen?.Invoke(ItemText.ToEntryDict(SpellsList.Cast(row.Spell)));
+            Chosen?.Invoke(SpellsList.Cast(row.Spell));
             return;
         }
         _item = row.Item;

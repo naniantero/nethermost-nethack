@@ -29,7 +29,7 @@ public static class HintsTest
             $"card {card} here {herePanel} vitals {vit}");
         await ctx.Shot("hint_banner_1600");
 
-        main.Here.OpenOther(new[] { new Godot.Collections.Dictionary { ["label"] = "Search" } }, false);
+        main.Here.OpenOther(new[] { new CommandEntry("Search") }, false);
         await ctx.Settle();
         ctx.Check("hints: the banner gives way while Other… is open, the card still waiting",
             main.Hints.CardRect() == new Rect2() && main.Hints.BannerHeight() == 0 && main.Hints.ShownId() == "start");

@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Godot;
-using Godot.Collections;
 using System.Collections.Generic;
 
 namespace NetHack3D.Tests;
@@ -193,9 +192,8 @@ public static class HudLayoutTest
             $"prompt {prompt} here {three}");
         main.Messages.Apply(new NetHack3D.Core.Snapshot());
 
-        var cmds = new List<Dictionary>();
-        foreach (string l in new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" })
-            cmds.Add(new Dictionary { ["label"] = l });
+        var cmds = new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" }
+            .Select(l => new NetHack3D.Core.CommandEntry(l)).ToList();
         main.Here.OpenOther(cmds, false);
         await ctx.Settle();
         Rect2 other = main.Here.GetGlobalRect();

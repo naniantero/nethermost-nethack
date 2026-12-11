@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Bridge;
 using NetHack3D.Core;
 
@@ -155,9 +154,9 @@ public partial class Main : Node3D
         GetNode("Hud").AddChild(HubButton);
         Here = new HerePanel { Name = "Here" };
         GetNode("Hud").AddChild(Here);
-        Here.Chosen += e => OnRingChosen(ItemText.ToEntryDict(e));
+        Here.Chosen += Run;
         Here.Other += () => OpenHereOther(false);
-        Here.OtherChosen += OnRingChosen;
+        Here.OtherChosen += Run;
         Here.VisibilityChanged += LayoutBottom;
         Here.Resized += LayoutBottom;
         Here.OtherToggled += LayoutBottom;
@@ -174,7 +173,7 @@ public partial class Main : Node3D
         Items.VerbChosen += e =>
         {
             CloseViews(); // the player sees what the verb does
-            OnRingChosen(e);
+            Run(e);
         };
         Spells = new SpellsView { Name = "Spells" };
         AddChild(Spells);
@@ -183,7 +182,7 @@ public partial class Main : Node3D
         Spells.CastChosen += e =>
         {
             CloseViews(); // the player sees the spell go off (or the direction prompt)
-            OnRingChosen(ItemText.ToEntryDict(e));
+            Run(e);
         };
         Hub = new HubView { Name = "Hub" };
         AddChild(Hub);
@@ -204,7 +203,7 @@ public partial class Main : Node3D
         Favs.Chosen += e =>
         {
             Favs.Close(); // the player sees what the pick does
-            OnRingChosen(e);
+            Run(e);
         };
         HoverTip = new HoverTip
         {
@@ -261,12 +260,12 @@ public partial class Main : Node3D
         Hub.MenuPicked += OpenMainMenu;
         Menu.chosen += SendMenu;
         Menu.cancelled += OnMenuCancelled;
-        Ring.chosen += OnRingChosen;
+        Ring.Chosen += Run;
         Ring.cancelled += OnRingCancelled;
         Ring.Closed += PromptOverStack;
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
-        Sheet.chosen += OnRingChosen;
+        Sheet.Chosen += Run;
         History.Toggled += open => Messages.Visible = !open;
         TextInput.Submitted += text => Bridge.SendText(text);
         TextInput.Cancelled += () => SendKey(KeyCodes.Esc);
@@ -509,7 +508,7 @@ public partial class Main : Node3D
     private void OpenRingAt(TilePos t, Vector2 at, bool held)
     {
         _promptRing = false;
-        Ring.Open(at, ItemText.ToEntryArray(CommandsAt(t)), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held);
+        Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held);
     }
 
     /// <summary>What the Hero can do at Tile `t` now.</summary>
@@ -570,10 +569,10 @@ public partial class Main : Node3D
         {
             _promptRing = true;
             Ring.Open(Cam.UnprojectPosition(Level.HeroPosition()),
-                ItemText.ToEntryArray(answers.Entries),
+                answers.Entries,
                 answers.Title,
                 false,
-                answers.Center != null ? ItemText.ToEntryDict(answers.Center) : null,
+                answers.Center,
                 numbers: false); // its answers keep their own keys (y, n, a direction)
             Messages.PromptBeside(Ring.RingRect()); // the question stays readable, not under the ring (until it closes)
         }
@@ -1126,7 +1125,7 @@ public partial class Main : Node3D
             case JoyButton.X:
                 // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
                 if (Here.Actions.Count > 0)
-                    OnRingChosen(ItemText.ToEntryDict(Here.Actions[0]));
+                    Run(Here.Actions[0]);
                 else
                     SendKey(',');
                 break;
@@ -1149,10 +1148,7 @@ public partial class Main : Node3D
             return;
         }
         Tip.HideTip();
-        var entries = new List<Dictionary>();
-        foreach (var entry in CommandsAt(_snap.Hero))
-            entries.Add(ItemText.ToEntryDict(entry));
-        Here.OpenOther(entries, pad);
+        Here.OpenOther(CommandsAt(_snap.Hero), pad);
     }
 
     /// <summary>The Command ring on the Hero's own Tile.</summary>
@@ -1332,44 +1328,29 @@ public partial class Main : Node3D
         return true;
     }
 
-    public void OnRingChosen(Dictionary entry)
+    /// <summary>
+    /// Runs a Command entry, from whichever view or ring picked it: its replies wait for the Core's questions, then
+    /// it travels (and sends its Then keys on arriving) or sends its keys.
+    /// </summary>
+    public void Run(CommandEntry entry)
     {
         FlushSteps();
         _pointer = true;
         _promptRing = false;
-        var answers = new List<Answer>();
-        if (entry.TryGetValue("answers", out var ansVar))
-        {
-            foreach (var a in ansVar.AsGodotArray())
-            {
-                var d = a.AsGodotDictionary();
-                answers.Add(new Answer(d["ask"].AsString(), d["key"].AsInt32()));
-            }
-        }
-        _replies.Expect(new CommandEntry("", // its replies only: the label is the ring's
-            Pick: entry.TryGetValue("pick", out var pickVar) ? pickVar.AsString() : null, Answers: answers));
-        if (entry.TryGetValue("travel", out var tv))
+        _replies.Expect(entry);
+        if (entry.Travel is { } to)
         {
             if (Staging() || Menu.IsOpen())
                 return;
             _awaiting = true;
-            var target = tv.AsVector2I();
-            int[]? then = null;
-            if (entry.TryGetValue("then", out var thenVal))
-            {
-                var arr = thenVal.AsGodotArray();
-                then = new int[arr.Count];
-                for (int i = 0; i < arr.Count; i++)
-                    then[i] = arr[i].AsInt32();
-            }
-            _replies.Travel(new TilePos(target.X, target.Y), then);
-            Bridge.SendClick(target.X, target.Y);
+            _replies.Travel(to, entry.Then);
+            Bridge.SendClick(to.X, to.Y);
             return;
         }
-        if (entry.TryGetValue("keys", out var kv))
+        if (entry.Keys != null)
         {
-            foreach (var k in kv.AsGodotArray())
-                SendKey(k.AsInt32());
+            foreach (int k in entry.Keys)
+                SendKey(k);
         }
     }
 
@@ -1458,7 +1439,7 @@ public partial class Main : Node3D
     {
         if (_snap is not { Menu: null, TextInput: null } || _snap.Prompt.Length > 0)
             return;
-        OnRingChosen(ItemText.ToEntryDict(Commands.Enhance));
+        Run(Commands.Enhance);
     }
 
     public void SendKey(int k)

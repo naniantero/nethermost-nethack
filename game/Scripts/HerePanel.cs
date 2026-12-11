@@ -34,7 +34,7 @@ public partial class HerePanel : PanelContainer
     private IReadOnlyList<CommandEntry> _actions = Array.Empty<CommandEntry>();
     private readonly GridContainer _other = new() { Columns = Math.Max(1, (int)((Width - 2 * HudTheme.PanelPad) / OtherColumn)) }; // the Tile's commands, while Other… is open
     private readonly MarginContainer _otherPad = new();
-    private readonly List<Godot.Collections.Dictionary> _otherEntries = new();
+    private readonly List<CommandEntry> _otherEntries = new();
     private readonly KeyCursor _cursor = new(0);
     private bool _keys; // Tab gave the panel the keys
     // The title row: the title, then (Folds only) a chevron, down to fold, up to open; the whole row is the tap target.
@@ -90,7 +90,7 @@ public partial class HerePanel : PanelContainer
     public event Action? Other;
 
     /// <summary>A Row of the Other… commands: its entry's keys go to the Core.</summary>
-    public event Action<Godot.Collections.Dictionary>? OtherChosen;
+    public event Action<CommandEntry>? OtherChosen;
 
     public HerePanel()
     {
@@ -129,7 +129,7 @@ public partial class HerePanel : PanelContainer
     }
 
     /// <summary>Swaps the things for the Tile's commands under the title, the buttons for Back; the pad gets the first Row.</summary>
-    public void OpenOther(IEnumerable<Godot.Collections.Dictionary> entries, bool pad)
+    public void OpenOther(IEnumerable<CommandEntry> entries, bool pad)
     {
         if (!Visible)
             return;
@@ -140,7 +140,7 @@ public partial class HerePanel : PanelContainer
         for (int i = 0; i < _otherEntries.Count; i++)
         {
             int idx = i;
-            var b = HudButton.Make(ButtonKind.Row, _otherEntries[i]["label"].AsString(), HudTheme.TextBody);
+            var b = HudButton.Make(ButtonKind.Row, _otherEntries[i].Label, HudTheme.TextBody);
             b.Alignment = HorizontalAlignment.Left;
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.Pressed += () => PickOther(idx);
@@ -168,7 +168,7 @@ public partial class HerePanel : PanelContainer
         var a = new Godot.Collections.Array();
         if (OtherOpen())
             foreach (var e in _otherEntries)
-                a.Add(e["label"]);
+                a.Add(e.Label);
         return a;
     }
 

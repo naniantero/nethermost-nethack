@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -24,7 +23,7 @@ public partial class ItemsView : CanvasLayer
     private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
-    public event System.Action<Dictionary>? VerbChosen;
+    public event System.Action<CommandEntry>? VerbChosen;
 
     /// <summary>An answer picked (prompt mode): the letter and how to answer the Core's Menu with it.</summary>
     public event System.Action<string, ItemMenuPick>? Answered;
@@ -309,7 +308,7 @@ public partial class ItemsView : CanvasLayer
     {
         if (i < 0 || i >= _verbs.Count)
             return;
-        VerbChosen?.Invoke(ItemText.ToEntryDict(_verbs[i].Line.Entry));
+        VerbChosen?.Invoke(_verbs[i].Line.Entry);
     }
 
     /// <summary>Pad Y, `*`, the Star button: the selected item into Favourites, or out.</summary>

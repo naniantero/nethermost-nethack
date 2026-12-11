@@ -12,8 +12,8 @@ namespace NetHack3D;
 /// </summary>
 public partial class CharacterSheetView : CanvasLayer
 {
-    [Signal]
-    public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
+    /// <summary>A verb of the slot's list picked: the sheet has closed.</summary>
+    public event System.Action<CommandEntry>? Chosen;
 
     private static readonly Color Faded = new(HudTheme.ParchmentText, 0.35f);
     private static readonly Color EmptySlot = new(HudTheme.MutedSepia, 0.28f); // an empty slot's icon or glyph
@@ -166,10 +166,10 @@ public partial class CharacterSheetView : CanvasLayer
         _root.AddChild(_glow);
         _dollScroll.GetVScrollBar().ValueChanged += _ => _glow.QueueRedraw(); // the frame follows its slot as the doll scrolls
         _verbs = new ContextList();
-        _verbs.chosen += e =>
+        _verbs.Chosen += e =>
         {
             Close();
-            EmitSignal(SignalName.chosen, e);
+            Chosen?.Invoke(e);
         };
         _root.AddChild(_verbs);
     }

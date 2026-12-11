@@ -1,5 +1,4 @@
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -78,47 +77,4 @@ public static class ItemText
     /// <summary>An item's <see cref="Mark"/>: its <see cref="RowIcon"/>, or its glyph.</summary>
     public static Control Mark(InventoryItem it, float px, Color tint, int glyphPx) =>
         Mark(RowIcon(it), px, tint, it.GlyphCh, NetHackPalette.At(it.GlyphColor), glyphPx);
-
-    /// <summary>Command entries as the array the Command ring opens with.</summary>
-    public static Godot.Collections.Array ToEntryArray(IReadOnlyList<CommandEntry> entries)
-    {
-        var arr = new Godot.Collections.Array();
-        foreach (var e in entries)
-            arr.Add(ToEntryDict(e));
-        return arr;
-    }
-
-    /// <summary>A Command entry as the dictionary Main.OnRingChosen takes: only the fields it has.</summary>
-    public static Dictionary ToEntryDict(CommandEntry e)
-    {
-        var d = new Dictionary { ["label"] = e.Label };
-        if (e.Keys != null)
-        {
-            var keys = new Godot.Collections.Array();
-            foreach (int k in e.Keys)
-                keys.Add(k);
-            d["keys"] = keys;
-        }
-        if (e.Travel.HasValue)
-            d["travel"] = new Vector2I(e.Travel.Value.X, e.Travel.Value.Y);
-        if (e.Then != null)
-        {
-            var then = new Godot.Collections.Array();
-            foreach (int k in e.Then)
-                then.Add(k);
-            d["then"] = then;
-        }
-        if (e.More != null)
-            d["more"] = ToEntryArray(e.More);
-        if (e.Pick != null)
-            d["pick"] = e.Pick;
-        if (e.Answers != null)
-        {
-            var answers = new Godot.Collections.Array();
-            foreach (var a in e.Answers)
-                answers.Add(new Dictionary { ["ask"] = a.Ask, ["key"] = a.Key });
-            d["answers"] = answers;
-        }
-        return d;
-    }
 }

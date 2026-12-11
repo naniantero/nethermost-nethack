@@ -6,13 +6,13 @@ namespace NetHack3D;
 
 /// <summary>
 /// The Context list: an item's short name over the ItemVerbs that fit its class, opened beside
-/// the Paper doll slot it belongs to. A pick closes it and goes out through `chosen` as keys.
+/// the Paper doll slot it belongs to. A pick closes it and goes out through `Chosen`.
 /// The Character sheet holds one.
 /// </summary>
 public partial class ContextList : PanelContainer
 {
-    [Signal]
-    public delegate void chosenEventHandler(Godot.Collections.Dictionary entry);
+    /// <summary>A verb picked.</summary>
+    public event System.Action<CommandEntry>? Chosen;
 
     private readonly VBoxContainer _box;
     private readonly List<VerbLine> _verbs = new();
@@ -104,9 +104,9 @@ public partial class ContextList : PanelContainer
     {
         if (!IsOpen() || i < 0 || i >= _verbs.Count)
             return;
-        var e = ItemText.ToEntryDict(_verbs[i].Entry);
+        var e = _verbs[i].Entry;
         Close();
-        EmitSignal(SignalName.chosen, e);
+        Chosen?.Invoke(e);
     }
 
     public void Close()

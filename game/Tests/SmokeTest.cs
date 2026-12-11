@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Bridge;
 using NetHack3D.Core;
 
@@ -105,7 +104,7 @@ public static class SmokeTest
         main.CloseViews();
 
         // A pointer Command that asks a direction: the compass ring opens on the Hero, its question beside it.
-        main.OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Kick", KeyCodes.Ctrl('d'))));
+        main.Run(TileCommands.KeysEntry("Kick", KeyCodes.Ctrl('d')));
         await g.Until(() => main.Ring.IsOpen() && g.Snap.Prompt.Contains("direction"));
         Rect2 ringR = main.Ring.RingRect(), promptR = main.Messages.PromptRect();
         ctx.Check("smoke: a prompt's question sits PanelGap right of its ring, centred on it, on screen",
