@@ -543,36 +543,37 @@ public partial class Main : Node3D
         {
             Getpos.Close();
         }
-        if (_replies.Next(snap, HerePanel.Rows) is { } reply)
+        var route = Questions.Route(snap, _replies, HerePanel.Rows, snap.Invent, KnownSpells);
+        switch (route.Kind)
         {
-            Send(reply, snap);
-            Items.EndAsk();
-            Spells.EndAsk();
-            return;
-        }
-        if (snap.Menu != null && ItemQuestion.From(snap.Menu, snap.Invent) is { } ask)
-        {
-            // One item of the pack: asked in the Items view's prompt mode, not a dialog.
-            Menu.Close(); // closes a dialog left open
-            Spells.EndAsk();
-            if (!Items.Asking())
-                CloseViews();
-            Items.Ask(ask, snap.Invent);
-            return;
+            case QuestionKind.Reply:
+                Send(route.Reply!, snap);
+                Items.EndAsk();
+                Spells.EndAsk();
+                return;
+            case QuestionKind.Item:
+                // One item of the pack: asked in the Items view's prompt mode, not a dialog.
+                Menu.Close(); // closes a dialog left open
+                Spells.EndAsk();
+                if (!Items.Asking())
+                    CloseViews();
+                Items.Ask(route.Item!, snap.Invent);
+                return;
+            case QuestionKind.Spell:
+                // The Core's own Z Menu: asked in the Spells view's prompt mode.
+                Items.EndAsk();
+                Menu.Close();
+                if (!Spells.Asking())
+                    CloseViews();
+                Spells.Ask(route.Spell!, KnownSpells);
+                return;
+            case QuestionKind.Menu:
+                break; // below
         }
         Items.EndAsk();
-        if (snap.Menu != null && SpellQuestion.From(snap.Menu, KnownSpells) is { } spellAsk)
-        {
-            // The Core's own Z Menu: asked in the Spells view's prompt mode.
-            Menu.Close();
-            if (!Spells.Asking())
-                CloseViews();
-            Spells.Ask(spellAsk, KnownSpells);
-            return;
-        }
         Spells.EndAsk();
         Menu.Apply(snap.Menu);
-        var answers = PromptAnswers.ForPrompt(snap);
+        var answers = route.Prompt;
         if (_pointer && answers != null)
         {
             _promptRing = true;
