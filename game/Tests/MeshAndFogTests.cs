@@ -69,7 +69,7 @@ public static class MeshAndFogTests
         await ctx.WaitFrame();
         string[] keys = { "wall", "front_wall", "floor", "door", "front_door", "stairs_up", "stairs_down", "bars", "feature" };
         foreach (var k in keys)
-            ctx.Check($"LevelView {k} uses ArrayMesh", view.Blocks[k].Multimesh.Mesh is ArrayMesh);
+            ctx.Check($"LevelView {k} uses ArrayMesh", view.Blocks[k].Mesh is ArrayMesh);
         view.QueueFree();
     }
 

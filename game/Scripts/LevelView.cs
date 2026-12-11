@@ -1065,7 +1065,7 @@ void fragment() {
 
     public CombatFx Fx { get; private set; } = null!;
 
-    public Dictionary<string, MultiMeshInstance3D> Blocks { get; } = new();
+    public Dictionary<string, BlockLayer> Blocks { get; } = new();
     public List<Label3D> Cards { get; } = new();
     public Dictionary<string, PackedScene?> ModelScenes { get; } = new();
     public Dictionary<string, List<Node3D>> Models { get; } = new();
@@ -1089,7 +1089,7 @@ void fragment() {
     /// arrows, the fx_ streams and flames).</summary>
     public BlockLook? BlockLookOf(string block)
     {
-        if (Blocks[block].MaterialOverride is not ShaderMaterial m || m.Shader != _blockShader)
+        if (Blocks[block].Material is not ShaderMaterial m || m.Shader != _blockShader)
             return null;
         return new BlockLook(m.GetShaderParameter(SurfaceParameter).AsInt32(), m.GetShaderParameter(GlowInViewParameter).AsSingle(),
             m.GetShaderParameter(GlowRememberedParameter).AsSingle(), m.GetShaderParameter(RememberedShadeParameter).AsSingle(),
@@ -1187,25 +1187,25 @@ void fragment() {
 
         AddBlock("wall", WallMesh.Build(WallH, WallCourses), WallColor, WallH / 2.0f, SurfWall);
         AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), WallColor, FrontWallH / 2.0f, SurfWall);
-        ((ShaderMaterial)Blocks["front_wall"].MaterialOverride).SetShaderParameter("wall_height", FrontWallH);
+        ((ShaderMaterial)Blocks["front_wall"].Material).SetShaderParameter("wall_height", FrontWallH);
         AddBlock("floor", EnvMesh.Floor(), new Color(0.42f, 0.4f, 0.37f), -0.05f, SurfFloor);
         for (int i = 0; i < DebrisMeshes.Length; i++)
         {
             bool slab = i >= StoneVariants;
             var tint = slab ? new Color(0.47f, 0.44f, 0.39f) : new Color(0.35f, 0.33f, 0.30f);
             AddBlock(DebrisMeshes[i], EnvMesh.FloorFragment(i, slab), tint, 0);
-            var material = (ShaderMaterial)Blocks[DebrisMeshes[i]].MaterialOverride;
+            var material = (ShaderMaterial)Blocks[DebrisMeshes[i]].Material;
             material.SetShaderParameter("unlit_glow_scale", 0.65f);
         }
         AddBlock("corridor", MakeBox(new Vector3(1, 0.08f, 1)), new Color(0.3f, 0.27f, 0.22f), -0.04f, SurfCorridor);
         AddBlock("rock", MakeBox(new Vector3(1, WallH, 1), new Vector3I(5, 2, 5)), RockColor, WallH / 2.0f, SurfRock);
         AddBlock("front_rock", MakeBox(new Vector3(1, FrontWallH, 1), new Vector3I(5, 1, 5)), RockColor, FrontWallH / 2.0f, SurfRock);
-        ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_top_wobble", 0.03f);
-        ((ShaderMaterial)Blocks["rock"].MaterialOverride).SetShaderParameter("rock_height", WallH);
-        ((ShaderMaterial)Blocks["front_rock"].MaterialOverride).SetShaderParameter("rock_height", FrontWallH);
+        ((ShaderMaterial)Blocks["front_rock"].Material).SetShaderParameter("rock_top_wobble", 0.03f);
+        ((ShaderMaterial)Blocks["rock"].Material).SetShaderParameter("rock_height", WallH);
+        ((ShaderMaterial)Blocks["front_rock"].Material).SetShaderParameter("rock_height", FrontWallH);
         AddBlock("door", EnvMesh.Door(DoorH, 2), DoorColor, DoorH / 2.0f, SurfDoor);
         AddBlock("front_door", EnvMesh.Door(FrontDoorH, 1), DoorColor, FrontDoorH / 2.0f, SurfDoor);
-        ((ShaderMaterial)Blocks["front_door"].MaterialOverride).SetShaderParameter("is_front_door", true);
+        ((ShaderMaterial)Blocks["front_door"].Material).SetShaderParameter("is_front_door", true);
         AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), -EnvMesh.StairsBase);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
         AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), -EnvMesh.FeatureBase); // altar, and any unknown feature
@@ -1238,11 +1238,11 @@ void fragment() {
 
         foreach (var kv in FlatFinish)
         {
-            var mat = (ShaderMaterial)Blocks[kv.Key].MaterialOverride;
+            var mat = (ShaderMaterial)Blocks[kv.Key].Material;
             mat.SetShaderParameter("flat_roughness", kv.Value.X);
             mat.SetShaderParameter("flat_specular", kv.Value.Y);
         }
-        ((ShaderMaterial)Blocks["throne"].MaterialOverride).SetShaderParameter("flat_metal", 0.75f); // gilt
+        ((ShaderMaterial)Blocks["throne"].Material).SetShaderParameter("flat_metal", 0.75f); // gilt
         InitItems();
 
         _hero = new Node3D { Visible = false };
@@ -1293,6 +1293,9 @@ void fragment() {
     /// <inheritdoc cref="TileCentre(int,int)"/>
     public static Vector3 TileCentre(TilePos t) => TileCentre(t.X, t.Y);
 
+    /// <summary>The Tile whose centre is nearest world point <paramref name="p"/> (the inverse of <see cref="TileCentre(int,int)"/>); may be off the map.</summary>
+    public static TilePos TileOf(Vector3 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
+
     public Vector3 HeroPosition() => TileCentre(_heroTile);
 
     public Vector3 HeroDrawnPosition() => _hero.Position;
@@ -1304,8 +1307,7 @@ void fragment() {
         var d = cam.ProjectRayNormal(screen);
         if (Mathf.Abs(d.Y) < 0.0001f)
             return null;
-        var p = o + d * (-o.Y / d.Y);
-        var t = new TilePos(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z));
+        var t = TileOf(o + d * (-o.Y / d.Y));
         return t.InBounds ? t : null;
     }
 
@@ -1599,13 +1601,7 @@ void fragment() {
         }
 
         foreach (var kv in Blocks)
-        {
-            var mm = kv.Value.Multimesh;
-            var list = _blockTransforms[kv.Key];
-            mm.InstanceCount = list.Count;
-            for (int i = 0; i < list.Count; i++)
-                mm.SetInstanceTransform(i, list[i]);
-        }
+            kv.Value.Fill(_blockTransforms[kv.Key]);
     }
 
     public void Reset()
@@ -2372,25 +2368,25 @@ void fragment() {
         };
     }
 
-    /// <summary>A MultiMesh block of `mesh` drawn with `material`, or the block shader in `color` and `surface`.</summary>
+    /// <summary>A block of `mesh` drawn with `material`, or the block shader in `color` and `surface`.</summary>
     private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat, Material? material = null)
     {
-        Blocks[blockName] = NewInstances(mesh, material ?? MakeBlockMaterial(color, surface), y);
+        Blocks[blockName] = new BlockLayer(this, blockName, mesh, material ?? MakeBlockMaterial(color, surface), y);
         _blockTransforms[blockName] = new List<Transform3D>();
     }
 
-    /// <summary>A MultiMesh of `mesh` in `material`, `y` up, its instances placed later (`customData`: a colour each).</summary>
-    private MultiMeshInstance3D NewInstances(Mesh mesh, Material material, float y, bool customData = false)
+    /// <summary>A MultiMesh of `mesh` in `material`, `y` up, a colour per instance, its instances placed later.</summary>
+    private MultiMeshInstance3D NewColouredInstances(Mesh mesh, Material material, float y)
     {
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = customData, Mesh = mesh };
-        var inst = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material, Position = new Vector3(0, y, 0) };
+        var inst = BlockLayer.NewInstances(mesh, material, customData: true);
+        inst.Position = new Vector3(0, y, 0);
         AddChild(inst);
         return inst;
     }
 
     private void SetAccent(string blockName, Color accent, float metal, float rough, Color accent2, float metal2, float rough2)
     {
-        var m = (ShaderMaterial)Blocks[blockName].MaterialOverride;
+        var m = (ShaderMaterial)Blocks[blockName].Material;
         m.SetShaderParameter("accent", accent);
         m.SetShaderParameter("accent_metal", metal);
         m.SetShaderParameter("accent_rough", rough);
@@ -2401,7 +2397,7 @@ void fragment() {
 
     private void SetWaterRings(string blockName, float strength, Vector2 origin, float radius)
     {
-        var m = (ShaderMaterial)Blocks[blockName].MaterialOverride;
+        var m = (ShaderMaterial)Blocks[blockName].Material;
         m.SetShaderParameter("ring_strength", strength);
         m.SetShaderParameter("ring_origin", origin);
         m.SetShaderParameter("ring_radius", radius);
@@ -2457,7 +2453,7 @@ void fragment() {
         var itemMat = new ShaderMaterial { Shader = new Shader { Code = ItemShaderCode } };
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
-            Items[kind] = NewInstances(ItemMesh.Build(kind), itemMat, ItemY, customData: true);
+            Items[kind] = NewColouredInstances(ItemMesh.Build(kind), itemMat, ItemY);
         }
 
         var orbMesh = new PlaneMesh
@@ -2466,7 +2462,7 @@ void fragment() {
             CenterOffset = new Vector3(0.0f, ItemY + 0.012f - ItemOrbY, 0.0f),
         };
         var orbMat = new ShaderMaterial { Shader = new Shader { Code = ItemOrbShaderCode } };
-        ItemOrbs = NewInstances(orbMesh, orbMat, ItemOrbY, customData: true);
+        ItemOrbs = NewColouredInstances(orbMesh, orbMat, ItemOrbY);
         ItemOrbs.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 

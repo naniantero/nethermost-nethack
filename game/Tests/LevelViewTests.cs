@@ -51,7 +51,7 @@ public static class LevelViewTests
                 && Mathf.IsEqualApprox(l.RememberedShade, LevelView.RememberedShade), look == null ? "not the block shader" : "");
             ctx.Check($"{block} has cold fill", look?.ColdFill.IsEqualApprox(wantFill) == true, look?.ColdFill.ToString() ?? "");
         }
-        var blockShader = ((ShaderMaterial)view.Blocks["water"].MaterialOverride).Shader;
+        var blockShader = ((ShaderMaterial)view.Blocks["water"].Material).Shader;
         ctx.Check("block shader compiles", blockShader != null && blockShader.GetShaderUniformList().Count > 0);
         ctx.Check("rim shader compiles", CombatFx.GetRimShader().GetShaderUniformList().Count > 0);
         ctx.Check("dissolve shader compiles", CombatFx.GetDissolveShader().GetShaderUniformList().Count > 0);
@@ -72,7 +72,29 @@ public static class LevelViewTests
         ctx.Check("dnum change snaps", view.FogBlend == 1.0f);
         view.Apply(TestContext.MakeSnap(depth: 2, dnum: 3));
         ctx.Check("same level fades", view.FogBlend == 0.0f);
-        ctx.Check("no instance colours", !view.Blocks["floor"].Multimesh.UseColors);
+        ctx.Check("no instance colours", view.Blocks["floor"].Chunks.All(c => !c.Multimesh.UseColors));
+        var floorChunks = view.Blocks["floor"].Chunks.Where(c => c.Visible).ToList();
+        ctx.Check("floor drawn per chunk", floorChunks.Count == MapChunks.Count && view.Blocks["floor"].InstanceCount == MapConstants.TileCount,
+            $"chunks={floorChunks.Count} instances={view.Blocks["floor"].InstanceCount}");
+        static int[] ChunksIn(MultiMeshInstance3D c) => Enumerable.Range(0, c.Multimesh.InstanceCount)
+            .Select(i => LevelView.TileOf(c.Multimesh.GetInstanceTransform(i).Origin)).Select(t => MapChunks.Of(t.X, t.Y)).Distinct().ToArray();
+        ctx.Check("each floor chunk holds one chunk of Tiles", floorChunks.All(c => ChunksIn(c).Length == 1),
+            string.Join(" ", floorChunks.Select(c => ChunksIn(c).Length)));
+        view.Apply(TestContext.RoomSnap(1, 1, 8, 5, new Vector2I(3, 3), depth: 3)); // floor only in chunk 0
+        var shown = view.Blocks["floor"].Chunks.Where(c => c.Visible).ToList();
+        ctx.Check("chunks left empty are hidden", shown.Count == 1 && view.Blocks["floor"].Chunks.Where(c => !c.Visible).All(c => c.Multimesh.InstanceCount == 0),
+            $"shown={shown.Count}");
+        var withFountain = TestContext.FilledBytes((byte)TerrainKind.Floor);
+        int fountain = new TilePos(15, 10).Index;
+        withFountain[fountain] = (byte)TerrainKind.Feature;
+        var fountainSnap = TestContext.MakeSnap(withFountain, depth: 4);
+        var chars = fountainSnap["chars"].AsInt32Array();
+        chars[fountain] = '{'; // its stream is an fx block, shadows off before any chunk was made
+        fountainSnap["chars"] = chars;
+        view.Apply(fountainSnap);
+        var stream = view.Blocks["fx_fountain_stream"];
+        ctx.Check("a chunk made after shadows went off casts none", stream.Chunks.Any()
+            && stream.Chunks.All(c => c.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off), $"chunks={stream.Chunks.Count()}");
 
         view.QueueFree();
     }
