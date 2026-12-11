@@ -273,6 +273,7 @@ public partial class Main : Node3D
         Menu.cancelled += OnMenuCancelled;
         Ring.chosen += OnRingChosen;
         Ring.cancelled += OnRingCancelled;
+        Ring.Closed += PromptOverStack;
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
         Sheet.chosen += OnItemVerb;
@@ -555,7 +556,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// The Core's "Things that are here:" window when the Here panel already lists them all: answer it
-    /// at once, the panel is enough (developer's choice 2026-12-10); folded on a phone, its title gives the count and a tap the list.
+    /// at once, the panel is enough (developer's choice 2026-12-10); folded on a phone, its title gives the count (one thing: its name) and a tap the list.
     /// </summary>
     private bool SkipHereList(Snapshot snap)
     {
@@ -621,6 +622,7 @@ public partial class Main : Node3D
                 false,
                 answers.Center != null ? ItemText.ToEntryDict(answers.Center) : null,
                 numbers: false); // its answers keep their own keys (y, n, a direction)
+            Messages.PromptBeside(Ring.RingRect()); // the question stays readable, not under the ring (until it closes)
         }
         else if (_promptRing)
         {
@@ -1473,6 +1475,9 @@ public partial class Main : Node3D
     }
 
     private void OnMenuCancelled() => SendKey(27);
+
+    /// <summary>The ring closed: the prompt line, if it stood beside it, goes back over the bottom stack.</summary>
+    private void PromptOverStack() => Messages.PromptBeside(null);
 
     /// <summary>
     /// The top corners: one row in the top left, the Hub button, the ★ button and LevelInfo (nothing lower down

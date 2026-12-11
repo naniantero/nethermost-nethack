@@ -8,7 +8,7 @@ namespace NetHack3D;
 /// <summary>
 /// The Core's messages over the 3D view: the newest at the bottom of a short
 /// list in the top-right corner, right-aligned, older ones fading out. A prompt waits on its
-/// own line at the bottom of the screen until the Core gets its answer.
+/// own line over the bottom centre's stack, or beside a prompt's ring while one is open, until the Core gets its answer.
 /// </summary>
 [GlobalClass]
 public partial class MessageLog : CanvasLayer
@@ -68,11 +68,61 @@ public partial class MessageLog : CanvasLayer
     public void SetPromptBottom(float fromBottom)
     {
         _promptBottom = fromBottom;
-        if (_prompt != null)
-            _prompt.OffsetBottom = -fromBottom;
+        PlacePrompt();
     }
 
     private float _promptBottom = 152;
+
+    /// <summary>
+    /// The prompt line beside `ring`, a prompt's ring on screen (null: back over the bottom stack): `PanelGap`
+    /// right of it, centred on it, or left of it when the right has no room for the line (the ring would hide it).
+    /// </summary>
+    public void PromptBeside(Rect2? ring)
+    {
+        _beside = ring;
+        PlacePrompt();
+    }
+
+    private Rect2? _beside;
+
+    /// <summary>The narrowest a prompt beside a ring wraps to, even where the screen leaves it less.</summary>
+    private const float MinPromptWidth = 160.0f;
+
+    private void PlacePrompt()
+    {
+        if (_prompt == null)
+            return;
+        _prompt.AutowrapMode = TextServer.AutowrapMode.Off;
+        _prompt.CustomMinimumSize = Vector2.Zero;
+        if (_beside is not Rect2 ring)
+        {
+            _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+            _prompt.GrowHorizontal = Control.GrowDirection.Both;
+            _prompt.GrowVertical = Control.GrowDirection.Begin;
+            _prompt.OffsetBottom = -_promptBottom;
+            _prompt.HorizontalAlignment = HorizontalAlignment.Center;
+            return;
+        }
+        float viewW = GetViewport().GetVisibleRect().Size.X;
+        float rightRoom = viewW - HudTheme.Edge - (ring.End.X + HudTheme.PanelGap);
+        float leftRoom = ring.Position.X - HudTheme.PanelGap - HudTheme.Edge;
+        float w = _prompt.GetCombinedMinimumSize().X;
+        bool right = w <= rightRoom || rightRoom >= leftRoom;
+        float room = Mathf.Max(right ? rightRoom : leftRoom, MinPromptWidth);
+        if (w > room)
+        {
+            _prompt.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _prompt.CustomMinimumSize = new Vector2(room, 0);
+            w = room;
+        }
+        _prompt.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        _prompt.HorizontalAlignment = right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _prompt.Size = new Vector2(w, 0);
+        float h = _prompt.GetCombinedMinimumSize().Y;
+        _prompt.Size = new Vector2(w, h);
+        _prompt.Position = new Vector2(right ? ring.End.X + HudTheme.PanelGap : ring.Position.X - HudTheme.PanelGap - w,
+            ring.GetCenter().Y - h / 2);
+    }
 
     /// <summary>The prompt line on screen, for tests (empty while hidden).</summary>
     public Rect2 PromptRect() => _prompt.Visible ? _prompt.GetGlobalRect() : new Rect2();
@@ -90,14 +140,10 @@ public partial class MessageLog : CanvasLayer
         PlaceLines();
 
         _prompt = new Label();
-        _prompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
-        _prompt.GrowHorizontal = Control.GrowDirection.Both;
-        _prompt.GrowVertical = Control.GrowDirection.Begin;
-        _prompt.OffsetBottom = -_promptBottom;
-        _prompt.HorizontalAlignment = HorizontalAlignment.Center;
         Style(_prompt, HudTheme.TextTitle, HudTheme.GoldAccent);
         _prompt.Hide();
         AddChild(_prompt);
+        PlacePrompt();
         SetProcess(false);
     }
 
@@ -114,6 +160,7 @@ public partial class MessageLog : CanvasLayer
         string prompt = s.TryGetValue("prompt", out var pVar) ? pVar.AsString() : "";
         _prompt.Text = prompt;
         _prompt.Visible = prompt != "";
+        PlacePrompt();
     }
 
     /// <summary>

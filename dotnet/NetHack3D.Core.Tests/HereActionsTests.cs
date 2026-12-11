@@ -78,12 +78,25 @@ public class HereActionsTests
         Assert.Equal(label, HereActions.KeyLabel(new[] { key }));
 
     [Fact]
-    public void Title_CountFirst_FeatureLeads()
+    public void Title_CountFirst_FeatureLeads_OneThingByName()
     {
         Assert.Equal("2 things here", HereActions.Title(Here("", Item("a dagger"), Item("a dark potion"))));
-        Assert.Equal("1 thing here", HereActions.Title(Here("", Item("a dagger"))));
-        Assert.Equal("Fountain · 1 thing", HereActions.Title(Here("fountain", Item("a dagger"))));
+        Assert.Equal("Dagger", HereActions.Title(Here("", Item("a dagger"))));
+        Assert.Equal("Fountain · Dagger", HereActions.Title(Here("fountain", Item("a dagger"))));
         Assert.Equal("Fountain", HereActions.Title(Here("fountain")));
+        Assert.Equal("1 thing here", HereActions.Title(new Snapshot { HereTotal = 1 })); // one thing, its name not given
+        Assert.Equal("2 things here", HereActions.Title(new Snapshot { Here = new[] { Item("a dagger") }, HereTotal = 2 })); // only one named
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0)] // the title names it: no row, no "+1 more"
+    [InlineData(2, 2, 0)]
+    [InlineData(4, 4, 0)] // Rows rows fit
+    [InlineData(5, 3, 2)] // one row gives way to "+2 more"
+    public void Rows_TheThingsListedAndTheRestCounted(int things, int rows, int more)
+    {
+        var items = Enumerable.Range(0, things).Select(i => Item($"a dagger {i}")).ToArray();
+        Assert.Equal((rows, more), HereActions.Rows(Here("", items), 4));
     }
 
     [Fact]

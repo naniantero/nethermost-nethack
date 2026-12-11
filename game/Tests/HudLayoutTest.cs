@@ -257,6 +257,16 @@ public static class HudLayoutTest
             await ctx.Settle();
             ctx.Check("phone: the next Tile starts folded", main.Here.Folded);
 
+            main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(13, 5), Here = new[] { dagger }, HereTotal = 1 });
+            await ctx.Settle();
+            ctx.Check("phone: one thing here, folded: its name, not a count", main.Here.Folded && main.Here.TitleText() == "Dagger", main.Here.TitleText());
+            await ctx.Shot("phone_here_one");
+            await ctx.Click(main.Here.GetGlobalRect().GetCenter());
+            await ctx.Settle();
+            ctx.Check("phone: open, the one thing's name is the title, no row or \"+1 more\" under it",
+                !main.Here.Folded && main.Here.TitleText() == "Dagger" && main.Here.RowTexts().Count == 0,
+                $"{main.Here.TitleText()} | {string.Join(",", main.Here.RowTexts())}");
+
             main.Here.Folds = false;
             main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(12, 5), HereFeature = "fountain" });
             await ctx.Settle();

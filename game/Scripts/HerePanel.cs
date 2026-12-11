@@ -69,6 +69,21 @@ public partial class HerePanel : PanelContainer
     /// <summary>The title row, the tap that folds or opens the panel. For tests.</summary>
     public Rect2 HeadRect() => _head.GetGlobalRect();
 
+    /// <summary>For tests: the title's words.</summary>
+    public string TitleText() => _title.Text;
+
+    /// <summary>For tests: the things' rows' words, then the "+N more" line's if it shows.</summary>
+    public List<string> RowTexts()
+    {
+        var list = new List<string>();
+        foreach (var c in _rows.GetChildren())
+            if (c is Label l)
+                list.Add(l.Text);
+        if (_hasMore)
+            list.Add(_more.Text.Trim());
+        return list;
+    }
+
     /// <summary>An action button: its entry's keys go to the Core.</summary>
     public event Action<CommandEntry>? Chosen;
 
@@ -359,14 +374,13 @@ public partial class HerePanel : PanelContainer
             return;
         }
         _actions = HereActions.For(s);
-        int total = Math.Max(s.HereTotal, s.Here.Count);
         _title.Text = HereActions.Title(s);
         HudTheme.Clear(_rows); // out now, so the deferred Place doesn't measure them
-        int shown = Math.Min(s.Here.Count, total > Rows ? Rows - 1 : Rows);
+        var (shown, more) = HereActions.Rows(s, Rows);
         for (int i = 0; i < shown; i++)
             _rows.AddChild(Row(s.Here[i]));
-        _more.Text = total > shown ? $"   +{total - shown} more" : "";
-        _hasMore = total > shown;
+        _more.Text = more > 0 ? $"   +{more} more" : "";
+        _hasMore = more > 0;
         _hasRows = shown > 0;
         Things();
         Buttons();
@@ -375,16 +389,14 @@ public partial class HerePanel : PanelContainer
         Callable.From(Place).CallDeferred();
     }
 
-    /// <summary>A thing's name, as in the pick-up menu ("2 uncursed daggers" -> "2 Uncursed daggers"); no map symbol.</summary>
+    /// <summary>A thing's row: its name (HereActions.ThingName), no map symbol.</summary>
     private static Label Row(InventoryItem it)
     {
         var name = HudText.Make(TextRole.ItemName);
-        name.Text = Name(it);
+        name.Text = HereActions.ThingName(it);
         Clip(name);
         return name;
     }
-
-    private static string Name(InventoryItem it) => ItemsList.Capitalise(ItemsList.NoArticle(it.Name));
 
     /// <summary>A long name ends in "…" instead of widening the panel over the bottom centre.</summary>
     private static void Clip(Label l)

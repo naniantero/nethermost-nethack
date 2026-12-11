@@ -104,6 +104,26 @@ public static class SmokeTest
             !main.Ring.IsOpen() && !main.Menu.IsOpen() && main.Items.IsOpen());
         main.CloseViews();
 
+        // A pointer Command that asks a direction: the compass ring opens on the Hero, its question beside it.
+        main.OnRingChosen(ItemText.ToEntryDict(TileCommands.KeysEntry("Kick", TileCommands.Ctrl('d'))));
+        await g.Until(() => main.Ring.IsOpen() && g.Snap.Prompt.Contains("direction"));
+        Rect2 ringR = main.Ring.RingRect(), promptR = main.Messages.PromptRect();
+        ctx.Check("smoke: a prompt's question sits PanelGap right of its ring, centred on it, on screen",
+            main.Ring.IsOpen() && promptR.HasArea() && !promptR.Intersects(ringR)
+                && Mathf.Abs(promptR.Position.X - ringR.End.X - HudTheme.PanelGap) < 1
+                && Mathf.Abs(promptR.GetCenter().Y - ringR.GetCenter().Y) < 1 && promptR.End.X <= ctx.Root.Size.X,
+            $"prompt {promptR} ring {ringR}");
+        main.SendKey(27);
+        await g.Until(() => g.Snap.Prompt == "");
+        main.Messages.PromptBeside(new Rect2(ctx.Root.Size.X - 320, 200, 300, 300)); // a ring at the right edge
+        main.Messages.Apply(new Godot.Collections.Dictionary { ["prompt"] = "In what direction?" });
+        await ctx.WaitFrame();
+        promptR = main.Messages.PromptRect();
+        ctx.Check("smoke: with no room right of the ring, the question sits PanelGap left of it",
+            Mathf.Abs(promptR.End.X - (ctx.Root.Size.X - 320 - HudTheme.PanelGap)) < 1, $"prompt {promptR}");
+        main.Messages.PromptBeside(null);
+        main.Messages.Apply(new Godot.Collections.Dictionary { ["prompt"] = "" });
+
         var col = main.Items;
         void Verb(string letter, string verb)
         {

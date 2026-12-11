@@ -44,15 +44,38 @@ public static class HereActions
     public static bool Worth(Snapshot s) => s.HereTotal > 0 || s.Here.Count > 0 || For(s).Count > 0;
 
     /// <summary>
-    /// The Here panel's title: "2 things here", or the feature first ("Fountain · 1 thing").
+    /// The Here panel's title: "2 things here", one thing by its name ("Dagger"), or the feature first
+    /// ("Fountain · Dagger", "Fountain · 2 things").
     /// </summary>
     public static string Title(Snapshot s)
     {
-        int total = Math.Max(s.HereTotal, s.Here.Count);
-        string things = total == 0 ? "" : total == 1 ? "1 thing" : $"{total} things";
+        int total = Total(s);
+        string? one = OneByName(s);
+        string things = one ?? (total == 0 ? "" : total == 1 ? "1 thing" : $"{total} things");
         if (s.HereFeature == "")
-            return things == "" ? "" : things + " here";
-        return char.ToUpperInvariant(s.HereFeature[0]) + s.HereFeature[1..] + (things != "" ? " · " + things : "");
+            return one ?? (things == "" ? "" : things + " here");
+        return ItemsList.Capitalise(s.HereFeature) + (things != "" ? " · " + things : "");
+    }
+
+    /// <summary>How many things are here: the Core's count, or the named ones if it gave more names.</summary>
+    public static int Total(Snapshot s) => Math.Max(s.HereTotal, s.Here.Count);
+
+    /// <summary>The one thing here by its name ("Dagger"), when it is the only one and named: the title says it.</summary>
+    public static string? OneByName(Snapshot s) => Total(s) == 1 && s.Here.Count == 1 ? ThingName(s.Here[0]) : null;
+
+    /// <summary>A thing's name in the Here panel, as in the pick-up menu ("2 uncursed daggers" -> "2 Uncursed
+    /// daggers"); unlike <see cref="ItemsList.RowName"/> the BUC word stays.</summary>
+    public static string ThingName(InventoryItem it) => ItemsList.Capitalise(ItemsList.NoArticle(it.Name));
+
+    /// <summary>The panel's rows, at most `rows`: how many things it lists and how many "+N more" counts.
+    /// One thing named in the title has no row; past `rows` things, the last row gives way to the count.</summary>
+    public static (int Shown, int More) Rows(Snapshot s, int rows)
+    {
+        if (OneByName(s) != null)
+            return (0, 0);
+        int total = Total(s);
+        int shown = Math.Min(s.Here.Count, total > rows ? rows - 1 : rows);
+        return (shown, total - shown);
     }
 
     /// <summary>
@@ -65,7 +88,7 @@ public static class HereActions
         && m.Items.All(i => !i.Selectable)
         && m.Items.Any(i => i.Text.TrimEnd() is "Things that are here:" or "Things that you feel here:")
         && s.Here.Count > 0
-        && Math.Max(s.HereTotal, s.Here.Count) <= rows;
+        && Total(s) <= rows;
 
     /// <summary>A key sequence as NetHack's own help writes it: ",", "M-l", "^D".</summary>
     public static string KeyLabel(IReadOnlyList<int> keys) =>

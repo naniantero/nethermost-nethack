@@ -135,6 +135,9 @@ public partial class RadialMenu : CanvasLayer
 
     public bool IsOpen() => _canvas.Visible;
 
+    /// <summary>The ring's disc on screen, at its full size (the pop-in scales up to it).</summary>
+    public Rect2 RingRect() => new(_center - new Vector2(OUTER, OUTER), new Vector2(2 * OUTER, 2 * OUTER));
+
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
     /// <param name="numbers">1…9 pick the entries (a Command ring); false on a prompt's ring, whose answers keep their own keys.</param>
     public void Open(Vector2 at, Godot.Collections.Array entries, string title = "", bool held = true, Dictionary? center = null,
@@ -156,12 +159,18 @@ public partial class RadialMenu : CanvasLayer
         SetProcess(_held);
     }
 
+    /// <summary>The ring closed (picked, cancelled, or closed by another key or view).</summary>
+    public event System.Action? Closed;
+
     public void Close()
     {
+        bool was = _canvas.Visible;
         _canvas.Hide();
         _stack.Clear();
         _held = false;
         SetProcess(false);
+        if (was)
+            Closed?.Invoke();
     }
 
     /// <summary>The labels of the ring now shown, in order from the top, clockwise.</summary>
