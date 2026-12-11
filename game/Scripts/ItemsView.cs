@@ -483,11 +483,7 @@ public partial class ItemsView : CanvasLayer
         if (!_classTabs.Contains(_class))
             _class = ItemClassTab.All;
 
-        foreach (Node c in _classes.GetChildren())
-        {
-            _classes.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_classes);
         foreach (var t in _classTabs)
         {
             var tab = t;
@@ -507,11 +503,7 @@ public partial class ItemsView : CanvasLayer
         foreach (var r in ItemsList.Rows(_pack, _class, _ask))
             _lines.Add(new Line(r.Item.Letter, r.Item, null, r.Lit));
 
-        foreach (Node c in _list.GetChildren())
-        {
-            _list.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_list);
         _rows.Clear();
         for (int i = 0; i < _lines.Count; i++)
         {
@@ -682,11 +674,7 @@ public partial class ItemsView : CanvasLayer
 
     private void ShowInfo()
     {
-        foreach (Node c in _verbBox.GetChildren())
-        {
-            _verbBox.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_verbBox);
         _verbs.Clear();
         _verbEntries.Clear();
         _verbKeys.Clear();

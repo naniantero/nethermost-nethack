@@ -269,8 +269,8 @@ public partial class CharacterSheetView : CanvasLayer
         _sheet = CharacterSheet.Build(s, _lines);
         _title.Text = _sheet.Title != "" ? _sheet.Title : "Character";
 
-        Clear(_body);
-        Clear(_weapons);
+        HudTheme.Clear(_body);
+        HudTheme.Clear(_weapons);
         _slots.Clear();
         foreach (string id in BodyGrid)
             _body.AddChild(id == "" ? new Control() : SlotTile(Slot(id), 64));
@@ -282,11 +282,11 @@ public partial class CharacterSheetView : CanvasLayer
         _rows.Add(WeaponRow);
         _glow.QueueRedraw();
 
-        Clear(_abilities);
+        HudTheme.Clear(_abilities);
         foreach (var (label, value) in _sheet.Abilities)
             _abilities.AddChild(AbilityBox(label, value));
 
-        Clear(_info);
+        HudTheme.Clear(_info);
         AddInfoIcon("stat_ac", "AC " + _sheet.Ac, new Color(0.84f, 0.88f, 0.94f));
         AddInfo("Lvl " + _sheet.Level, HudTheme.GoldAccent);
         if (_sheet.Experience != "")
@@ -298,7 +298,7 @@ public partial class CharacterSheetView : CanvasLayer
         else
             AddInfo(string.Join(" · ", _sheet.Conditions), Vitals.KindColors["bad"]);
 
-        Clear(_text);
+        HudTheme.Clear(_text);
         foreach (var line in _sheet.Attributes)
         {
             if (line.IsHeading && _text.GetChildCount() > 0)
@@ -420,15 +420,6 @@ public partial class CharacterSheetView : CanvasLayer
         var l = HudText.Make(TextRole.Row, color: c);
         l.Text = text;
         _info.AddChild(l);
-    }
-
-    private static void Clear(Node n)
-    {
-        foreach (var c in n.GetChildren())
-        {
-            n.RemoveChild(c);
-            c.QueueFree();
-        }
     }
 
     /// <summary>A Hub view: the whole screen under the views' title bar.</summary>

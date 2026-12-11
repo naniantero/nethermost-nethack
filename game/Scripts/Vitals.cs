@@ -488,11 +488,7 @@ public partial class Vitals : Control
         _xpMat.SetShaderParameter("fill_ratio", _xp);
         _xpMat.SetShaderParameter("lag_ratio", _xp);
 
-        foreach (Node c in _iconRow.GetChildren())
-        {
-            _iconRow.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_iconRow);
         foreach (Dictionary icon in _icons)
             _iconRow.AddChild(IconTile(icon));
     }

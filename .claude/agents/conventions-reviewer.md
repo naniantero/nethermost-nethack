@@ -39,12 +39,12 @@ Read-only commands only. You may run `dotnet test /Users/janimatkala/dev/nethack
 **One home** (a second copy is a finding; cite the first)
 | Need | It lives in |
 |---|---|
-| Clear a container's children (remove, then free) | `HudTheme.Clear`, until it lands: `CharacterSheetView.Clear` |
+| Clear a container's children (remove, then free) | `HudTheme.Clear` |
 | Place a tip or popover, keep it on screen | `HudTip.Place` |
 | Keycap and hint words by device, Back/Confirm keys | `HudButton.PadKeys`, `SetKey`, `HudText.SetKeyHint` |
 | Keys'/pad cursor that hides after pointer use | `KeyCursor`, `HudButton.PointerLast` / `PointerUsed` |
 | A list row (keycap column, name, cursor/selected look) | the row builder shared by Items/Spells/Favourites |
-| An item's name for display (article, BUC, capital) | Core `ItemsList` (`RowName`, `Capitalise`) |
+| An item's name for display (article, BUC, capital) | Core `ItemsList` (`RowName`, `ShortName`, `NoArticle`, `Capitalise`) |
 | An item's or tile's commands; a command's label and key | Core `ItemVerbs`, `TileCommands`, `HereActions`; `TileCommands.KeysEntry`, `Ctrl`, `Meta` |
 | Direction ↔ key, stick → step | Core `TileCommands.Dirs`, `PadDirection` |
 | Grid facts: bounds, index ↔ Tile, in view, door, front wall | Core `TilePos`, `MapConstants` |

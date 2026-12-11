@@ -142,11 +142,7 @@ public partial class MessageHistoryWindow : CanvasLayer
 
     private void Rebuild()
     {
-        foreach (Node c in _list.GetChildren())
-        {
-            _list.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_list);
         for (int i = 0; i < _tabButtons.Length; i++)
         {
             var b = _tabButtons[i];

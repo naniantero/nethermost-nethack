@@ -126,11 +126,7 @@ public static class HudText
     /// <summary>Sets a KeycapHint's text: each {key} a keycap, the rest Hint words (runs of spaces a wider gap).</summary>
     public static void SetKeycapHint(HBoxContainer box, string text)
     {
-        foreach (Node c in box.GetChildren())
-        {
-            box.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(box);
         int i = 0;
         while (i < text.Length)
         {

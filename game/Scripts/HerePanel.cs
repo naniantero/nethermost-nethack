@@ -122,11 +122,7 @@ public partial class HerePanel : PanelContainer
         SetFolded(false);
         _otherEntries.Clear();
         _otherEntries.AddRange(entries);
-        foreach (var c in _other.GetChildren())
-        {
-            _other.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_other);
         for (int i = 0; i < _otherEntries.Count; i++)
         {
             int idx = i;
@@ -356,11 +352,7 @@ public partial class HerePanel : PanelContainer
         _actions = HereActions.For(s);
         int total = Math.Max(s.HereTotal, s.Here.Count);
         _title.Text = HereActions.Title(s);
-        foreach (var c in _rows.GetChildren())
-        {
-            _rows.RemoveChild(c); // out now, so the deferred Place doesn't measure them
-            c.QueueFree();
-        }
+        HudTheme.Clear(_rows); // out now, so the deferred Place doesn't measure them
         int shown = Math.Min(s.Here.Count, total > Rows ? Rows - 1 : Rows);
         for (int i = 0; i < shown; i++)
             _rows.AddChild(Row(s.Here[i]));
@@ -395,11 +387,7 @@ public partial class HerePanel : PanelContainer
 
     private void Buttons()
     {
-        foreach (var c in _buttons.GetChildren())
-        {
-            _buttons.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_buttons);
         if (OtherOpen())
         {
             AddButton("Back", HudButton.PadKeys() ? "Ⓑ" : "Esc", ButtonKind.Secondary, CloseOther);

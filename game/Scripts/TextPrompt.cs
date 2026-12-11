@@ -236,11 +236,7 @@ public partial class TextPrompt : CanvasLayer
     {
         if (!_keys.Visible)
             return;
-        foreach (Node c in _keys.GetChildren())
-        {
-            _keys.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_keys);
         var rows = _kb.Rows;
         for (int r = 0; r < rows.Count; r++)
         {
@@ -325,11 +321,7 @@ public partial class TextPrompt : CanvasLayer
 
     private void ShowList()
     {
-        foreach (Node c in _list.GetChildren())
-        {
-            _list.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_list);
         int n = Math.Min(_matches.Count, MAX_SHOWN);
         for (int i = 0; i < n; i++)
         {

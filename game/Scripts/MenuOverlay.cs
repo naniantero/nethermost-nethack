@@ -200,8 +200,7 @@ public partial class MenuOverlay : CanvasLayer
         _okButton.Visible = _how != PICK_ONE;   // one pick answers at once
         _cancelButton.Visible = _how != PICK_NONE;
 
-        foreach (Node c in _list.GetChildren())
-            c.QueueFree();
+        HudTheme.Clear(_list);
         _rows.Clear();
         _names.Clear();
         _tileMats.Clear();

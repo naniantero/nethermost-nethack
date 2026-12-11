@@ -447,4 +447,17 @@ public static class HudTheme
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
     }
+
+    /// <summary>
+    /// Frees every child of `n`, taking each out first: a layout run before the frees land must not
+    /// measure the old rows.
+    /// </summary>
+    public static void Clear(Node n)
+    {
+        foreach (var c in n.GetChildren())
+        {
+            n.RemoveChild(c);
+            c.QueueFree();
+        }
+    }
 }

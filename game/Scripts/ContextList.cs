@@ -36,11 +36,7 @@ public partial class ContextList : PanelContainer
         foreach (var entry in ItemVerbs.ForItem(item))
             _verbs.Add(ItemText.ToEntryDict(entry));
 
-        foreach (Node c in _box.GetChildren())
-        {
-            _box.RemoveChild(c); // out now, so the size below is the new list's
-            c.QueueFree();
-        }
+        HudTheme.Clear(_box); // out now, so the size below is the new list's
 
         var head = HudText.Make(TextRole.Heading);
         head.Text = ItemsList.ShortName(item.Name);

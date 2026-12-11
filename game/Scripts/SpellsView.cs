@@ -393,11 +393,7 @@ public partial class SpellsView : CanvasLayer
         _lines.Clear();
         _lines.AddRange(_ask == null ? _spells : _spells.Where(s => _ask.IndexOf(s.Letter) != null));
 
-        foreach (Node c in _list.GetChildren())
-        {
-            _list.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_list);
         _rows.Clear();
         for (int i = 0; i < _lines.Count; i++)
         {

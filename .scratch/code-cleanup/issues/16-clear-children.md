@@ -1,6 +1,6 @@
 # 16 — One helper to clear a container's children
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Risk: low. One site changes behaviour slightly: see MenuOverlay below.
 Audit: hud-views-a #29; hud-views-b §2 (clear), §4 (MenuOverlay.cs:207)
@@ -17,3 +17,13 @@ S/MenuOverlay.cs:207-208 frees without removing, so `Section()` (:321) can count
 
 ## Proof
 `-- menu`, `-- hub`, `-- spells`, `-- favs`, `-- sheet`, `-- text`, `-- layout`; `grep -rn 'QueueFree' game/Scripts | grep -B2 RemoveChild` leaves only the helper.
+
+## Comments
+- `HudTheme.Clear(Node)` (remove, then free) at all 17 sites; `CharacterSheetView.Clear` gone. The proof grep leaves only the
+  helper (plus two single-node removals, MessageLog and HudButton, which aren't this pattern).
+- MenuOverlay.Layout now removes before freeing: `Section()` no longer counts the old rows, so a grid menu opened right after
+  another loses a stray `GroupGap` (the change the ticket allows).
+- Left: `CombatFx.Clear` frees without removing; not listed, 3D, not HudTheme's.
+- conventions-reviewer.md: the Clear row names `HudTheme.Clear` alone; the item-name row names ticket 15's `ShortName`, `NoArticle`.
+- Proof: core 154, build 0 errors, mesh 204, level 160, parser 26, menu 16, ring 8, hub 69, spells 20, favs 26 (flaked once,
+  3 checks, green on rerun), sheet 28, text 33, layout 75.

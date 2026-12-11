@@ -252,11 +252,7 @@ public partial class FavouritesView : CanvasLayer
 
     private void Build()
     {
-        foreach (Node c in _list.GetChildren())
-        {
-            _list.RemoveChild(c);
-            c.QueueFree();
-        }
+        HudTheme.Clear(_list);
         _buttons.Clear();
         _rows.Clear();
         _verbs.Clear();
