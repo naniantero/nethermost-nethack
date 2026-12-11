@@ -13,6 +13,7 @@ public static class SeedTest
         var a = await Play(ctx, "test_runtime_seed_a", 7);
         var b = await Play(ctx, "test_runtime_seed_b", 7);
         var c = await Play(ctx, "test_runtime_seed_c", 8);
+        ctx.Check("seed: the three seeded games started", a != null && b != null && c != null);
         if (a == null || b == null || c == null)
             return;
         ctx.Check("seed: the same seed gives the same terrain", a.Terrain.SequenceEqual(b.Terrain));

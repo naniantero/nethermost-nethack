@@ -46,7 +46,7 @@ public sealed class NetHackBridgeClient
         return _node.Call(MethodStartGame, runtimeDir).AsBool();
     }
 
-    /// <summary>Seeds the next game: the same seed makes the same dungeon and rolls; 0 is random.</summary>
+    /// <summary>Seeds the next game: the same seed makes the same dungeon and rolls; 0 is random. Main thread, before <see cref="StartGame"/>, never while a game runs.</summary>
     public void SetSeed(ulong seed) => _node.Call(MethodSetSeed, (long)seed);
 
     private static bool _packPinned;

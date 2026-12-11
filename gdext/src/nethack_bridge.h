@@ -23,7 +23,7 @@ public:
     // nethackrc, save/).
     // Returns false if a game is already running.
     bool start_game(const String &runtime_dir);
-    // Seeds the next game (0 = random): same seed, same dungeon and rolls. Call before start_game.
+    // Seeds the next game (0 = random): same seed, same dungeon and rolls. Call main thread, before start_game, never while a game runs.
     void set_seed(int64_t seed);
     bool is_running() const;
     static String monster_name(int mon);

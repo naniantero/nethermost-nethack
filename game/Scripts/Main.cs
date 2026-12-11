@@ -73,9 +73,9 @@ public partial class Main : Node3D
     public string Character { get; set; } = "";
     /// <summary>The Core in debug (wizard) mode: wishes, #wizloaddes. Tests only.</summary>
     public bool DebugMode { get; set; }
-    /// <summary>Seeds every game Main starts (the bench); 0 leaves it random.</summary>
+    /// <summary>The seed of the current game (the bench); 0 leaves it random. <see cref="NextSeed"/> overwrites it.</summary>
     public ulong Seed { get; set; }
-    /// <summary>When set, a game after the first starts on this seed in place of <see cref="Seed"/> (the soak's s*1000+k).</summary>
+    /// <summary>When set, every game after the first (a restart after death, or New game) starts on its seed (the soak's s*1000+k).</summary>
     public Func<ulong>? NextSeed { get; set; }
     private bool _started;
     /// <summary>Where the Newcomer hints keep what was seen and the off switch.</summary>
@@ -311,9 +311,10 @@ public partial class Main : Node3D
         Spells.Stars = Stars;
         if (_started && NextSeed != null)
             Seed = NextSeed();
-        _started = true;
         Bridge.SetSeed(Seed);
-        if (!Bridge.StartGame(dir))
+        if (Bridge.StartGame(dir))
+            _started = true;
+        else
             GD.PushError("NetHack did not start");
     }
 
