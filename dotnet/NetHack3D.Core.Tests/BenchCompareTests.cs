@@ -9,14 +9,14 @@ public class BenchCompareTests
     private static RunInfo Info(string renderer = "mobile", int w = 1280, int h = 720) =>
         new("abc", "4.4", renderer, w, h, "perf");
 
-    private static PerfStop Stop(string id = "s1", string outcome = "ok", string hash = "h", int tris = 1000,
+    private static PerfStop Stop(string id = "s1", string outcome = BenchOutcome.Ok, string hash = "h", int tris = 1000,
         int draws = 100, double build = 10) =>
         new(id, 1, "main", 1, outcome, hash, tris, tris, draws, draws, build, "");
 
     private static SoakError Err(string kind = "error", string sig = "error:x", ulong seed = 1) =>
         new(kind, sig, seed, 1, 5, ["a"], ["m"]);
 
-    private static SoakSeed Seed(ulong seed = 1, string outcome = "ok", int deaths = 0, params SoakError[] errors) =>
+    private static SoakSeed Seed(ulong seed = 1, string outcome = BenchOutcome.Ok, int deaths = 0, params SoakError[] errors) =>
         new(seed, outcome, 100, 2, deaths, 0, errors);
 
     private static BenchRun Run(RunInfo? info = null, PerfStop[]? stops = null, SoakSeed[]? seeds = null) =>
@@ -27,7 +27,9 @@ public class BenchCompareTests
     [Theory]
     [InlineData(1019, Verdict.Same)]
     [InlineData(1021, Verdict.Worse)]
+    [InlineData(980, Verdict.Same)]
     [InlineData(981, Verdict.Same)]
+    [InlineData(1020, Verdict.Same)]
     [InlineData(979, Verdict.Better)]
     public void Tolerance_Tris(int after, Verdict expected)
     {
@@ -196,5 +198,82 @@ public class BenchCompareTests
             Assert.Contains("\"peakTris\"", File.ReadAllText(path));
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void BeforeBroken_AfterOk_IsBetter()
+    {
+        var r = BenchCompare.Compare(Run(stops: [Stop(outcome: "hang", hash: "a")]), Run(stops: [Stop(hash: "b")]));
+        var row = Assert.Single(r.Rows);
+        Assert.Equal(Verdict.Better, row.Verdict);
+        Assert.Contains("hang", row.Before);
+        Assert.False(r.AnyFailure);
+    }
+
+    [Fact]
+    public void BeforeBroken_SameBreak_IsKnown()
+    {
+        var r = BenchCompare.Compare(Run(stops: [Stop(outcome: "hang")]), Run(stops: [Stop(outcome: "hang")]));
+        Assert.Equal(Verdict.Known, Assert.Single(r.Rows).Verdict);
+        Assert.False(r.AnyFailure);
+    }
+
+    [Fact]
+    public void BeforeBroken_OtherBreak_IsFailed()
+    {
+        var r = BenchCompare.Compare(Run(stops: [Stop(outcome: "hang")]), Run(stops: [Stop(outcome: "crash")]));
+        Assert.Equal(Verdict.Failed, Assert.Single(r.Rows).Verdict);
+        Assert.True(r.AnyFailure);
+    }
+
+    [Fact]
+    public void ErrorSignature_MultiDigitAndEmpty()
+    {
+        Assert.Equal("error:at #,# of #", BenchCompare.ErrorSignature("error", "at 123,4 of 56"));
+        Assert.Equal("error:", BenchCompare.ErrorSignature("error", ""));
+        Assert.Equal("error:", BenchCompare.ErrorSignature("error", null!));
+    }
+
+    private static string Written(string json)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"bench-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        return path;
+    }
+
+    private const string Info1 = "\"info\":{\"commit\":\"a\",\"godot\":\"g\",\"renderer\":\"r\",\"width\":1,\"height\":1,\"mode\":\"perf\"}";
+
+    [Theory]
+    [InlineData("{\"stops\":[],\"seeds\":[]}", "info")]
+    [InlineData("{" + Info1 + ",\"seeds\":[]}", "stops")]
+    [InlineData("{" + Info1 + ",\"stops\":[]}", "seeds")]
+    [InlineData("{" + Info1 + ",\"stops\":[],\"seeds\":[{\"seed\":1,\"outcome\":\"ok\"}]}", "errors")]
+    [InlineData("{" + Info1 + ",\"stops\":[],\"seeds\":[{\"seed\":1,\"outcome\":\"ok\",\"errors\":[{\"kind\":\"error\",\"lastMessages\":[]}]}]}", "lastCommands")]
+    public void Load_RejectsMissingFields(string json, string field)
+    {
+        var path = Written(json);
+        try { Assert.Contains(field, Assert.Throws<InvalidDataException>(() => BenchRun.Load(path)).Message); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Load_RejectsDuplicates()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"bench-{Guid.NewGuid():N}.json");
+        try
+        {
+            Run(stops: [Stop("dup"), Stop("dup")]).Save(path);
+            Assert.Contains("dup", Assert.Throws<InvalidDataException>(() => BenchRun.Load(path)).Message);
+            Run(seeds: [Seed(7), Seed(7)]).Save(path);
+            Assert.Contains("7", Assert.Throws<InvalidDataException>(() => BenchRun.Load(path)).Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Compare_SurvivesDuplicateIds()
+    {
+        var r = BenchCompare.Compare(Run(stops: [Stop("a"), Stop("a")]), Run(stops: [Stop("a")]));
+        Assert.True(r.Comparable);
     }
 }

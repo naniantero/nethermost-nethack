@@ -1,5 +1,6 @@
 namespace NetHack3D.Core.Bench;
 
+/// <summary>A fingerprint of a level's terrain, to tell a changed level from a changed cost.</summary>
 public static class TerrainHash
 {
     private const ulong Offset = 14695981039346656037UL;

@@ -1,5 +1,6 @@
 namespace NetHack3D.Core.Bench;
 
+/// <summary>Peak and median of a stop's per-frame samples.</summary>
 public static class BenchStats
 {
     /// <summary>Peak and median of the samples; the median of an even count is the lower middle. Empty gives (0, 0).</summary>
