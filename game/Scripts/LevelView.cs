@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 using NetHack3D.Bridge;
 using NetHack3D.Core;
@@ -115,19 +116,53 @@ public partial class LevelView : Node3D
         ["throne"] = new Vector2(0.38f, 0.6f),
     };
 
-    private const string BlockShaderCode = """
+    /// <summary>A C# float as a GLSL float literal, to 4 decimals ("1.6" in any culture).</summary>
+    private static string Glsl(float v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
+
+    /// <summary>GLSL constants from the C# ones: the map size (MapConstants) and the Surf* ids. A property, not a
+    /// field: the shader fields read it while the class initialises, whatever their order in the file.</summary>
+    private static string GlslConstants => $"""
+const vec2 MAP_SIZE = vec2({MapConstants.Cols}.0, {MapConstants.Rows}.0);
+const int SURF_FLAT = {SurfFlat};
+const int SURF_FLOOR = {SurfFloor};
+const int SURF_WALL = {SurfWall};
+const int SURF_CORRIDOR = {SurfCorridor};
+const int SURF_DOOR = {SurfDoor};
+const int SURF_ROCK = {SurfRock};
+const int SURF_WATER = {SurfWater};
+const int SURF_LAVA = {SurfLava};
+""";
+
+    /// <summary>Value noise over a hash: the block shader's and the effects' (<see cref="FxCommonCode"/>).</summary>
+    private const string NoiseCode = """
+float hash(vec2 c) {
+	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+""";
+
+    private static readonly string BlockShaderCode = $$"""
 shader_type spatial;
+{{GlslConstants}}
 uniform vec3 base : source_color;
 uniform float glow_in_view;
 uniform float unlit_glow_scale = 1.0;
 uniform float glow_remembered;
 uniform float remembered_shade;
 uniform vec3 cold_fill; // LevelView.ColdFill * ColdFillStrength
-uniform int surface = 0; // LevelView.Surf*
-uniform float wall_height = 1.6; // LevelView.WallH
+uniform int surface = 0; // LevelView.Surf* (a uniform default takes a literal only)
+uniform float wall_height = {{Glsl(WallH)}}; // LevelView.WallH
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
-uniform float rock_height = 1.6; // rock: the box height; the top wobble fades to 0 at y = 0
+uniform float rock_height = {{Glsl(WallH)}}; // rock: the box height; the top wobble fades to 0 at y = 0
 uniform float rock_round_max = 0.7; // rock: furthest a corner moves onto the rounded contour
 uniform float rock_blur = 0.7; // rock: Gaussian blur of open ground, in Tiles; wider rounds bolder
 uniform float rock_level = 0.4; // rock: its face sits where the blurred ground falls to this
@@ -155,19 +190,7 @@ varying vec3 wnrm;
 varying float local_y;
 varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
 
-float hash(vec2 c) {
-	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = smoothstep(0.0, 1.0, fract(p));
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
+{{NoiseCode}}
 // Sporadic hairline cracks from domain-warped ridged noise.
 float crack_mask(vec3 wp) {
 	vec2 p = wp.xz + vec2(wp.y * 1.13, -wp.y * 0.87);
@@ -359,8 +382,8 @@ vec3 surf_lava(vec3 wp) {
 
 vec3 vis_at(vec2 t) {
 	vec2 ti = floor(t + 0.5);
-	if (ti.x < 0.0 || ti.x >= 80.0 || ti.y < 0.0 || ti.y >= 21.0) return vec3(0.0);
-	return texture(vis_mask, (ti + 0.5) / vec2(80.0, 21.0)).rgb;
+	if (ti.x < 0.0 || ti.x >= MAP_SIZE.x || ti.y < 0.0 || ti.y >= MAP_SIZE.y) return vec3(0.0);
+	return texture(vis_mask, (ti + 0.5) / MAP_SIZE).rgb;
 }
 
 bool tile_open(vec2 t) {
@@ -477,21 +500,21 @@ bool face_visible(vec2 t, vec3 wp) {
 }
 
 bool is_hidden(vec3 wp, vec3 n_base, float ly) {
-	if (surface == 2) {
+	if (surface == SURF_WALL) {
 		if (ly >= wall_height * 0.5 - 0.03 && n_base.y > 0.1) return true;
 		vec2 p = (wp.xz - tile_c) + n_base.xz * 0.05;
 		vec2 dir = abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
 		return !face_visible(tile_c + dir, wp);
 	}
-	if (surface == 5) {
+	if (surface == SURF_ROCK) {
 		if (n_base.y > 0.5) return true;
 		vec2 dir = abs(n_base.x) > abs(n_base.z) ? vec2(sign(n_base.x), 0.0) : vec2(0.0, sign(n_base.z));
 		return !face_visible(tile_c + dir, wp);
 	}
-	if (surface == 1) {
+	if (surface == SURF_FLOOR) {
 		return !face_visible(tile_c, wp);
 	}
-	if (surface == 3) {
+	if (surface == SURF_CORRIDOR) {
 		if (tile_open(tile_c)) return false;
 		vec2 d = wp.xz - tile_c;
 		vec2 sd = vec2(abs(d.x) > 0.3 ? sign(d.x) : 0.0, abs(d.y) > 0.3 ? sign(d.y) : 0.0);
@@ -500,7 +523,7 @@ bool is_hidden(vec3 wp, vec3 n_base, float ly) {
 		if (sd.x != 0.0 && sd.y != 0.0 && tile_open(tile_c + sd)) return false;
 		return ground_field(wp.xz).x < rock_level - 0.1; // where rounded rock pulls back
 	}
-	if (surface == 4 && !is_front_door) {
+	if (surface == SURF_DOOR && !is_front_door) {
 		vec3 tv = vis_at(tile_c);
 		if (tv.r > 0.5) return false;
 		if (tv.g > 0.25) {
@@ -558,20 +581,20 @@ float unexplored_dist(vec2 p) {
 // and edges meeting unexplored Tiles).
 float cutaway_fade(vec3 wp) {
 	float fade = 1.0;
-	if (surface == 2 || surface == 5 || (surface == 4 && !is_front_door)) {
-		float h = (surface == 5) ? rock_height : wall_height;
+	if (surface == SURF_WALL || surface == SURF_ROCK || (surface == SURF_DOOR && !is_front_door)) {
+		float h = (surface == SURF_ROCK) ? rock_height : wall_height;
 		float n = (noise(wp.xz * 1.8) - 0.5) * 0.14;
 		fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
 	}
-	if (surface == 1 || surface == 3) {
+	if (surface == SURF_FLOOR || surface == SURF_CORRIDOR) {
 		float d = cutaway_dist(wp.xz);
-		if (surface == 3 && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
+		if (surface == SURF_CORRIDOR && d < 0.55) d = max(d, rock_wall_dist(wp.xz)); // where rounded rock pulled back
 		if (d < 0.55) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
 			fade *= smoothstep(0.0, 0.40 + n, d);
 		}
 	}
-	if (surface == 1 || surface == 3 || surface == 5 || surface == 6 || surface == 7) {
+	if (surface == SURF_FLOOR || surface == SURF_CORRIDOR || surface == SURF_ROCK || surface == SURF_WATER || surface == SURF_LAVA) {
 		float ud = unexplored_dist(wp.xz);
 		if (ud < 0.6) {
 			float n = (noise(wp.xz * 2.4) - 0.5) * 0.14 + (noise(wp.xz * 6.5) - 0.5) * 0.05;
@@ -587,9 +610,9 @@ float cutaway_fade(vec3 wp) {
 vec3 grime(vec3 c, vec3 wp, bool top) {
 	float tone = noise(wp.xz * 0.35 + 2.0);
 	c *= mix(vec3(0.85, 0.88, 0.92), vec3(1.08, 1.0, 0.9), tone);
-	if (surface == 1 || surface == 3) {
+	if (surface == SURF_FLOOR || surface == SURF_CORRIDOR) {
 		float near = 0.0;
-		if (surface == 3) { // against the rounded rock, not the Tile grid
+		if (surface == SURF_CORRIDOR) { // against the rounded rock, not the Tile grid
 			near = 1.0 - smoothstep(0.0, 0.45, rock_wall_dist(wp.xz));
 		} else {
 			vec2 d = fract(wp.xz + 0.5) - 0.5;
@@ -609,7 +632,7 @@ vec3 grime(vec3 c, vec3 wp, bool top) {
 			c = mix(c, c * (0.45 + 0.2 * hash(cell)), pb); // dark pebbles, never brighter than the ground
 		}
 	}
-	if (surface == 2 && !top) {
+	if (surface == SURF_WALL && !top) {
 		float streak = noise(vec2((wp.x + wp.z) * 6.0, wp.y * 0.6));
 		float upper = smoothstep(wall_height * 0.45, wall_height, wp.y);
 		c *= 1.0 - 0.6 * upper * smoothstep(0.3, 0.75, streak);
@@ -624,7 +647,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tile_c = MODEL_MATRIX[3].xz;
-	if (surface == 5) {
+	if (surface == SURF_ROCK) {
 		// A world-space field: the offset depends on where a vertex is, never on its
 		// face, so shared corners and neighbouring blocks move together. Blocks sit
 		// on y = 0, so the top wobble scales with height above the ground.
@@ -643,11 +666,11 @@ void vertex() {
 		d.y = up * rock_top_wobble * (noise(w.xz * 2.3) * 2.0 - 1.0);
 		VERTEX += d;
 		wpos += d;
-	} else if (surface == 6 && local_y > 0.0) {
+	} else if (surface == SURF_WATER && local_y > 0.0) {
 		float wave = sin(wpos.x * 3.1 + TIME * 1.8) * cos(wpos.z * 2.7 - TIME * 1.4) * 0.012;
 		VERTEX.y += wave;
 		wpos.y += wave;
-	} else if (surface == 7 && local_y > 0.0) {
+	} else if (surface == SURF_LAVA && local_y > 0.0) {
 		float heave = sin(wpos.x * 1.9 + wpos.z * 1.5 + TIME * 0.9) * 0.014;
 		VERTEX.y += heave;
 		wpos.y += heave;
@@ -655,7 +678,7 @@ void vertex() {
 }
 
 void fragment() {
-	float pixel_size = surface == 3 ? max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))) : 0.0;
+	float pixel_size = surface == SURF_CORRIDOR ? max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))) : 0.0;
 	if (is_hidden(wpos, wnrm, local_y)) {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(0.0);
@@ -664,7 +687,7 @@ void fragment() {
 		ROUGHNESS = 1.0;
 	} else {
 		vec3 n_world = wnrm;
-		if (surface == 5) { // wobbled faces: rebuild the normal from the moved geometry
+		if (surface == SURF_ROCK) { // wobbled faces: rebuild the normal from the moved geometry
 			vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 			if (dot(n, NORMAL) < 0.0) n = -n;
 			NORMAL = n;
@@ -679,17 +702,17 @@ void fragment() {
 		float mold = 0.0;
 		float cell_h = 0.5;
 		float water_fine = 0.5;
-		if (surface == 1) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
-		else if (surface == 2) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
-		else if (surface == 3) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
-		else if (surface == 4) {
+		if (surface == SURF_FLOOR) fhg = surf_floor(wpos, COLOR, crack, mold, cell_h);
+		else if (surface == SURF_WALL) fhg = surf_wall(top, wpos, COLOR, crack, mold, cell_h);
+		else if (surface == SURF_CORRIDOR) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
+		else if (surface == SURF_DOOR) {
 			fhg = surf_door(uv, wpos, COLOR, mold);
 			iron = COLOR.b;
 		}
-		else if (surface == 5) fhg = vec3(surf_rock(wpos, n_world), 0.5);
-		else if (surface == 6) fhg = surf_water(wpos, water_fine);
-		else if (surface == 7) fhg = surf_lava(wpos);
-		if (surface >= 1 && surface <= 7) { // surfaces with height
+		else if (surface == SURF_ROCK) fhg = vec3(surf_rock(wpos, n_world), 0.5);
+		else if (surface == SURF_WATER) fhg = surf_water(wpos, water_fine);
+		else if (surface == SURF_LAVA) fhg = surf_lava(wpos);
+		if (surface >= SURF_FLOOR && surface <= SURF_LAVA) { // surfaces with height
 			float h = fhg.y;
 			vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
 			float hx = dFdx(h), hy = dFdy(h);
@@ -699,11 +722,11 @@ void fragment() {
 				NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
 			}
 		}
-		vec2 fuv = clamp((wpos.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+		vec2 fuv = clamp((wpos.xz + 0.5) / MAP_SIZE, vec2(0.001), vec2(0.999));
 		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
 		float in_view = smoothstep(0.15, 0.85, fog.r);
 		float lit = fog.g;
-		if (surface == 6) {
+		if (surface == SURF_WATER) {
 			float ripple = fhg.x;
 			float caustic = fhg.z;
 			float depth_n = noise(wpos.xz * 0.9 + vec2(3.7, 8.1));
@@ -719,7 +742,7 @@ void fragment() {
 			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 			EMISSION += (vec3(0.14, 0.30, 0.44) * caustic + vec3(0.10, 0.18, 0.28) * fresnel) * in_view;
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
-		} else if (surface == 7) {
+		} else if (surface == SURF_LAVA) {
 			float grain = fhg.x;
 			float heat = fhg.z;
 			vec3 crust = vec3(0.09, 0.06, 0.06) * (0.78 + 0.44 * grain);
@@ -732,12 +755,12 @@ void fragment() {
 			EMISSION = magma * hdr * mix(0.22, 1.0, in_view);
 			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
-			vec3 tint = (surface == 1 || surface == 2) ? stone_tint(base, cell_h) : base;
-			if (surface == 3) {
+			vec3 tint = (surface == SURF_FLOOR || surface == SURF_WALL) ? stone_tint(base, cell_h) : base;
+			if (surface == SURF_CORRIDOR) {
 				vec3 stone = dot(base, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.05, 1.08, 1.13);
 				tint = mix(tint, stone, fhg.z);
 			}
-			int role = surface == 0 ? (COLOR.r < 0.12 ? 1 : (COLOR.r < 0.5 ? 2 : 0)) : 0;
+			int role = surface == SURF_FLAT ? (COLOR.r < 0.12 ? 1 : (COLOR.r < 0.5 ? 2 : 0)) : 0;
 			if (role == 1) tint = accent;
 			else if (role == 2) tint = accent2;
 			tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
@@ -745,13 +768,13 @@ void fragment() {
 			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
 			c = grime(c, wpos, top);
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
-			if (surface == 1 || surface == 2) {
+			if (surface == SURF_FLOOR || surface == SURF_WALL) {
 				float stone_r = mix(0.58, 0.82, fhg.z);
 				ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
 				SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
-			} else if (surface == 3 || surface == 5) {
+			} else if (surface == SURF_CORRIDOR || surface == SURF_ROCK) {
 				ROUGHNESS = 0.9;
-			} else if (surface == 4) {
+			} else if (surface == SURF_DOOR) {
 				METALLIC = 0.65 * iron;
 				ROUGHNESS = mix(mix(0.72, 0.88, fhg.z), 0.38, iron);
 				SPECULAR = mix(0.35, 0.55, iron);
@@ -768,7 +791,7 @@ void fragment() {
 				ROUGHNESS = flat_roughness;
 				SPECULAR = flat_specular;
 			}
-			if (surface == 1) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
+			if (surface == SURF_FLOOR) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
 			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 			EMISSION *= mix(unlit_glow_scale, 1.0, lit);
@@ -871,14 +894,11 @@ void fragment() {
     /// <summary>Stairs arrows lean back to face the follow camera, so they read at its steep angle.</summary>
     private static readonly Basis ArrowFacing = new(Vector3.Right, -1.0f);
 
-    private const string ArrowShaderCode = """
+    private static readonly string ArrowShaderCode = """
 shader_type spatial;
 render_mode shadows_disabled;
 // Stairs marker: a red arrow that sways and bobs; dim where the stairs are only remembered.
-global uniform sampler2D fog_now;
-global uniform sampler2D fog_was;
-global uniform float fog_blend;
-varying float vis;
+""" + FxCommonCode + """
 void vertex() {
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float ph = o.x * 1.3 + o.z * 0.7;
@@ -887,9 +907,7 @@ void vertex() {
 	VERTEX.xz = r * VERTEX.xz;
 	NORMAL.xz = r * NORMAL.xz;
 	VERTEX += (inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0)) * sin(TIME * 2.0 + ph) * 0.035; // world-up bob
-	vec2 fuv = clamp((o.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
-	vec2 fog = mix(textureLod(fog_was, fuv, 0.0).rg, textureLod(fog_now, fuv, 0.0).rg, fog_blend);
-	vis = smoothstep(0.15, 0.85, fog.r);
+	vis = fx_vis(o);
 }
 void fragment() {
 	vec3 red = vec3(0.78, 0.025, 0.02) * COLOR.g;
@@ -900,25 +918,18 @@ void fragment() {
 }
 """;
 
-    // Shared by the falling-water and flame materials: value noise and the fog visibility.
-    private const string FxCommonCode = """
+    /// <summary>Shared by the falling-water, flame and stairs-arrow materials: the constants, value noise and the fog
+    /// visibility. It starts on a line of its own: the source it is appended to may end in a comment. A property, not a
+    /// field: <see cref="ArrowShaderCode"/>, above it, reads it while the class initialises.</summary>
+    private static string FxCommonCode => "\n" + $$"""
+{{GlslConstants}}
 global uniform sampler2D fog_now;
 global uniform sampler2D fog_was;
 global uniform float fog_blend;
 varying float vis;
-float fx_hash(vec2 c) {
-	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-float fx_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = smoothstep(0.0, 1.0, fract(p));
-	return mix(mix(fx_hash(i), fx_hash(i + vec2(1.0, 0.0)), f.x),
-		mix(fx_hash(i + vec2(0.0, 1.0)), fx_hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+{{NoiseCode}}
 float fx_vis(vec3 o) {
-	vec2 fuv = clamp((o.xz + 0.5) / vec2(80.0, 21.0), vec2(0.001), vec2(0.999));
+	vec2 fuv = clamp((o.xz + 0.5) / MAP_SIZE, vec2(0.001), vec2(0.999));
 	vec2 fog = mix(textureLod(fog_was, fuv, 0.0).rg, textureLod(fog_now, fuv, 0.0).rg, fog_blend);
 	return smoothstep(0.15, 0.85, fog.r);
 }
@@ -928,7 +939,7 @@ float fx_vis(vec3 o) {
     /// Falling water (EnvMesh.FountainStream/SinkStream): additive strands that run down the
     /// sheet. COLOR.g is 0 where the water leaves and 1 where it lands; COLOR.r tells sheets apart.
     /// </summary>
-    private const string StreamShaderCode = """
+    private static readonly string StreamShaderCode = """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 """ + FxCommonCode + """
@@ -941,10 +952,10 @@ void fragment() {
 	float t = COLOR.g;
 	float ang = atan(lp.z, lp.x) / 6.2831853 + 0.5;
 	float flow = t * 4.0 - TIME * 1.9;
-	float strands = fx_noise(vec2(ang * 38.0 + COLOR.r * 17.0, flow));
-	float fine = fx_noise(vec2(ang * 95.0, flow * 2.6 + 3.0));
+	float strands = noise(vec2(ang * 38.0 + COLOR.r * 17.0, flow));
+	float fine = noise(vec2(ang * 95.0, flow * 2.6 + 3.0));
 	float a = 0.03 + 0.6 * smoothstep(0.55, 0.9, strands) + 0.3 * smoothstep(0.72, 0.97, fine) * strands;
-	if (COLOR.r > 0.2) a = 0.45 + 0.5 * fx_noise(vec2(COLOR.r * 40.0, flow * 1.6)); // thin jets and trickles: solid, pulsing
+	if (COLOR.r > 0.2) a = 0.45 + 0.5 * noise(vec2(COLOR.r * 40.0, flow * 1.6)); // thin jets and trickles: solid, pulsing
 	a *= smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.82, 1.0, t) * 0.6);
 	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	a *= 0.55 + 0.45 * (1.0 - ndv); // thicker-looking at the sheet's edges
@@ -955,7 +966,7 @@ void fragment() {
 """;
 
     /// <summary>Candle flames (EnvMesh.AltarFlames): additive, flickering teardrops.</summary>
-    private const string FlameShaderCode = """
+    private static readonly string FlameShaderCode = """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 """ + FxCommonCode + """
@@ -1193,9 +1204,10 @@ void fragment() {
         SetWaterRings("sink_water", 1.0f, new Vector2(EnvMesh.SinkNozzle.X, EnvMesh.SinkNozzle.Z), 0.0f);
         AddBlock("grave", EnvMesh.Grave(), new Color(0.52f, 0.52f, 0.50f), -EnvMesh.FeatureBase);
         SetAccent("grave", new Color(0.40f, 0.31f, 0.22f), 0.0f, 0.95f, new Color(0.30f, 0.44f, 0.16f), 0.0f, 0.85f); // earth, grass
-        AddFxBlock("fx_fountain_stream", EnvMesh.FountainStream(), StreamShaderCode, 0.0f);
-        AddFxBlock("fx_sink_stream", EnvMesh.SinkStream(), StreamShaderCode, 0.0f);
-        AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), FlameShaderCode, -EnvMesh.FeatureBase);
+        var stream = new Shader { Code = StreamShaderCode }; // the fountain's and the sink's: one compile
+        AddFxBlock("fx_fountain_stream", EnvMesh.FountainStream(), stream, 0.0f);
+        AddFxBlock("fx_sink_stream", EnvMesh.SinkStream(), stream, 0.0f);
+        AddFxBlock("fx_altar_flame", EnvMesh.AltarFlames(), new Shader { Code = FlameShaderCode }, -EnvMesh.FeatureBase);
         var arrowMat = new ShaderMaterial { Shader = new Shader { Code = ArrowShaderCode } };
         AddBlock("arrow_up", EnvMesh.Arrow(), Colors.White, 1.08f, material: arrowMat);
         AddBlock("arrow_down", EnvMesh.Arrow(), Colors.White, 0.42f, material: arrowMat);
@@ -2595,9 +2607,9 @@ void fragment() {
     }
 
     /// <summary>A block drawn with its own effect shader (falling water, flames): no shadows.</summary>
-    private void AddFxBlock(string blockName, Mesh mesh, string shaderCode, float y)
+    private void AddFxBlock(string blockName, Mesh mesh, Shader shader, float y)
     {
-        AddBlock(blockName, mesh, Colors.White, y, material: new ShaderMaterial { Shader = new Shader { Code = shaderCode } });
+        AddBlock(blockName, mesh, Colors.White, y, material: new ShaderMaterial { Shader = shader });
         Blocks[blockName].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 

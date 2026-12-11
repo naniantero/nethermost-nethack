@@ -7,6 +7,7 @@ internal sealed class PoolMist(Node3D owner)
 {
     private static readonly StringName WorldToLevelParameter = "world_to_level";
     private static readonly StringName CoverageParameter = "water_coverage";
+    private static Shader? _shader; // shared by every LevelView's mist (tests make several)
     private const float Height = 0.3f;
     private const int MaskWidth = MapConstants.Cols + 2;
     private const int MaskHeight = MapConstants.Rows + 2;
@@ -47,7 +48,7 @@ internal sealed class PoolMist(Node3D owner)
             if (_material == null)
             {
                 _mask = ImageTexture.CreateFromImage(image);
-                _material = new ShaderMaterial { Shader = new Shader { Code = MistShader } };
+                _material = new ShaderMaterial { Shader = _shader ??= new Shader { Code = MistShader } };
                 _material.SetShaderParameter(CoverageParameter, _mask);
                 _material.SetShaderParameter(WorldToLevelParameter, owner.GlobalTransform.AffineInverse());
             }

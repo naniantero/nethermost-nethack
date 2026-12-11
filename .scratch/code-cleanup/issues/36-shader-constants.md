@@ -1,6 +1,6 @@
 # 36 — World shaders read the C# constants; one Shader per source
 
-Status: ready-for-agent
+Status: claimed
 Category: pattern (read `.agents/skills/godot-shaders/SKILL.md` first)
 Risk: low; shader compile errors show only at run time: run `-- level` and look at a screenshot
 Audit: world3d 2.2, 3.3, 3.4, 3.10, 4.14; hud-views-b §2 (GLSL), §3 (shader colours, loading)
@@ -17,3 +17,9 @@ Audit: world3d 2.2, 3.3, 3.4, 3.10, 4.14; hud-views-b §2 (GLSL), §3 (shader co
 
 ## Proof
 `-- level`, `-- mesh`; screenshots of a lit room with water, a fountain, a torch, the XP bar, the ring and a slot, before/after.
+
+## Comments
+
+Proof method for every step (throwaway suite, removed before the last commit): each shader source dumped and compiled headless (no SHADER ERROR); the dumps before/after compared after mapping the new names back to the old literals; windowed shots at `--fixed-fps 60` of a lit room with water, lava, a fountain, a sink, an altar, stairs, a tree, doors, a corridor and rock, and of the XP bar, an HP glass bar, a panel, two slots and the ring. Two runs of the same code differ by under ~1000 px of 1 M (the ambient dust); before/after stayed inside that.
+
+- 36a: world GLSL reads the C# constants: `GlslConstants` emits `MAP_SIZE` (MapConstants.Cols/Rows) and `SURF_*` (the `Surf*` ids); every `surface == N` and the grid literals use them; `wall_height`/`rock_height` defaults come from `WallH`. One `NoiseCode` (hash/noise) for the block shader and `FxCommonCode` (was the renamed copy `fx_hash`/`fx_noise`); the stairs arrow concatenates `FxCommonCode` and calls `fx_vis` (its own fog lookup went). The fountain's and the sink's stream share one Shader; PoolMist's Shader is static `??=` (tests make several LevelViews). Left: the arrow, the items and the orb (audit :1140, :2650) already compile once per LevelView. `uniform int surface = 0` keeps its literal: a uniform default must be one (`= SURF_FLAT` failed to compile). Source dumps equal but for whitespace and the arrow's `fx_vis`; shots within noise. Proof: build 0 errors, mesh 205, level 160, parser 26, menu 29, ring 8, layout 77, smoke 26.
