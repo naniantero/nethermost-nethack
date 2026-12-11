@@ -33,8 +33,6 @@ public partial class HubView : CanvasLayer
         [HubTab.Items] = ("cmd_inventory", 3),
     };
 
-    private static readonly Shader RoseShader = GD.Load<Shader>("res://Shaders/hud_compass.gdshader");
-
     /// <summary>A view picked: Main opens it and closes the Hub.</summary>
     public event System.Action<HubTab>? Picked;
 
@@ -89,13 +87,7 @@ public partial class HubView : CanvasLayer
         col.AddChild(_holder);
         _stage = new Control { MouseFilter = Control.MouseFilterEnum.Pass };
         _holder.AddChild(_stage);
-        _rose = new ShaderMaterial { Shader = RoseShader };
-        _rose.SetShaderParameter("bronze_bright", HudTheme.BronzeBright);
-        _rose.SetShaderParameter("bronze_mid", HudTheme.BronzeMid);
-        _rose.SetShaderParameter("bronze_dark", HudTheme.BronzeDark);
-        _rose.SetShaderParameter("gold", HudTheme.GoldAccent);
-        _rose.SetShaderParameter("hover_gold", HudTheme.HoverGold);
-        _rose.SetShaderParameter("obsidian", HudTheme.ObsidianDeep);
+        _rose = HudTheme.MakeCompassMaterial();
         _roseRect = new ColorRect { Material = _rose, MouseFilter = Control.MouseFilterEnum.Stop };
         _roseRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _roseRect.GuiInput += RoseInput;

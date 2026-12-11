@@ -1,6 +1,6 @@
 # 19 — Duplicates inside single HUD files
 
-Status: ready-for-agent
+Status: claimed
 Category: dup
 Risk: low each; one commit per file is fine if the ticket grows (name them 19a, 19b… in the message)
 Audit: hud-views-a #27, #28, #35, #36, #40; hud-views-b §2
@@ -28,3 +28,11 @@ Audit: hud-views-a #27, #28, #35, #36, #40; hud-views-b §2
 - Key → meaning written per view: accept = `Enter or KpEnter or Space` (S/KeyCursor.cs:105, S/FavouritesView.cs:214, S/MainMenuView.cs:229, S/HubView.cs:336, S/CharacterSheetView.cs:221, S/HintView.cs:178, S/Main.cs:806, 810, 884); arrow key → (dx, dy) (S/CharacterSheetView.cs:218-219, S/Main.cs:816-817, S/HubView.cs:332-335, S/ItemsView.cs:434-437, S/MenuOverlay.cs:471-476); D-pad button → direction (S/HubView.cs:348-351, S/Main.cs:1754-1757, S/SettingsView.cs:129-130, S/MainMenuView.cs:242-243) → `PadInput.IsAccept(InputEventKey)`, `PadInput.Dir(Key)`, `PadInput.Dir(JoyButton)`. Items and Spells take Enter without Space today (decision 9 in ticket 52): keep that.
 - Cancelling the text prompt twice: S/Main.cs:1764-1766 and S/TextPrompt.cs:137-139 → public `TextPrompt.Cancel()`.
 - "Ⓐ presses the focused line": S/Main.cs:1189-1190 presses whatever Button has GUI focus → `Here.PressFocused()` (the panel checks the focus owner is one of its own rows).
+
+## Comments
+- 19a (HudButton, HudTheme, compass): `BoxStates` + `EachBox`, `ToggleMeta`/`KeycapName`/`KeycapInsetMeta` consts,
+  `ApplyLargeFrame` (dialog and view frames), `BindSize` at HudTheme's two sites, one `Hover` local, `IconPath`,
+  `HudTheme.MakeCompassMaterial` (lazy `CompassShader`) for the Hub and the Hub button. Left: HudButton's mark and compass
+  resize handlers (:215, :385) aren't the same code as `BindSize` (no >1 guard; the compass sets `size` and `rose_r`); the
+  four-state arrays (:174, :362) are other lists. Proof: core 154, build 0 errors, mesh 204, level 160, parser 26, menu 16,
+  ring 8, hub 69, settings 55, layout 75, text 33, spells 20.

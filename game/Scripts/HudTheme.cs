@@ -155,15 +155,17 @@ public static class HudTheme
     }
 
     /// <summary>A modal dialog's frame: menus, settings, text prompt, message history.</summary>
-    public static ShaderMaterial ApplyDialogFrame(Control target) =>
-        ApplyPanelShader(target, ObsidianDeep, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
+    public static ShaderMaterial ApplyDialogFrame(Control target) => ApplyLargeFrame(target, ObsidianDeep);
 
     /// <summary>How much of a Hub view's fill covers the blurred world behind it (0 clear, 1 solid).</summary>
     public const float ViewFillAlpha = 0.6f;
 
     /// <summary>A Hub view's frame (Items, Spells, Character, Map): the dialog's, its fill see-through to the blurred world.</summary>
-    public static ShaderMaterial ApplyViewFrame(Control target) =>
-        ApplyPanelShader(target, new Color(ObsidianDeep, ViewFillAlpha), borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
+    public static ShaderMaterial ApplyViewFrame(Control target) => ApplyLargeFrame(target, new Color(ObsidianDeep, ViewFillAlpha));
+
+    /// <summary>The dialogs' and Hub views' shared frame: a heavier line and rounder corners than a popover's.</summary>
+    private static ShaderMaterial ApplyLargeFrame(Control target, Color fill) =>
+        ApplyPanelShader(target, fill, borderPx: 2.5f, cornerRadius: 4.0f, cornerAccent: 1.0f, margin: DialogPad);
 
     /// <summary>The keys'/pad's gold glow frame round `item`, drawn on `on` (whose origin is the screen's).</summary>
     public static void DrawGlow(CanvasItem on, Rect2 item)
@@ -186,6 +188,7 @@ public static class HudTheme
     private static Shader? _panelShader;
     private static Shader? _barShader;
     private static Shader? _slotShader;
+    private static Shader? _compassShader;
     private static ImageTexture? _whiteTex;
     private static readonly Dictionary<string, Texture2D?> IconCache = new();
 
@@ -197,6 +200,20 @@ public static class HudTheme
     /// <summary>The glass tube's margin round the bar, on every side: its rect is the bar grown by this.</summary>
     public const float GlassBarMargin = 4.0f;
     public static Shader SlotShader => _slotShader ??= GD.Load<Shader>("res://Shaders/hud_slot.gdshader");
+    private static Shader CompassShader => _compassShader ??= GD.Load<Shader>("res://Shaders/hud_compass.gdshader");
+
+    /// <summary>The Hub's compass rose (hud_compass.gdshader) in the HUD's bronze, gold and obsidian; the Hub and the Hub button set the rest.</summary>
+    public static ShaderMaterial MakeCompassMaterial()
+    {
+        var mat = new ShaderMaterial { Shader = CompassShader };
+        mat.SetShaderParameter("bronze_bright", BronzeBright);
+        mat.SetShaderParameter("bronze_mid", BronzeMid);
+        mat.SetShaderParameter("bronze_dark", BronzeDark);
+        mat.SetShaderParameter("gold", GoldAccent);
+        mat.SetShaderParameter("hover_gold", HoverGold);
+        mat.SetShaderParameter("obsidian", ObsidianDeep);
+        return mat;
+    }
 
     /// <summary>1x1 white texture so StyleBoxTexture always supplies exact [0,1] UVs to shaders.</summary>
     public static ImageTexture WhiteTex
@@ -247,18 +264,10 @@ public static class HudTheme
         mat.SetShaderParameter("frame_bright", frameBright ?? BronzeBright);
         mat.SetShaderParameter("frame_dark", BronzeDark);
 
-        Vector2 initial = target.Size.X > 1 && target.Size.Y > 1 ? target.Size : new Vector2(200, 60);
-        mat.SetShaderParameter("size_px", initial);
-
         if (target is Panel || target is PanelContainer)
             target.AddThemeStyleboxOverride("panel", TexturedBox(margin));
         target.Material = mat;
-
-        target.Resized += () =>
-        {
-            if (target.Size.X > 1 && target.Size.Y > 1)
-                mat.SetShaderParameter("size_px", target.Size);
-        };
+        BindSize(target, mat, new Vector2(200, 60));
         return mat;
     }
 
@@ -328,21 +337,26 @@ public static class HudTheme
         mat.SetShaderParameter("press_t", 0.0f);
         mat.SetShaderParameter("active_t", 0.0f);
 
-        Vector2 initial = target.Size.X > 1 && target.Size.Y > 1
-            ? target.Size
-            : (target.CustomMinimumSize.X > 1 ? target.CustomMinimumSize : new Vector2(52, 52));
-        mat.SetShaderParameter("size_px", initial);
-
         if (target is Panel || target is PanelContainer)
             target.AddThemeStyleboxOverride("panel", TexturedBox(0));
         target.Material = mat;
+        BindSize(target, mat, target.CustomMinimumSize.X > 1 ? target.CustomMinimumSize : new Vector2(52, 52));
+        return mat;
+    }
 
+    /// <summary>
+    /// Keeps `mat`'s `size_px` at `target`'s size: `fallback` until it is laid out, then each real size
+    /// (a 0 or 1 px size in between is skipped).
+    /// </summary>
+    private static void BindSize(Control target, ShaderMaterial mat, Vector2 fallback)
+    {
+        static bool Real(Vector2 v) => v.X > 1 && v.Y > 1;
+        mat.SetShaderParameter("size_px", Real(target.Size) ? target.Size : fallback);
         target.Resized += () =>
         {
-            if (target.Size.X > 1 && target.Size.Y > 1)
+            if (Real(target.Size))
                 mat.SetShaderParameter("size_px", target.Size);
         };
-        return mat;
     }
 
     /// <summary>
@@ -351,24 +365,17 @@ public static class HudTheme
     /// </summary>
     public static void AttachSlotJuice(Control target, ShaderMaterial mat)
     {
-        target.MouseEntered += () =>
+        void Hover(float to, double seconds)
         {
             if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
                 return;
             var tw = target.CreateTween();
             tw.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
             tw.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("hover_t", v)),
-                (float)mat.GetShaderParameter("hover_t"), 1.0f, 0.12);
-        };
-        target.MouseExited += () =>
-        {
-            if (!GodotObject.IsInstanceValid(target) || !target.IsInsideTree())
-                return;
-            var tw = target.CreateTween();
-            tw.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            tw.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("hover_t", v)),
-                (float)mat.GetShaderParameter("hover_t"), 0.0f, 0.16);
-        };
+                (float)mat.GetShaderParameter("hover_t"), to, seconds);
+        }
+        target.MouseEntered += () => Hover(1.0f, 0.12);
+        target.MouseExited += () => Hover(0.0f, 0.16);
     }
 
     /// <summary>
@@ -397,12 +404,14 @@ public static class HudTheme
         }
     }
 
+    private static string IconPath(string name) => $"res://Assets/Icons/{name}.svg";
+
     /// <summary>Loads a crisp SVG icon from res://Assets/Icons/{name}.svg, cached.</summary>
     public static Texture2D? LoadIcon(string name)
     {
         if (IconCache.TryGetValue(name, out var cached))
             return cached;
-        string path = $"res://Assets/Icons/{name}.svg";
+        string path = IconPath(name);
         Texture2D? tex = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
         IconCache[name] = tex;
         return tex;
@@ -418,7 +427,7 @@ public static class HudTheme
         if (IconCache.TryGetValue(key, out var cached))
             return cached;
         Texture2D? tex = null;
-        string path = $"res://Assets/Icons/{name}.svg";
+        string path = IconPath(name);
         if (Godot.FileAccess.FileExists(path))
         {
             var img = new Image();

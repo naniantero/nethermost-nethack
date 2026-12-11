@@ -23,6 +23,12 @@ public enum ButtonKind
 public static class HudButton
 {
     private const string KindMeta = "hud_button_kind";
+    private const string ToggleMeta = "hud_toggle_on";
+    private const string KeycapName = "Keycap";
+    private const string KeycapInsetMeta = "keycap_inset";
+
+    /// <summary>Every state a button has a box for.</summary>
+    private static readonly string[] BoxStates = { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" };
 
     private static readonly long Wght = TextServerManager.GetPrimaryInterface().NameToTag("wght");
     private static readonly long Lnum = TextServerManager.GetPrimaryInterface().NameToTag("lnum");
@@ -119,7 +125,7 @@ public static class HudButton
     {
         if (text != null)
             b.Text = text;
-        b.SetMeta("hud_toggle_on", on);
+        b.SetMeta(ToggleMeta, on);
         if (on)
         {
             Boxes(b, Box(ButtonKind.Toggle, PrimaryFill, HudTheme.BronzeBright),
@@ -242,17 +248,23 @@ public static class HudButton
     /// <summary>Whether `b` shows the selected mark (for tests).</summary>
     public static bool Marked(Button b) => b.GetNodeOrNull<ColorRect>(MarkName) is { Visible: true };
 
-    private static void CopyMargins(Button b, StyleBoxFlat from)
+    private static void CopyMargins(Button b, StyleBoxFlat from) => EachBox(b, sb =>
     {
-        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        sb.ContentMarginLeft = from.ContentMarginLeft;
+        sb.ContentMarginRight = from.ContentMarginRight;
+        sb.ContentMarginTop = from.ContentMarginTop;
+        sb.ContentMarginBottom = from.ContentMarginBottom;
+    });
+
+    /// <summary>Gives `b` a changed copy of each of its flat boxes (the theme's own are shared, so never changed in place).</summary>
+    private static void EachBox(Button b, System.Action<StyleBoxFlat> change)
+    {
+        foreach (string k in BoxStates)
         {
             if (b.GetThemeStylebox(k) is StyleBoxFlat src)
             {
                 var sb = (StyleBoxFlat)src.Duplicate();
-                sb.ContentMarginLeft = from.ContentMarginLeft;
-                sb.ContentMarginRight = from.ContentMarginRight;
-                sb.ContentMarginTop = from.ContentMarginTop;
-                sb.ContentMarginBottom = from.ContentMarginBottom;
+                change(sb);
                 b.AddThemeStyleboxOverride(k, sb);
             }
         }
@@ -277,7 +289,7 @@ public static class HudButton
         else
         {
             if (KindOf(b) == ButtonKind.Toggle)
-                SetToggle(b, b.HasMeta("hud_toggle_on") && b.GetMeta("hud_toggle_on").AsBool());
+                SetToggle(b, b.HasMeta(ToggleMeta) && b.GetMeta(ToggleMeta).AsBool());
             else
                 Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
         }
@@ -305,7 +317,7 @@ public static class HudButton
             VerticalIconAlignment = VerticalAlignment.Top,
             MouseDefaultCursorShape = Control.CursorShape.PointingHand,
         };
-        foreach (var box in new[] { "normal", "hover", "pressed", "focus", "hover_pressed", "disabled" })
+        foreach (var box in BoxStates)
             b.AddThemeStyleboxOverride(box, new StyleBoxEmpty());
         b.AddThemeFontOverride("font", SerifFont);
         b.AddThemeFontSizeOverride("font_size", px);
@@ -358,8 +370,6 @@ public static class HudButton
         return b;
     }
 
-    private static readonly Shader CompassShader = GD.Load<Shader>("res://Shaders/hud_compass.gdshader");
-
     /// <summary>
     /// The Hub button: an <see cref="Icon"/> button whose icon is the Hub's own compass rose (hud_compass.gdshader,
     /// no pool, no names), its points a cardinal tip <see cref="CompassFill"/> of the half side from the centre.
@@ -368,13 +378,7 @@ public static class HudButton
     public static Button Compass(string tip, Vector2 size)
     {
         var b = Icon(null, tip, size);
-        var mat = new ShaderMaterial { Shader = CompassShader };
-        mat.SetShaderParameter("bronze_bright", HudTheme.BronzeBright);
-        mat.SetShaderParameter("bronze_mid", HudTheme.BronzeMid);
-        mat.SetShaderParameter("bronze_dark", HudTheme.BronzeDark);
-        mat.SetShaderParameter("gold", HudTheme.GoldAccent);
-        mat.SetShaderParameter("hover_gold", HudTheme.HoverGold);
-        mat.SetShaderParameter("obsidian", HudTheme.ObsidianDeep);
+        var mat = HudTheme.MakeCompassMaterial();
         mat.SetShaderParameter("pool", 0f);
         var far = new Vector2(1e5f, 1e5f); // the names' glow and rule stay off the button
         foreach (var lab in new[] { "lab_n", "lab_e", "lab_s", "lab_w" })
@@ -417,7 +421,7 @@ public static class HudButton
     public static bool KeysShown { get; internal set; } = !WindowFit.Mobile;
 
     /// <summary>For tests: whether text button `b` shows a keycap.</summary>
-    public static bool HasCap(Button b) => b.GetNodeOrNull<PanelContainer>("Keycap") != null;
+    public static bool HasCap(Button b) => b.GetNodeOrNull<PanelContainer>(KeycapName) != null;
 
     private static readonly Color KeycapFill = new(0.07f, 0.055f, 0.035f, 0.96f);
 
@@ -450,7 +454,7 @@ public static class HudButton
         cap.AddThemeStyleboxOverride("panel", RingBox(line, w));
         SetKeycapKey(cap, key);
         cap.Draw += () => DrawKey(cap, new Rect2(Vector2.Zero, cap.Size), cap.GetMeta(CapKeyMeta).AsString());
-        cap.SetMeta("keycap_inset", HudTheme.TilePad - 1);
+        cap.SetMeta(KeycapInsetMeta, HudTheme.TilePad - 1);
         cap.Visible = KeysShown;
         return cap;
     }
@@ -616,7 +620,7 @@ public static class HudButton
     {
         if (KeyOf(b) == key)
             return;
-        if (b.GetNodeOrNull<PanelContainer>("Keycap") is PanelContainer old)
+        if (b.GetNodeOrNull<PanelContainer>(KeycapName) is PanelContainer old)
         {
             b.RemoveChild(old);
             old.QueueFree();
@@ -632,7 +636,7 @@ public static class HudButton
         if (!KeysShown) // the key still works from a keyboard; only its cap and room go
             return;
         var cap = Keycap(key, HudTheme.BronzeMid, 1, inline: true);
-        cap.Name = "Keycap";
+        cap.Name = KeycapName;
         b.AddChild(cap);
         if (!b.HasMeta(CapHookMeta))
         {
@@ -664,7 +668,7 @@ public static class HudButton
     /// <summary>Where a text button's keycap goes: before its words (a Row's at SpaceM), centred on the capitals.</summary>
     private static void PlaceTextKeycap(Button b)
     {
-        if (b.GetNodeOrNull<PanelContainer>("Keycap") is not PanelContainer cap)
+        if (b.GetNodeOrNull<PanelContainer>(KeycapName) is not PanelContainer cap)
             return;
         Font font = b.GetThemeFont("font");
         int px = b.GetThemeFontSize("font_size");
@@ -702,7 +706,7 @@ public static class HudButton
     /// <summary>The keycap's line: the button's frame colour, or the cursor's gold.</summary>
     private static void TintCap(Button b, bool cursor)
     {
-        if (b.GetNodeOrNull<PanelContainer>("Keycap") is not PanelContainer cap
+        if (b.GetNodeOrNull<PanelContainer>(KeycapName) is not PanelContainer cap
             || cap.GetThemeStylebox("panel") is not StyleBoxFlat box)
             return;
         box.BorderColor = cursor ? HudTheme.CursorGold : KindOf(b) == ButtonKind.Primary ? HudTheme.BronzeBright : HudTheme.BronzeMid;
@@ -726,25 +730,14 @@ public static class HudButton
         else
             return;
         TintCap(b, cursor);
-        foreach (string k in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
-        {
-            if (b.GetThemeStylebox(k) is StyleBoxFlat src)
-            {
-                var sb = (StyleBoxFlat)src.Duplicate();
-                if (row)
-                    sb.ContentMarginLeft = HudTheme.SpaceM + room;
-                else
-                    sb.ContentMarginLeft = sb.ContentMarginRight + room;
-                b.AddThemeStyleboxOverride(k, sb);
-            }
-        }
+        EachBox(b, sb => sb.ContentMarginLeft = row ? HudTheme.SpaceM + room : sb.ContentMarginRight + room);
         b.QueueRedraw();
     }
 
     /// <summary>Puts a keycap made by <see cref="Keycap"/> at `parent`'s right edge, centred up and down, just inside its frame line.</summary>
     public static void PlaceKeycap(Control parent, PanelContainer cap)
     {
-        int inset = cap.GetMeta("keycap_inset").AsInt32();
+        int inset = cap.GetMeta(KeycapInsetMeta).AsInt32();
         parent.AddChild(cap);
         // Anchored to the middle of the right edge, grown left and both ways up and down to its own
         // size: right whether or not the parent has been laid out yet.
