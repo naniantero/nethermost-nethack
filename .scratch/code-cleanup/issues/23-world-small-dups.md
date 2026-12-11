@@ -1,6 +1,6 @@
 # 23 — 3D world: small helpers written out many times
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Risk: low
 Audit: world3d 2.3-2.7, 2.9, 2.14, 3.5, 3.6, 3.11, 3.12, 4.7
@@ -29,3 +29,15 @@ Audit: world3d 2.3-2.7, 2.9, 2.14, 3.5, 3.6, 3.11, 3.12, 4.7
   `SinkNozzle` used by LevelView's blocks; lava uses `WaterThickness`/`WaterCenterY`. `WallColor`, `DoorColor`,
   `WaterColor`, `WordOutline` (LevelView; CombatFx uses `WordOutline`). DeathStage `StageTime`, `Zoom`, `FadeTime`.
   Seen: CombatFx's dust puff is the wall colour's literal, not named as the wall's (its own meaning: left).
+- 23b: `CombatFx.KillMetaTween(Node, StringName)` (true when the meta exists: Fall's position/scale resets and the
+  corpse's RemoveMeta still only then) at every site; meta keys as `static readonly StringName` (CombatFx
+  `WalkTweenMeta` public, the rest private; LevelView `MonMeta`, `ShadeMeta`, `RevealMeta`, `AnimMeta`).
+  `StopHeroTween()` ×3. `LevelView.FindAnim(Node)`: the AnimationPlayer found once and kept in meta (HasMeta first),
+  used by `AnimOf`, PlaceModel (per Snapshot), the Hero body, corpses, CombatFx's ghost and Fall. `MoveModel(model,
+  anim, to, dash)` with `MonsterStepTime` 0.25, `MonsterDashFrom` 2.0, `MonsterDashTime` 0.12 (`LookAt(to)`).
+  `NewInstances(mesh, material, y, customData)` for blocks, items and orbs. StringNames for the per-Snapshot/per-frame
+  shader parameters (fog_now/was/blend, vis_mask, PoolMist, DashTrail); one-time material setup literals left.
+- Not done: `StopHeroTween` from `Reset` (world3d 4.17): that changes behaviour, a bug fix of its own.
+- Proof: core 168, build 0 errors, mesh 204, level 160, travel 13, smoke (", picks up" flaked once, known), door
+  fails its pet checks ("kitten in the way", "Thwack!!" = the kick hit the pet) on HEAD with 23b parked too:
+  map-dependent, not this change.

@@ -49,6 +49,16 @@ public partial class LevelView : Node3D
     private static readonly StringName GlowRememberedParameter = "glow_remembered";
     private static readonly StringName RememberedShadeParameter = "remembered_shade";
     private static readonly StringName ColdFillParameter = "cold_fill";
+    // Global shader parameters, set per Snapshot and per frame.
+    private static readonly StringName FogNowParameter = "fog_now";
+    private static readonly StringName FogWasParameter = "fog_was";
+    private static readonly StringName FogBlendParameter = "fog_blend";
+    private static readonly StringName VisMaskParameter = "vis_mask";
+    // Node meta keys.
+    private static readonly StringName MonMeta = "mon";       // a model's or corpse's monster index
+    private static readonly StringName ShadeMeta = "shade";   // a corpse's own material
+    private static readonly StringName RevealMeta = "reveal"; // a corpse's pending show-up tween
+    private static readonly StringName AnimMeta = "anim";     // a model's AnimationPlayer, found once
 
     public static readonly Color HeroLightColor = new(1.0f, 0.85f, 0.7f);
     public const float HeroLightEnergy = 0.8f;
@@ -69,6 +79,9 @@ public partial class LevelView : Node3D
     public const float HeroStep = 0.16f;
     public const float HeroWalkMax = 1.5f;
     public const float HeroIdleAfter = 0.15f;
+    private const float MonsterStepTime = 0.25f; // a monster walking to a next Tile
+    private const float MonsterDashFrom = 2.0f;  // from this far a monster's move is a dash (up to DashMaxDist)
+    private const float MonsterDashTime = 0.12f;
     public const string HeroModel = "res://models/monsters/valkyrie.glb";
 
     public const float LightFade = 0.5f;
@@ -1010,9 +1023,7 @@ void fragment() {
             _animateMovement = value;
             if (!value && _heroTween != null)
             {
-                if (IsInstanceValid(_heroTween))
-                    _heroTween.Kill();
-                _heroTween = null;
+                StopHeroTween();
                 if (_hero != null)
                     _hero.Position = HeroPosition();
                 PlayAnim(_heroAnim, "idle");
@@ -1210,7 +1221,7 @@ void fragment() {
         {
             _heroScene = GD.Load<PackedScene>(HeroModel);
             _heroBody = _heroScene.Instantiate<Node3D>();
-            _heroAnim = _heroBody.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+            _heroAnim = FindAnim(_heroBody);
             PlayAnim(_heroAnim, "idle");
         }
         else
@@ -1266,6 +1277,14 @@ void fragment() {
         if (!new TilePos(t.X, t.Y).InBounds)
             return null;
         return t;
+    }
+
+    /// <summary>Stops the Hero's walk tween, if one runs; the Hero stays where it got to.</summary>
+    private void StopHeroTween()
+    {
+        if (_heroTween != null && IsInstanceValid(_heroTween))
+            _heroTween.Kill();
+        _heroTween = null;
     }
 
     public void Apply(Godot.Collections.Dictionary s, float stepTime = HeroStep)
@@ -1325,12 +1344,7 @@ void fragment() {
 
     public void CollapseHero()
     {
-        if (_heroTween != null)
-        {
-            if (IsInstanceValid(_heroTween))
-                _heroTween.Kill();
-            _heroTween = null;
-        }
+        StopHeroTween();
         var tw = _heroBody.CreateTween();
         tw.TweenProperty(_heroBody, "rotation:z", Mathf.Pi / 2.0f, CombatFx.FallTime)
             .SetEase(Tween.EaseType.In)
@@ -1407,8 +1421,7 @@ void fragment() {
             if (foundKey.HasValue)
                 _tileModels.Remove(foundKey.Value);
 
-            if (m.HasMeta("tween") && m.GetMeta("tween").AsGodotObject() is Tween walkTw && IsInstanceValid(walkTw))
-                walkTw.Kill();
+            CombatFx.KillMetaTween(m, CombatFx.WalkTweenMeta);
 
             m.Position = TileCentre(tile);
             if (Dying.TryGetValue(tile, out var old) && IsInstanceValid(old))
@@ -1422,7 +1435,7 @@ void fragment() {
 
     private Node3D? DyingModel(Vector2I tile, int mon, int[] monsters)
     {
-        if (_tileModels.TryGetValue(tile, out var m) && (mon < 0 || m.GetMeta("mon", -1).AsInt32() == mon))
+        if (_tileModels.TryGetValue(tile, out var m) && (mon < 0 || m.GetMeta(MonMeta, -1).AsInt32() == mon))
             return m;
         Node3D? best = null;
         float bestD = DyingReach + 0.01f;
@@ -1431,7 +1444,7 @@ void fragment() {
         {
             var t = kv.Key;
             var c = kv.Value;
-            if (c.GetMeta("mon", -1).AsInt32() != mon || monsters[t.Y * Cols + t.X] == mon)
+            if (c.GetMeta(MonMeta, -1).AsInt32() != mon || monsters[t.Y * Cols + t.X] == mon)
                 continue;
             float d = new Vector2(t.X, t.Y).DistanceTo(tileV);
             if (d < bestD)
@@ -1467,12 +1480,8 @@ void fragment() {
 
     private static void HideCorpse(Node3D c)
     {
-        if (c.HasMeta("reveal"))
-        {
-            if (c.GetMeta("reveal").AsGodotObject() is Tween tw && IsInstanceValid(tw))
-                tw.Kill();
-            c.RemoveMeta("reveal");
-        }
+        if (CombatFx.KillMetaTween(c, RevealMeta))
+            c.RemoveMeta(RevealMeta);
         c.Visible = false;
     }
 
@@ -1480,12 +1489,7 @@ void fragment() {
     {
         var to = HeroPosition();
         var from = _hero.Position;
-        if (_heroTween != null)
-        {
-            if (IsInstanceValid(_heroTween))
-                _heroTween.Kill();
-            _heroTween = null;
-        }
+        StopHeroTween();
         if (!_animateMovement || changed || !_hero.Visible || from.DistanceTo(to) > HeroWalkMax)
         {
             bool teleported = !changed && _hero.Visible && from.DistanceTo(to) > HeroWalkMax;
@@ -1797,10 +1801,10 @@ void fragment() {
         else
             _visMask.Update(visImg);
 
-        RenderingServer.GlobalShaderParameterSet("fog_now", _fogNow);
-        RenderingServer.GlobalShaderParameterSet("fog_was", _fogWas!);
-        RenderingServer.GlobalShaderParameterSet("fog_blend", _fogBlend);
-        RenderingServer.GlobalShaderParameterSet("vis_mask", _visMask);
+        RenderingServer.GlobalShaderParameterSet(FogNowParameter, _fogNow);
+        RenderingServer.GlobalShaderParameterSet(FogWasParameter, _fogWas!);
+        RenderingServer.GlobalShaderParameterSet(FogBlendParameter, _fogBlend);
+        RenderingServer.GlobalShaderParameterSet(VisMaskParameter, _visMask);
     }
 
     private static Transform3D DoorTransform(byte[] terrain, int x, int y, bool open)
@@ -1980,37 +1984,21 @@ void fragment() {
         }
 
         var model = pool[j];
-        var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+        var anim = FindAnim(model);
         var hero = HeroPosition();
         var from = model.Position;
         float dist = from.DistanceTo(to);
 
-        if (model.Visible && _sameLevel && dist > 0.01f && dist < 2.0f)
+        if (model.Visible && _sameLevel && dist > 0.01f && dist < MonsterDashFrom)
+            MoveModel(model, anim, to, dash: false);
+        else if (model.Visible && _sameLevel && dist >= MonsterDashFrom && dist <= DashMaxDist)
         {
-            model.LookAt(from + (to - from), Vector3.Up, true);
-            PlayAnim(anim, "walk");
-            KillMetaTween(model);
-            var tw = model.CreateTween();
-            model.SetMeta("tween", tw);
-            tw.TweenProperty(model, "position", to, 0.25f);
-            tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
-        }
-        else if (model.Visible && _sameLevel && dist >= 2.0f && dist <= DashMaxDist)
-        {
-            model.LookAt(from + (to - from), Vector3.Up, true);
-            PlayAnim(anim, "walk");
-            KillMetaTween(model);
-            var tw = model.CreateTween();
-            model.SetMeta("tween", tw);
-            tw.TweenProperty(model, "position", to, 0.12f)
-                .SetTrans(Tween.TransitionType.Expo)
-                .SetEase(Tween.EaseType.Out);
-            tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
+            MoveModel(model, anim, to, dash: true);
             DashTrail.Spawn(this, from, to, DashTrail.DefaultColor);
         }
         else if (dist > 0.01f || !model.Visible)
         {
-            KillMetaTween(model);
+            CombatFx.KillMetaTween(model, CombatFx.WalkTweenMeta);
             model.Position = to;
             if (hero.DistanceTo(to) > 0.01f)
                 model.LookAt(hero, Vector3.Up, true);
@@ -2018,15 +2006,27 @@ void fragment() {
         }
 
         model.Visible = true;
-        model.SetMeta("mon", mon);
+        model.SetMeta(MonMeta, mon);
         _tileModels[new Vector2I(x, y)] = model;
         return true;
     }
 
-    private static void KillMetaTween(Node3D node)
+    /// <summary>
+    /// A monster model walks (or, `dash`, darts) from where it is to `to`, facing its way, then idles; a walk still
+    /// running on it stops first.
+    /// </summary>
+    private static void MoveModel(Node3D model, AnimationPlayer? anim, Vector3 to, bool dash)
     {
-        if (node.HasMeta("tween") && node.GetMeta("tween").AsGodotObject() is Tween tw && IsInstanceValid(tw))
-            tw.Kill();
+        var from = model.Position;
+        model.LookAt(to, Vector3.Up, true);
+        PlayAnim(anim, "walk");
+        CombatFx.KillMetaTween(model, CombatFx.WalkTweenMeta);
+        var tw = model.CreateTween();
+        model.SetMeta(CombatFx.WalkTweenMeta, tw);
+        var step = tw.TweenProperty(model, "position", to, dash ? MonsterDashTime : MonsterStepTime);
+        if (dash)
+            step.SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+        tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
     }
 
     /// <summary>A monster's key in <see cref="ModelScenes"/> and <see cref="Models"/>, and its model file's name.</summary>
@@ -2070,32 +2070,28 @@ void fragment() {
         var rot = c.Rotation;
         rot.Y = Mathf.PosMod(x * 2.3f + y * 1.1f, Mathf.Tau);
         c.Rotation = rot;
-        var shade = (StandardMaterial3D)c.GetMeta("shade").AsGodotObject();
+        var shade = (StandardMaterial3D)c.GetMeta(ShadeMeta).AsGodotObject();
         shade.AlbedoColor = seen ? CombatFx.CorpseShade : new Color(0, 0, 0, 0.65f);
         _corpseTiles.Add(new Vector2I(x, y));
 
         if (afterFall && !c.Visible)
         {
-            if (!c.HasMeta("reveal"))
+            if (!c.HasMeta(RevealMeta))
             {
                 var tw = c.CreateTween();
                 tw.TweenInterval(CombatFx.FallTime);
                 tw.TweenCallback(Callable.From(() =>
                 {
-                    c.RemoveMeta("reveal");
+                    c.RemoveMeta(RevealMeta);
                     c.Show();
                 }));
-                c.SetMeta("reveal", tw);
+                c.SetMeta(RevealMeta, tw);
             }
         }
         else
         {
-            if (c.HasMeta("reveal"))
-            {
-                if (c.GetMeta("reveal").AsGodotObject() is Tween tw && IsInstanceValid(tw))
-                    tw.Kill();
-                c.RemoveMeta("reveal");
-            }
+            if (CombatFx.KillMetaTween(c, RevealMeta))
+                c.RemoveMeta(RevealMeta);
             c.Visible = true;
         }
         return true;
@@ -2106,8 +2102,7 @@ void fragment() {
         var c = scene.Instantiate<Node3D>();
         c.Visible = false;
         AddChild(c);
-        if (c.FindChild("AnimationPlayer", true, false) is AnimationPlayer anim)
-            anim.Stop();
+        FindAnim(c)?.Stop();
 
         var body = CombatFx.RigOf(c);
         var rot = body.Rotation;
@@ -2130,12 +2125,22 @@ void fragment() {
         };
         foreach (var mi in meshes)
             mi.MaterialOverlay = shade;
-        c.SetMeta("shade", shade);
+        c.SetMeta(ShadeMeta, shade);
         return c;
     }
 
-    public AnimationPlayer? AnimOf(Node3D model) =>
-        model == _hero ? _heroAnim : model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+    public AnimationPlayer? AnimOf(Node3D model) => model == _hero ? _heroAnim : FindAnim(model);
+
+    /// <summary>A model's AnimationPlayer, searched for once and kept in its meta (a pooled model is searched every Snapshot).</summary>
+    public static AnimationPlayer? FindAnim(Node model)
+    {
+        if (model.HasMeta(AnimMeta) && model.GetMeta(AnimMeta).AsGodotObject() is AnimationPlayer kept && IsInstanceValid(kept))
+            return kept;
+        var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+        if (anim != null)
+            model.SetMeta(AnimMeta, anim);
+        return anim;
+    }
 
     private static void PlayAnim(AnimationPlayer? anim, string name)
     {
@@ -2291,7 +2296,7 @@ void fragment() {
         if (_fogBlend < 1.0f)
         {
             _fogBlend = Mathf.Min(1.0f, _fogBlend + dt / FogFade);
-            RenderingServer.GlobalShaderParameterSet("fog_blend", Mathf.SmoothStep(0.0f, 1.0f, _fogBlend));
+            RenderingServer.GlobalShaderParameterSet(FogBlendParameter, Mathf.SmoothStep(0.0f, 1.0f, _fogBlend));
         }
         float timeF = (float)_time;
         for (int i = 0; i < Lights.Count; i++)
@@ -2573,20 +2578,17 @@ void fragment() {
     /// <summary>A MultiMesh block of `mesh` drawn with `material`, or the block shader in `color` and `surface`.</summary>
     private void AddBlock(string blockName, Mesh mesh, Color color, float y, int surface = SurfFlat, Material? material = null)
     {
-        var mm = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = mesh,
-        };
-        var inst = new MultiMeshInstance3D
-        {
-            Multimesh = mm,
-            MaterialOverride = material ?? MakeBlockMaterial(color, surface),
-            Position = new Vector3(0, y, 0),
-        };
-        AddChild(inst);
-        Blocks[blockName] = inst;
+        Blocks[blockName] = NewInstances(mesh, material ?? MakeBlockMaterial(color, surface), y);
         _blockTransforms[blockName] = new List<Transform3D>();
+    }
+
+    /// <summary>A MultiMesh of `mesh` in `material`, `y` up, its instances placed later (`customData`: a colour each).</summary>
+    private MultiMeshInstance3D NewInstances(Mesh mesh, Material material, float y, bool customData = false)
+    {
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = customData, Mesh = mesh };
+        var inst = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material, Position = new Vector3(0, y, 0) };
+        AddChild(inst);
+        return inst;
     }
 
     private void SetAccent(string blockName, Color accent, float metal, float rough, Color accent2, float metal2, float rough2)
@@ -2658,42 +2660,17 @@ void fragment() {
         var itemMat = new ShaderMaterial { Shader = new Shader { Code = ItemShaderCode } };
         foreach (var kind in ItemMesh.ItemChars.Values)
         {
-            var mm = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseCustomData = true,
-                Mesh = ItemMesh.Build(kind),
-            };
-            var inst = new MultiMeshInstance3D
-            {
-                Multimesh = mm,
-                MaterialOverride = itemMat,
-                Position = new Vector3(0, ItemY, 0),
-            };
-            AddChild(inst);
-            Items[kind] = inst;
+            Items[kind] = NewInstances(ItemMesh.Build(kind), itemMat, ItemY, customData: true);
         }
 
-        var orbMm = new MultiMesh
+        var orbMesh = new PlaneMesh
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true,
-            Mesh = new PlaneMesh
-            {
-                Size = new Vector2(ItemOrbRadius * 3.0f, ItemOrbRadius * 3.0f),
-                CenterOffset = new Vector3(0.0f, ItemY + 0.012f - ItemOrbY, 0.0f),
-            },
+            Size = new Vector2(ItemOrbRadius * 3.0f, ItemOrbRadius * 3.0f),
+            CenterOffset = new Vector3(0.0f, ItemY + 0.012f - ItemOrbY, 0.0f),
         };
-        var orbShader = new Shader { Code = ItemOrbShaderCode };
-        var orbMat = new ShaderMaterial { Shader = orbShader };
-        ItemOrbs = new MultiMeshInstance3D
-        {
-            Multimesh = orbMm,
-            MaterialOverride = orbMat,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0, ItemOrbY, 0),
-        };
-        AddChild(ItemOrbs);
+        var orbMat = new ShaderMaterial { Shader = new Shader { Code = ItemOrbShaderCode } };
+        ItemOrbs = NewInstances(orbMesh, orbMat, ItemOrbY, customData: true);
+        ItemOrbs.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     public static Color ItemCustomData(int colorIdx, bool seen)

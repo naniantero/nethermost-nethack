@@ -5,6 +5,8 @@ namespace NetHack3D;
 
 internal sealed class PoolMist(Node3D owner)
 {
+    private static readonly StringName WorldToLevelParameter = "world_to_level";
+    private static readonly StringName CoverageParameter = "water_coverage";
     private const float Height = 0.3f;
     private const int MaskWidth = MapConstants.Cols + 2;
     private const int MaskHeight = MapConstants.Rows + 2;
@@ -34,7 +36,7 @@ internal sealed class PoolMist(Node3D owner)
             }
 
         if (_material != null)
-            _material.SetShaderParameter("world_to_level", owner.GlobalTransform.AffineInverse());
+            _material.SetShaderParameter(WorldToLevelParameter, owner.GlobalTransform.AffineInverse());
         if (!changed)
             return;
 
@@ -46,8 +48,8 @@ internal sealed class PoolMist(Node3D owner)
             {
                 _mask = ImageTexture.CreateFromImage(image);
                 _material = new ShaderMaterial { Shader = new Shader { Code = MistShader } };
-                _material.SetShaderParameter("water_coverage", _mask);
-                _material.SetShaderParameter("world_to_level", owner.GlobalTransform.AffineInverse());
+                _material.SetShaderParameter(CoverageParameter, _mask);
+                _material.SetShaderParameter(WorldToLevelParameter, owner.GlobalTransform.AffineInverse());
             }
             else
             {

@@ -12,6 +12,14 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class CombatFx : Node3D
 {
+    // Node meta keys: the tween running on a node (so a new one kills it first), a rig's rest position, cached heights.
+    public static readonly StringName WalkTweenMeta = "tween";
+    private static readonly StringName FxTweenMeta = "fx_tween";
+    private static readonly StringName ScaleTweenMeta = "scale_tween";
+    private static readonly StringName RestMeta = "rest";
+    private static readonly StringName HitHeightMeta = "hit_h";
+    private static readonly StringName WordHeightMeta = "word_h";
+
     private const float EventStagger = 0.1f;
     public const float WordTime = 0.8f;
     public const float WordRise = 0.6f;
@@ -287,8 +295,7 @@ void fragment() {
         ghost.GlobalPosition = at;
         if (faceToward.LengthSquared() > 0.0001f)
             ghost.LookAt(at + new Vector3(faceToward.X, 0.0f, faceToward.Z), Vector3.Up, true);
-        if (ghost.FindChild("AnimationPlayer", true, false) is AnimationPlayer anim)
-            anim.Stop();
+        LevelView.FindAnim(ghost)?.Stop();
 
         var mats = PrepareDissolve(ghost, edgeColor, 3.0f);
         var tw = ghost.CreateTween();
@@ -496,14 +503,10 @@ void fragment() {
     {
         if (body == null || !IsInstanceValid(body))
             return;
-        if (body.HasMeta("scale_tween"))
-        {
-            if (body.GetMeta("scale_tween").AsGodotObject() is Tween oldTw && IsInstanceValid(oldTw))
-                oldTw.Kill();
-        }
+        KillMetaTween(body, ScaleTweenMeta);
         body.Scale = peakScale;
         var tw = body.CreateTween();
-        body.SetMeta("scale_tween", tw);
+        body.SetMeta(ScaleTweenMeta, tw);
         tw.TweenProperty(body, "scale", Vector3.One, duration)
             .SetTrans(Tween.TransitionType.Back)
             .SetEase(Tween.EaseType.Out);
@@ -576,26 +579,14 @@ void fragment() {
     /// </summary>
     private void Fall(Node3D model, bool corpseFollows)
     {
-        if (model.HasMeta("tween"))
-        {
-            if (model.GetMeta("tween").AsGodotObject() is Tween walkTw && IsInstanceValid(walkTw))
-                walkTw.Kill();
-        }
+        KillMetaTween(model, WalkTweenMeta);
         var body = RigOf(model);
-        if (body.HasMeta("fx_tween"))
-        {
-            if (body.GetMeta("fx_tween").AsGodotObject() is Tween fxTw && IsInstanceValid(fxTw))
-                fxTw.Kill();
-            body.Position = body.GetMeta("rest", body.Position).AsVector3();
-        }
-        if (body.HasMeta("scale_tween"))
-        {
-            if (body.GetMeta("scale_tween").AsGodotObject() is Tween scTw && IsInstanceValid(scTw))
-                scTw.Kill();
+        if (KillMetaTween(body, FxTweenMeta))
+            body.Position = body.GetMeta(RestMeta, body.Position).AsVector3();
+        if (KillMetaTween(body, ScaleTweenMeta))
             body.Scale = Vector3.One;
-        }
         var tw = model.CreateTween();
-        var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+        var anim = LevelView.FindAnim(model);
         if (PlayOnce(anim, "die"))
         {
             tw.TweenInterval(FallTime);
@@ -666,6 +657,16 @@ void fragment() {
         }
         _bloodTex = ImageTexture.CreateFromImage(img);
         return _bloodTex;
+    }
+
+    /// <summary>Kills the tween kept in `node`'s meta `key`, if it still runs; true when the node has that meta at all.</summary>
+    public static bool KillMetaTween(Node node, StringName key)
+    {
+        if (!node.HasMeta(key))
+            return false;
+        if (node.GetMeta(key).AsGodotObject() is Tween tw && IsInstanceValid(tw))
+            tw.Kill();
+        return true;
     }
 
     /// <summary>
@@ -780,11 +781,11 @@ void fragment() {
     {
         if (model == null || !IsInstanceValid(model))
             return DefaultHitHeight;
-        if (model.HasMeta("hit_h"))
-            return model.GetMeta("hit_h").AsSingle();
+        if (model.HasMeta(HitHeightMeta))
+            return model.GetMeta(HitHeightMeta).AsSingle();
         var b = BoundsOf(model);
         float h = b is Aabb box ? Mathf.Max(box.Position.Y + box.Size.Y * HitFraction, 0.05f) : DefaultHitHeight;
-        model.SetMeta("hit_h", h);
+        model.SetMeta(HitHeightMeta, h);
         return h;
     }
 
@@ -797,10 +798,10 @@ void fragment() {
     {
         if (model == null || !IsInstanceValid(model))
             return WordY;
-        if (model.HasMeta("word_h"))
-            return model.GetMeta("word_h").AsSingle();
+        if (model.HasMeta(WordHeightMeta))
+            return model.GetMeta(WordHeightMeta).AsSingle();
         float h = BoundsOf(model) is Aabb box ? box.Position.Y + box.Size.Y + WordGap : WordY;
-        model.SetMeta("word_h", h);
+        model.SetMeta(WordHeightMeta, h);
         return h;
     }
 
@@ -808,20 +809,16 @@ void fragment() {
     {
         if (body == null || dir.LengthSquared() < 0.0001f)
             return;
-        if (!body.HasMeta("rest"))
-            body.SetMeta("rest", body.Position);
-        var rest = body.GetMeta("rest").AsVector3();
-        if (body.HasMeta("fx_tween"))
-        {
-            if (body.GetMeta("fx_tween").AsGodotObject() is Tween oldTw && IsInstanceValid(oldTw))
-                oldTw.Kill();
-        }
+        if (!body.HasMeta(RestMeta))
+            body.SetMeta(RestMeta, body.Position);
+        var rest = body.GetMeta(RestMeta).AsVector3();
+        KillMetaTween(body, FxTweenMeta);
         body.Position = rest;
         var local = dir.Normalized() * dist;
         if (body.GetParent() is Node3D parent)
             local = parent.GlobalBasis.Inverse() * local;
         var tw = body.CreateTween();
-        body.SetMeta("fx_tween", tw);
+        body.SetMeta(FxTweenMeta, tw);
         tw.TweenProperty(body, "position", rest + local, secs * 0.5f)
             .SetEase(Tween.EaseType.Out)
             .SetTrans(Tween.TransitionType.Quad);

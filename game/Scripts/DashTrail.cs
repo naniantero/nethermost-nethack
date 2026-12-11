@@ -12,6 +12,8 @@ public static class DashTrail
     public const float Duration = 0.32f;
     public const float TrailY = 0.42f;
     private const float HalfWidth = 0.18f;
+    private static readonly StringName ColorParameter = "color";
+    private static readonly StringName ProgressParameter = "progress";
     public static readonly Color DefaultColor = new(1.0f, 0.86f, 0.52f);
 
     private const string StreakShader = """
@@ -50,8 +52,8 @@ void fragment() {
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         var mat = new ShaderMaterial { Shader = GetShader() };
-        mat.SetShaderParameter("color", color);
-        mat.SetShaderParameter("progress", 0.0f);
+        mat.SetShaderParameter(ColorParameter, color);
+        mat.SetShaderParameter(ProgressParameter, 0.0f);
         mi.MaterialOverride = mat;
 
         var fwd = delta / dist;
@@ -61,7 +63,7 @@ void fragment() {
         parent.AddChild(mi);
 
         var tw = mi.CreateTween();
-        tw.TweenMethod(Callable.From<float>(p => mat.SetShaderParameter("progress", p)), 0.0f, 1.0f, Duration);
+        tw.TweenMethod(Callable.From<float>(p => mat.SetShaderParameter(ProgressParameter, p)), 0.0f, 1.0f, Duration);
         tw.TweenCallback(Callable.From(mi.QueueFree));
         return mi;
     }
