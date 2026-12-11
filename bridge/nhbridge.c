@@ -1,8 +1,13 @@
 /* Reads NetHack core state. Must be compiled with the same defines and
  * include path as libnh.a (see bridge/build.sh). */
+#include <time.h>
 #include "hack.h"
 #include "nhbridge.h"
 #include "func_tab.h"
+
+/* The fork's pins (sys/libnh/libnhmain.c, src/calendar.c); 0 = off. */
+extern unsigned long libnh_fixed_seed;
+extern time_t libnh_fixed_now;
 
 void nhb_fill_tiles(unsigned char *out)
 {
@@ -500,10 +505,6 @@ int nhb_condition_names(long bits, const char **out, int max)
             out[n++] = conditions[i].text[0];
     return n;
 }
-
-/* The fork's pins (sys/libnh/libnhmain.c, src/calendar.c); 0 = off. */
-extern unsigned long libnh_fixed_seed;
-extern time_t libnh_fixed_now;
 
 /* Fixed local date for seeded runs: Tuesday 2026-03-10 12:00 (daytime, not
  * Friday 13th). Moon phase checked with the Core's phase_of_the_moon()

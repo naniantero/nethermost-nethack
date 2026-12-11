@@ -134,9 +134,11 @@ seeded_run() { # $1 = name, $2 = seed
     NH_SEED="$2" "$HOST" "$RT" "llllj@Q" >"$TMP/seed$1.out" 2>&1
 }
 seeded_run a 42; seeded_run b 42; seeded_run c 43
-cmp -s "$TMP/seeda.out" "$TMP/seedb.out" && grep -q '^hero=' "$TMP/seeda.out"
+# Whole output (map, hero, inventory, events), and both runs really played.
+played() { grep -q '^hero=' "$1" && grep -q '^events=' "$1" && grep -q '^invent ' "$1"; }
+played "$TMP/seeda.out" && played "$TMP/seedb.out" && cmp -s "$TMP/seeda.out" "$TMP/seedb.out"
 check "seeded runs repeat" $? "$TMP/seedb.out"
-! cmp -s "$TMP/seeda.out" "$TMP/seedc.out"; check "seeds differ" $? "$TMP/seedc.out"
+played "$TMP/seedc.out" && ! cmp -s "$TMP/seeda.out" "$TMP/seedc.out"; check "seeds differ" $? "$TMP/seedc.out"
 
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $fails

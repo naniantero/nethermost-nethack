@@ -229,7 +229,7 @@ void nhb_test_blind(long turns);
 
 /* Pin the Core's RNG seed and clock so the same seed plays the same game
  * (the clock is a fixed daytime date: no night, moon or Friday-13th luck
- * changes). 0 turns both off. Call before the game starts. */
+ * changes). 0 = off (both). Host thread, before nhmain. */
 void nhb_set_seed(unsigned long seed);
 
 #ifdef __cplusplus
