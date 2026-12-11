@@ -6,7 +6,7 @@ namespace NetHack3D.Core;
 /// </summary>
 public static class KeyCodes
 {
-    /// <summary>What the keyboard's own keys send (Main.KeyToCommand), and what the game sends to cancel.</summary>
+    /// <summary>What the keyboard's own keys send (KeyMap.Command), and what the game sends to cancel.</summary>
     public const int Backspace = 8, Enter = 13, Esc = 27;
 
     /// <summary>Ctrl-&lt;letter&gt; is the letter's place in the alphabet: Ctrl-A is 1.</summary>

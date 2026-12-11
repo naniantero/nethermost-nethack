@@ -25,14 +25,6 @@ public partial class Main : Node3D
     public const float HpBarHeight = 1.7f;
     public const float TravelStep = 0.12f;
 
-    private static readonly System.Collections.Generic.Dictionary<Key, char> DirKeys = new()
-    {
-        [Key.Left] = 'h', [Key.Down] = 'j', [Key.Up] = 'k', [Key.Right] = 'l',
-        [Key.Home] = 'y', [Key.Pageup] = 'u', [Key.End] = 'b', [Key.Pagedown] = 'n',
-        [Key.Kp4] = 'h', [Key.Kp2] = 'j', [Key.Kp8] = 'k', [Key.Kp6] = 'l',
-        [Key.Kp7] = 'y', [Key.Kp9] = 'u', [Key.Kp1] = 'b', [Key.Kp3] = 'n', [Key.Kp5] = '.',
-    };
-
     private struct TouchState
     {
         public bool Active;
@@ -1651,21 +1643,7 @@ public partial class Main : Node3D
         }
     }
 
-    public static int KeyToCommand(InputEventKey e)
-    {
-        if (DirKeys.TryGetValue(e.Keycode, out char d))
-            return e.ShiftPressed ? char.ToUpperInvariant(d) : d;
-        switch (e.Keycode)
-        {
-            case Key.Escape: return KeyCodes.Esc;
-            case Key.Enter:
-            case Key.KpEnter: return KeyCodes.Enter;
-            case Key.Backspace: return KeyCodes.Backspace;
-        }
-        if (e.CtrlPressed && e.Keycode >= Key.A && e.Keycode <= Key.Z)
-            return KeyCodes.Ctrl(char.ToLowerInvariant((char)e.Keycode));
-        if (e.Unicode > 0 && e.Unicode < 128)
-            return (int)e.Unicode;
-        return 0;
-    }
+    /// <summary>The NetHack key a key press sends (KeyMap); 0: none.</summary>
+    private static int KeyToCommand(InputEventKey e) =>
+        KeyMap.Command((long)e.Keycode, e.Unicode, e.ShiftPressed, e.CtrlPressed);
 }

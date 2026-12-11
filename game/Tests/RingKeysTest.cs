@@ -1,5 +1,7 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using NetHack3D.Core;
 using Array = Godot.Collections.Array;
 using Dictionary = Godot.Collections.Dictionary;
 
@@ -7,7 +9,8 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The Command ring on the keyboard: 1…n pick its entries, a digit past n does nothing, a held key's repeat
-/// waits, any other key closes it and goes on to the game; a prompt's ring takes no numbers. No Core.
+/// waits, any other key closes it and goes on to the game; a prompt's ring takes no numbers. No Core. First, that the
+/// Core's KeyMap names Godot's key codes.
 /// </summary>
 public static class RingKeysTest
 {
@@ -21,6 +24,23 @@ public static class RingKeysTest
 
     public static async Task Run(TestContext ctx)
     {
+        // The Core's KeyMap names Godot's key codes: they are Godot's.
+        var codes = new (Key Godot, long Core)[]
+        {
+            (Key.Escape, KeyMap.Escape), (Key.Backspace, KeyMap.Backspace),
+            (Key.Enter, KeyMap.Enter), (Key.KpEnter, KeyMap.KpEnter),
+            (Key.Home, KeyMap.Home), (Key.End, KeyMap.End),
+            (Key.Left, KeyMap.Left), (Key.Up, KeyMap.Up),
+            (Key.Right, KeyMap.Right), (Key.Down, KeyMap.Down),
+            (Key.Pageup, KeyMap.PageUp), (Key.Pagedown, KeyMap.PageDown),
+            (Key.Kp1, KeyMap.Kp1), (Key.Kp2, KeyMap.Kp2), (Key.Kp3, KeyMap.Kp3),
+            (Key.Kp4, KeyMap.Kp4), (Key.Kp5, KeyMap.Kp5), (Key.Kp6, KeyMap.Kp6),
+            (Key.Kp7, KeyMap.Kp7), (Key.Kp8, KeyMap.Kp8), (Key.Kp9, KeyMap.Kp9),
+            (Key.A, 'A'), (Key.Z, 'Z'),
+        };
+        var wrong = codes.Where(c => (long)c.Godot != c.Core).Select(c => c.Godot.ToString()).ToList();
+        ctx.Check("ring keys: KeyMap's key codes are Godot's", wrong.Count == 0, string.Join(",", wrong));
+
         ctx.Root.Size = new Vector2I(1280, 800);
         var ring = new RadialMenu();
         ctx.Root.AddChild(ring);
