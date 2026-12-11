@@ -28,7 +28,7 @@ public static class FogMask
 
     /// <summary>
     /// Crisp per-Tile visibility mask (Cols x Rows, nearest-filtered in the shader):
-    /// R = 255 for seen open ground, G = 128/255 for closed door axis, B = 255 for unexplored.
+    /// R = 255 for seen open ground, G = 128/255 for closed door axis, B = 255 for unexplored, A = known TerrainKind byte.
     /// </summary>
     public static Image BuildVisibility(byte[] terrain, byte[] flags)
     {

@@ -10,6 +10,10 @@ namespace NetHack3D;
 /// </summary>
 public static class EnvMesh
 {
+    public static readonly Vector2 FloorSplit = new(
+        Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(11, 23, 37)),
+        Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(19, 41, 53)));
+
     /// <summary>
     /// 1x1 dungeon floor tile, y -0.05 to about 0.06: dark mortar bed topped with 2x2 irregular,
     /// bevelled, chiseled flagstones (with occasional chipped corners).
@@ -25,10 +29,8 @@ public static class EnvMesh
         var mortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
         MeshKit.Box(st, -0.5f, 0.5f, bedY0, bedY1, -0.5f, 0.5f, mortar, false);
 
-        float sx = Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(11, 23, 37));
-        float sz = Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(19, 41, 53));
-        float[] xs = { -0.5f, sx, 0.5f };
-        float[] zs = { -0.5f, sz, 0.5f };
+        float[] xs = { -0.5f, FloorSplit.X, 0.5f };
+        float[] zs = { -0.5f, FloorSplit.Y, 0.5f };
         for (int iz = 0; iz < 2; iz++)
         {
             for (int ix = 0; ix < 2; ix++)

@@ -152,7 +152,7 @@ float density_at(vec3 p, vec3 uv) {
 	}
 
 	float vertical = smoothstep(0.0, 0.22, uv.y) * (1.0 - smoothstep(0.24, 1.0, uv.y));
-	return density * vertical * smoothstep(0.0, 0.22, shore);
+	return density * vertical * smoothstep(0.17, 0.34, shore);
 }
 
 void fog() {

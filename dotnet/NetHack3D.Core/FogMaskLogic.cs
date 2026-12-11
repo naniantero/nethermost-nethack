@@ -3,7 +3,7 @@ namespace NetHack3D.Core;
 /// <summary>
 /// Pure RGBA8 mask computation for FogMask:
 /// - Base fog mask (C x R, upscaled by Godot Image cubic resize): R in view, G lit &amp; seen.
-/// - Crisp visibility mask (C x R): R open seen ground, G closed door axis (128 X / 255 Z), B unexplored.
+/// - Crisp visibility mask (C x R): R open seen ground, G closed door axis (128 X / 255 Z), B unexplored, A remembered terrain for liquid banks.
 /// </summary>
 public static class FogMaskLogic
 {
@@ -57,7 +57,7 @@ public static class FogMaskLogic
                 data[i * 4] = open ? (byte)255 : (byte)0;
                 data[i * 4 + 1] = doorAxis;
                 data[i * 4 + 2] = unexplored ? (byte)255 : (byte)0;
-                data[i * 4 + 3] = 255;
+                data[i * 4 + 3] = seen ? (byte)t : (byte)TerrainKind.None;
             }
         }
         return data;

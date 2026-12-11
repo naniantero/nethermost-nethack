@@ -14,6 +14,7 @@ public static class LevelViewTests
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
+        await RunPoolBanks(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
@@ -363,6 +364,55 @@ public static class LevelViewTests
             Active().Length == 2 && Volumes().SequenceEqual(ringVolumes));
         view.Apply(PoolSnap(System.Array.Empty<(int, int)>(), depth: 2));
         ctx.Check("changing to a dry depth hides all previous mist", Active().Length == 0);
+        view.QueueFree();
+    }
+
+    private static async Task RunPoolBanks(TestContext ctx)
+    {
+        var view = new LevelView();
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        var (terrain, flags) = TestContext.Room(8, 8, 12, 12);
+        var corner = new TilePos(9, 9);
+        var hero = new Vector2I(12, 12);
+        for (int y = 9; y <= 11; y++)
+            for (int x = 9; x <= 11; x++)
+                terrain[new TilePos(x, y).Index] = (byte)TerrainKind.Water;
+
+        int Apply()
+        {
+            view.Apply(TestContext.MakeSnap(terrain, flags, hero));
+            return view.Blocks["bank"].InstanceCount;
+        }
+
+        byte CornerKind()
+        {
+            using var mask = FogMask.BuildVisibility(view.KnownTerrain, flags);
+            return (byte)mask.GetPixel(corner.X, corner.Y).A8;
+        }
+
+        ctx.Check("connected 3x3 water has only eight bank instances", Apply() == 8);
+        flags[corner.Index] = 0;
+        ctx.Check("unrevealed diagonal closes the center corner", Apply() == 8
+            && view.Blocks["water"].InstanceCount == 8 && CornerKind() == 0);
+        terrain[corner.Index] = (byte)TerrainKind.Corridor;
+        ctx.Check("hidden corridor gives the same bank and shader input as hidden water",
+            Apply() == 8 && CornerKind() == 0);
+        flags[corner.Index] = (byte)TileFlags.CanSee;
+        ctx.Check("revealing corridor selects exposed rock at that corner",
+            Apply() == 8 && CornerKind() == (byte)TerrainKind.Corridor);
+        terrain[corner.Index] = (byte)TerrainKind.Lava;
+        ctx.Check("lava meeting water has its own bank", Apply() == 9
+            && view.Blocks["lava"].InstanceCount == 1 && CornerKind() == (byte)TerrainKind.Lava);
+        terrain[corner.Index] = (byte)TerrainKind.None;
+        flags[corner.Index] = (byte)TileFlags.Seen;
+        ctx.Check("remembered lava retains its shoreline", Apply() == 9 && CornerKind() == (byte)TerrainKind.Lava);
+        view.Apply(TestContext.MakeSnap(depth: 2));
+        ctx.Check("dry depth clears the bank batch", view.Blocks["bank"].InstanceCount == 0);
+        ctx.Check("returning restores the remembered shoreline", Apply() == 9 && CornerKind() == (byte)TerrainKind.Lava);
+        terrain[corner.Index] = (byte)TerrainKind.Water;
+        flags[corner.Index] = (byte)TileFlags.CanSee;
+        ctx.Check("revealed water opens the center corner", Apply() == 8 && view.Blocks["lava"].InstanceCount == 0);
         view.QueueFree();
     }
 

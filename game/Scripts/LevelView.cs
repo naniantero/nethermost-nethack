@@ -27,6 +27,8 @@ public partial class LevelView : Node3D
 
     public static readonly Color RockColor = new(0.24f, 0.22f, 0.2f);
     private static readonly Color WallColor = new(0.55f, 0.52f, 0.48f);
+    private static readonly Color FloorColor = new(0.42f, 0.4f, 0.37f);
+    private static readonly Color CorridorColor = new(0.3f, 0.27f, 0.22f);
     private static readonly Color DoorColor = new(0.45f, 0.28f, 0.12f);
     private static readonly Color WaterColor = new(0.24f, 0.24f, 0.24f);
     /// <summary>The dark outline of text standing in the world: combat words and Cards.</summary>
@@ -175,6 +177,10 @@ uniform float accent_rough = 0.8;
 uniform vec3 accent2 : source_color = vec3(1.0);
 uniform float accent2_metal = 0.0;
 uniform float accent2_rough = 0.8;
+uniform bool pool_surface = false;
+uniform bool bank = false;
+uniform vec2 floor_split;
+uniform vec3 corridor_tint : source_color;
 // SurfWater: rings spreading from where falling water lands (strength 0: none).
 uniform float ring_strength = 0.0;
 uniform vec2 ring_origin = vec2(0.0); // from the Tile centre
@@ -186,10 +192,59 @@ global uniform float fog_blend; // 0 shows fog_was, 1 fog_now
 global uniform sampler2D vis_mask : filter_nearest; // per-Tile: r open seen ground, g closed door axis
 varying vec3 wpos;
 varying vec3 wnrm;
+varying vec2 bank_coord;
+varying float bank_depth;
+varying float corridor_weight;
 varying float local_y;
 varying flat vec2 tile_c; // the instance's Tile centre, for per-stone hashes
 
 {{NoiseCode}}
+// The alpha byte is remembered terrain. In each quadrant only the two near
+// sides and their common corner can reach the bank (less than half a tile).
+int terrain_at(vec2 t) {
+	if (any(lessThan(t, vec2(0.0))) || any(greaterThanEqual(t, MAP_SIZE))) return 0;
+	return int(round(texelFetch(vis_mask, ivec2(t), 0).a * 255.0));
+}
+
+float corridor_ground(int t) {
+	return (t == {{(int)TerrainKind.Corridor}} || t == {{(int)TerrainKind.Stone}}) ? 1.0 : 0.0;
+}
+
+vec2 shore_profile(vec2 pos, vec2 tile) {
+	vec2 p = pos - tile;
+	vec2 dir = step(vec2(0.0), p) * 2.0 - 1.0;
+	vec2 edge = max(vec2(0.0), 0.5 - abs(p));
+	int liquid = terrain_at(tile);
+	int nx = terrain_at(tile + vec2(dir.x, 0.0));
+	int nz = terrain_at(tile + vec2(0.0, dir.y));
+	int corner = terrain_at(tile + dir);
+	float dx = nx == liquid ? 1.0 : edge.x;
+	float dz = nz == liquid ? 1.0 : edge.y;
+	float dc = corner == liquid ? 1.0 : length(edge);
+	float d = min(dc, min(dx, dz));
+	// Blend adjoining dry materials at a corner. Smooth the intersection of two banks.
+	vec3 weights = 1.0 - smoothstep(vec3(d), vec3(d + 0.09), vec3(dx, dz, dc));
+	float stone = dot(weights, vec3(corridor_ground(nx), corridor_ground(nz), corridor_ground(corner))) /
+		max(dot(weights, vec3(1.0)), 0.001);
+	float bend = max(0.0, 0.36 - abs(dx - dz));
+	d = min(dc, min(dx, dz) - bend * bend / 1.44);
+	float width = 0.14 + 0.15 * noise(pos * 2.7) + 0.045 * noise(pos * 9.0);
+	return vec2(max(0.0, d) / width, stone);
+}
+
+// Same four slabs and mortar widths as EnvMesh.Floor, in the tile's rotated frame.
+void bank_stone(vec2 p, out vec2 stone_uv, out float face, out float id) {
+	vec2 side = step(floor_split, p);
+	vec2 lo = mix(vec2(-0.5), floor_split, side);
+	vec2 hi = mix(floor_split, vec2(0.5), side);
+	vec2 edge = min(p - lo, hi - p);
+	face = smoothstep(0.02, 0.052, min(edge.x, edge.y));
+	stone_uv = p - (lo + hi) * 0.5;
+	const vec4 ids = vec4({{Glsl(MeshKit.Hash3(1, 151, 71))}}, {{Glsl(MeshKit.Hash3(2, 151, 71))}},
+		{{Glsl(MeshKit.Hash3(3, 151, 71))}}, {{Glsl(MeshKit.Hash3(4, 151, 71))}});
+	id = ids[int(side.x * 2.0 + side.y)];
+}
+
 // A displaced fracture plane in the stone face. Linear spans leave sharp changes of
 // direction; one shorter fissure opens at a bend and tapers into the stone.
 float crack_mask(vec2 p, float seed) {
@@ -366,6 +421,7 @@ vec3 surf_water(vec3 wp, out float fine) {
 	float c2 = 1.0 - abs(n2 * 2.0 - 1.0);
 	float caustic = pow(clamp(c1 * c2, 0.0, 1.0), 2.1);
 	float h = 0.015 * ripple + 0.005 * fine;
+	if (pool_surface) h += 0.007 * fine;
 	if (ring_strength > 0.0) {
 		float d = abs(length(wp.xz - tile_c - ring_origin) - ring_radius);
 		float w = sin(d * 85.0 - TIME * 6.0) * exp(-d * 11.0) * ring_strength;
@@ -384,6 +440,8 @@ vec3 surf_lava(vec3 wp) {
 	float crust_n = noise((wp.xz + warp * 0.65) * 2.0 + flow * 0.5);
 	float crack_n = abs(noise((wp.xz + warp * 0.85) * 2.8 - flow * 0.7) - 0.5) * 2.0;
 	float vein = 1.0 - smoothstep(0.04, 0.24, crack_n);
+	float hairline = abs(noise((wp.xz + warp * 0.3) * 7.5 + flow) - 0.5);
+	vein = max(vein, 0.72 * (1.0 - smoothstep(0.015, 0.092, hairline)));
 	float pool = 1.0 - smoothstep(0.20, 0.50, crust_n);
 	float pulse = 0.88 + 0.12 * sin(TIME * 1.8 + wp.x * 0.9 + wp.z * 1.3);
 	float heat = clamp(max(vein, pool * 0.78) * pulse, 0.0, 1.0);
@@ -665,6 +723,21 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	tile_c = MODEL_MATRIX[3].xz;
+	if (bank || pool_surface) {
+		vec2 profile = shore_profile(wpos.xz, tile_c);
+		bank_depth = min(profile.x, 3.0);
+		corridor_weight = profile.y;
+		if (bank) {
+			bank_coord = VERTEX.xz;
+			vec2 stone_uv;
+			float face, id;
+			bank_stone(bank_coord, stone_uv, face, id);
+			float lip = mix(-0.018 + face * 0.023, 0.0, corridor_weight);
+			float drop = smoothstep(0.04, 1.45, bank_depth);
+			VERTEX.y = lip - 0.205 * drop;
+			wpos.y += VERTEX.y;
+		}
+	}
 	if (surface == SURF_ROCK) {
 		// A world-space field: the offset depends on where a vertex is, never on its
 		// face, so shared corners and neighbouring blocks move together. Blocks sit
@@ -696,7 +769,7 @@ void vertex() {
 }
 
 void fragment() {
-	float pixel_size = surface == SURF_CORRIDOR ? max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))) : 0.0;
+	float pixel_size = (surface == SURF_CORRIDOR || bank) ? max(length(dFdx(wpos.xz)), length(dFdy(wpos.xz))) : 0.0;
 	if (is_hidden(wpos, wnrm, local_y)) {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(0.0);
@@ -705,7 +778,7 @@ void fragment() {
 		ROUGHNESS = 1.0;
 	} else {
 		vec3 n_world = wnrm;
-		if (surface == SURF_ROCK) { // wobbled faces: rebuild the normal from the moved geometry
+		if (surface == SURF_ROCK || bank) { // displaced faces: rebuild the normal from the moved geometry
 			vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 			if (dot(n, NORMAL) < 0.0) n = -n;
 			NORMAL = n;
@@ -720,7 +793,17 @@ void fragment() {
 		float mold = 0.0;
 		float cell_h = 0.5;
 		float water_fine = 0.5;
-		if (surface == SURF_FLOOR) fhg = surf_floor(wpos, UV, COLOR, crack, mold, cell_h);
+		if (bank) {
+			vec2 stone_uv;
+			float face, id;
+			bank_stone(bank_coord, stone_uv, face, id);
+			vec4 slab = vec4(face, mix(0.55, 1.0, face), 0.96, id);
+			fhg = surf_floor(wpos, stone_uv, slab, crack, mold, cell_h);
+			if (corridor_weight > 0.0) {
+				vec3 corridor = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
+				fhg = mix(fhg, corridor, corridor_weight);
+			}
+		} else if (surface == SURF_FLOOR) fhg = surf_floor(wpos, UV, COLOR, crack, mold, cell_h);
 		else if (surface == SURF_WALL) fhg = surf_wall(top, wpos, UV, COLOR, crack, mold, cell_h);
 		else if (surface == SURF_CORRIDOR) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
 		else if (surface == SURF_DOOR) {
@@ -750,6 +833,7 @@ void fragment() {
 			float depth_n = noise(wpos.xz * 0.9 + vec2(3.7, 8.1));
 			float variation = clamp(ripple * 0.65 + depth_n * 0.25 + caustic * 0.45, 0.0, 1.0);
 			vec3 c = base * mix(0.5, 1.35, variation) + vec3(0.12 * caustic);
+			if (pool_surface) c *= mix(0.94, 0.72, smoothstep(0.8, 2.2, bank_depth));
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 			ROUGHNESS = mix(0.08, 0.22, 1.0 - water_fine);
 			SPECULAR = 0.85;
@@ -757,14 +841,14 @@ void fragment() {
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 		} else if (surface == SURF_LAVA) {
 			float grain = fhg.x;
-			float heat = fhg.z;
+			float heat = fhg.z * smoothstep(0.76, 1.28, bank_depth);
 			vec3 crust = vec3(0.09, 0.06, 0.06) * (0.78 + 0.44 * grain);
 			vec3 magma = mix(vec3(0.92, 0.18, 0.02), vec3(1.0, 0.72, 0.18), smoothstep(0.35, 0.95, heat));
 			vec3 c = mix(crust, magma, heat);
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 			ROUGHNESS = mix(0.88, 0.28, heat);
 			SPECULAR = mix(0.25, 0.60, heat);
-			float hdr = mix(0.06, 2.7, heat * heat);
+			float hdr = mix(0.008, 1.75, heat * heat);
 			EMISSION = magma * hdr * mix(0.22, 1.0, in_view);
 			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
@@ -774,12 +858,19 @@ void fragment() {
 				tint = mix(tint, stone, fhg.z);
 			}
 			int role = surface == SURF_FLAT ? (COLOR.r < 0.12 ? 1 : (COLOR.r < 0.5 ? 2 : 0)) : 0;
+			if (bank) tint = mix(tint, corridor_tint, corridor_weight);
 			if (role == 1) tint = accent;
 			else if (role == 2) tint = accent2;
 			tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
 			vec3 c = tint * fhg.x;
 			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
 			c = grime(c, wpos, top);
+			if (bank) {
+				float wet = smoothstep(0.10, 0.95, bank_depth);
+				c *= mix(1.0, 0.63 + 0.2 * fhg.z, wet);
+				if (terrain_at(tile_c) == {{(int)TerrainKind.Lava}})
+					c = mix(c, vec3(0.066, 0.052, 0.05) * (0.65 + 0.7 * fhg.z), wet);
+			}
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 			if (surface == SURF_FLOOR || surface == SURF_WALL) {
 				float stone_r = mix(0.58, 0.82, fhg.z);
@@ -804,7 +895,10 @@ void fragment() {
 				ROUGHNESS = flat_roughness;
 				SPECULAR = flat_specular;
 			}
-			if (surface == SURF_FLOOR) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
+			if (bank) {
+				float wet = terrain_at(tile_c) == {{(int)TerrainKind.Water}} ? smoothstep(0.2, 0.92, bank_depth) : 0.0;
+				ROUGHNESS = mix(0.88, 0.32, wet);
+			} else if (surface == SURF_FLOOR) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
 			EMISSION = c * mix(glow_remembered, glow_in_view, in_view);
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 			EMISSION *= mix(unlit_glow_scale, 1.0, lit);
@@ -1188,7 +1282,7 @@ void fragment() {
         AddBlock("wall", WallMesh.Build(WallH, WallCourses), WallColor, WallH / 2.0f, SurfWall);
         AddBlock("front_wall", WallMesh.Build(FrontWallH, 1), WallColor, FrontWallH / 2.0f, SurfWall);
         ((ShaderMaterial)Blocks["front_wall"].Material).SetShaderParameter("wall_height", FrontWallH);
-        AddBlock("floor", EnvMesh.Floor(), new Color(0.42f, 0.4f, 0.37f), -0.05f, SurfFloor);
+        AddBlock("floor", EnvMesh.Floor(), FloorColor, -0.05f, SurfFloor);
         for (int i = 0; i < DebrisMeshes.Length; i++)
         {
             bool slab = i >= StoneVariants;
@@ -1197,7 +1291,7 @@ void fragment() {
             var material = (ShaderMaterial)Blocks[DebrisMeshes[i]].Material;
             material.SetShaderParameter("unlit_glow_scale", 0.65f);
         }
-        AddBlock("corridor", MakeBox(new Vector3(1, 0.08f, 1)), new Color(0.3f, 0.27f, 0.22f), -0.04f, SurfCorridor);
+        AddBlock("corridor", MakeBox(new Vector3(1, 0.08f, 1)), CorridorColor, -0.04f, SurfCorridor);
         AddBlock("rock", MakeBox(new Vector3(1, WallH, 1), new Vector3I(5, 2, 5)), RockColor, WallH / 2.0f, SurfRock);
         AddBlock("front_rock", MakeBox(new Vector3(1, FrontWallH, 1), new Vector3I(5, 1, 5)), RockColor, FrontWallH / 2.0f, SurfRock);
         ((ShaderMaterial)Blocks["front_rock"].Material).SetShaderParameter("rock_top_wobble", 0.03f);
@@ -1232,9 +1326,17 @@ void fragment() {
             Blocks[k].CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddBlock("tree", MakeCylinder(0.3f, 1.4f), new Color(0.15f, 0.45f, 0.15f), 0.7f);
         AddBlock("bars", EnvMesh.Bars(WallH), new Color(0.4f, 0.4f, 0.45f), WallH / 2.0f);
+        AddBlock("bank", new PlaneMesh { Size = Vector2.One, SubdivideWidth = 15, SubdivideDepth = 15 },
+            FloorColor, 0, SurfFloor);
+        var bank = (ShaderMaterial)Blocks["bank"].Material;
+        bank.SetShaderParameter("bank", true);
+        bank.SetShaderParameter("floor_split", EnvMesh.FloorSplit);
+        bank.SetShaderParameter("corridor_tint", CorridorColor);
         AddBlock("water", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)),
             WaterColor, WaterCenterY, SurfWater);
         AddBlock("lava", MakeBox(new Vector3(1, WaterThickness, 1), new Vector3I(4, 0, 4)), new Color(0.9f, 0.3f, 0.05f), WaterCenterY, SurfLava);
+        foreach (var liquid in new[] { "water", "lava" })
+            ((ShaderMaterial)Blocks[liquid].Material).SetShaderParameter("pool_surface", true);
 
         foreach (var kv in FlatFinish)
         {
@@ -1585,10 +1687,13 @@ void fragment() {
                         }
                         break;
                     case TerrainKind.Water:
-                        _blockTransforms["water"].Add(at);
-                        break;
                     case TerrainKind.Lava:
-                        _blockTransforms["lava"].Add(at);
+                        if (MapConstants.Known(flags, y * MapConstants.Cols + x))
+                        {
+                            _blockTransforms[t == TerrainKind.Water ? "water" : "lava"].Add(at);
+                            if (HasBank(terrain, flags, x, y, t))
+                                _blockTransforms["bank"].Add(rotated);
+                        }
                         break;
                 }
             }
@@ -1602,6 +1707,18 @@ void fragment() {
 
         foreach (var kv in Blocks)
             kv.Value.Fill(_blockTransforms[kv.Key]);
+    }
+
+    private static bool HasBank(byte[] terrain, byte[] flags, int x, int y, TerrainKind liquid)
+    {
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                var tile = new TilePos(x + dx, y + dy);
+                if (!tile.InBounds || !MapConstants.Known(flags, tile.Index) || terrain[tile.Index] != (byte)liquid)
+                    return true;
+            }
+        return false;
     }
 
     public void Reset()
