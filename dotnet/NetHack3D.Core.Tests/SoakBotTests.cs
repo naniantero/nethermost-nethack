@@ -18,25 +18,30 @@ public class SoakBotTests
     {
         var a = new SoakBot(3);
         var b = new SoakBot(3);
-        var snap = Room();
-        for (int i = 0; i < 500; i++) Assert.Equal(a.Next(snap), b.Next(snap));
+        var snaps = Snaps();
+        for (int i = 0; i < 500; i++) Assert.Equal(a.Next(snaps[i % snaps.Length]), b.Next(snaps[i % snaps.Length]));
     }
+
+    private static Snapshot[] Snaps() => new[]
+    {
+        Room(),
+        Fixtures.Map(TerrainKind.StairsDown, new TilePos(3, 3)),
+        Fixtures.Map(TerrainKind.StairsUp, new TilePos(3, 3)),
+    };
 
     [Fact]
     public void NeverForbiddenKeys()
     {
-        var bot = new SoakBot(7);
-        var forbidden = new[] { (int)'Q', 'S', KeyCodes.Meta('q'), '#' };
-        var snaps = new[]
+        var allowed = "hjklyubnHJKLYUBN><s,.y".Select(c => (int)c).Append(KeyCodes.Esc).ToHashSet();
+        var snaps = Snaps();
+        for (ulong seed = 1; seed <= 5; seed++)
         {
-            Room(),
-            Fixtures.Map(TerrainKind.StairsDown, new TilePos(3, 3)),
-            Fixtures.Map(TerrainKind.StairsUp, new TilePos(3, 3)),
-        };
-        for (int i = 0; i < 10_000; i++)
-        {
-            var act = bot.Next(snaps[i % snaps.Length]);
-            if (act.Travel is null) Assert.DoesNotContain(act.Key, forbidden);
+            var bot = new SoakBot(seed);
+            for (int i = 0; i < 2_000; i++)
+            {
+                var act = bot.Next(snaps[i % snaps.Length]);
+                if (act.Travel is null) Assert.Contains(act.Key, allowed);
+            }
         }
     }
 
@@ -78,6 +83,31 @@ public class SoakBotTests
         bot3.Next(Room());
         bot3.Next(Room("What now?"));
         Assert.False(bot3.Stuck);
+    }
+
+    [Fact]
+    public void PromptlessLoopsAreStuck()
+    {
+        var menu = new MenuData(MenuHow.One, "", new[] { Fixtures.Pick("a", "x") });
+        var loops = new[]
+        {
+            WithPrompt(Room(), menu: menu),
+            WithPrompt(Room(), getpos: new TilePos(1, 1)),
+            WithPrompt(Room(), text: new TextInputRequest("getlin", "", Array.Empty<ExtCommand>())),
+        };
+        foreach (var snap in loops)
+        {
+            var bot = new SoakBot(1);
+            for (int i = 0; i < 19; i++) bot.Next(snap);
+            Assert.False(bot.Stuck);
+            bot.Next(snap);
+            Assert.True(bot.Stuck);
+        }
+        var reset = new SoakBot(1);
+        for (int i = 0; i < 19; i++) reset.Next(loops[0]);
+        reset.Next(Room());
+        reset.Next(loops[0]);
+        Assert.False(reset.Stuck);
     }
 
     [Fact]
