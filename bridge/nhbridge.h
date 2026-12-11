@@ -10,6 +10,9 @@
 extern "C" {
 #endif
 
+/* The map constants below (size, tile flags, NHB_T_*, NHB_G_*) are mirrored in
+ * dotnet/NetHack3D.Core/MapConstants.cs; gdext binds them and -- parser checks
+ * they match. */
 enum { NHB_COLS = 80, NHB_ROWS = 21 };
 
 /* per-tile flags */

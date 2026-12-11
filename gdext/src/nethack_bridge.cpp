@@ -629,8 +629,33 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_method(D_METHOD("save_and_stop"), &NetHackBridge::save_and_stop);
     ADD_SIGNAL(MethodInfo("snapshot", PropertyInfo(Variant::DICTIONARY, "snapshot")));
     ADD_SIGNAL(MethodInfo("game_ended", PropertyInfo(Variant::INT, "status")));
+    // Mirrored by dotnet/NetHack3D.Core/MapConstants.cs; game/Tests/SnapshotParserTest.cs (-- parser) checks they match.
     BIND_CONSTANT(NHB_COLS);
     BIND_CONSTANT(NHB_ROWS);
+    BIND_CONSTANT(NHB_CANSEE);
+    BIND_CONSTANT(NHB_COULDSEE);
+    BIND_CONSTANT(NHB_LIT);
+    BIND_CONSTANT(NHB_SEEN);
+    BIND_CONSTANT(NHB_G_TERRAIN);
+    BIND_CONSTANT(NHB_G_MONSTER);
+    BIND_CONSTANT(NHB_G_OBJECT);
+    BIND_CONSTANT(NHB_G_EFFECT);
+    BIND_CONSTANT(NHB_G_UNEXPLORED);
+    BIND_CONSTANT(NHB_T_NONE);
+    BIND_CONSTANT(NHB_T_STONE);
+    BIND_CONSTANT(NHB_T_WALL);
+    BIND_CONSTANT(NHB_T_FLOOR);
+    BIND_CONSTANT(NHB_T_CORRIDOR);
+    BIND_CONSTANT(NHB_T_DOORWAY);
+    BIND_CONSTANT(NHB_T_DOOR_OPEN);
+    BIND_CONSTANT(NHB_T_DOOR_CLOSED);
+    BIND_CONSTANT(NHB_T_STAIRS_UP);
+    BIND_CONSTANT(NHB_T_STAIRS_DOWN);
+    BIND_CONSTANT(NHB_T_FEATURE);
+    BIND_CONSTANT(NHB_T_TREE);
+    BIND_CONSTANT(NHB_T_BARS);
+    BIND_CONSTANT(NHB_T_WATER);
+    BIND_CONSTANT(NHB_T_LAVA);
 }
 
 void NetHackBridge::_notification(int what) {

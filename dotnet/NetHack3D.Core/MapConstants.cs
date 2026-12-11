@@ -76,12 +76,14 @@ public enum TileFlags : byte
 {
     None = 0,
     CanSee = 1,
+    CouldSee = 2, // the Hero's line of sight, in view or Dark; read by nothing yet, here so the enum mirrors NHB_* whole
     Lit = 4,
     Seen = 8,
 }
 
 public static class MapConstants
 {
+    /// <summary>NHB_COLS / NHB_ROWS in bridge/nhbridge.h.</summary>
     public const int Cols = 80;
     public const int Rows = 21;
     public const int TileCount = Cols * Rows;

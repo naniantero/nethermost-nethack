@@ -12,7 +12,8 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// <see cref="SnapshotParser"/> without a Core: a Dictionary shaped as the Bridge sends it (<see cref="TestContext.MakeSnap"/>
 /// plus every other key the parser reads, each field a value of its own) comes back field by field in the typed Snapshot,
-/// so a key renamed in SnapshotParser fails here instead of as a distant -- smoke failure.
+/// so a key renamed in SnapshotParser fails here instead of as a distant -- smoke failure. Also: the Bridge binds the map
+/// constants TerrainKind, GlyphClass, TileFlags and MapConstants mirror, with the same values.
 /// </summary>
 public static class SnapshotParserTest
 {
@@ -68,7 +69,44 @@ public static class SnapshotParserTest
         ctx.Check("parser: MakeSnap's empty lists parse empty, with no menu",
             bare.Invent.Count == 0 && bare.Here.Count == 0 && bare.Status.Count == 0 && bare.Messages.Count == 0
             && bare.Spells.Count == 0 && bare.Menu == null && bare.Lights.Count == 0 && bare.Events.Count == 0);
+
+        var wrong = BridgeConstantsWrong();
+        ctx.Check("parser: the Bridge's NHB_ map constants match TerrainKind, GlyphClass, TileFlags and the map size", wrong.Count == 0, string.Join(", ", wrong));
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The NHB_* map constants the NetHackBridge class binds (bridge/nhbridge.h) that differ from their C# mirrors
+    /// (TerrainKind, GlyphClass, TileFlags, MapConstants' size), or are not bound.
+    /// </summary>
+    private static List<string> BridgeConstantsWrong()
+    {
+        var core = new List<(string Name, long Value)>
+        {
+            ("NHB_COLS", MapConstants.Cols), ("NHB_ROWS", MapConstants.Rows),
+            ("NHB_CANSEE", (long)TileFlags.CanSee), ("NHB_COULDSEE", (long)TileFlags.CouldSee),
+            ("NHB_LIT", (long)TileFlags.Lit), ("NHB_SEEN", (long)TileFlags.Seen),
+            ("NHB_G_TERRAIN", (long)GlyphClass.Terrain), ("NHB_G_MONSTER", (long)GlyphClass.Monster),
+            ("NHB_G_OBJECT", (long)GlyphClass.Object), ("NHB_G_EFFECT", (long)GlyphClass.Effect),
+            ("NHB_G_UNEXPLORED", (long)GlyphClass.Unexplored),
+            ("NHB_T_NONE", (long)TerrainKind.None), ("NHB_T_STONE", (long)TerrainKind.Stone),
+            ("NHB_T_WALL", (long)TerrainKind.Wall), ("NHB_T_FLOOR", (long)TerrainKind.Floor),
+            ("NHB_T_CORRIDOR", (long)TerrainKind.Corridor), ("NHB_T_DOORWAY", (long)TerrainKind.Doorway),
+            ("NHB_T_DOOR_OPEN", (long)TerrainKind.DoorOpen), ("NHB_T_DOOR_CLOSED", (long)TerrainKind.DoorClosed),
+            ("NHB_T_STAIRS_UP", (long)TerrainKind.StairsUp), ("NHB_T_STAIRS_DOWN", (long)TerrainKind.StairsDown),
+            ("NHB_T_FEATURE", (long)TerrainKind.Feature), ("NHB_T_TREE", (long)TerrainKind.Tree),
+            ("NHB_T_BARS", (long)TerrainKind.Bars), ("NHB_T_WATER", (long)TerrainKind.Water),
+            ("NHB_T_LAVA", (long)TerrainKind.Lava),
+        };
+        var wrong = new List<string>();
+        foreach (var (name, value) in core)
+        {
+            if (!ClassDB.ClassHasIntegerConstant(NetHackBridgeClient.ClassName, name))
+                wrong.Add(name + " not bound");
+            else if (ClassDB.ClassGetIntegerConstant(NetHackBridgeClient.ClassName, name) is var bridge && bridge != value)
+                wrong.Add($"{name} {bridge} ≠ {value}");
+        }
+        return wrong;
     }
 
     /// <summary>MakeSnap with a value of its own in every field the parser reads: two fields mixed up cannot pass.</summary>

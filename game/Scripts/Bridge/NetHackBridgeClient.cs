@@ -10,7 +10,8 @@ namespace NetHack3D.Bridge;
 /// </summary>
 public sealed class NetHackBridgeClient
 {
-    private static readonly StringName ClassName = new("NetHackBridge");
+    /// <summary>The native class's name; internal for tests (its bound constants).</summary>
+    internal static readonly StringName ClassName = new("NetHackBridge");
     private static readonly StringName MethodStartGame = new("start_game");
     private static readonly StringName MethodIsRunning = new("is_running");
     private static readonly StringName MethodMonsterName = new("monster_name");
