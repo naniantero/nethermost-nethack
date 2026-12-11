@@ -22,7 +22,59 @@ public static class MeshAndFogTests
         await RunDashTrail(ctx);
         await RunWallAndEnvMesh(ctx);
         await RunItemMesh(ctx);
+        await RunUnseenMist(ctx);
         RunFogMask(ctx);
+    }
+
+    /// <summary>A remembered unseen creature ('I', no species) is drawn as mist, not a Card, and flares at a blow.</summary>
+    public static async Task RunUnseenMist(TestContext ctx)
+    {
+        var v = new LevelView();
+        ctx.Root.AddChild(v);
+        await ctx.WaitFrame();
+        var at = new Vector2I(6, 5);
+
+        Godot.Collections.Dictionary Snap(bool marker, Godot.Collections.Array? events = null)
+        {
+            var snap = TestContext.MakeSnap(hero: new Vector2I(5, 5), events: events);
+            var gclass = snap["gclass"].AsByteArray();
+            var monsters = snap["monsters"].AsInt32Array();
+            var chars = snap["chars"].AsInt32Array();
+            int i = new TilePos(at.X, at.Y).Index;
+            if (marker)
+            {
+                gclass[i] = (byte)GlyphClass.Monster;
+                monsters[i] = -1;
+                chars[i] = 'I';
+            }
+            snap["gclass"] = gclass; // Variant copies arrays: fill first, then store
+            snap["monsters"] = monsters;
+            snap["chars"] = chars;
+            return snap;
+        }
+
+        v.Apply(Snap(true));
+        var shown = v.UnseenMists().Where(q => q.Visible).ToList();
+        ctx.Check("unseen creature gets no Card", v.CardsShown().Count == 0, string.Join(",", v.CardsShown()));
+        ctx.Check("unseen creature gets one mist on its Tile", shown.Count == 1
+            && Mathf.IsEqualApprox(shown[0].Position.X, at.X) && Mathf.IsEqualApprox(shown[0].Position.Z, at.Y),
+            string.Join(",", shown.Select(q => q.Position)));
+        var shader = ((ShaderMaterial)((QuadMesh)shown[0].Mesh).Material).Shader;
+        ctx.Check("unseen mist shader compiles", shader.GetShaderUniformList().Count > 0);
+
+        var hit = new Godot.Collections.Array
+        {
+            new Godot.Collections.Dictionary { ["kind"] = "hit", ["x"] = at.X, ["y"] = at.Y, ["from_x"] = 5, ["from_y"] = 5, ["mon"] = -1 },
+        };
+        v.Apply(Snap(true, hit));
+        var tile = new TilePos(at.X, at.Y);
+        ctx.Check("a blow at the mist flares it", v.UnseenMistFlare(tile) > 0.9f, v.UnseenMistFlare(tile)?.ToString() ?? "none");
+        await ctx.WaitSeconds(UnseenMist.FlareTime + 0.2, realTime: true); // real time: a hit-stop may slow the game's
+        ctx.Check("the flare settles", v.UnseenMistFlare(tile) < 0.01f, v.UnseenMistFlare(tile)?.ToString() ?? "none");
+
+        v.Apply(Snap(false));
+        ctx.Check("mist goes when the marker does", v.UnseenMists().All(q => !q.Visible));
+        v.QueueFree();
     }
 
     public static async Task RunDashTrail(TestContext ctx)

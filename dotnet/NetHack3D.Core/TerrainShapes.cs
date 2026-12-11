@@ -10,6 +10,7 @@ public enum RockKind { None, Rock, FrontRock }
 public static class TerrainShapes
 {
     private const int TrapChar = '^'; // a trap's map symbol
+    private const int UnseenChar = 'I'; // the remembered unseen creature's map symbol (default symset)
 
     /// <summary>
     /// A stone Tile next to a corridor, once seen (without flags of map size: always): a front rock where the camera looks
@@ -61,4 +62,10 @@ public static class TerrainShapes
     /// <summary>A Tile showing a monster, an object, an effect or a trap gets a Card; stairs and features read as 3D.</summary>
     public static bool GetsCard(GlyphClass g, int ch) =>
         g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect || (g == GlyphClass.Terrain && ch == TrapChar);
+
+    /// <summary>
+    /// NetHack's remembered unseen creature (its 'I' marker, from fighting something invisible): a monster-class Tile
+    /// with no species. Drawn as mist, not a Card.
+    /// </summary>
+    public static bool IsUnseenMarker(GlyphClass g, int mon, int ch) => g == GlyphClass.Monster && mon < 0 && ch == UnseenChar;
 }

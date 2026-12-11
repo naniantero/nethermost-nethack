@@ -78,6 +78,7 @@ public partial class LevelView : Node3D
 
     public const float GlowInView = 0.08f;
     public const float GlowRemembered = 0.12f;
+    public const float MonsterCardY = 0.6f; // a monster or object Card's centre above the floor
     public const float FogFade = 0.4f;
 
     public const float HeroStep = 0.16f;
@@ -1214,6 +1215,12 @@ void fragment() {
     /// <summary>For tests: every pool mist volume made so far, shown or hidden, in the order they were made.</summary>
     public IReadOnlyList<FogVolume> MistVolumes() => _poolMist.Volumes;
 
+    /// <summary>For tests: every unseen-creature mist quad made so far, shown or hidden.</summary>
+    public IEnumerable<MeshInstance3D> UnseenMists() => _unseenMist.Quads;
+
+    /// <summary>For tests: the flare of the unseen-creature mist on <paramref name="tile"/>, or null if none is shown there.</summary>
+    public float? UnseenMistFlare(TilePos tile) => _unseenMist.FlareAt(tile);
+
     /// <summary>For tests: dash and vanish trails still on screen.</summary>
     public int TrailCount()
     {
@@ -1247,6 +1254,7 @@ void fragment() {
     private Node3D _hero = null!;
     private OmniLight3D _heroLight = null!;
     private PoolMist _poolMist = null!;
+    private UnseenMist _unseenMist = null!;
     private Node3D _heroBody = null!;
     private PackedScene? _heroScene;
     private AnimationPlayer? _heroAnim;
@@ -1276,6 +1284,7 @@ void fragment() {
     public override void _Ready()
     {
         _poolMist = new PoolMist(this);
+        _unseenMist = new UnseenMist(this);
         Fx = new CombatFx { Name = "CombatFx" };
         AddChild(Fx);
 
@@ -1725,6 +1734,7 @@ void fragment() {
     {
         ForgetEffects();
         _poolMist.Clear();
+        _unseenMist.Clear();
         _lastHp = -1;
         var rot = _heroBody.Rotation;
         rot.Z = 0.0f;
@@ -1797,6 +1807,7 @@ void fragment() {
         var glyphs = s.Glyphs;
 
         int used = 0;
+        _unseenMist.Begin();
         _modelsUsed.Clear();
         _corpsesUsed.Clear();
         foreach (var list in _itemSpots.Values)
@@ -1826,6 +1837,12 @@ void fragment() {
 
                 if (monsters[i] >= 0 && PlaceModel(monsters[i], x, y))
                     continue;
+
+                if (TerrainShapes.IsUnseenMarker(g, monsters[i], chars[i]))
+                {
+                    _unseenMist.Place(x, y, MapConstants.CanSee(flags, i));
+                    continue;
+                }
 
                 bool isCorpse = false;
                 if (g == GlyphClass.Object && i < glyphs.Length)
@@ -1857,13 +1874,14 @@ void fragment() {
                 l.Text = char.ConvertFromUtf32(chars[i]);
                 var c = NetHackPalette.At(colors[i]);
                 l.Modulate = MapConstants.CanSee(flags, i) ? c : c.Darkened(0.6f);
-                l.Position = new Vector3(x, g != GlyphClass.Terrain ? 0.6f : 0.9f, y);
+                l.Position = new Vector3(x, g != GlyphClass.Terrain ? MonsterCardY : 0.9f, y);
                 l.Visible = true;
             }
         }
 
         for (int j = used; j < Cards.Count; j++)
             Cards[j].Visible = false;
+        _unseenMist.End(events);
 
         foreach (var kv in Models)
         {
@@ -2235,6 +2253,7 @@ void fragment() {
             RenderingServer.GlobalShaderParameterSet(FogBlendParameter, Mathf.SmoothStep(0.0f, 1.0f, _fogBlend));
         }
         float timeF = (float)_time;
+        _unseenMist.Tick(dt);
         for (int i = 0; i < Lights.Count; i++)
         {
             var l = Lights[i];

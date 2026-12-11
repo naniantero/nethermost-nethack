@@ -12,6 +12,17 @@ public readonly record struct CombatEvent(string Kind, int X, int Y, int FromX, 
     public const string HeroHit = "hero_hit";
     public const string HeroMiss = "hero_miss";
     public const string HeroDie = "hero_die";
+
+    /// <summary>
+    /// The monster's Tile in a blow that both sides live through: where a hit or miss landed, or where a blow at the
+    /// hero came from. Null for a kill or the hero's death.
+    /// </summary>
+    public TilePos? MonsterTile => Kind switch
+    {
+        Hit or Miss => new TilePos(X, Y),
+        HeroHit or HeroMiss => new TilePos(FromX, FromY),
+        _ => null,
+    };
 }
 
 public readonly record struct MonsterVanish(int FromX, int FromY, int X, int Y, int Mon);

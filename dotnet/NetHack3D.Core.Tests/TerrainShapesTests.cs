@@ -118,4 +118,14 @@ public class TerrainShapesTests
     {
         Assert.Equal(card, TerrainShapes.GetsCard(g, ch));
     }
+
+    [Theory]
+    [InlineData(GlyphClass.Monster, -1, 'I', true)] // remembered, unseen creature
+    [InlineData(GlyphClass.Monster, 5, 'I', false)] // a real monster drawn as 'I' would keep its look
+    [InlineData(GlyphClass.Monster, -1, '3', false)] // a warning digit
+    [InlineData(GlyphClass.Object, -1, 'I', false)]
+    public void Only_the_remembered_unseen_creature_is_an_unseen_marker(GlyphClass g, int mon, char ch, bool marker)
+    {
+        Assert.Equal(marker, TerrainShapes.IsUnseenMarker(g, mon, ch));
+    }
 }
