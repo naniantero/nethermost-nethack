@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
-using Godot.Collections;
 using NetHack3D.Core;
 
 namespace NetHack3D;
@@ -99,7 +99,7 @@ public partial class Vitals : Control
     private int _level;
     private float _xp; // progress to the next level, 0..1
     private bool _hasApplied;
-    private readonly Array<Dictionary> _icons = new();
+    private readonly List<string> _icons = new(); // the status words shown as icons, in order
 
     private readonly Bar _hpBar;
     private readonly Bar _pwBar;
@@ -370,25 +370,21 @@ public partial class Vitals : Control
         int expPercent = s.StatusInfo.TryGetValue("exp", out var exp) ? exp.Percent : 0;
         _xp = Mathf.Clamp(expPercent / 100.0f, 0.0f, 1.0f);
 
-        _icons.Clear();
         var words = new List<string>
         {
             s.Status.GetValueOrDefault("hunger", ""),
             s.Status.GetValueOrDefault("cap", ""),
         };
         words.AddRange(s.Conditions);
-
-        foreach (string w in words)
+        words.RemoveAll(string.IsNullOrEmpty); // not hungry, unburdened: the Core sends blanks
+        // The same icons keep their tiles (and a deadly one its pulse); a new list builds the row again.
+        if (!words.SequenceEqual(_icons))
         {
-            if (string.IsNullOrEmpty(w) || w == "Not Hungry")
-                continue;
-            var (kind, tip) = IconDefs.TryGetValue(w, out var def) ? def : ("info", w);
-            _icons.Add(new Dictionary
-            {
-                ["name"] = w,
-                ["kind"] = kind,
-                ["tip"] = tip,
-            });
+            _icons.Clear();
+            _icons.AddRange(words);
+            HudTheme.Clear(_iconRow);
+            foreach (string w in _icons)
+                _iconRow.AddChild(MakeIcon(w));
         }
         DrawValues();
     }
@@ -412,21 +408,15 @@ public partial class Vitals : Control
         _levelLabel.Text = _level.ToString();
         _xpMat.SetShaderParameter("fill_ratio", _xp);
         _xpMat.SetShaderParameter("lag_ratio", _xp);
-
-        HudTheme.Clear(_iconRow);
-        foreach (Dictionary icon in _icons)
-            _iconRow.AddChild(IconTile(icon));
     }
 
     /// <summary>
     /// A framed square with the icon's symbol, coloured by how urgent it is; hovering shows its tip.
     /// </summary>
-    private static Control IconTile(Dictionary icon)
+    private static Control MakeIcon(string name)
     {
         var tile = new TipPanel { CustomMinimumSize = new Vector2(ICON, ICON) };
-        string kind = icon["kind"].AsString();
-        string name = icon["name"].AsString();
-        string tip = icon["tip"].AsString();
+        var (kind, tip) = IconDefs.TryGetValue(name, out var def) ? def : ("info", name);
         Color c = KindColors[kind];
         Color bg = new(c.R * 0.22f, c.G * 0.20f, c.B * 0.18f, 0.92f);
         HudTheme.ApplyPanelShader(
