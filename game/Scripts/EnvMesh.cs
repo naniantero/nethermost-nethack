@@ -22,10 +22,10 @@ public static class EnvMesh
         const float bedY0 = -0.05f;
         const float bedY1 = 0.032f;
         var mortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
-        AddBox(st, -0.5f, 0.5f, bedY0, bedY1, -0.5f, 0.5f, mortar, false);
+        MeshKit.Box(st, -0.5f, 0.5f, bedY0, bedY1, -0.5f, 0.5f, mortar, false);
 
-        float sx = Mathf.Lerp(-0.06f, 0.06f, Hash3(11, 23, 37));
-        float sz = Mathf.Lerp(-0.06f, 0.06f, Hash3(19, 41, 53));
+        float sx = Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(11, 23, 37));
+        float sz = Mathf.Lerp(-0.06f, 0.06f, MeshKit.Hash3(19, 41, 53));
         float[] xs = { -0.5f, sx, 0.5f };
         float[] zs = { -0.5f, sz, 0.5f };
         for (int iz = 0; iz < 2; iz++)
@@ -64,8 +64,8 @@ public static class EnvMesh
             var crown = Vector3.Up * size.Y;
             var topA = crown + a * topWidth + Vector3.Up * (a.X * 0.08f);
             var topB = crown + b * topWidth + Vector3.Up * (b.X * 0.08f);
-            AddBevelCols(st, centre + a, centre + b, topB, topA, a + b, foot, foot, stone, stone);
-            AddTriCols(st, topA, topB, crown + Vector3.Up * (slab ? 0.001f : 0.018f), Vector3.Up, stone, stone, stone);
+            MeshKit.Bevel(st, centre + a, centre + b, topB, topA, a + b, foot, stone);
+            MeshKit.Tri(st, topA, topB, crown + Vector3.Up * (slab ? 0.001f : 0.018f), Vector3.Up, stone);
         }
         return st.Commit();
     }
@@ -86,14 +86,14 @@ public static class EnvMesh
         const float bv = 0.018f;
 
         var cGroove = new Color(0.0f, 0.35f, 0.0f, 1.0f);
-        AddBox(st, -0.5f, 0.5f, -halfH, halfH, -coreD, coreD, cGroove, false);
+        MeshKit.Box(st, -0.5f, 0.5f, -halfH, halfH, -coreD, coreD, cGroove, false);
 
         float[] signs = { -1.0f, 1.0f };
         for (int i = 0; i < 4; i++)
         {
             float x0 = -0.5f + i * 0.25f + gap;
             float x1 = -0.5f + (i + 1) * 0.25f - gap;
-            float h0 = Hash3(71, i, bands);
+            float h0 = MeshKit.Hash3(71, i, bands);
             float pd = plankD + Mathf.Lerp(-0.006f, 0.008f, h0);
             var cBase = new Color(1.0f, 0.55f, 0.0f, 1.0f);
             var cFace = new Color(1.0f, 1.0f, 0.0f, 1.0f);
@@ -115,11 +115,11 @@ public static class EnvMesh
                 var fBr = new Vector3(fx1, fy0, z1);
                 var fTr = new Vector3(fx1, fy1, z1);
                 var fTl = new Vector3(fx0, fy1, z1);
-                AddBevel(st, bBl, bBr, fBr, fBl, n - Vector3.Up, cBase, cFace);
-                AddBevel(st, bTr, bTl, fTl, fTr, n + Vector3.Up, cBase, cFace);
-                AddBevel(st, bTl, bBl, fBl, fTl, n - Vector3.Right, cBase, cFace);
-                AddBevel(st, bBr, bTr, fTr, fBr, n + Vector3.Right, cBase, cFace);
-                AddQuad(st, fBl, fBr, fTr, fTl, n, cFace);
+                MeshKit.Bevel(st, bBl, bBr, fBr, fBl, n - Vector3.Up, cBase, cFace);
+                MeshKit.Bevel(st, bTr, bTl, fTl, fTr, n + Vector3.Up, cBase, cFace);
+                MeshKit.Bevel(st, bTl, bBl, fBl, fTl, n - Vector3.Right, cBase, cFace);
+                MeshKit.Bevel(st, bBr, bTr, fTr, fBr, n + Vector3.Right, cBase, cFace);
+                MeshKit.Quad(st, fBl, fBr, fTr, fTl, n, cFace);
             }
         }
 
@@ -132,7 +132,7 @@ public static class EnvMesh
         {
             const float bh = 0.042f;
             float bd = plankD + 0.018f;
-            AddBox(st, -0.505f, 0.505f, by - bh, by + bh, -bd, bd, cIron, false);
+            MeshKit.Box(st, -0.505f, 0.505f, by - bh, by + bh, -bd, bd, cIron, false);
             for (int i = 0; i < 4; i++)
             {
                 float rx = -0.375f + i * 0.25f;
@@ -169,11 +169,11 @@ public static class EnvMesh
             float z0 = zb;
             float ao = Mathf.Lerp(0.62f, 1.0f, (float)i / (steps - 1));
             // riser block, then a tread slab whose nosing overhangs the riser below
-            float shade = ao * Mathf.Lerp(0.88f, 1.04f, Hash3(i, 1, 13));
+            float shade = ao * Mathf.Lerp(0.88f, 1.04f, MeshKit.Hash3(i, 1, 13));
             const float slab = 0.035f;
             const float nose = 0.025f;
-            AddBox(st, -hw + joint, hw - joint, y0, top - slab, z0, z1 - nose, new Color(1.0f, shade * 0.38f, 1.0f, 1.0f), false);
-            AddBevelBox(st, -hw + joint, hw - joint, top - slab, top + Mathf.Lerp(-0.004f, 0.004f, Hash3(i, 2, 11)),
+            MeshKit.Box(st, -hw + joint, hw - joint, y0, top - slab, z0, z1 - nose, new Color(1.0f, shade * 0.38f, 1.0f, 1.0f), false);
+            AddBevelBox(st, -hw + joint, hw - joint, top - slab, top + Mathf.Lerp(-0.004f, 0.004f, MeshKit.Hash3(i, 2, 11)),
                 z0, z1, 0.014f, new Color(1.0f, shade, 1.0f, 1.0f));
         }
         // sloped parapets either side, following the step nosings a hand higher, capped with a coping
@@ -196,8 +196,8 @@ public static class EnvMesh
             var footMid = new Vector2((zf + zb) * 0.5f, y0);
             for (int k = 0; k < o.Length - 1; k++)
             {
-                AddTriCols(st, P(xo, footMid), P(xo, o[k]), P(xo, o[k + 1]), Vector3.Right, cWall, cWall, cWall);
-                AddTriCols(st, P(xi, footMid), P(xi, o[k]), P(xi, o[k + 1]), Vector3.Left, cWall, cWall, cWall);
+                MeshKit.Tri(st, P(xo, footMid), P(xo, o[k]), P(xo, o[k + 1]), Vector3.Right, cWall);
+                MeshKit.Tri(st, P(xi, footMid), P(xi, o[k]), P(xi, o[k + 1]), Vector3.Left, cWall);
             }
             // top edge strips (front face, coping along the top, back face)
             for (int k = 0; k < o.Length - 1; k++)
@@ -208,15 +208,15 @@ public static class EnvMesh
                 var outN = new Vector3(0, -d.X, d.Y); // (z,y) edge normal, pointing out of the outline
                 if (outN.Dot(new Vector3(0, a.Y + b.Y - 2 * y0, a.X + b.X)) < 0) outN = -outN;
                 var col = k >= 1 && k <= 3 ? cCap : cWall;
-                AddQuad(st, P(xi, a), P(xo, a), P(xo, b), P(xi, b), outN, col);
+                MeshKit.Quad(st, P(xi, a), P(xo, a), P(xo, b), P(xi, b), outN, col);
             }
             // coping: a thin raised strip along the slope
             var c0 = o[2] + new Vector2(0, 0.022f);
             var c1 = o[3] + new Vector2(0, 0.022f);
             float m = 0.012f;
-            AddQuad(st, P(xi - m, c0), P(xo + m, c0), P(xo + m, c1), P(xi - m, c1), Vector3.Up + Vector3.Back, cCap);
-            AddQuad(st, P(xo + m, o[2]), P(xo + m, c0), P(xo + m, c1), P(xo + m, o[3]), Vector3.Right, cWall);
-            AddQuad(st, P(xi - m, o[2]), P(xi - m, c0), P(xi - m, c1), P(xi - m, o[3]), Vector3.Left, cWall);
+            MeshKit.Quad(st, P(xi - m, c0), P(xo + m, c0), P(xo + m, c1), P(xi - m, c1), Vector3.Up + Vector3.Back, cCap);
+            MeshKit.Quad(st, P(xo + m, o[2]), P(xo + m, c0), P(xo + m, c1), P(xo + m, o[3]), Vector3.Right, cWall);
+            MeshKit.Quad(st, P(xi - m, o[2]), P(xi - m, c0), P(xi - m, c1), P(xi - m, o[3]), Vector3.Left, cWall);
         }
         return st.Commit();
     }
@@ -240,12 +240,12 @@ public static class EnvMesh
         {
             bool alongX = x1 - x0 > z1 - z0;
             float lo = alongX ? x0 : z0, hi = alongX ? x1 : z1;
-            float cut = Mathf.Lerp(lo, hi, Mathf.Lerp(0.38f, 0.62f, Hash3(seed, 5, 3)));
+            float cut = Mathf.Lerp(lo, hi, Mathf.Lerp(0.38f, 0.62f, MeshKit.Hash3(seed, 5, 3)));
             for (int k = 0; k < 2; k++)
             {
                 float a = k == 0 ? lo : cut + joint, b = k == 0 ? cut - joint : hi;
-                float shade = Mathf.Lerp(0.82f, 1.0f, Hash3(seed, k, 19));
-                float top = curbTop + Mathf.Lerp(-0.006f, 0.004f, Hash3(seed, k, 23));
+                float shade = Mathf.Lerp(0.82f, 1.0f, MeshKit.Hash3(seed, k, 19));
+                float top = curbTop + Mathf.Lerp(-0.006f, 0.004f, MeshKit.Hash3(seed, k, 23));
                 var c = new Color(1.0f, shade, 1.0f, 1.0f);
                 if (alongX) AddBevelBox(st, a, b, curbBot, top, z0, z1, 0.02f, c);
                 else AddBevelBox(st, x0, x1, curbBot, top, a, b, 0.02f, c);
@@ -263,8 +263,8 @@ public static class EnvMesh
         {
             var a1 = new Vector3(a.X, pitBot, a.Z);
             var b1 = new Vector3(b.X, pitBot, b.Z);
-            AddTriCols(st, a, b, b1, inward, lit, lit, dark);
-            AddTriCols(st, a, b1, a1, inward, lit, dark, dark);
+            MeshKit.TriCols(st, a, b, b1, inward, lit, lit, dark);
+            MeshKit.TriCols(st, a, b1, a1, inward, lit, dark, dark);
         }
         Wall(new Vector3(-inner, curbBot, -inner), new Vector3(inner, curbBot, -inner), Vector3.Back);
         Wall(new Vector3(-inner, curbBot, inner), new Vector3(inner, curbBot, inner), Vector3.Forward);
@@ -280,7 +280,7 @@ public static class EnvMesh
             float z1 = inner - k * stepD;
             float z0 = z1 - stepD;
             float top = curbBot - (k + 1) * stepH + 0.04f;
-            float shade = Mathf.Lerp(0.78f, 0.08f, (float)k / (steps - 1)) * Mathf.Lerp(0.9f, 1.05f, Hash3(k, 2, 29));
+            float shade = Mathf.Lerp(0.78f, 0.08f, (float)k / (steps - 1)) * Mathf.Lerp(0.9f, 1.05f, MeshKit.Hash3(k, 2, 29));
             AddBevelBox(st, -inner + joint, inner - joint, pitBot, top, z0 + joint, z1, 0.018f,
                 new Color(1.0f, shade, 1.0f, 1.0f));
         }
@@ -296,12 +296,12 @@ public static class EnvMesh
         st.Begin(Mesh.PrimitiveType.Triangles);
         float halfH = height * 0.5f;
         var col = new Color(1.0f, 0.88f, 1.0f, 1.0f);
-        AddBox(st, -0.045f, 0.045f, halfH - 0.09f, halfH - 0.02f, -0.5f, 0.5f, col, true);
-        AddBox(st, -0.045f, 0.045f, -halfH + 0.02f, -halfH + 0.09f, -0.5f, 0.5f, col, true);
+        MeshKit.Box(st, -0.045f, 0.045f, halfH - 0.09f, halfH - 0.02f, -0.5f, 0.5f, col, true);
+        MeshKit.Box(st, -0.045f, 0.045f, -halfH + 0.02f, -halfH + 0.09f, -0.5f, 0.5f, col, true);
         for (int i = 0; i < 4; i++)
         {
             float z = -0.375f + i * 0.25f;
-            AddBox(st, -0.032f, 0.032f, -halfH, halfH, z - 0.032f, z + 0.032f, col, false);
+            MeshKit.Box(st, -0.032f, 0.032f, -halfH, halfH, z - 0.032f, z + 0.032f, col, false);
         }
         return st.Commit();
     }
@@ -339,15 +339,15 @@ public static class EnvMesh
         AddBevelBox(st, -0.33f, 0.33f, y + 0.07f, y + 0.12f, -0.26f, 0.26f, 0.015f, Base(0.78f));
         AddBevelBox(st, -0.27f, 0.27f, y + 0.12f, y + 0.44f, -0.20f, 0.20f, 0.02f, Base(0.86f));
         // recessed panel on the front, a darker inset with a raised border
-        AddBox(st, -0.20f, 0.20f, y + 0.17f, y + 0.39f, 0.195f, 0.205f, Base(0.55f), false);
-        AddBox(st, -0.07f, 0.07f, y + 0.20f, y + 0.36f, 0.200f, 0.212f, Base(0.80f), false);
+        MeshKit.Box(st, -0.20f, 0.20f, y + 0.17f, y + 0.39f, 0.195f, 0.205f, Base(0.55f), false);
+        MeshKit.Box(st, -0.07f, 0.07f, y + 0.20f, y + 0.36f, 0.200f, 0.212f, Base(0.80f), false);
         float top = y + 0.53f;
         AddBevelBox(st, -0.34f, 0.34f, y + 0.44f, top, -0.26f, 0.26f, 0.025f, Base(1.0f));
         // altar cloth: over the slab front to back, hanging down in front, a darker hem
-        AddBox(st, -0.13f, 0.13f, top, top + 0.008f, -0.265f, 0.268f, Accent(0.95f), false);
-        AddBox(st, -0.13f, 0.13f, y + 0.31f, top + 0.008f, 0.262f, 0.270f, Accent(0.80f), true);
-        AddBox(st, -0.13f, 0.13f, y + 0.29f, y + 0.315f, 0.258f, 0.274f, Accent(0.55f), true);
-        AddBox(st, -0.13f, 0.13f, y + 0.47f, top, -0.270f, -0.262f, Accent(0.80f), true);
+        MeshKit.Box(st, -0.13f, 0.13f, top, top + 0.008f, -0.265f, 0.268f, Accent(0.95f), false);
+        MeshKit.Box(st, -0.13f, 0.13f, y + 0.31f, top + 0.008f, 0.262f, 0.270f, Accent(0.80f), true);
+        MeshKit.Box(st, -0.13f, 0.13f, y + 0.29f, y + 0.315f, 0.258f, 0.274f, Accent(0.55f), true);
+        MeshKit.Box(st, -0.13f, 0.13f, y + 0.47f, top, -0.270f, -0.262f, Accent(0.80f), true);
         // candles: wax with drips, a dark wick, each in a little stone dish
         foreach (var w in AltarWicks)
         {
@@ -361,7 +361,7 @@ public static class EnvMesh
                 (0.0f, 0.034f, 0.85f), (0.02f, 0.037f, 0.95f), (h * 0.45f, 0.031f, 1.0f), (h * 0.55f, 0.034f, 1.0f),
                 (h * 0.62f, 0.030f, 1.0f), (h - 0.022f, 0.029f, 1.0f), (h - 0.012f, 0.024f, 1.0f), (h - 0.010f, 0.012f, 0.9f),
             }, 16, baseCol: Accent2(1.0f));
-            AddBox(st, w.X - 0.004f, w.X + 0.004f, w.Y - 0.012f, w.Y + 0.006f, w.Z - 0.004f, w.Z + 0.004f, Base(0.12f), false);
+            MeshKit.Box(st, w.X - 0.004f, w.X + 0.004f, w.Y - 0.012f, w.Y + 0.006f, w.Z - 0.004f, w.Z + 0.004f, Base(0.12f), false);
         }
         return st.Commit();
     }
@@ -488,7 +488,7 @@ public static class EnvMesh
         float s0 = y + 0.09f;
         // seat
         AddBevelBox(st, -0.25f, 0.25f, s0, s0 + 0.20f, -0.20f, 0.24f, 0.02f, Base(0.80f));
-        AddBox(st, -0.20f, 0.20f, s0 + 0.04f, s0 + 0.16f, 0.24f, 0.25f, Base(0.55f), false); // front panel inset
+        MeshKit.Box(st, -0.20f, 0.20f, s0 + 0.04f, s0 + 0.16f, 0.24f, 0.25f, Base(0.55f), false); // front panel inset
         AddBevelBox(st, -0.23f, 0.23f, s0 + 0.20f, s0 + 0.27f, -0.19f, 0.23f, 0.03f, Accent(1.0f)); // cushion
         // armrests on short posts, ending in round knobs
         foreach (float sx in new[] { -1.0f, 1.0f })
@@ -576,8 +576,8 @@ public static class EnvMesh
         {
             (0.0f, 0.012f, 0.9f), (0.06f, 0.012f, 1.0f), (0.065f, 0.02f, 1.0f), (0.075f, 0.0f, 1.0f),
         }, 12, baseCol: Accent(1.0f));
-        AddBox(st, -0.05f, 0.05f, sy + 0.055f, sy + 0.068f, -0.326f, -0.314f, Accent(0.9f), true);
-        AddBox(st, -0.006f, 0.006f, sy + 0.055f, sy + 0.068f, -0.37f, -0.27f, Accent(0.9f), true);
+        MeshKit.Box(st, -0.05f, 0.05f, sy + 0.055f, sy + 0.068f, -0.326f, -0.314f, Accent(0.9f), true);
+        MeshKit.Box(st, -0.006f, 0.006f, sy + 0.055f, sy + 0.068f, -0.37f, -0.27f, Accent(0.9f), true);
         return st.Commit();
     }
 
@@ -627,10 +627,10 @@ public static class EnvMesh
         AddExtrudedOutline(st, outline, new Vector2(0, shoulder * 0.6f), lean, -0.045f, 0.045f, Base(0.95f), Base(0.78f));
         // carved cross and a name line on the face
         var cCut = Base(0.45f);
-        AddBoxXf(st, lean, -0.018f, 0.018f, 0.22f, 0.48f, 0.045f, 0.051f, cCut);
-        AddBoxXf(st, lean, -0.08f, 0.08f, 0.38f, 0.416f, 0.045f, 0.051f, cCut);
-        AddBoxXf(st, lean, -0.11f, 0.11f, 0.10f, 0.12f, 0.045f, 0.051f, cCut);
-        AddBoxXf(st, lean, -0.08f, 0.08f, 0.06f, 0.075f, 0.045f, 0.051f, cCut);
+        MeshKit.BoxXf(st, lean, -0.018f, 0.018f, 0.22f, 0.48f, 0.045f, 0.051f, cCut, false);
+        MeshKit.BoxXf(st, lean, -0.08f, 0.08f, 0.38f, 0.416f, 0.045f, 0.051f, cCut, false);
+        MeshKit.BoxXf(st, lean, -0.11f, 0.11f, 0.10f, 0.12f, 0.045f, 0.051f, cCut, false);
+        MeshKit.BoxXf(st, lean, -0.08f, 0.08f, 0.06f, 0.075f, 0.045f, 0.051f, cCut, false);
         // the plot: a kerb of stones round a low hump of earth
         var cKerb = Base(0.8f);
         AddBevelBox(st, -0.23f, 0.23f, y, y + 0.05f, -0.21f, -0.15f, 0.012f, cKerb);
@@ -656,13 +656,13 @@ public static class EnvMesh
     {
         for (int k = 0; k < 7; k++)
         {
-            float a = Mathf.Tau * (k / 7.0f + Hash3(seed, k, 7) * 0.2f);
+            float a = Mathf.Tau * (k / 7.0f + MeshKit.Hash3(seed, k, 7) * 0.2f);
             var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
             var side = new Vector3(-dir.Z, 0, dir.X) * 0.012f;
             var foot = at + dir * 0.012f;
-            var tip = at + dir * (0.03f + 0.03f * Hash3(seed, k, 11)) + new Vector3(0, h * (0.7f + 0.5f * Hash3(seed, k, 13)), 0);
-            AddTriCols(st, foot - side, foot + side, tip, dir + Vector3.Up, Accent2(0.75f), Accent2(0.75f), Accent2(1.0f));
-            AddTriCols(st, foot + side, foot - side, tip, -dir, Accent2(0.6f), Accent2(0.6f), Accent2(0.85f));
+            var tip = at + dir * (0.03f + 0.03f * MeshKit.Hash3(seed, k, 11)) + new Vector3(0, h * (0.7f + 0.5f * MeshKit.Hash3(seed, k, 13)), 0);
+            MeshKit.TriCols(st, foot - side, foot + side, tip, dir + Vector3.Up, Accent2(0.75f), Accent2(0.75f), Accent2(1.0f));
+            MeshKit.TriCols(st, foot + side, foot - side, tip, -dir, Accent2(0.6f), Accent2(0.6f), Accent2(0.85f));
         }
     }
 
@@ -682,23 +682,11 @@ public static class EnvMesh
             var b = outline[(k + 1) % outline.Count];
             var af = xf * new Vector3(a.X, a.Y, z1); var bf = xf * new Vector3(b.X, b.Y, z1);
             var ab = xf * new Vector3(a.X, a.Y, z0); var bb = xf * new Vector3(b.X, b.Y, z0);
-            AddTriCols(st, af, bf, cf, nf, face, face, face);
-            AddTriCols(st, bb, ab, cb, -nf, face, face, face);
+            MeshKit.Tri(st, af, bf, cf, nf, face);
+            MeshKit.Tri(st, bb, ab, cb, -nf, face);
             var mid = (a + b) * 0.5f - fanAt;
-            AddQuad(st, ab, bb, bf, af, xf.Basis * new Vector3(mid.X, mid.Y, 0), side);
+            MeshKit.Quad(st, ab, bb, bf, af, xf.Basis * new Vector3(mid.X, mid.Y, 0), side);
         }
-    }
-
-    private static void AddBoxXf(SurfaceTool st, Transform3D xf, float x0, float x1, float y0, float y1,
-        float z0, float z1, Color col)
-    {
-        Vector3 P(float x, float yy, float z) => xf * new Vector3(x, yy, z);
-        var b = xf.Basis;
-        AddQuad(st, P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), b * Vector3.Back, col);
-        AddQuad(st, P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), b * Vector3.Forward, col);
-        AddQuad(st, P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), b * Vector3.Right, col);
-        AddQuad(st, P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), b * Vector3.Left, col);
-        AddQuad(st, P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), b * Vector3.Up, col);
     }
 
     /// <summary>
@@ -721,8 +709,8 @@ public static class EnvMesh
         {
             var n = new Vector3(0, 0, Mathf.Sign(z));
             Vector3 P(Vector2 q) => new(q.X, q.Y, z);
-            AddQuad(st, P(o[0]), P(o[1]), P(o[2]), P(o[6]), n, cFace);
-            AddTriCols(st, P(o[3]), P(o[4]), P(o[5]), n, cFace, cFace, cFace);
+            MeshKit.Quad(st, P(o[0]), P(o[1]), P(o[2]), P(o[6]), n, cFace);
+            MeshKit.Tri(st, P(o[3]), P(o[4]), P(o[5]), n, cFace);
         }
         for (int k = 0; k < o.Length; k++)
         {
@@ -730,7 +718,7 @@ public static class EnvMesh
             var b = o[(k + 1) % o.Length];
             var e = b - a;
             var outN = new Vector3(e.Y, -e.X, 0);
-            AddQuad(st, new Vector3(a.X, a.Y, -d), new Vector3(b.X, b.Y, -d), new Vector3(b.X, b.Y, d), new Vector3(a.X, a.Y, d), outN, cSide);
+            MeshKit.Quad(st, new Vector3(a.X, a.Y, -d), new Vector3(b.X, b.Y, -d), new Vector3(b.X, b.Y, d), new Vector3(a.X, a.Y, d), outN, cSide);
         }
         return st.Commit();
     }
@@ -783,9 +771,9 @@ public static class EnvMesh
             for (int s = 0; s < sides; s++)
             {
                 if (k == 0)
-                    AddTriCols(st, c, P(1, s), P(1, s + 1), Vector3.Up, col, col, col);
+                    MeshKit.Tri(st, c, P(1, s), P(1, s + 1), Vector3.Up, col);
                 else
-                    AddQuad(st, P(k, s), P(k, s + 1), P(k + 1, s + 1), P(k + 1, s), Vector3.Up, col);
+                    MeshKit.Quad(st, P(k, s), P(k, s + 1), P(k + 1, s + 1), P(k + 1, s), Vector3.Up, col);
             }
     }
 
@@ -881,7 +869,7 @@ public static class EnvMesh
             var col = new Color(bc.R, profile[last].Shade, bc.B, bc.A);
             var up = (nBasis * Vector3.Up).Normalized();
             for (int s = 0; s < sides; s++)
-                AddTriCols(st, P(last, s), P(last, s + 1), center, up, col, col, col);
+                MeshKit.Tri(st, P(last, s), P(last, s + 1), center, up, col);
         }
     }
 
@@ -914,10 +902,10 @@ public static class EnvMesh
     private static void AddFlagstone(SurfaceTool st, float x0, float x1, float z0, float z1,
         float baseY, float mortar, float bevel, float minH, float maxH, int seed)
     {
-        float h0 = Hash3(seed, 17, 3);
-        float h1 = Hash3(seed, 43, 19);
-        float h2 = Hash3(seed, 79, 29);
-        float hChip = Hash3(seed, 113, 59);
+        float h0 = MeshKit.Hash3(seed, 17, 3);
+        float h1 = MeshKit.Hash3(seed, 43, 19);
+        float h2 = MeshKit.Hash3(seed, 79, 29);
+        float hChip = MeshKit.Hash3(seed, 113, 59);
 
         float bx0 = x0 + mortar;
         float bx1 = x1 - mortar;
@@ -972,7 +960,7 @@ public static class EnvMesh
         var apex = new Vector3(ax, ay, az);
 
         float shade = 0.82f + 0.36f * h0;
-        float id = Hash3(seed, 151, 71);
+        float id = MeshKit.Hash3(seed, 151, 71);
         var cBase = new Color(1.0f, 0.55f, shade, id);
         var cFace = new Color(1.0f, 1.0f, shade, id);
         var cChip = new Color(1.0f, 0.72f, shade * 0.9f, id);
@@ -981,15 +969,15 @@ public static class EnvMesh
         var cf11 = chip == 2 ? cChip : cFace;
         var cf01 = chip == 3 ? cChip : cFace;
 
-        AddBevelCols(st, b00, b10, f10, f00, new Vector3(0, 1, -1), cBase, cBase, cf10, cf00);
-        AddBevelCols(st, b10, b11, f11, f10, new Vector3(1, 1, 0), cBase, cBase, cf11, cf10);
-        AddBevelCols(st, b11, b01, f01, f11, new Vector3(0, 1, 1), cBase, cBase, cf01, cf11);
-        AddBevelCols(st, b01, b00, f00, f01, new Vector3(-1, 1, 0), cBase, cBase, cf00, cf01);
+        MeshKit.BevelCols(st, b00, b10, f10, f00, new Vector3(0, 1, -1), cBase, cBase, cf10, cf00);
+        MeshKit.BevelCols(st, b10, b11, f11, f10, new Vector3(1, 1, 0), cBase, cBase, cf11, cf10);
+        MeshKit.BevelCols(st, b11, b01, f01, f11, new Vector3(0, 1, 1), cBase, cBase, cf01, cf11);
+        MeshKit.BevelCols(st, b01, b00, f00, f01, new Vector3(-1, 1, 0), cBase, cBase, cf00, cf01);
 
-        AddTriCols(st, f00, f10, apex, Vector3.Up, cf00, cf10, cFace);
-        AddTriCols(st, f10, f11, apex, Vector3.Up, cf10, cf11, cFace);
-        AddTriCols(st, f11, f01, apex, Vector3.Up, cf11, cf01, cFace);
-        AddTriCols(st, f01, f00, apex, Vector3.Up, cf01, cf00, cFace);
+        MeshKit.TriCols(st, f00, f10, apex, Vector3.Up, cf00, cf10, cFace);
+        MeshKit.TriCols(st, f10, f11, apex, Vector3.Up, cf10, cf11, cFace);
+        MeshKit.TriCols(st, f11, f01, apex, Vector3.Up, cf11, cf01, cFace);
+        MeshKit.TriCols(st, f01, f00, apex, Vector3.Up, cf01, cf00, cFace);
     }
 
     private static void AddBevelBox(SurfaceTool st, float x0, float x1, float y0, float y1,
@@ -997,10 +985,10 @@ public static class EnvMesh
     {
         var cSide = new Color(col.R, col.G * 0.85f, col.B, 1.0f);
         float yt = y1 - bv;
-        AddQuad(st, new Vector3(x0, y0, z1), new Vector3(x1, y0, z1), new Vector3(x1, yt, z1), new Vector3(x0, yt, z1), new Vector3(0, 0, 1), cSide);
-        AddQuad(st, new Vector3(x1, y0, z0), new Vector3(x0, y0, z0), new Vector3(x0, yt, z0), new Vector3(x1, yt, z0), new Vector3(0, 0, -1), cSide);
-        AddQuad(st, new Vector3(x1, y0, z1), new Vector3(x1, y0, z0), new Vector3(x1, yt, z0), new Vector3(x1, yt, z1), new Vector3(1, 0, 0), cSide);
-        AddQuad(st, new Vector3(x0, y0, z0), new Vector3(x0, y0, z1), new Vector3(x0, yt, z1), new Vector3(x0, yt, z0), new Vector3(-1, 0, 0), cSide);
+        MeshKit.Quad(st, new Vector3(x0, y0, z1), new Vector3(x1, y0, z1), new Vector3(x1, yt, z1), new Vector3(x0, yt, z1), new Vector3(0, 0, 1), cSide);
+        MeshKit.Quad(st, new Vector3(x1, y0, z0), new Vector3(x0, y0, z0), new Vector3(x0, yt, z0), new Vector3(x1, yt, z0), new Vector3(0, 0, -1), cSide);
+        MeshKit.Quad(st, new Vector3(x1, y0, z1), new Vector3(x1, y0, z0), new Vector3(x1, yt, z0), new Vector3(x1, yt, z1), new Vector3(1, 0, 0), cSide);
+        MeshKit.Quad(st, new Vector3(x0, y0, z0), new Vector3(x0, y0, z1), new Vector3(x0, yt, z1), new Vector3(x0, yt, z0), new Vector3(-1, 0, 0), cSide);
 
         float fx0 = x0 + bv, fx1 = x1 - bv;
         float fz0 = z0 + bv, fz1 = z1 - bv;
@@ -1008,23 +996,11 @@ public static class EnvMesh
         var b11 = new Vector3(x1, yt, z1); var b01 = new Vector3(x0, yt, z1);
         var f00 = new Vector3(fx0, y1, fz0); var f10 = new Vector3(fx1, y1, fz0);
         var f11 = new Vector3(fx1, y1, fz1); var f01 = new Vector3(fx0, y1, fz1);
-        AddBevel(st, b00, b10, f10, f00, new Vector3(0, 1, -1), cSide, col);
-        AddBevel(st, b10, b11, f11, f10, new Vector3(1, 1, 0), cSide, col);
-        AddBevel(st, b11, b01, f01, f11, new Vector3(0, 1, 1), cSide, col);
-        AddBevel(st, b01, b00, f00, f01, new Vector3(-1, 1, 0), cSide, col);
-        AddQuad(st, f00, f10, f11, f01, Vector3.Up, col);
-    }
-
-    private static void AddBox(SurfaceTool st, float x0, float x1, float y0, float y1,
-        float z0, float z1, Color col, bool includeBottom)
-    {
-        AddQuad(st, new Vector3(x0, y0, z1), new Vector3(x1, y0, z1), new Vector3(x1, y1, z1), new Vector3(x0, y1, z1), new Vector3(0, 0, 1), col);
-        AddQuad(st, new Vector3(x1, y0, z0), new Vector3(x0, y0, z0), new Vector3(x0, y1, z0), new Vector3(x1, y1, z0), new Vector3(0, 0, -1), col);
-        AddQuad(st, new Vector3(x1, y0, z1), new Vector3(x1, y0, z0), new Vector3(x1, y1, z0), new Vector3(x1, y1, z1), new Vector3(1, 0, 0), col);
-        AddQuad(st, new Vector3(x0, y0, z0), new Vector3(x0, y0, z1), new Vector3(x0, y1, z1), new Vector3(x0, y1, z0), new Vector3(-1, 0, 0), col);
-        AddQuad(st, new Vector3(x0, y1, z1), new Vector3(x1, y1, z1), new Vector3(x1, y1, z0), new Vector3(x0, y1, z0), new Vector3(0, 1, 0), col);
-        if (includeBottom)
-            AddQuad(st, new Vector3(x0, y0, z0), new Vector3(x1, y0, z0), new Vector3(x1, y0, z1), new Vector3(x0, y0, z1), new Vector3(0, -1, 0), col);
+        MeshKit.Bevel(st, b00, b10, f10, f00, new Vector3(0, 1, -1), cSide, col);
+        MeshKit.Bevel(st, b10, b11, f11, f10, new Vector3(1, 1, 0), cSide, col);
+        MeshKit.Bevel(st, b11, b01, f01, f11, new Vector3(0, 1, 1), cSide, col);
+        MeshKit.Bevel(st, b01, b00, f00, f01, new Vector3(-1, 1, 0), cSide, col);
+        MeshKit.Quad(st, f00, f10, f11, f01, Vector3.Up, col);
     }
 
     private static void AddPyramid(SurfaceTool st, Vector3 baseCenter, Vector3 n,
@@ -1037,58 +1013,9 @@ public static class EnvMesh
         var p2 = baseCenter + (u + v) * halfW;
         var p3 = baseCenter + (-u + v) * halfW;
         var tip = baseCenter + n * height;
-        AddTriCols(st, p0, p1, tip, n - v, cBase, cBase, cTip);
-        AddTriCols(st, p1, p2, tip, n + u, cBase, cBase, cTip);
-        AddTriCols(st, p2, p3, tip, n + v, cBase, cBase, cTip);
-        AddTriCols(st, p3, p0, tip, n - u, cBase, cBase, cTip);
-    }
-
-    private static void AddBevel(SurfaceTool st, Vector3 b0, Vector3 b1, Vector3 f1, Vector3 f0,
-        Vector3 outHint, Color cBase, Color cFace) =>
-        AddBevelCols(st, b0, b1, f1, f0, outHint, cBase, cBase, cFace, cFace);
-
-    private static void AddBevelCols(SurfaceTool st, Vector3 b0, Vector3 b1, Vector3 f1, Vector3 f0,
-        Vector3 outHint, Color cb0, Color cb1, Color cf1, Color cf0)
-    {
-        AddTriCols(st, b0, b1, f1, outHint, cb0, cb1, cf1);
-        AddTriCols(st, b0, f1, f0, outHint, cb0, cf1, cf0);
-    }
-
-    private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-        Vector3 outHint, Color col)
-    {
-        AddTriCols(st, a, b, c, outHint, col, col, col);
-        AddTriCols(st, a, c, d, outHint, col, col, col);
-    }
-
-    private static void AddTriCols(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c,
-        Vector3 outHint, Color ca, Color cb, Color cc)
-    {
-        var n = (c - a).Cross(b - a);
-        if (n.LengthSquared() < 1e-10f)
-            return;
-        if (n.Dot(outHint) < 0.0f)
-        {
-            (b, c) = (c, b);
-            (cb, cc) = (cc, cb);
-            n = -n;
-        }
-        n = n.Normalized();
-        st.SetNormal(n);
-        st.SetColor(ca);
-        st.AddVertex(a);
-        st.SetNormal(n);
-        st.SetColor(cb);
-        st.AddVertex(b);
-        st.SetNormal(n);
-        st.SetColor(cc);
-        st.AddVertex(c);
-    }
-
-    private static float Hash3(int a, int b, int c)
-    {
-        long raw = ((long)a * 73856093L) ^ ((long)b * 19349663L) ^ ((long)c * 83492791L);
-        long h = ((raw % 10000L) + 10000L) % 10000L;
-        return h / 10000.0f;
+        MeshKit.TriCols(st, p0, p1, tip, n - v, cBase, cBase, cTip);
+        MeshKit.TriCols(st, p1, p2, tip, n + u, cBase, cBase, cTip);
+        MeshKit.TriCols(st, p2, p3, tip, n + v, cBase, cBase, cTip);
+        MeshKit.TriCols(st, p3, p0, tip, n - u, cBase, cBase, cTip);
     }
 }

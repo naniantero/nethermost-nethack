@@ -151,13 +151,13 @@ public static class ItemMesh
             var c = new Vector3(w1, y1, z1); var d = new Vector3(-w1, y1, z1);
             var up = (new Vector3(0, y1 - y0, z1 - z0)).Cross(Vector3.Right).Normalized();
             if (up.Y < 0) up = -up;
-            AddQuad(st, a, b, c, d, up, cPaper);
+            MeshKit.Quad(st, a, b, c, d, up, cPaper);
             var down = new Vector3(0, -thick, 0);
-            AddQuad(st, a + down, b + down, c + down, d + down, -up, cPaperEnd);
-            AddQuad(st, b + down, b, c, c + down, Vector3.Right, cPaperEnd);
-            AddQuad(st, a + down, a, d, d + down, Vector3.Left, cPaperEnd);
+            MeshKit.Quad(st, a + down, b + down, c + down, d + down, -up, cPaperEnd);
+            MeshKit.Quad(st, b + down, b, c, c + down, Vector3.Right, cPaperEnd);
+            MeshKit.Quad(st, a + down, a, d, d + down, Vector3.Left, cPaperEnd);
             if (i == segs - 1)
-                AddQuad(st, d + down, c + down, c, d, new Vector3(0, -0.2f, 1), cPaperEnd);
+                MeshKit.Quad(st, d + down, c + down, c, d, new Vector3(0, -0.2f, 1), cPaperEnd);
         }
         // Lines of ink glyphs: short dashes of uneven length.
         for (int line = 0; line < 4; line++)
@@ -172,7 +172,7 @@ public static class ItemMesh
             {
                 float len = 0.018f + 0.03f * Hash(line * 31 + k * 7);
                 float x1 = Mathf.Min(x + len, end);
-                AddQuad(st, new Vector3(x, y, z - 0.006f), new Vector3(x1, y, z - 0.006f),
+                MeshKit.Quad(st, new Vector3(x, y, z - 0.006f), new Vector3(x1, y, z - 0.006f),
                         new Vector3(x1, y, z + 0.006f), new Vector3(x, y, z + 0.006f), Vector3.Up, cInk);
                 x = x1 + 0.012f;
                 k++;
@@ -280,7 +280,7 @@ public static class ItemMesh
             guard.Add(new LathePoint(gz[k], gr[k], k == 5 ? cGuard : cSteelDark));
         var alongZ = xf * new Transform3D(new Basis(Vector3.Right, Mathf.Pi * 0.5f), new Vector3(-0.158f, 0.0f, 0.0f));
         AddLatheXf(st, guard.ToArray(), 10, false, false, alongZ);
-        AddBoxXf(st, -0.17f, -0.145f, -0.012f, 0.012f, -0.03f, 0.03f, cGuard, xf); // the guard's block round the tang
+        MeshKit.BoxXf(st, xf, -0.17f, -0.145f, -0.012f, 0.012f, -0.03f, 0.03f, cGuard, true); // the guard's block round the tang
 
         // blade: stations along x; each a 6-point section (edge, bevel, fuller rim) mirrored top and bottom
         float[] sx = { -0.145f, -0.06f, 0.05f, 0.16f, 0.24f, 0.30f, 0.345f };
@@ -312,7 +312,7 @@ public static class ItemMesh
                 {
                     var mid = (a[k] + a[k + 1]) * 0.5f;
                     var outH = up + (mid - xf * new Vector3(sx[i], 0, 0)) * 4.0f;
-                    AddQuad(st, a[k], a[k + 1], b[k + 1], b[k], outH, bands[k]);
+                    MeshKit.Quad(st, a[k], a[k + 1], b[k + 1], b[k], outH, bands[k]);
                 }
             }
         }
@@ -342,7 +342,7 @@ public static class ItemMesh
         {
             float a0 = Mathf.Pi * k / 9, a1 = Mathf.Pi * (k + 1) / 9;
             Vector3 R(float a, float w, float lift) => xf * new Vector3(w, 0.05f + Mathf.Sin(a) * (0.172f + lift), Mathf.Cos(a) * (0.150f + lift));
-            AddQuad(st, R(a0, -0.012f, 0.004f), R(a0, 0.012f, 0.004f), R(a1, 0.012f, 0.004f), R(a1, -0.012f, 0.004f),
+            MeshKit.Quad(st, R(a0, -0.012f, 0.004f), R(a0, 0.012f, 0.004f), R(a1, 0.012f, 0.004f), R(a1, -0.012f, 0.004f),
                 xf.Basis * new Vector3(0, Mathf.Sin((a0 + a1) * 0.5f), Mathf.Cos((a0 + a1) * 0.5f)), cBand);
         }
         // the inside, seen past the rim: a dark lining a little in from the band
@@ -351,8 +351,8 @@ public static class ItemMesh
             new(0.002f, 0.145f, cInside), new(0.10f, 0.135f, cInside), new(0.17f, 0.09f, cInside), new(0.20f, 0.0f, cInside),
         }, 16, false, false, xf);
         // nose guard down the front (+z), flaring at its foot
-        AddBoxXf(st, -0.017f, 0.017f, -0.07f, 0.06f, 0.150f, 0.166f, cBand, xf);
-        AddBoxXf(st, -0.024f, 0.024f, -0.085f, -0.065f, 0.148f, 0.168f, cBand, xf);
+        MeshKit.BoxXf(st, xf, -0.017f, 0.017f, -0.07f, 0.06f, 0.150f, 0.166f, cBand, true);
+        MeshKit.BoxXf(st, xf, -0.024f, 0.024f, -0.085f, -0.065f, 0.148f, 0.168f, cBand, true);
         // rivets round the brow band
         for (int k = 0; k < 8; k++)
         {
@@ -485,23 +485,23 @@ public static class ItemMesh
         var cIron = new Color(0.12f, 0.72f, 1.0f, 0.8f);
         var cHole = new Color(0.0f, 0.15f, 0.0f, 0.0f);
         const float hx = 0.17f, hz = 0.12f, bodyH = 0.15f, lidH = 0.075f;
-        AddBoxXf(st, -hx, hx, 0.0f, bodyH, -hz, hz, cWood, xf);
+        MeshKit.BoxXf(st, xf, -hx, hx, 0.0f, bodyH, -hz, hz, cWood, true);
         foreach (float gy in new[] { 0.05f, 0.10f }) // plank seams on the front and back
         {
-            AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, hz, hz + 0.003f, cGroove, xf);
-            AddBoxXf(st, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, -hz - 0.003f, -hz, cGroove, xf);
+            MeshKit.BoxXf(st, xf, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, hz, hz + 0.003f, cGroove, true);
+            MeshKit.BoxXf(st, xf, -hx + 0.005f, hx - 0.005f, gy - 0.004f, gy + 0.004f, -hz - 0.003f, -hz, cGroove, true);
         }
         AddBarrel(st, xf, -hx - 0.005f, hx + 0.005f, bodyH, hz + 0.005f, lidH, 10, cWood);
         foreach (float bx in new[] { -0.105f, 0.105f })
         {
             AddBarrel(st, xf, bx - 0.02f, bx + 0.02f, bodyH, hz + 0.012f, lidH + 0.007f, 10, cIron);
-            AddBoxXf(st, bx - 0.02f, bx + 0.02f, 0.0f, bodyH, -hz - 0.007f, hz + 0.007f, cIron, xf);
+            MeshKit.BoxXf(st, xf, bx - 0.02f, bx + 0.02f, 0.0f, bodyH, -hz - 0.007f, hz + 0.007f, cIron, true);
         }
         foreach (float cx in new[] { -1.0f, 1.0f }) // corner brackets
             foreach (float cz in new[] { -1.0f, 1.0f })
-                AddBoxXf(st, cx * hx - 0.018f, cx * hx + 0.018f, 0.0f, 0.05f, cz * hz - 0.018f, cz * hz + 0.018f, cIron, xf);
-        AddBoxXf(st, -0.035f, 0.035f, 0.085f, 0.175f, hz, hz + 0.014f, cIron, xf);
-        AddBoxXf(st, -0.007f, 0.007f, 0.11f, 0.14f, hz + 0.014f, hz + 0.017f, cHole, xf);
+                MeshKit.BoxXf(st, xf, cx * hx - 0.018f, cx * hx + 0.018f, 0.0f, 0.05f, cz * hz - 0.018f, cz * hz + 0.018f, cIron, true);
+        MeshKit.BoxXf(st, xf, -0.035f, 0.035f, 0.085f, 0.175f, hz, hz + 0.014f, cIron, true);
+        MeshKit.BoxXf(st, xf, -0.007f, 0.007f, 0.11f, 0.14f, hz + 0.014f, hz + 0.017f, cHole, true);
         return GroundMesh(st.Commit());
     }
 
@@ -525,8 +525,8 @@ public static class ItemMesh
         var cR = xf * new Vector3(x1, y0, 0);
         for (int k = 0; k < segs; k++)
         {
-            AddTri(st, P(x0, k), P(x0, k + 1), cL, xf.Basis * Vector3.Left, col);
-            AddTri(st, P(x1, k), P(x1, k + 1), cR, xf.Basis * Vector3.Right, col);
+            MeshKit.Tri(st, P(x0, k), P(x0, k + 1), cL, xf.Basis * Vector3.Left, col);
+            MeshKit.Tri(st, P(x1, k), P(x1, k + 1), cR, xf.Basis * Vector3.Right, col);
         }
     }
 
@@ -544,28 +544,28 @@ public static class ItemMesh
         var cMetal = new Color(0.25f, 1.0f, 1.0f, 0.9f);
         var cStrap = new Color(0.0f, 0.5f, 0.0f, 0.1f);
         const float hx = 0.14f, hz = 0.18f, t = 0.022f, top = 0.12f;
-        AddBoxXf(st, -hx, hx, 0.0f, t, -hz, hz, cCoverSide, xf);
-        AddBoxXf(st, -hx + 0.004f, hx - 0.004f, t, t + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, xf);
-        AddBoxXf(st, -hx + 0.012f, hx - 0.01f, t, top - t, -hz + 0.012f, hz - 0.012f, cPages, xf);
+        MeshKit.BoxXf(st, xf, -hx, hx, 0.0f, t, -hz, hz, cCoverSide, true);
+        MeshKit.BoxXf(st, xf, -hx + 0.004f, hx - 0.004f, t, t + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, true);
+        MeshKit.BoxXf(st, xf, -hx + 0.012f, hx - 0.01f, t, top - t, -hz + 0.012f, hz - 0.012f, cPages, true);
         foreach (float py in new[] { 0.045f, 0.065f, 0.085f }) // page edges on the fore-edge and ends
         {
-            AddBoxXf(st, hx - 0.012f, hx - 0.009f, py, py + 0.003f, -hz + 0.02f, hz - 0.02f, cPageLine, xf);
-            AddBoxXf(st, -hx + 0.03f, hx - 0.02f, py, py + 0.003f, hz - 0.012f, hz - 0.009f, cPageLine, xf);
+            MeshKit.BoxXf(st, xf, hx - 0.012f, hx - 0.009f, py, py + 0.003f, -hz + 0.02f, hz - 0.02f, cPageLine, true);
+            MeshKit.BoxXf(st, xf, -hx + 0.03f, hx - 0.02f, py, py + 0.003f, hz - 0.012f, hz - 0.009f, cPageLine, true);
         }
-        AddBoxXf(st, -hx, hx, top - t, top, -hz, hz, cCoverSide, xf);
-        AddBoxXf(st, -hx + 0.004f, hx - 0.004f, top, top + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, xf);
+        MeshKit.BoxXf(st, xf, -hx, hx, top - t, top, -hz, hz, cCoverSide, true);
+        MeshKit.BoxXf(st, xf, -hx + 0.004f, hx - 0.004f, top, top + 0.002f, -hz + 0.004f, hz - 0.004f, cCover, true);
         // spine: a half-round along z on the -x side, with raised ribs
         // barrel axis x -> z, its rise y -> -x
         var spineXf = xf * new Transform3D(new Basis(new Vector3(0, 0, 1), new Vector3(-1, 0, 0), new Vector3(0, -1, 0)),
             new Vector3(-hx + 0.01f, top * 0.5f, 0.0f));
         AddBarrel(st, spineXf, -hz, hz, 0.0f, top * 0.5f, 0.03f, 8, cCoverSide);
         foreach (float rz in new[] { -0.09f, 0.0f, 0.09f })
-            AddBoxXf(st, -hx - 0.03f, -hx + 0.004f, 0.015f, top - 0.015f, rz - 0.01f, rz + 0.01f, cCover, xf);
+            MeshKit.BoxXf(st, xf, -hx - 0.03f, -hx + 0.004f, 0.015f, top - 0.015f, rz - 0.01f, rz + 0.01f, cCover, true);
         // corners
         foreach (float cz in new[] { -1.0f, 1.0f })
         {
             float z0 = cz > 0 ? hz - 0.035f : -hz - 0.003f, z1 = cz > 0 ? hz + 0.003f : -hz + 0.035f;
-            AddBoxXf(st, hx - 0.035f, hx + 0.003f, top - 0.004f, top + 0.006f, z0, z1, cMetal, xf);
+            MeshKit.BoxXf(st, xf, hx - 0.035f, hx + 0.003f, top - 0.004f, top + 0.006f, z0, z1, cMetal, true);
         }
         // embossed four-point star
         var c = xf * new Vector3(0.01f, top + 0.002f, 0.0f);
@@ -577,12 +577,12 @@ public static class ItemMesh
         {
             var a = pts[k];
             var b = pts[(k + 1) % pts.Length];
-            AddTri(st, a, b, apex, up + ((a + b) * 0.5f - c) * 8.0f, k % 2 == 0 ? cMetal : new Color(0.25f, 0.75f, 1.0f, 0.9f));
+            MeshKit.Tri(st, a, b, apex, up + ((a + b) * 0.5f - c) * 8.0f, k % 2 == 0 ? cMetal : new Color(0.25f, 0.75f, 1.0f, 0.9f));
         }
         // strap over the fore-edge and its clasp
-        AddBoxXf(st, hx - 0.05f, hx + 0.008f, top, top + 0.005f, -0.022f, 0.022f, cStrap, xf);
-        AddBoxXf(st, hx + 0.003f, hx + 0.01f, 0.01f, top + 0.005f, -0.022f, 0.022f, cStrap, xf);
-        AddBoxXf(st, hx + 0.006f, hx + 0.016f, 0.045f, 0.08f, -0.028f, 0.028f, cMetal, xf);
+        MeshKit.BoxXf(st, xf, hx - 0.05f, hx + 0.008f, top, top + 0.005f, -0.022f, 0.022f, cStrap, true);
+        MeshKit.BoxXf(st, xf, hx + 0.003f, hx + 0.01f, 0.01f, top + 0.005f, -0.022f, 0.022f, cStrap, true);
+        MeshKit.BoxXf(st, xf, hx + 0.006f, hx + 0.016f, 0.045f, 0.08f, -0.028f, 0.028f, cMetal, true);
         return GroundMesh(st.Commit());
     }
 
@@ -682,6 +682,10 @@ public static class ItemMesh
         bool capBottom, bool capTop) =>
         AddLatheXf(st, profile, sides, capBottom, capTop, Transform3D.Identity);
 
+    /// <summary>
+    /// The lathe placed by `xf`. Its normals turn by `xf.Basis`, EnvMesh's AddLatheXf's by the inverse transpose: not the
+    /// same under a non-uniform scale, so the two stay apart (cleanup 22).
+    /// </summary>
     private static void AddLatheXf(SurfaceTool st, LathePoint[] profile, int sides,
         bool capBottom, bool capTop, Transform3D xf, bool smooth = true)
     {
@@ -730,7 +734,7 @@ public static class ItemMesh
                 {
                     int sn = (s + 1) % sides;
                     var mid = (rings[ri][s] + rings[ri][sn] + rings[ri + 1][s] + rings[ri + 1][sn]) * 0.25f;
-                    AddQuad(st, rings[ri][s], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][s], mid - axis, col);
+                    MeshKit.Quad(st, rings[ri][s], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][s], mid - axis, col);
                 }
                 continue;
             }
@@ -755,7 +759,7 @@ public static class ItemMesh
             for (int s = 0; s < sides; s++)
             {
                 int sn = (s + 1) % sides;
-                AddTri(st, rings[0][sn], rings[0][s], center, down, col0);
+                MeshKit.Tri(st, rings[0][sn], rings[0][s], center, down, col0);
             }
         }
 
@@ -768,7 +772,7 @@ public static class ItemMesh
             for (int s = 0; s < sides; s++)
             {
                 int sn = (s + 1) % sides;
-                AddTri(st, rings[last][s], rings[last][sn], center, up, col1);
+                MeshKit.Tri(st, rings[last][s], rings[last][sn], center, up, col1);
             }
         }
     }
@@ -810,18 +814,6 @@ public static class ItemMesh
         }
     }
 
-    private static void AddBoxXf(SurfaceTool st, float x0, float x1, float y0, float y1,
-        float z0, float z1, Color col, Transform3D xf)
-    {
-        Vector3 P(float x, float y, float z) => xf * new Vector3(x, y, z);
-        AddQuad(st, P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), xf.Basis * new Vector3(0, 0, 1), col);
-        AddQuad(st, P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), xf.Basis * new Vector3(0, 0, -1), col);
-        AddQuad(st, P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), xf.Basis * new Vector3(1, 0, 0), col);
-        AddQuad(st, P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), xf.Basis * new Vector3(-1, 0, 0), col);
-        AddQuad(st, P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), xf.Basis * new Vector3(0, 1, 0), col);
-        AddQuad(st, P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), xf.Basis * new Vector3(0, -1, 0), col);
-    }
-
     private static ArrayMesh GroundMesh(ArrayMesh mesh)
     {
         var aabb = mesh.GetAabb();
@@ -842,6 +834,10 @@ public static class ItemMesh
         return outMesh;
     }
 
+    /// <summary>
+    /// A smooth-shaded quad. Unlike EnvMesh's AddSmoothQuadCols it keeps a degenerate triangle: the armor, food and weapon
+    /// meshes change if it doesn't (cleanup 22), so the two stay apart.
+    /// </summary>
     private static void AddSmoothQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Color col)
     {
@@ -860,35 +856,5 @@ public static class ItemMesh
         }
         V(a, na); V(b, nb); V(c, nc);
         V(a, na); V(c, nc); V(d, nd);
-    }
-
-    private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-        Vector3 outHint, Color col)
-    {
-        AddTri(st, a, b, c, outHint, col);
-        AddTri(st, a, c, d, outHint, col);
-    }
-
-    private static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c,
-        Vector3 outHint, Color col)
-    {
-        var n = (c - a).Cross(b - a);
-        if (n.LengthSquared() < 1e-10f)
-            return;
-        if (n.Dot(outHint) < 0.0f)
-        {
-            (b, c) = (c, b);
-            n = -n;
-        }
-        n = n.Normalized();
-        st.SetNormal(n);
-        st.SetColor(col);
-        st.AddVertex(a);
-        st.SetNormal(n);
-        st.SetColor(col);
-        st.AddVertex(b);
-        st.SetNormal(n);
-        st.SetColor(col);
-        st.AddVertex(c);
     }
 }

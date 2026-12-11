@@ -1,6 +1,6 @@
 # 22 — MeshKit: one set of SurfaceTool primitives
 
-Status: ready-for-agent
+Status: resolved
 Category: dup
 Risk: medium: winding and normals decide what is visible. `-- mesh` checks counts and bounds, not winding.
 Audit: world3d 2.1
@@ -21,3 +21,18 @@ EnvMesh's versions (supersets).
 
 ## Proof
 Empty diff of the two dumps; `-- mesh` 209, `-- level` 160.
+
+## Comments
+- Done: `MeshKit` (game/Scripts/MeshKit.cs, internal static): `Tri`, `TriCols`, `Quad`, `Bevel`, `BevelCols`,
+  `Box(includeBottom)`, `BoxXf(xf, …, includeBottom)`, `Hash3`. EnvMesh, WallMesh and ItemMesh call it; their private
+  copies are gone (Env's AddBoxXf had no bottom: `false`; Item's had one: `true`; Wall's AddCore is `Box(…, false)`).
+  Env's one-colour `TriCols(c, c, c)` / `BevelCols(c, c, d, d)` calls are `Tri` / `Bevel`.
+- Smooth quad and lathe not merged: Env's AddSmoothQuadCols in place of Item's AddSmoothQuad changed the armor, food and
+  weapon dumps (Env drops degenerate triangles, Item keeps them). The lathes turn normals differently (Item by
+  `xf.Basis`, Env by the inverse transpose). Both say so in Item's summaries.
+- AddPyramid and AddBevelBox stay in EnvMesh: only Env uses them. `Box` doesn't call `BoxXf(Identity)`: not checked
+  bit-exact (a -0 coordinate could change).
+- Proof: a throwaway suite dumped every builder's arrays bit-exact (all EnvMesh builders, FloorFragment 0-5 both ways,
+  Door and Bars at two sizes, WallMesh.Build at two sizes, every ItemMesh kind: 47 meshes), twice before (identical)
+  and after each step: no diff. Removed. mesh 204 (the ticket's 209 was a miscount; 204 is the baseline), level 160,
+  build 0 errors, core 164.
