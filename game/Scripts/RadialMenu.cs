@@ -123,11 +123,12 @@ public partial class RadialMenu : CanvasLayer
         };
         _labelsLayer.Draw += Paint;
         _ringRoot.AddChild(_labelsLayer);
-        HudButton.PadKeysChanged += RedrawLabels;
 
         _canvas.Hide();
         SetProcess(false);
     }
+
+    public override void _EnterTree() => HudButton.PadKeysChanged += RedrawLabels;
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= RedrawLabels;
 

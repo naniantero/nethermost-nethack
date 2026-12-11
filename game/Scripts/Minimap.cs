@@ -186,11 +186,11 @@ public partial class Minimap : PanelContainer
         GrowVertical = GrowDirection.Begin;
     }
 
-    public override void _Ready()
-    {
-        GetViewport().SizeChanged += Fit;
-        Fit();
-    }
+    public override void _EnterTree() => GetViewport().SizeChanged += Fit;
+
+    public override void _Ready() => Fit(); // after the children are in, for their size
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
 
     /// <summary>Shown only on a screen at least FITS wide; Edge in from the bottom-left corner.</summary>
     private void Fit()

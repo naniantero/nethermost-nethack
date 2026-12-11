@@ -60,12 +60,14 @@ public partial class CharacterSheetView : CanvasLayer
     {
         HudButton.PadKeysChanged += ShowHint;
         HudButton.PointerUsed += _glow.QueueRedraw;
+        GetViewport().SizeChanged += Relayout;
     }
 
     public override void _ExitTree()
     {
         HudButton.PadKeysChanged -= ShowHint;
         HudButton.PointerUsed -= _glow.QueueRedraw;
+        GetViewport().SizeChanged -= Relayout;
     }
 
     private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
@@ -337,11 +339,11 @@ public partial class CharacterSheetView : CanvasLayer
     public string AttributesText() =>
         _sheet == null ? "" : string.Join("\n", _sheet.Attributes.Select(a => a.Text));
 
-    public override void _Ready() => GetViewport().SizeChanged += () =>
+    private void Relayout()
     {
         if (Visible)
             Layout();
-    };
+    }
 
     private DollSlot Slot(string id) => _sheet!.Slots.First(s => s.Id == id);
 

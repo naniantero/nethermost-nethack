@@ -1,6 +1,6 @@
 # 30 — Events: every subscription has its unsubscribe, callbacks guard freed nodes
 
-Status: ready-for-agent
+Status: resolved
 Category: pattern
 Risk: low
 Audit: hud-views-a #63; hud-views-b §4 (Godot pitfalls, DiamondFrame, ScrollToEnd); world3d 4.9, 4.10; hud-cross §3
@@ -22,3 +22,24 @@ Static events: subscribe in `_EnterTree`, unsubscribe in `_ExitTree`, method gro
 
 ## Added from audit/hud-cross.md 3.1
 S/Minimap.cs:189-193 verified: no `_ExitTree`. Not a leak (a method group on the node itself; Main never removes the Minimap), so this is for the pattern only.
+
+## Comments
+- Viewport resize: ItemsView, SpellsView, CharacterSheetView, MapScreen → `Relayout`, FavouritesView → `PlaceLater`
+  (also where Place was deferred inline), subscribed in `_EnterTree`, `-=` in `_ExitTree`. Minimap the same; `Fit()`
+  stays in `_Ready` (its children's sizes). Handler order unchanged (the views are added in Main._Ready, so enter and
+  ready run back to back).
+- MapScreen: a fix, not only alignment. `NotificationWMSizeChanged` reaches only the resized Window, never a
+  CanvasLayer, so an open full map kept its old layout after a resize; now it lays out again as its siblings do.
+- RadialMenu: `PadKeysChanged` from `_Ready` to `_EnterTree` (Ring is a scene node: enter and ready both run at load).
+- Vitals: the diamond's panel material is made once; `DiamondFrame` sets the frame colours through the new
+  `HudTheme.SetPanelFrame` (ApplyPanelShader uses it too). Each toggle used to add a material and a Resized lambda.
+- MessageHistoryWindow.ScrollToEnd: `IsInstanceValid(this) && Visible` after each await.
+- CombatFx: `_gen++` in `_ExitTree` (Play's timers find nothing; `Fire` already guarded the view, Fx's parent).
+- Skipped, premise wrong: `_rimmedCache` is bounded (one entry per model-file material × Hero; LevelView keeps the
+  scenes for the run and pools models across Levels), so clearing it would only duplicate materials. Its summary says so.
+- Skipped: LevelView's `m.TreeExiting += () => ForgetDying(…)`: a dying model is LevelView's own child, leaves the tree
+  while LevelView is alive, and the lambda touches only a managed Dictionary.
+- Not in the ticket, noted: Main's `SizeChanged += PlaceCorners / LayoutBottom` have no `-=` (method groups on Main,
+  dropped with it on restart).
+- Proof: build 0 errors, fast suites green, restart 5, skill 9, text 33, minimap 7, sheet 31, favs 29, hub 69,
+  layout 77, `-- all` 875 passed.

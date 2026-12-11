@@ -149,6 +149,10 @@ void fragment() {
     private static Shader? _dissolveShader;
     private static ShaderMaterial? _heroRimMat;
     private static ShaderMaterial? _monsterRimMat;
+    /// <summary>
+    /// Each model material with its rim pass, shared by every model of that file: bounded by the model files'
+    /// materials (LevelView keeps the scenes for the run), so never cleared.
+    /// </summary>
     private static readonly Dictionary<(Material, bool), Material> _rimmedCache = new();
 
     public static Shader GetRimShader() => _rimShader ??= new Shader { Code = RimShaderCode };
@@ -322,6 +326,7 @@ void fragment() {
 
     public override void _ExitTree()
     {
+        _gen++; // scheduled events (Play's timers) find nothing to do
         if (_hitStopId > 0 && !Mathf.IsEqualApprox((float)Engine.TimeScale, 1.0f))
         {
             _hitStopId++;

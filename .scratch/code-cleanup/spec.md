@@ -95,7 +95,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 27 | Key codes by name | pattern | resolved |
 | 28 | ViewTabs listens | pattern | resolved |
 | 29 | Character sheet cursor | pattern | resolved |
-| 30 | Event lifetimes | pattern | ready-for-agent |
+| 30 | Event lifetimes | pattern | resolved |
 | 31 | Names for numbers and colours | pattern | ready-for-agent |
 | 32 | Typed Snapshot: Vitals, LevelInfo, MessageLog | pattern | ready-for-agent |
 | 33 | Typed Menu | pattern | ready-for-agent |

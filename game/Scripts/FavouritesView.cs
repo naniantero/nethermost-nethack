@@ -94,14 +94,14 @@ public partial class FavouritesView : CanvasLayer
     {
         HudButton.PadKeysChanged += ShowKeys;
         HudButton.PointerUsed += ShowCursor;
+        GetViewport().SizeChanged += PlaceLater;
     }
-
-    public override void _Ready() => GetViewport().SizeChanged += () => Callable.From(Place).CallDeferred();
 
     public override void _ExitTree()
     {
         HudButton.PadKeysChanged -= ShowKeys;
         HudButton.PointerUsed -= ShowCursor;
+        GetViewport().SizeChanged -= PlaceLater;
     }
 
     public bool IsOpen() => Visible;
@@ -294,7 +294,7 @@ public partial class FavouritesView : CanvasLayer
         _cursor = Mathf.Clamp(_cursor, 0, Mathf.Max(0, _buttons.Count - 1));
         ShowCursor();
         ShowKeys();
-        Callable.From(Place).CallDeferred(); // after the rows have their sizes
+        PlaceLater(); // after the rows have their sizes
     }
 
     private Button MakeRow(Favourite f, int i)
@@ -372,6 +372,9 @@ public partial class FavouritesView : CanvasLayer
         else
             HudText.SetKeyHint(_hint, pad ? "{Ⓐ} picks  ·  {Ⓑ} closes" : "A {letter} or {Enter} picks  ·  {Esc} closes");
     }
+
+    /// <summary>Place, once this frame's layout is done (a resize, new rows).</summary>
+    private void PlaceLater() => Callable.From(Place).CallDeferred();
 
     /// <summary>TipGap under the ★ button (top left), its left edge on the button's, kept on screen.</summary>
     private void Place()

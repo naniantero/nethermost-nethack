@@ -152,6 +152,7 @@ public partial class Vitals : Control
 
     private const float MarkSize = 18.0f;
     private readonly TipPanel _diamond;
+    private readonly ShaderMaterial _diamondMat;
     private readonly Panel _enhanceMark;
     private Tween? _markPulse;
     private bool _canEnhance;
@@ -190,8 +191,7 @@ public partial class Vitals : Control
     }
 
     private void DiamondFrame(bool gold) =>
-        HudTheme.ApplyPanelShader(_diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0,
-            frameMid: gold ? HudTheme.GoldAccent : null, frameBright: gold ? HudTheme.HoverGold : null);
+        HudTheme.SetPanelFrame(_diamondMat, gold ? HudTheme.GoldAccent : null, gold ? HudTheme.HoverGold : null);
 
     public Vitals()
     {
@@ -228,7 +228,7 @@ public partial class Vitals : Control
             MouseFilter = MouseFilterEnum.Ignore,
             ZIndex = 1, // over the bars' inner ends
         };
-        DiamondFrame(false);
+        _diamondMat = HudTheme.ApplyPanelShader(_diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
         _diamond.GuiInput += e =>
         {
             if (_canEnhance && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })

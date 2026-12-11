@@ -278,8 +278,7 @@ public static class HudTheme
         mat.SetShaderParameter("border_px", borderPx);
         mat.SetShaderParameter("corner_radius", cornerRadius);
         mat.SetShaderParameter("corner_accent", cornerAccent);
-        mat.SetShaderParameter("frame_mid", frameMid ?? BronzeMid);
-        mat.SetShaderParameter("frame_bright", frameBright ?? BronzeBright);
+        SetPanelFrame(mat, frameMid, frameBright);
         mat.SetShaderParameter("frame_dark", BronzeDark);
 
         if (target is Panel || target is PanelContainer)
@@ -287,6 +286,13 @@ public static class HudTheme
         target.Material = mat;
         BindSize(target, mat, new Vector2(200, 60));
         return mat;
+    }
+
+    /// <summary>A panel shader's frame colours (ApplyPanelShader's material); null is the bronze default.</summary>
+    public static void SetPanelFrame(ShaderMaterial mat, Color? mid = null, Color? bright = null)
+    {
+        mat.SetShaderParameter("frame_mid", mid ?? BronzeMid);
+        mat.SetShaderParameter("frame_bright", bright ?? BronzeBright);
     }
 
     /// <summary>Creates a ShaderMaterial for an animated HP / Pw / XP bar.</summary>

@@ -173,9 +173,13 @@ public partial class MessageHistoryWindow : CanvasLayer
     private async void ScrollToEnd()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // let the rows get their size
+        if (!IsInstanceValid(this) || !Visible)
+            return; // closed or freed meanwhile
         // The spacer row fills a list at least as tall as the view: a short history sits at the bottom.
         _list.CustomMinimumSize = new Vector2(0, _scroll.Size.Y);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this) || !Visible)
+            return;
         _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue;
     }
 }

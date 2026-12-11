@@ -149,19 +149,21 @@ public partial class SpellsView : CanvasLayer
     {
         HudButton.PadKeysChanged += ShowKeys;
         HudButton.PointerUsed += ShowRows;
+        GetViewport().SizeChanged += Relayout;
     }
 
     public override void _ExitTree()
     {
         HudButton.PadKeysChanged -= ShowKeys;
         HudButton.PointerUsed -= ShowRows;
+        GetViewport().SizeChanged -= Relayout;
     }
 
-    public override void _Ready() => GetViewport().SizeChanged += () =>
+    private void Relayout()
     {
         if (Visible)
             Layout();
-    };
+    }
 
     public bool IsOpen() => Visible;
 

@@ -51,9 +51,17 @@ public partial class MapScreen : CanvasLayer
         ShowLegend();
     }
 
-    public override void _EnterTree() => HudButton.PadKeysChanged += ShowLegend;
+    public override void _EnterTree()
+    {
+        HudButton.PadKeysChanged += ShowLegend;
+        GetViewport().SizeChanged += Relayout;
+    }
 
-    public override void _ExitTree() => HudButton.PadKeysChanged -= ShowLegend;
+    public override void _ExitTree()
+    {
+        HudButton.PadKeysChanged -= ShowLegend;
+        GetViewport().SizeChanged -= Relayout;
+    }
 
     private void ShowLegend() => HudText.SetKeyHint(_legend, HudButton.PadKeys()
         ? HudText.JoinHints("{Ⓐ}: travel there", ViewTabs.HintTail(true))
@@ -190,9 +198,9 @@ public partial class MapScreen : CanvasLayer
         HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size);
     }
 
-    public override void _Notification(int what)
+    private void Relayout()
     {
-        if (what == NotificationWMSizeChanged && Visible)
+        if (Visible)
             Layout();
     }
 
