@@ -104,7 +104,7 @@ The Character sheet's slots for what the Hero wields and wears (weapon, off-hand
 _Avoid_: equipment screen, loadout
 
 **Card**:
-A flat standing tile that shows a monster's Glyph, used until that monster has a 3D model.
+A flat standing tile that shows a monster's, object's, effect's or trap's Glyph; a monster or object shows one until it has a 3D model.
 _Avoid_: placeholder, billboard, sprite
 
 **Corpse model**:

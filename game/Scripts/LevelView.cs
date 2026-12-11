@@ -1598,7 +1598,7 @@ void fragment() {
                 switch (t)
                 {
                     case TerrainKind.Wall:
-                        _blockTransforms[IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
+                        _blockTransforms[MapConstants.IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
                         break;
                     case TerrainKind.Floor:
                         PlaceFloorDebris(terrain, x, y, h);
@@ -1613,7 +1613,7 @@ void fragment() {
                     case TerrainKind.DoorOpen:
                     case TerrainKind.DoorClosed:
                         _blockTransforms["floor"].Add(rotated);
-                        string dk = IsFrontDoor(terrain, x, y) ? "front_door" : "door";
+                        string dk = TerrainShapes.IsFrontDoor(terrain, x, y) ? "front_door" : "door";
                         _blockTransforms[dk].Add(DoorTransform(terrain, x, y, t == TerrainKind.DoorOpen));
                         break;
                     case TerrainKind.StairsUp:
@@ -1651,10 +1651,10 @@ void fragment() {
                         _blockTransforms["bars"].Add(DoorTransform(terrain, x, y, false));
                         break;
                     case TerrainKind.Stone:
-                        string rk = RockKind(terrain, x, y, flags);
-                        if (rk.Length > 0)
+                        var rock = TerrainShapes.RockAt(terrain, flags, x, y);
+                        if (rock != RockKind.None)
                         {
-                            _blockTransforms[rk].Add(at);
+                            _blockTransforms[rock == RockKind.FrontRock ? "front_rock" : "rock"].Add(at);
                             _blockTransforms["corridor"].Add(at);
                         }
                         break;
@@ -1744,50 +1744,6 @@ void fragment() {
         return new Transform3D(b, pos);
     }
 
-    public static bool IsFrontWall(byte[] terrain, int x, int y) => MapConstants.IsFrontWall(terrain, x, y);
-
-    public static string RockKind(byte[] terrain, int x, int y, byte[]? flags = null)
-    {
-        if (MapConstants.TerrainAt(terrain, x, y) != TerrainKind.Stone)
-            return "";
-        if (flags != null && flags.Length == MapConstants.TileCount && !MapConstants.Known(flags, new TilePos(x, y).Index))
-            return "";
-        bool near = false;
-        for (int dy = -1; dy <= 1; dy++)
-        {
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                if (MapConstants.TerrainAt(terrain, x + dx, y + dy) == TerrainKind.Corridor)
-                    near = true;
-            }
-        }
-        if (!near)
-            return "";
-        if (IsFrontWall(terrain, x, y))
-            return "front_rock";
-        for (int dy = -1; dy <= 1; dy += 2)
-        {
-            for (int dx = -1; dx <= 1; dx += 2)
-            {
-                if (MapConstants.TerrainAt(terrain, x + dx, y) == TerrainKind.Corridor
-                    && MapConstants.TerrainAt(terrain, x, y + dy) == TerrainKind.Corridor
-                    && MapConstants.TerrainAt(terrain, x + dx, y + dy) != TerrainKind.Corridor)
-                    return "front_rock";
-            }
-        }
-        return "rock";
-    }
-
-    private static bool IsFrontDoor(byte[] terrain, int x, int y)
-    {
-        for (int dx = -1; dx <= 1; dx += 2)
-        {
-            if (MapConstants.TerrainAt(terrain, x + dx, y) == TerrainKind.Wall && IsFrontWall(terrain, x + dx, y))
-                return true;
-        }
-        return false;
-    }
-
     private void BuildCards(Snapshot s, IReadOnlyList<CombatEvent> events)
     {
         var chars = s.Chars;
@@ -1820,8 +1776,7 @@ void fragment() {
             {
                 int i = y * MapConstants.Cols + x;
                 var g = (GlyphClass)gclass[i];
-                bool card = g is GlyphClass.Monster or GlyphClass.Object or GlyphClass.Effect
-                    || (g == GlyphClass.Terrain && chars[i] == '^'); // stairs and features read as 3D; traps keep their Card
+                bool card = TerrainShapes.GetsCard(g, chars[i]);
                 var pos2 = new Vector2I(x, y);
                 if (!card || pos2 == _heroTile)
                     continue;

@@ -96,21 +96,6 @@ public static class LevelViewTests
         view.Apply(TestContext.MakeSnap(terrain: t2, depth: 1));
         ctx.Check("reset forgets Levels", view.KnownTerrain[idx] == (byte)TerrainKind.None && view.FogBlend == 1.0f);
 
-        var tu = TestContext.FilledBytes((byte)TerrainKind.Stone);
-        var fu = new byte[MapConstants.TileCount];
-        for (int x = 10; x < 14; x++)
-        {
-            tu[5 * C + x] = (byte)TerrainKind.Corridor;
-            fu[5 * C + x] = (byte)(TileFlags.Seen | TileFlags.CanSee);
-        }
-        fu[4 * C + 12] = (byte)TileFlags.Seen;
-        fu[6 * C + 12] = (byte)TileFlags.Seen;
-        ctx.Check("seen stone beside corridor is rock", LevelView.RockKind(tu, 12, 4, fu) == "rock");
-        ctx.Check("seen stone south of corridor is front_rock", LevelView.RockKind(tu, 12, 6, fu) == "front_rock");
-        ctx.Check("unseen stone ahead of corridor is nothing", LevelView.RockKind(tu, 14, 5, fu) == "");
-        fu[5 * C + 14] = (byte)TileFlags.Seen;
-        ctx.Check("seen stone at dead end is rock", LevelView.RockKind(tu, 14, 5, fu) == "rock");
-
         view.QueueFree();
     }
 
