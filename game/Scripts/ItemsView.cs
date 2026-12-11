@@ -66,9 +66,7 @@ public partial class ItemsView : CanvasLayer
     private readonly List<Line> _lines = new();
     private readonly List<Button> _rows = new();
     private readonly List<(ContextList.VerbLine Line, Button Button)> _verbs = new(); // the selected item's verbs
-    private int _cursor;
-    private int _verb = -1; // the verb the keys/pad are on, -1 while they're on the rows
-    private bool _onClasses; // the keys/pad are on the class tabs (← from the rows), not the rows
+    private ItemsFocus _focus = ItemsFocus.Start; // where the keys/pad are: class tabs, rows or verbs
     private ItemQuestion? _ask;
 
     public ItemsView()
@@ -185,9 +183,7 @@ public partial class ItemsView : CanvasLayer
     public void Open()
     {
         _ask = null;
-        _cursor = 0;
-        _verb = -1;
-        _onClasses = false;
+        _focus = ItemsFocus.Start;
         Visible = true;
         Build(keep: false);
     }
@@ -198,8 +194,7 @@ public partial class ItemsView : CanvasLayer
         _pack = pack;
         _ask = q;
         _class = ItemClassTab.All;
-        _cursor = 0;
-        _verb = -1;
+        _focus = ItemsFocus.Start;
         Visible = true;
         Build(keep: false);
     }
@@ -216,8 +211,7 @@ public partial class ItemsView : CanvasLayer
     public void Close()
     {
         Visible = false;
-        _verb = -1;
-        _onClasses = false;
+        _focus = _focus with { Column = ItemsColumn.Rows };
     }
 
     // ── state, for Main and tests ────────────────────────────────────────────
@@ -237,17 +231,17 @@ public partial class ItemsView : CanvasLayer
     /// <summary>Whether a row is lit (dimmed: the Core didn't offer it).</summary>
     public bool RowLit(string letter) => _lines.FirstOrDefault(l => l.Letter == letter)?.Lit ?? false;
 
-    public string SelectedLetter() => _cursor < _lines.Count ? _lines[_cursor].Letter : "";
+    public string SelectedLetter() => _focus.Row < _lines.Count ? _lines[_focus.Row].Letter : "";
 
     public string Title() => _title.Text;
 
     /// <summary>The selected item's verbs, in order ([] in prompt mode).</summary>
     public string[] VerbLabels() => _verbs.Select(v => v.Line.Label).ToArray();
 
-    public bool VerbsFocused() => _verb >= 0;
+    public bool VerbsFocused() => _focus.Column == ItemsColumn.Verbs;
 
     /// <summary>Whether the keys/pad are on the class tabs.</summary>
-    public bool ClassesFocused() => _onClasses;
+    public bool ClassesFocused() => _focus.Column == ItemsColumn.Classes;
 
     public Button StarButton() => _star;
 
@@ -268,7 +262,7 @@ public partial class ItemsView : CanvasLayer
         int i = RowOf(letter);
         if (i < 0)
             return false;
-        _verb = -1;
+        _focus = _focus.OffVerbs();
         Select(i);
         return true;
     }
@@ -331,7 +325,7 @@ public partial class ItemsView : CanvasLayer
     private int ClassIndex() => Mathf.Max(0, _classTabs.ToList().IndexOf(_class));
 
     /// <summary>The item on the cursor's row; null on an extra (bare hands) or with no rows.</summary>
-    private InventoryItem? SelectedItem => _cursor < _lines.Count ? _lines[_cursor].Item : null;
+    private InventoryItem? SelectedItem => _focus.Row < _lines.Count ? _lines[_focus.Row].Item : null;
 
     /// <summary>LT/RT, `[` / `]`: the previous or next class tab, wrapping.</summary>
     public void StepClass(int step)
@@ -345,8 +339,7 @@ public partial class ItemsView : CanvasLayer
         if (!_classTabs.Contains(t))
             return;
         _class = t;
-        _cursor = 0;
-        _verb = -1;
+        _focus = _focus.OffVerbs() with { Row = 0 };
         Build(keep: false);
     }
 
@@ -354,51 +347,36 @@ public partial class ItemsView : CanvasLayer
     /// The D-pad, stick or arrows over three columns: the class tabs ← the rows → the verbs. Up/down walk the
     /// rows or verbs; on the tabs they open the class above or below at once (no wrap).
     /// </summary>
-    public void Move(int dx, int dy)
-    {
-        // The tabs in a column (←: in, ↑↓: class, →: out) or, on a phone, in a row over the rows (↑ from the first
-        // row: in, ←→: class, ↓: out; developer's choice 2026-12-11).
-        bool row = !_classes.Vertical;
-        int along = row ? dx : dy;
-        if (_onClasses)
-        {
-            if (row ? dy > 0 : dx > 0)
-                LeaveClasses();
-            else if (along != 0)
-            {
-                int at = ClassIndex();
-                int to = Mathf.Clamp(at + System.Math.Sign(along), 0, _classTabs.Count - 1);
-                if (to != at)
-                    SetClass(_classTabs[to]);
-            }
-            return;
-        }
-        bool intoTabs = row ? dy < 0 && _cursor == 0 : dx < 0;
-        if (intoTabs && _verb < 0 && _ask == null && _classTabs.Count > 1)
-        {
-            _onClasses = true;
-            ShowClassTabs();
-        }
-        else if (row && dx < 0 && _verb < 0)
-            return; // the tabs are over the rows: ← has nowhere to go
-        else if (dx > 0 && _verb < 0 && _ask == null && _verbs.Count > 0)
-            FocusVerbs();
-        else if (dx < 0 && _verb >= 0)
-            LeaveVerbs();
-        else if (dy != 0 && _verb >= 0)
-        {
-            _verb = Mathf.Clamp(_verb + dy, 0, _verbs.Count - 1);
-            ShowVerbCursor();
-        }
-        else if (dy != 0)
-            Select(Mathf.Clamp(_cursor + dy, 0, Mathf.Max(0, _lines.Count - 1)));
-    }
+    public void Move(int dx, int dy) => Take(_focus.Move(dx, dy, Shape()));
 
-    /// <summary>The keys/pad leave the class tabs for the rows.</summary>
-    private void LeaveClasses()
+    /// <summary>What the focus moves over now (on a phone the tabs are a row over the rows; developer's choice 2026-12-11).</summary>
+    private ItemsShape Shape() =>
+        new(_classTabs.Count, ClassIndex(), _lines.Count, _verbs.Count, _ask != null, TabsInRow: !_classes.Vertical);
+
+    /// <summary>A key's step: the focus moves and shows, then the view does the step's action.</summary>
+    private void Take(ItemsStep step)
     {
-        _onClasses = false;
-        ShowClassTabs();
+        var was = _focus;
+        _focus = step.Focus;
+        bool tabsWere = was.Column == ItemsColumn.Classes, tabsAre = _focus.Column == ItemsColumn.Classes;
+        if (tabsWere != tabsAre)
+            ShowClassTabs();
+        else if (was.Column != _focus.Column)
+        {
+            ShowRows();
+            ShowVerbCursor();
+            ShowKeys();
+        }
+        switch (step.Action)
+        {
+            case ItemsAction.MoveVerb: ShowVerbCursor(); break;
+            case ItemsAction.SelectClass: SetClass(_classTabs[step.Class]); break;
+            case ItemsAction.SelectRow: Select(_focus.Row); break;
+            case ItemsAction.PickVerb: PickVerb(_focus.Verb); break;
+            case ItemsAction.Answer: Activate(_focus.Row); break;
+            case ItemsAction.Cancel: AskCancelled?.Invoke(); break;
+            case ItemsAction.Close: Close(); break;
+        }
     }
 
     /// <summary>The open tab selected (the Hub's mark); the keys' cursor over it while they're on the tabs.</summary>
@@ -410,7 +388,7 @@ public partial class ItemsView : CanvasLayer
             bool open = _classTabs[i] == _class;
             HudButton.SetCursor(b, false);
             HudButton.SetSelected(b, open, centred: !_classes.Vertical);
-            if (_onClasses && open)
+            if (_focus.Column == ItemsColumn.Classes && open)
                 HudButton.SetCursor(b, true);
             if (open)
                 HudTheme.ScrollToLater(_classScroll, () => b);
@@ -422,30 +400,10 @@ public partial class ItemsView : CanvasLayer
     public Button ClassTab(ItemClassTab c) => _classes.GetChild<Button>(_classTabs.ToList().IndexOf(c));
 
     /// <summary>Enter / A: on a row, into its verbs (prompt mode: answers); on a verb, picks it; on the tabs, back to the rows.</summary>
-    public void Accept()
-    {
-        if (_onClasses)
-            LeaveClasses();
-        else if (_ask != null)
-            Activate(_cursor);
-        else if (_verb >= 0)
-            PickVerb(_verb);
-        else if (_verbs.Count > 0)
-            FocusVerbs();
-    }
+    public void Accept() => Take(_focus.Accept(Shape()));
 
     /// <summary>Esc / B: out of the verbs first; then cancels the question, or closes the view.</summary>
-    public void Back()
-    {
-        if (_onClasses)
-            LeaveClasses();
-        else if (_verb >= 0)
-            LeaveVerbs();
-        else if (_ask != null)
-            AskCancelled?.Invoke();
-        else
-            Close();
-    }
+    public void Back() => Take(_focus.Back(Shape()));
 
     /// <summary>A key while the view is open (Tab, Shift-Tab are Main's: they change views).</summary>
     public void Key(InputEventKey k)
@@ -545,7 +503,7 @@ public partial class ItemsView : CanvasLayer
         int at = keepLetter != "" ? _lines.FindIndex(l => l.Letter == keepLetter) : -1;
         if (at < 0 && !keep && _ask != null)
             at = _lines.FindIndex(l => l.Item != null && l.Lit); // not on an extra: Enter at once mustn't answer "bare hands"
-        Select(at >= 0 ? at : Mathf.Clamp(_cursor, 0, Mathf.Max(0, _lines.Count - 1)));
+        Select(at >= 0 ? at : _focus.RowIn(_lines.Count));
         ShowKeys();
         Layout();
     }
@@ -610,7 +568,7 @@ public partial class ItemsView : CanvasLayer
 
     private void Select(int i)
     {
-        _cursor = i;
+        _focus = _focus with { Row = i };
         ShowRows();
         ListRow.ScrollTo(_scroll, _rows, i);
         ShowInfo();
@@ -622,8 +580,8 @@ public partial class ItemsView : CanvasLayer
     /// </summary>
     private void ShowRows()
     {
-        bool keysHere = !_onClasses && _verb < 0 && !HudButton.PointerLast();
-        ListRow.Show(_rows, _cursor, _ask != null, keysHere);
+        bool keysHere = _focus.Column == ItemsColumn.Rows && !HudButton.PointerLast();
+        ListRow.Show(_rows, _focus.Row, _ask != null, keysHere);
     }
 
     private void ShowInfo()
@@ -654,32 +612,18 @@ public partial class ItemsView : CanvasLayer
             _verbBox.AddChild(b);
             _verbs.Add((verb, b));
         }
-        if (_verb >= _verbs.Count)
-            _verb = -1;
+        _focus = _focus.FitVerbs(_verbs.Count);
         ShowVerbCursor();
     }
 
-    private void FocusVerbs()
-    {
-        _verb = 0;
-        ShowRows();
-        ShowVerbCursor();
-        ShowKeys();
-    }
-
-    private void LeaveVerbs()
-    {
-        _verb = -1;
-        ShowRows();
-        ShowVerbCursor();
-        ShowKeys();
-    }
+    /// <summary>The verb the keys are on, -1 while they're on the rows or the tabs.</summary>
+    private int VerbAt => _focus.Column == ItemsColumn.Verbs ? _focus.Verb : -1;
 
     private void ShowVerbCursor()
     {
         for (int i = 0; i < _verbs.Count; i++)
-            HudButton.SetCursor(_verbs[i].Button, i == _verb);
-        HudTheme.ScrollToLater(_infoScroll, () => _verb >= 0 && _verb < _verbs.Count ? _verbs[_verb].Button : null);
+            HudButton.SetCursor(_verbs[i].Button, i == VerbAt);
+        HudTheme.ScrollToLater(_infoScroll, () => VerbAt >= 0 && VerbAt < _verbs.Count ? _verbs[VerbAt].Button : null);
     }
 
     private void ShowKeys()
@@ -693,7 +637,7 @@ public partial class ItemsView : CanvasLayer
             hint = pad
                 ? "{Ⓐ} answers  ·  {LT/RT}: class  ·  {Ⓑ} cancels"
                 : "A {letter} or {Enter} answers  ·  {[ ]}: class  ·  {Esc} cancels";
-        else if (_verb >= 0)
+        else if (_focus.Column == ItemsColumn.Verbs)
             hint = pad ? "{Ⓐ} does it  ·  {Ⓑ} back to the items" : "{Enter} does it  ·  {←} or {Esc}: back to the items";
         else
             hint = pad

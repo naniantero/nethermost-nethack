@@ -103,7 +103,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 35 | Per-frame work | pattern | resolved |
 | 36 | Shader constants and caches | pattern | resolved |
 | 37 | Core: list rules | core | resolved |
-| 38 | Core: ItemsFocus | core | ready-for-agent |
+| 38 | Core: ItemsFocus | core | resolved |
 | 39 | Core: MenuCursor | core | ready-for-agent |
 | 40 | Core: Conditions | core | ready-for-agent |
 | 41 | Core: LevelMemory, TerrainShapes | core | ready-for-agent |
