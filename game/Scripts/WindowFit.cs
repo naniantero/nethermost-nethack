@@ -54,6 +54,7 @@ public static class WindowFit
         if (Mathf.IsEqualApprox(w.ContentScaleFactor, f))
             return;
         w.ContentScaleFactor = f;
-        GD.Print($"window {w.Size.X}×{w.Size.Y} px, HUD scale {f:0.00}");
+        if (OS.IsDebugBuild())
+            GD.Print($"window {w.Size.X}×{w.Size.Y} px, HUD scale {f:0.00}");
     }
 }

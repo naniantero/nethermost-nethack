@@ -14,7 +14,13 @@ public static class PadInput
     /// <summary>How far a trigger goes down, or a stick over, before it counts as held (and as the pad being used).</summary>
     public const float TriggerHeldAt = TriggerPulls.HeldAt;
 
-    private static int Device()
+    private static int? _device; // the first pad's id, asked again when a pad connects or goes (the query allocates)
+
+    static PadInput() => Input.JoyConnectionChanged += (_, _) => _device = null;
+
+    private static int Device() => _device ??= FirstPad();
+
+    private static int FirstPad()
     {
         var pads = Input.GetConnectedJoypads();
         return pads.Count > 0 ? pads[0] : 0;

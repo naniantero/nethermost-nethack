@@ -1,6 +1,6 @@
 # 35 — Work done every frame or every Snapshot that could wait for a change
 
-Status: ready-for-agent
+Status: claimed
 Category: pattern (read `.agents/skills/performance-optimization/SKILL.md` first)
 Risk: low-medium. The costs were read from code, not profiled: measure before and after (Godot's monitors, or a frame-time print in a debug build) and drop any step that shows no gain.
 Audit: hud-views-a #62; hud-views-b §4 (per-frame work, Vitals rebuild); world3d 4.4, 4.5, 4.11, 4.13
@@ -21,3 +21,11 @@ Audit: hud-views-a #62; hud-views-b §4 (per-frame work, Vitals rebuild); world3
 
 ## Proof
 `-- level`, `-- layout`, `-- hints`, `-- getpos`, `-- pad`, `-- hub`, `-- spells`, `-- sheet`; before/after numbers under Comments.
+
+## Comments
+
+Measured with a throwaway suite (a booted game, headless; managed bytes from `GC.GetAllocatedBytesForCurrentThread`, times from a Stopwatch around N calls; Godot's TimeProcess monitor read nonsense headless and was not used). Removed before each commit.
+
+- 35a: `PadInput` keeps the first pad's id and asks `Input.GetConnectedJoypads()` again only after `Input.JoyConnectionChanged` (the query allocated an Array on every stick/D-pad read). `PadInput.Stick`: 120 → 0 B per call; an idle frame: 408 → 288 B managed. `WindowFit`'s scale print: debug builds only.
+  - Dropped, no gain to show: HintView's `Place` each frame (+40 B/frame, only while a card shows; the card follows the camera, so it must place each frame anyway); GetposView's TileFrame `QueueRedraw` while hidden (a call on a hidden node, ~0); `HeroLightTarget` (LevelView._Process 0.004 ms/call on the first level).
+  - Not covered by a check: clearing the cached pad when one connects (headless has no pad to connect).
