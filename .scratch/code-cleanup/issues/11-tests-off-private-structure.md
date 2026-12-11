@@ -23,8 +23,8 @@ A small read-only query on the view, commented "for tests": `Vitals.IconTile`, `
 
 ## Comments
 
-Done in lettered steps: 11a mesh/fog tests and room fixtures, 11b LevelView/CombatFx test queries, 11c SnapshotParser
-suite, 11d HudLayout Bridge off and Skill/Hints pixels.
+Done in lettered steps: 11a mesh/fog tests and room fixtures, 11b HudLayout Bridge off and Skill/Hints pixels, 11c
+LevelView/CombatFx test queries, 11d SnapshotParser suite.
 
 11a (`-- mesh` 209 → 204 checks):
 - Removed (covered by CT/FogAndLightTests.cs `FogMask_BaseAndCorridorAndVisibility`, or wall-clock): `fog reserved channels`,
@@ -34,3 +34,9 @@ suite, 11d HudLayout Bridge off and Skill/Hints pixels.
 - `TestContext.Room` / `RoomSnap` (U9) replace the rooms in LevelViewTests, ItemShowcase, MeshAndFogTests.
 - Kept: MeshAndFogTests.cs:61 block names as strings: they are LevelView's own block vocabulary (`Blocks` keys); a name
   table for them is ticket 31/47 work.
+
+11b (`-- layout` 67, `-- skill` 9, `-- hints` 16, same names):
+- HudLayoutTest disables the Bridge node once the pack is there (B13), as ItemShowcase does.
+- SkillTest clicks `Vitals.DiamondCenter()` (new, for tests) instead of `Position.Y + 26`.
+- HintsTest: 800 / 450 → `Root.Size / 2`. Kept `> 200` and `< 500` in "a card about a tile is a callout beside it": loose
+  bounds (not the top banner, near the hero), not layout numbers a HudTheme constant names.

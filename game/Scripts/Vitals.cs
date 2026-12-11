@@ -149,6 +149,9 @@ public partial class Vitals : Control
         return r.Merge(icons);
     }
 
+    /// <summary>The level diamond's centre on screen, where a click raises a skill; for tests.</summary>
+    public Vector2 DiamondCenter() => _diamond.GetGlobalTransform() * (_diamond.Size / 2.0f);
+
     private const float IconRowWidth = 6 * ICON + 5 * HudTheme.TileGap; // room for six icons, right-aligned
     /// <summary>How far the vitals reach left of the screen's centre: half the bars and the six status icons' room.</summary>
     public const float LeftReach = WIDTH / 2.0f - IconRowRight + IconRowWidth;

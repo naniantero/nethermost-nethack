@@ -38,9 +38,7 @@ public static class SkillTest
         await ctx.WaitFrame();
 
         // A click on the diamond: the Core's #enhance (debug mode asks "Advance skills without practice?" first).
-        var diamond = main.Vitals.GetGlobalRect();
-        var at = new Vector2(diamond.GetCenter().X, diamond.Position.Y + 26);
-        await ctx.Click(at);
+        await ctx.Click(main.Vitals.DiamondCenter());
         bool asked = await g.Until(() => g.Snap.Prompt.Contains("without practice") || g.Snap.Menu != null);
         ctx.Check("skill: a click on the diamond runs #enhance", asked, $"prompt '{g.Snap.Prompt}' menu '{g.Snap.Menu?.Prompt}'");
         if (g.Snap.Prompt.Contains("without practice"))

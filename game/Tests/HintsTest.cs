@@ -24,7 +24,7 @@ public static class HintsTest
         await ctx.Settle();
         Rect2 card = main.Hints.CardRect(), herePanel = main.Here.GetGlobalRect(), vit = main.Vitals.GetGlobalRect();
         ctx.Check("hints: the start card (about nothing on the map) is a banner PanelGap over the Here panel, the vitals under it",
-            main.Here.Visible && Mathf.Abs(card.GetCenter().X - 800) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
+            main.Here.Visible && Mathf.Abs(card.GetCenter().X - ctx.Root.Size.X / 2.0f) < 1 && Mathf.Abs(herePanel.Position.Y - card.End.Y - HudTheme.PanelGap) < 1
                 && Mathf.Abs(vit.Position.Y - herePanel.End.Y - HudTheme.PanelGap) < 1,
             $"card {card} here {herePanel} vitals {vit}");
         await ctx.Shot("hint_banner_1600");
@@ -53,8 +53,8 @@ public static class HintsTest
         await ctx.WaitFrame();
         ctx.Check("hints: No more hints closes the card", main.Hints.ShownId() == "");
         ctx.Check("hints: No more hints opens the Off note in the middle of the screen",
-            main.Hints.NoteOpen() && Mathf.Abs(main.Hints.CardRect().GetCenter().X - 800) < 40
-                && Mathf.Abs(main.Hints.CardRect().GetCenter().Y - 450) < 60,
+            main.Hints.NoteOpen() && Mathf.Abs(main.Hints.CardRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 40
+                && Mathf.Abs(main.Hints.CardRect().GetCenter().Y - ctx.Root.Size.Y / 2.0f) < 60,
             main.Hints.CardRect().ToString());
         await ctx.Pad(JoyButton.A);
         ctx.Check("hints: A closes the Off note", !main.Hints.IsOpen() && !main.Ring.IsOpen());

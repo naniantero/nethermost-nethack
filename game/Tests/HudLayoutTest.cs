@@ -34,6 +34,8 @@ public static class HudLayoutTest
             await g.End();
             return;
         }
+        // No more real Snapshots: the Here, Messages and Vitals fixtures below stay as set until the assert reads them.
+        main.GetNode("Bridge").ProcessMode = Node.ProcessModeEnum.Disabled;
 
         foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
