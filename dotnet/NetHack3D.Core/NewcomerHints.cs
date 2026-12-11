@@ -173,7 +173,7 @@ public sealed class NewcomerHints
                 stairs);
         }
 
-        if (Nearest(s, i => FeatureIs(s, i, glyphName, "altar")) is TilePos altar)
+        if (Nearest(s, i => FeatureIs(s, i, glyphName, CoreText.Altar)) is TilePos altar)
         {
             const string noKeys = "Drop items on it to learn whether they are blessed or cursed: a black flash means cursed.";
             yield return new NewcomerHint("altar", "An altar",
@@ -183,7 +183,7 @@ public sealed class NewcomerHints
                 altar);
         }
 
-        if (Nearest(s, i => FeatureIs(s, i, glyphName, "fountain") || FeatureIs(s, i, glyphName, "sink")) is TilePos water)
+        if (Nearest(s, i => FeatureIs(s, i, glyphName, CoreText.Fountain) || FeatureIs(s, i, glyphName, CoreText.Sink)) is TilePos water)
         {
             const string noKeys = "Quaffing or dipping here can bring wishes, but far more often water moccasins and curses. Best left alone at first.";
             yield return new NewcomerHint("fountain", "Fountains and sinks",

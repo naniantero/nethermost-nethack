@@ -12,7 +12,8 @@ public sealed record MessageLine(string Text, MessageKind Kind);
 /// </summary>
 public sealed class MessageHistory
 {
-    private static readonly Regex ItemLine = new(@"^[a-zA-Z$#-] - |^You see here |^There (are|is) (several|many) objects here|^Things that are here", RegexOptions.Compiled);
+    private static readonly Regex ItemLine = new(@"^[a-zA-Z$#-] - |^You see here |^There (are|is) (several|many) objects here|^"
+        + Regex.Escape(CoreText.ThingsHere), RegexOptions.Compiled);
     private static readonly Regex CombatLine = new(@"\b(hit|hits|miss|misses|kill|killed|bite|bites|destroy|destroyed)\b", RegexOptions.Compiled);
 
     private const int DefaultCapacity = 500;

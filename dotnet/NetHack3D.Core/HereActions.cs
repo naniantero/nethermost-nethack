@@ -23,14 +23,14 @@ public static class HereActions
             list.Add(Commands.PickUp);
         if (s.Here.Any(IsContainer))
             list.Add(Commands.Loot);
-        if (f == "fountain")
+        if (f == CoreText.Fountain)
         {
             list.Add(Commands.Quaff);
             list.Add(TileCommands.KeysEntry("Dip", KeyCodes.Meta('d')));
         }
-        else if (f == "sink")
+        else if (f == CoreText.Sink)
             list.Add(Commands.Quaff);
-        else if (f.Contains("altar", StringComparison.Ordinal))
+        else if (f.Contains(CoreText.Altar, StringComparison.Ordinal))
         {
             list.Add(TileCommands.KeysEntry("Drop items", "D"));
             list.Add(Commands.Offer);
@@ -86,7 +86,7 @@ public static class HereActions
     public static bool PanelListsWindow(MenuData m, Snapshot s, int rows) =>
         m.Items.Count > 0
         && m.Items.All(i => !i.Selectable)
-        && m.Items.Any(i => i.Text.TrimEnd() is "Things that are here:" or "Things that you feel here:")
+        && m.Items.Any(i => i.Text.TrimEnd() is CoreText.ThingsHere + ":" or "Things that you feel here:")
         && s.Here.Count > 0
         && Total(s) <= rows;
 

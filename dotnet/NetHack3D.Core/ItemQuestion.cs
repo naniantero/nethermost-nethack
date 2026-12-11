@@ -79,7 +79,7 @@ public sealed class ItemQuestion
             {
                 // "* (list everything)" / "? (list likely candidates)" only change which rows are
                 // lit: every row answers (Answer), so neither is a button.
-                if (line.Letter == "*")
+                if (line.Letter == CoreText.ListEverything)
                     everything = i;
                 else if (line.Letter != "?")
                     extras.Add(new ItemQuestionExtra(i, line.Letter, line.Text));

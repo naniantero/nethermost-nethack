@@ -142,7 +142,7 @@ public static class TileCommands
     {
         list.Add(Commands.Toward(Commands.Kick, dir));
         if (UnlockingTool(s.Invent) is { } tool)
-            list.Add(KeysEntry("Unlock", "a") with { Pick = tool.Letter, Answers = new[] { new Answer(PromptAnswers.DirectionAsk, dir[0]), new Answer("Unlock it?", 'y') } });
+            list.Add(KeysEntry("Unlock", "a") with { Pick = tool.Letter, Answers = new[] { new Answer(CoreText.DirectionAsk, dir[0]), new Answer("Unlock it?", 'y') } });
         list.Add(Commands.Toward(KeysEntry("Check for traps", KeyCodes.Meta('u')), dir));
         if (s.Spells.Count > 0)
             list.Add(Commands.Cast);

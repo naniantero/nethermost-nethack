@@ -64,7 +64,7 @@ public sealed class PendingReplies
     /// <summary>A key sent, with the Snapshot it answers: a move key with no window open (or a direction asked) aims.</summary>
     public void Sent(Snapshot? s, int key)
     {
-        if (s is { Menu: null } && (s.Prompt.Length == 0 || s.Prompt.Contains(PromptAnswers.DirectionAsk, StringComparison.Ordinal)))
+        if (s is { Menu: null } && (s.Prompt.Length == 0 || s.Prompt.Contains(CoreText.DirectionAsk, StringComparison.Ordinal)))
             Aimed = TileCommands.Step(key) is { } step ? s.Hero + step : null;
         _lastKey = key;
         _sheetAsked = key == KeyCodes.CtrlX;

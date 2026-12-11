@@ -19,7 +19,7 @@ public sealed record ItemMenuPick(int Index, bool Again)
                 continue;
             if (line.Letter == letter)
                 return new ItemMenuPick(i, false);
-            if (line.Letter == "*")
+            if (line.Letter == CoreText.ListEverything)
                 all = i;
         }
         return all >= 0 ? new ItemMenuPick(all, true) : null;

@@ -26,6 +26,7 @@ public class MessageHistoryTests
     [InlineData("You are hit by an arrow!", MessageKind.Combat)]
     [InlineData("You see here a scroll labeled ELBIB YLOH.", MessageKind.Item)]
     [InlineData("There are several objects here.", MessageKind.Item)]
+    [InlineData("Things that are here:", MessageKind.Item)]
     [InlineData("You see here 3 uncursed daggers.", MessageKind.Item)]
     [InlineData("g - 3 uncursed daggers.", MessageKind.Item)]
     [InlineData("$ - 12 gold pieces.", MessageKind.Item)]
