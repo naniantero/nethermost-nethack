@@ -436,18 +436,31 @@ vec3 surf_water(vec3 wp, out float fine) {
 // Animated lava: slow domain-warped basalt crust over incandescent magma veins.
 // Returns (crust_var, height, heat).
 vec3 surf_lava(vec3 wp) {
-	vec2 flow = vec2(TIME * 0.08, TIME * 0.05);
-	vec2 warp = vec2(noise(wp.xz * 1.35 + flow), noise(wp.xz * 1.35 - flow + vec2(4.3, 2.1))) - 0.5;
-	float crust_n = noise((wp.xz + warp * 0.65) * 2.0 + flow * 0.5);
-	float crack_n = abs(noise((wp.xz + warp * 0.85) * 2.8 - flow * 0.7) - 0.5) * 2.0;
-	float vein = 1.0 - smoothstep(0.04, 0.24, crack_n);
-	float hairline = abs(noise((wp.xz + warp * 0.3) * 7.5 + flow) - 0.5);
-	vein = max(vein, 0.72 * (1.0 - smoothstep(0.015, 0.092, hairline)));
-	float pool = 1.0 - smoothstep(0.20, 0.50, crust_n);
-	float pulse = 0.88 + 0.12 * sin(TIME * 1.8 + wp.x * 0.9 + wp.z * 1.3);
-	float heat = clamp(max(vein, pool * 0.78) * pulse, 0.0, 1.0);
-	float grain = noise(wp.xz * 9.0 + warp * 0.4);
-	float h = (1.0 - heat) * 0.022 + 0.005 * grain;
+	// The nearest two basalt plates meet along a fissure. Distort their edges
+	// in world space so the crust continues across tile boundaries.
+	vec2 p = wp.xz * 2.4;
+	vec2 warp = vec2(noise(p * 1.4), noise(p * 1.4 + 8.7)) - 0.5;
+	p += 0.52 * warp + 0.10 * (vec2(noise(p * 4.1), noise(p * 4.1 + 3.8)) - 0.5);
+	vec2 cell = floor(p);
+	vec2 local = fract(p);
+	float first = 8.0, second = 8.0;
+	for (int z = -1; z <= 1; z++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 offset = vec2(float(x), float(z));
+			vec2 key = cell + offset;
+			vec2 seed = 0.18 + 0.64 * vec2(hash(key), hash(key + 17.3));
+			vec2 delta = offset + seed - local;
+			float d = dot(delta, delta);
+			second = min(second, max(first, d));
+			first = min(first, d);
+		}
+	}
+	float edge = sqrt(second) - sqrt(first);
+	float ember = noise(wp.xz * 4.2 + vec2(TIME * 0.14, -TIME * 0.09));
+	float width = 0.06 + 0.18 * noise(wp.xz * 2.8 + 4.7);
+	float heat = (1.0 - smoothstep(0.16 * width, width, edge)) * (0.50 + 0.50 * ember);
+	float grain = noise(wp.xz * 11.0) * 0.65 + noise(wp.xz * 26.0) * 0.35;
+	float h = 0.025 * smoothstep(0.02, 0.24, edge) + 0.014 * grain;
 	return vec3(grain, h, heat);
 }
 
@@ -843,14 +856,13 @@ void fragment() {
 		} else if (surface == SURF_LAVA) {
 			float grain = fhg.x;
 			float heat = fhg.z * smoothstep(0.76, 1.28, bank_depth);
-			vec3 crust = vec3(0.09, 0.06, 0.06) * (0.78 + 0.44 * grain);
-			vec3 magma = mix(vec3(0.92, 0.18, 0.02), vec3(1.0, 0.72, 0.18), smoothstep(0.35, 0.95, heat));
+			vec3 crust = vec3(0.085, 0.094, 0.10) * (0.50 + 1.10 * grain);
+			vec3 magma = mix(vec3(0.50, 0.048, 0.006), vec3(1.0, 0.36, 0.026), smoothstep(0.38, 0.85, heat));
 			vec3 c = mix(crust, magma, heat);
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
-			ROUGHNESS = mix(0.88, 0.28, heat);
-			SPECULAR = mix(0.25, 0.60, heat);
-			float hdr = mix(0.008, 1.75, heat * heat);
-			EMISSION = magma * hdr * mix(0.22, 1.0, in_view);
+			ROUGHNESS = mix(0.90, 0.98, grain);
+			SPECULAR = 0.14;
+			EMISSION = magma * (1.12 * heat * heat) * mix(0.22, 1.0, in_view);
 			EMISSION += crust * mix(glow_remembered, glow_in_view, in_view) * (1.0 - heat);
 		} else {
 			vec3 tint = (surface == SURF_FLOOR || surface == SURF_WALL) ? stone_tint(base, cell_h) : base;
