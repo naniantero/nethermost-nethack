@@ -87,3 +87,41 @@ public class PadKeyboardTests
         Assert.False(k.Symbols);
     }
 }
+
+public class PadKeyboardRecentTests
+{
+    [Fact]
+    public void Recent_answers_are_a_row_over_the_keys_and_the_cursor_starts_on_it()
+    {
+        var k = new PadKeyboard(new[] { "Elbereth", "x" });
+        Assert.True(k.HasRecent);
+        Assert.Equal(new[] { "Elbereth", "x" }, k.Rows[0]);
+        Assert.Equal("1234567890", string.Concat(k.Rows[1]));
+        Assert.Equal((0, 0), k.Hot);
+        Assert.Equal(new PadEdit("Elbereth", false), k.Handle(PadAction.Press, "Elb")); // it replaces what is typed
+        k.Move(1, 0);
+        Assert.Equal("x", k.HotLabel);
+        k.Move(1, 0);
+        Assert.Equal("Elbereth", k.HotLabel); // wraps within the row
+        k.Move(0, 2);
+        Assert.Equal("q", k.HotLabel);
+        k.Move(0, -3);
+        Assert.Equal("⇧", k.HotLabel); // up from the recent row, round to the bottom keys
+    }
+
+    [Fact]
+    public void A_recent_answer_that_reads_like_a_key_is_still_typed()
+    {
+        var k = new PadKeyboard(new[] { "OK" });
+        Assert.Equal(new PadEdit("OK", false), k.Handle(PadAction.Press, ""));
+    }
+
+    [Fact]
+    public void Without_recent_answers_the_keyboard_is_as_before()
+    {
+        var k = new PadKeyboard(Array.Empty<string>());
+        Assert.False(k.HasRecent);
+        Assert.Equal("q", k.HotLabel);
+        Assert.Equal(5, k.Rows.Count);
+    }
+}

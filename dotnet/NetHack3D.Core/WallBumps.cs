@@ -5,7 +5,7 @@ namespace NetHack3D.Core;
 /// second bump in a row into the same Tile says what it is, in mention_walls' words ("It's a wall."); the first stays
 /// silent, as NetHack's (agent-tester issue 33, developer's choice 2026-12-12). A bump: a move aimed at a Tile beside
 /// the Hero, and the next settled Snapshot has her on the same Tile on the same turn, with no message, and that Tile
-/// is a wall, solid stone, a tree or bars.
+/// is a wall, solid stone, a tree or bars, or the move was diagonal into or out of an open door (agent-tester issue 49, 2026-12-12).
 /// </summary>
 public sealed class WallBumps
 {
@@ -22,7 +22,7 @@ public sealed class WallBumps
     {
         int turn = StatusLine.Turn(s);
         bool bump = aimed is { } a && _hero == s.Hero && _turn == turn && s.Messages.Count == 0 && Beside(s.Hero, a)
-                    && a.InBounds && Words((TerrainKind)s.Terrain[a.Index]) != null;
+                    && a.InBounds && Words(s, a) != null;
         _hero = s.Hero;
         _turn = turn;
         if (!bump)
@@ -33,7 +33,7 @@ public sealed class WallBumps
         }
         _count = _tile == aimed ? _count + 1 : 1;
         _tile = aimed;
-        return _count == SaidAt ? Words((TerrainKind)s.Terrain[aimed!.Value.Index]) : null;
+        return _count == SaidAt ? Words(s, aimed!.Value) : null;
     }
 
     /// <summary>A new game: no bump in a row.</summary>
@@ -45,7 +45,20 @@ public sealed class WallBumps
         _count = 0;
     }
 
-    /// <summary>NetHack's mention_walls words for what stops the Hero (hack.c test_move), or null.</summary>
+    /// <summary>NetHack's mention_walls words for what stops a move from the Hero's Tile to <paramref name="to"/>
+    /// (hack.c test_move), or null. A door without a door (or a broken one) lets a diagonal through, an open one doesn't.</summary>
+    private static string? Words(Snapshot s, TilePos to)
+    {
+        var t = (TerrainKind)s.Terrain[to.Index];
+        bool diagonal = to.X != s.Hero.X && to.Y != s.Hero.Y;
+        if (diagonal && t == TerrainKind.DoorOpen)
+            return "You can't move diagonally into an intact doorway.";
+        // NetHack looks at the Tile ahead first: stone beside a door is "solid stone", not the door the Hero stands in.
+        return Words(t) ?? (diagonal && s.Hero.InBounds && (TerrainKind)s.Terrain[s.Hero.Index] == TerrainKind.DoorOpen
+            ? "You can't move diagonally out of an intact doorway."
+            : null);
+    }
+
     private static string? Words(TerrainKind t) => t switch
     {
         TerrainKind.Wall => "It's a wall.",

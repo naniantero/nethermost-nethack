@@ -23,7 +23,8 @@ public partial class MessageLog : CanvasLayer
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
-    private readonly List<(Label Label, float Age, float Height)> _entries = new(); // as _lines' children, oldest first
+    // As _lines' children, oldest first; Earlier: from a Snapshot before the last one that said something (faded, issue 47).
+    private readonly List<(Label Label, float Age, float Height, bool Earlier)> _entries = new();
     private CanvasLayer _promptLayer = null!; // over a prompt's ring's blur while beside it
 
     /// <summary>Every message this game, for the history window.</summary>
@@ -242,6 +243,8 @@ public partial class MessageLog : CanvasLayer
     /// </summary>
     public void Apply(Snapshot s)
     {
+        if (s.Messages.Count > 0)
+            MarkEarlier();
         foreach (string m in s.Messages)
             AddMessage(m);
         if (s.Messages.Count == 0 && _prompt.Text == s.Prompt)
@@ -252,9 +255,20 @@ public partial class MessageLog : CanvasLayer
         QueueFit();
     }
 
+    /// <summary>The lines shown so far drop to <see cref="HudTheme.FadedAlpha"/>: this Snapshot's new lines stand out.</summary>
+    private void MarkEarlier()
+    {
+        for (int i = 0; i < _entries.Count; i++)
+            _entries[i] = _entries[i] with { Earlier = true };
+    }
+
+    /// <summary>The texts now in the log that came before the last Snapshot's, oldest first (for tests).</summary>
+    public string[] EarlierLines() => _entries.Where(e => e.Earlier).Select(e => e.Label.Text).ToArray();
+
     /// <summary>A line of the HUD's own, among the Core's (a wall bump named, <see cref="NetHack3D.Core.WallBumps"/>).</summary>
     public void Say(string text)
     {
+        MarkEarlier(); // a bump's own press: its Snapshot brought no line
         AddMessage(text);
         QueueFit();
     }
@@ -286,7 +300,7 @@ public partial class MessageLog : CanvasLayer
         l.HorizontalAlignment = HorizontalAlignment.Right;
         float h = FitWidth(l);
         _lines.AddChild(l);
-        _entries.Add((l, 0.0f, h));
+        _entries.Add((l, 0.0f, h, false));
         while (_entries.Count > MAX_LINES)
             Drop();
         SetProcess(true);
@@ -298,12 +312,12 @@ public partial class MessageLog : CanvasLayer
         bool anyVisible = false;
         for (int i = 0; i < _entries.Count; i++)
         {
-            var (l, age, h) = _entries[i];
+            var (l, age, h, earlier) = _entries[i];
             age += dt;
-            _entries[i] = (l, age, h);
+            _entries[i] = (l, age, h, earlier);
             float fadeIn = Mathf.Clamp(age / FADE_IN, 0.0f, 1.0f);
             float fadeOut = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
-            float a = Mathf.Min(fadeIn, fadeOut);
+            float a = Mathf.Min(fadeIn, fadeOut) * (earlier ? HudTheme.FadedAlpha : 1.0f);
             var mod = l.Modulate;
             if (mod.A != a)
             {

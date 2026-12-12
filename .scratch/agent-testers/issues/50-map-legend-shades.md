@@ -1,6 +1,6 @@
 # 50 — The Map's legend doesn't explain its colours
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558
@@ -18,3 +18,7 @@ couldn't tell what the floor shades mean. PRODUCT.md: state is never carried by 
 `game/Scripts/MapScreen.cs` (the legend row at line 47): add swatches for Door, Corridor, and "seen now" against
 "remembered" floor, drawn with `MinimapView`'s own colours, so the legend can't drift from the map. Update
 `docs/design-system.md` (Map view).
+
+## Comments
+
+2026-12-12: Fixed: the Map's key has swatches in `MinimapView.CellColor`'s colours: Floor in sight, Remembered, Wall, Corridor, Door, then the signs; it wraps on a phone and the map's room counts its height.

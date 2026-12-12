@@ -1,6 +1,6 @@
 # 47 — The message log doesn't set this press's lines apart
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558
@@ -19,3 +19,7 @@ pad's pace every line on screen is still in its hold, so last turn's lines look 
 `game/Scripts/MessageLog.cs` `Apply`: when a Snapshot brings new lines, drop the lines from earlier Snapshots at once
 to a reduced alpha (e.g. `HudTheme.FadedAlpha`), so this press's lines stand out; the time fade goes on from there.
 No line is dropped (principle 4), and the history window is unchanged. A case in the log's tests.
+
+## Comments
+
+2026-12-12: Fixed: `MessageLog.Apply`: a Snapshot with new lines drops the lines before it to `HudTheme.FadedAlpha` at once; the time fade goes on. Check in `HudLayoutTest`.

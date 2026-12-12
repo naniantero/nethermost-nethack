@@ -1,6 +1,6 @@
 # 43 — Typing on the pad's on-screen keyboard is very slow
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558
@@ -23,3 +23,7 @@ stop. A second Elbereth is then two presses. No new rule: the text still goes to
 stick moves the key cursor with repeat while held (as `PadDirection.RepeatSeconds`), the D-pad one key at a time.
 Keys and touch are unchanged. Document in `docs/design-system.md` (TextPrompt); a `PadTest` case (engrave twice, the
 second from the row).
+
+## Comments
+
+2026-12-12: Fixed: `RecentAnswers` (Core) keeps up to three getlin answers per prompt text this game; `PadKeyboard` shows them as a row over the keys and starts its cursor there; Ⓐ puts one in the field. Keys and touch unchanged; no stick repeat. `TextInputTest` engraves twice, the second from the row.

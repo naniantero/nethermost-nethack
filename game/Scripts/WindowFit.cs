@@ -17,8 +17,13 @@ public static class WindowFit
     private const float ScreenShare = 0.85f; // the window's share of the screen's usable area at start
     private const float AndroidBaseDpi = 160f; // Android's dp: one point at 160 dpi
 
-    /// <summary>Whether the game runs on a phone or tablet (iOS, Android).</summary>
-    public static bool Mobile { get; } = OS.HasFeature("mobile"); // read once: the keyboard's height is polled per frame
+    private static readonly bool MobileDevice = OS.HasFeature("mobile"); // read once: the keyboard's height is polled per frame
+
+    /// <summary>A test's stand-in for a phone or tablet on a desktop (the phone tester): the HUD and camera behave as on one; null reads the platform.</summary>
+    public static bool? MobileForTests { get; set; }
+
+    /// <summary>Whether the game runs on a phone or tablet (iOS, Android), or a test plays one (<see cref="MobileForTests"/>).</summary>
+    public static bool Mobile => MobileForTests ?? MobileDevice;
 
     /// <summary>A test's stand-in for a phone's insets (a desktop run has none); null reads the screen's.</summary>
     public static SafeInsets? InsetsForTests { get; set; }
@@ -51,7 +56,7 @@ public static class WindowFit
     {
         if (KeyboardForTests is { } t)
             return t;
-        if (!Mobile || Engine.GetMainLoop() is not SceneTree { Root: { } w })
+        if (!MobileDevice || Engine.GetMainLoop() is not SceneTree { Root: { } w })
             return 0;
         return DisplayServer.VirtualKeyboardGetHeight() / w.ContentScaleFactor;
     }
@@ -65,7 +70,7 @@ public static class WindowFit
     /// </summary>
     private static float PointScale()
     {
-        if (!Mobile)
+        if (!MobileDevice) // the real screen's points, also under MobileForTests
             return 1f;
         return OS.GetName() == "iOS" ? DisplayServer.ScreenGetScale() : DisplayServer.ScreenGetDpi() / AndroidBaseDpi;
     }

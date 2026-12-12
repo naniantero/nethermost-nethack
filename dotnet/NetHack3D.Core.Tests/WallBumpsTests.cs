@@ -73,4 +73,69 @@ public class WallBumpsTests
         Assert.Null(b.Note(s, far));
         Assert.Null(b.Note(s, far));
     }
+
+    private static readonly TilePos NorthEast = new(11, 4);
+
+    [Fact]
+    public void ADiagonalBumpIntoAnOpenDoor_SaysNetHacksWords()
+    {
+        var b = new WallBumps();
+        Snapshot Door(int turn)
+        {
+            var s = At(turn, east: TerrainKind.Floor);
+            s.Terrain[NorthEast.Index] = (byte)TerrainKind.DoorOpen;
+            return s;
+        }
+        b.Note(Door(4), null);
+        Assert.Null(b.Note(Door(4), NorthEast));
+        Assert.Equal("You can't move diagonally into an intact doorway.", b.Note(Door(4), NorthEast));
+    }
+
+    [Fact]
+    public void ADiagonalBumpOutOfAnOpenDoor_SaysNetHacksWords()
+    {
+        var b = new WallBumps();
+        Snapshot InDoor(int turn)
+        {
+            var s = At(turn, east: TerrainKind.Floor);
+            s.Terrain[Hero.Index] = (byte)TerrainKind.DoorOpen;
+            return s;
+        }
+        b.Note(InDoor(4), null);
+        b.Note(InDoor(4), NorthEast);
+        Assert.Equal("You can't move diagonally out of an intact doorway.", b.Note(InDoor(4), NorthEast));
+    }
+
+    [Fact]
+    public void FromAnOpenDoorDiagonallyIntoStone_ItIsTheStone()
+    {
+        var b = new WallBumps();
+        Snapshot InDoor(int turn)
+        {
+            var s = At(turn, east: TerrainKind.Floor);
+            s.Terrain[Hero.Index] = (byte)TerrainKind.DoorOpen;
+            s.Terrain[NorthEast.Index] = (byte)TerrainKind.Stone;
+            return s;
+        }
+        b.Note(InDoor(4), null);
+        b.Note(InDoor(4), NorthEast);
+        Assert.Equal("It's solid stone.", b.Note(InDoor(4), NorthEast));
+    }
+
+    [Fact]
+    public void AStraightBumpOrAnEmptyDoorway_IsNoDoorwayBump()
+    {
+        var b = new WallBumps();
+        Snapshot Doorway(int turn)
+        {
+            var s = At(turn, east: TerrainKind.DoorOpen);
+            s.Terrain[NorthEast.Index] = (byte)TerrainKind.Doorway; // no door: NetHack lets the Hero through diagonally
+            return s;
+        }
+        b.Note(Doorway(4), null);
+        b.Note(Doorway(4), East);
+        Assert.Null(b.Note(Doorway(4), East)); // into an open door straight: something else stopped her
+        b.Note(Doorway(4), NorthEast);
+        Assert.Null(b.Note(Doorway(4), NorthEast));
+    }
 }

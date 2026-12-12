@@ -120,6 +120,7 @@ public partial class AgentRunner : SceneTree
         if (_phone)
         {
             HudButton.KeysShown = false;
+            WindowFit.MobileForTests = true; // the phone's camera distance and folding Here panel, not a desktop's at phone size
             WindowFit.InsetsForTests = TestContext.PhoneInsets;
         }
         HudButton.NoteDevice(device == AgentPort.Device.Deck

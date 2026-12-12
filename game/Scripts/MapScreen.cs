@@ -14,7 +14,8 @@ public partial class MapScreen : CanvasLayer
     private readonly Control _root;
     private readonly Label _title;
     private readonly PanelContainer _panel;
-    private readonly RichTextLabel _legend; // the keys, right of the legend
+    private readonly RichTextLabel _legend; // the keys, right of the map's key
+    private readonly HFlowContainer _key; // the grounds' swatches and the markers' signs
 
     public MinimapView View { get; }
 
@@ -42,14 +43,79 @@ public partial class MapScreen : CanvasLayer
         col.AddChild(View);
         col.AddChild(HudTheme.Divider());
         var foot = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        foot.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
+        foot.AddThemeConstantOverride("separation", FootGap);
         col.AddChild(foot);
-        foot.AddChild(HudText.Make(TextRole.Body, "●  You     > <  Stairs     _  Altar     {  Fountain     ●  Monster"));
+        _key = BuildKey();
+        foot.AddChild(_key);
         _legend = HudText.KeyHint();
-        _legend.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _legend.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd; // as wide as it reads: the key takes the rest
         _legend.HorizontalAlignment = HorizontalAlignment.Right;
         foot.AddChild(_legend);
         ShowLegend();
+    }
+
+    /// <summary>
+    /// The map's key: a swatch for each ground's colour, drawn with the map's own (<see cref="MinimapView.CellColor"/>), seen
+    /// now against remembered, then the markers' signs (agent-tester issue 50: no state by colour alone). It wraps on a
+    /// narrow screen.
+    /// </summary>
+    private static HFlowContainer BuildKey()
+    {
+        var flow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        flow.AddThemeConstantOverride("h_separation", KeyGap);
+        flow.AddThemeConstantOverride("v_separation", KeyRowGap);
+        foreach (var (cell, inSight, words) in new[]
+                 {
+                     (MinimapCell.Floor, true, "Floor in sight"), (MinimapCell.Floor, false, "Remembered"),
+                     (MinimapCell.Wall, true, "Wall"), (MinimapCell.Corridor, true, "Corridor"), (MinimapCell.Door, true, "Door"),
+                 })
+        {
+            var item = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            item.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+            item.AddChild(new ColorRect
+            {
+                Color = MinimapView.CellColor(cell, inSight), CustomMinimumSize = HudTheme.IconBadgeSize,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+            item.AddChild(HudText.Make(TextRole.Body, words));
+            flow.AddChild(item);
+        }
+        foreach (var (kind, sign, words) in new[]
+                 {
+                     (MinimapMarkerKind.Hero, "●", "You"), (MinimapMarkerKind.StairsDown, "> <", "Stairs"),
+                     (MinimapMarkerKind.Altar, "_", "Altar"), (MinimapMarkerKind.Fountain, "{", "Fountain"),
+                     (MinimapMarkerKind.Monster, "●", "Monster"),
+                 })
+        {
+            var item = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            item.AddThemeConstantOverride("separation", HudTheme.SpaceS);
+            item.AddChild(HudText.Make(TextRole.Body, sign, MinimapView.MarkerColor(kind)));
+            item.AddChild(HudText.Make(TextRole.Body, words));
+            flow.AddChild(item);
+        }
+        return flow;
+    }
+
+    private const int KeyGap = HudTheme.SpaceL;
+    private const int FootGap = HudTheme.SpaceXl; // between the key and the keys' hint
+    private const int KeyRowGap = HudTheme.SpaceXs;
+
+    /// <summary>The key's height wrapped at <paramref name="width"/>: its items in rows, as the flow lays them out.</summary>
+    private float KeyHeight(float width)
+    {
+        float x = 0, row = 0, h = 0;
+        foreach (var c in _key.GetChildren().OfType<Control>())
+        {
+            var m = c.GetCombinedMinimumSize();
+            if (x > 0 && x + KeyGap + m.X > width)
+            {
+                h += row + KeyRowGap;
+                x = row = 0;
+            }
+            x += (x > 0 ? KeyGap : 0) + m.X;
+            row = Mathf.Max(row, m.Y);
+        }
+        return h + row;
     }
 
     public override void _EnterTree()
@@ -72,6 +138,9 @@ public partial class MapScreen : CanvasLayer
 
     /// <summary>The legend's words; for tests.</summary>
     public string LegendText() => _legend.GetParsedText();
+
+    /// <summary>The map's and its key's rects on screen (for tests).</summary>
+    public (Rect2 Map, Rect2 Key) MapAndKeyRects() => (View.GetGlobalRect(), _key.GetGlobalRect());
 
     /// <summary>The panel's rect on screen (for tests).</summary>
     public Rect2 PanelRect() => _panel.GetGlobalRect();
@@ -219,7 +288,10 @@ public partial class MapScreen : CanvasLayer
         _panel.Size = r.Size;
         // Room for the map: the frame's padding, the title, the divider and the legend take the rest.
         float pad = 2 * HudTheme.DialogPad;
-        float chrome = _title.GetCombinedMinimumSize().Y + _legend.GetCombinedMinimumSize().Y + 3 * HudTheme.SectionGap + 1;
+        var legend = _legend.GetCombinedMinimumSize();
+        float hint = _legend.Visible ? legend.X + FootGap : 0; // hidden on touch
+        float foot = Mathf.Max(legend.Y, KeyHeight(r.Size.X - pad - hint));
+        float chrome = _title.GetCombinedMinimumSize().Y + foot + 3 * HudTheme.SectionGap + 1;
         _room = new Vector2(Mathf.Max(r.Size.X - pad, MinMapWidth), Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight));
         View.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         View.SizeFlagsVertical = Control.SizeFlags.ExpandFill | Control.SizeFlags.ShrinkCenter;

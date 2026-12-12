@@ -170,6 +170,42 @@ public static class TextInputTest
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Escape));
         await g.NextSnap();
 
+        // The pad's keyboard offers the question's last answers over its keys: a second Elbereth is Ⓐ and Start.
+        async Task<bool> Engrave(bool again)
+        {
+            main.SendKey('E');
+            await g.NextSnap();
+            if (g.Snap.Menu is { } with) // "What do you want to write with?": the fingers
+            {
+                int fingertip = with.Items.ToList().FindIndex(i => i.Text.Contains("fingertip"));
+                if (fingertip < 0)
+                    return false;
+                main.SendMenu(new[] { fingertip });
+                await g.NextSnap();
+            }
+            if (again) // "Do you want to add to the current engraving?"
+            {
+                main.SendKey('n');
+                await g.NextSnap();
+            }
+            return await g.Until(() => g.Snap.TextInput?.Kind == TextInputRequest.GetLine && main.TextInput.IsOpen());
+        }
+        bool asked = await Engrave(again: false);
+        ctx.Check("text: E - asks what to write", asked, string.Join(" | ", g.Said.TakeLast(4)));
+        await Type("Elbereth");
+        ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Enter));
+        await g.NextSnap();
+        await g.Quiet();
+        asked = await Engrave(again: true);
+        ctx.Check("text: E - asks again", asked, string.Join(" | ", g.Said.TakeLast(4)));
+        await ctx.Pad(JoyButton.A); // shows the keyboard
+        ctx.Check("text: the keyboard starts on the last answer", main.TextInput.HotKey() == "Elbereth", main.TextInput.HotKey());
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("text: Ⓐ puts it in the field", main.TextInput.FieldText() == "Elbereth", main.TextInput.FieldText());
+        await ctx.Pad(JoyButton.Start);
+        await g.NextSnap();
+        ctx.Check("text: Start writes it", !main.TextInput.IsOpen());
+
         main.Bridge.SaveAndStop();
         await g.End();
     }

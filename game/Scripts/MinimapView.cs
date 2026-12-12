@@ -23,7 +23,34 @@ public partial class MinimapView : Control
     private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     private static readonly Color Hero = new(1f, 0.95f, 0.75f);
+    private const float RememberedDarken = 0.35f; // a cell out of the Hero's sight
     private static readonly Color FeatureShade = new(0, 0, 0, 0.6f); // under a feature's glyph on the large map
+
+    /// <summary>An explored cell's colour, darker out of the Hero's sight (remembered); the Map's key draws the same.</summary>
+    public static Color CellColor(MinimapCell cell, bool inSight)
+    {
+        var c = cell switch
+        {
+            MinimapCell.Wall => HudTheme.BronzeMid,
+            MinimapCell.Corridor => Corridor,
+            MinimapCell.Door => Door,
+            MinimapCell.Water => Water,
+            MinimapCell.Lava => Lava,
+            MinimapCell.Tree => Tree,
+            _ => Floor,
+        };
+        return inSight ? c : c.Darkened(RememberedDarken);
+    }
+
+    /// <summary>A marker's colour on the map; the Map's key draws its sign in it.</summary>
+    public static Color MarkerColor(MinimapMarkerKind kind) => kind switch
+    {
+        MinimapMarkerKind.Hero => Hero,
+        MinimapMarkerKind.Monster => Monster,
+        MinimapMarkerKind.StairsDown or MinimapMarkerKind.StairsUp => Stairs,
+        MinimapMarkerKind.Fountain => Fountain,
+        _ => Altar,
+    };
 
     public MinimapModel? Model { get; private set; }
 
@@ -90,19 +117,7 @@ public partial class MinimapView : Control
                 var cell = Model.CellAt(x, y);
                 if (cell == MinimapCell.Unexplored)
                     continue;
-                var c = cell switch
-                {
-                    MinimapCell.Wall => HudTheme.BronzeMid,
-                    MinimapCell.Corridor => Corridor,
-                    MinimapCell.Door => Door,
-                    MinimapCell.Water => Water,
-                    MinimapCell.Lava => Lava,
-                    MinimapCell.Tree => Tree,
-                    _ => Floor,
-                };
-                if (!Model.InSight(x, y))
-                    c = c.Darkened(0.35f);
-                DrawRect(new Rect2(Corner(x, y), new Vector2(px + 0.2f, px + 0.2f)), c);
+                DrawRect(new Rect2(Corner(x, y), new Vector2(px + 0.2f, px + 0.2f)), CellColor(cell, Model.InSight(x, y)));
             }
         }
         bool large = px >= 8; // the full-screen map: markers fit in their tile

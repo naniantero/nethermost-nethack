@@ -16,7 +16,7 @@ namespace NetHack3D;
 /// Hidden when the Tile holds nothing worth it. As wide as the vitals, at every screen width; it grows
 /// upward from PanelGap over the vitals (which keep to the screen's bottom line).
 /// On a phone or tablet (Folds) it folds to its title row on every new Tile, as wide as its words, so it doesn't
-/// cover the map: a tap opens it, a tap on the open panel's title row folds it again, and it stays as it is while
+/// cover the map: a tap opens it, a tap on the open panel's title row or anywhere outside it folds it again, and it stays as it is while
 /// the Hero stays on the Tile. While a pad is connected it opens on every new Tile, so Ⓧ's button shows, and Ⓑ on the
 /// map folds it until the next Tile (PadFold; agent-tester issue 29: on the Oracle's statues it covered the map).
 /// </summary>
@@ -333,6 +333,16 @@ public partial class HerePanel : PanelContainer
         if (on)
             SetFolded(!_folded);
         AcceptEvent();
+    }
+
+    /// <summary>Folds: a press outside the open panel that no menu, ring or card takes (the map's) folds it, and goes on to
+    /// the game: it reaches here before Main's own (agent-tester issue 46: a phone has no Esc, and the open panel stands
+    /// over the Hero).</summary>
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_folds && !_folded && IsVisibleInTree() && e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb
+            && !GetGlobalRect().HasPoint(mb.Position))
+            SetFolded(true);
     }
 
     /// <summary>A pad came or went: with one the panel stays open, so Ⓧ's button shows.</summary>

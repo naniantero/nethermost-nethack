@@ -10,7 +10,8 @@ namespace NetHack3D;
 /// the matching commands listed under it. Enter answers (for `#`, the
 /// highlighted command), Tab completes, Up/Down move the highlight, Esc
 /// cancels. A click on a listed command runs it. The gamepad gets an on-screen
-/// keyboard (Core: PadKeyboard), shown at its first pad input.
+/// keyboard (Core: PadKeyboard), shown at its first pad input, with the
+/// question's last answers as a row over its keys.
 /// </summary>
 [GlobalClass]
 public partial class TextPrompt : CanvasLayer
@@ -41,6 +42,7 @@ public partial class TextPrompt : CanvasLayer
     private IReadOnlyList<ExtCommand> _matches = Array.Empty<ExtCommand>();
     private int _hot;
     private PadKeyboard _kb = new();
+    private readonly RecentAnswers _recent = new(); // getlin answers this game, offered again on the pad's keyboard
     private VBoxContainer _keys = null!;
     private readonly TriggerPulls _triggers = new();
     private Vector2I _stick;
@@ -166,7 +168,7 @@ public partial class TextPrompt : CanvasLayer
         HudButton.SetKey(_cancel, HudButton.BackKey());
         _field.Text = "";
         _field.VirtualKeyboardEnabled = true;
-        _kb = new PadKeyboard();
+        _kb = new PadKeyboard(ext ? Array.Empty<string>() : _recent.For(request.Prompt));
         _keys.Visible = false;
         _triggers.Reset();
         _stick = Vector2I.Zero;
@@ -175,6 +177,13 @@ public partial class TextPrompt : CanvasLayer
         SetProcess(true);
         Refilter(); // and fits the list
         _field.GrabFocus();
+    }
+
+    /// <summary>A new game: the last game's answers are not offered.</summary>
+    public void Reset()
+    {
+        Close();
+        _recent.Clear();
     }
 
     public void Close()
@@ -223,7 +232,9 @@ public partial class TextPrompt : CanvasLayer
             DisplayServer.VirtualKeyboardHide();
         HudText.SetKeyHint(_hint, _request?.IsExtCommand == true
             ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete"
-            : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift");
+            : _kb.HasRecent
+                ? "{Ⓐ} type, or use an earlier answer  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift"
+                : "{Ⓐ} type  ·  {Ⓧ} delete  ·  {Ⓨ} space  ·  {LT} shift");
         HudButton.SetKey(_ok, "Start");
         HudButton.SetKey(_cancel, "Ⓑ");
         Callable.From(FitList).CallDeferred(); // the keyboard's rows take the list's room
@@ -308,10 +319,14 @@ public partial class TextPrompt : CanvasLayer
         for (int r = 0; r < rows.Count; r++)
         {
             bool bottom = r == rows.Count - 1;
+            bool recent = r == 0 && _kb.HasRecent;
             var h = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             h.AddThemeConstantOverride("separation", HudTheme.SpaceS);
             for (int i = 0; i < rows[r].Count; i++)
-                h.AddChild(KeyCap(rows[r][i], bottom ? WideKeyWidth : KeyWidth, bottom, _kb.Hot == (r, i)));
+            {
+                bool hot = _kb.Hot == (r, i);
+                h.AddChild(recent ? KeyCap(rows[r][i], RecentKeyWidth, false, hot, TextRole.Row) : KeyCap(rows[r][i], bottom ? WideKeyWidth : KeyWidth, bottom, hot));
+            }
             _keys.AddChild(h);
         }
     }
@@ -320,6 +335,7 @@ public partial class TextPrompt : CanvasLayer
     private const int KeyWidth = 50;
     private const int WideKeyWidth = 105;
     private const float KeyHeight = 40;
+    private const int RecentKeyWidth = 170; // a recent answer's key: a longer one is cut with an ellipsis
     private static readonly Color KeyFill = new(0.07f, 0.058f, 0.045f, 0.98f);
     private static readonly Color HotKeyFill = new(0.20f, 0.15f, 0.07f, 1f);
     private static readonly Color HotKeyGlow = new(1f, 0.8f, 0.35f, 0.55f);
@@ -344,16 +360,23 @@ public partial class TextPrompt : CanvasLayer
         return b;
     }
 
-    private Control KeyCap(string label, int width, bool special, bool hot)
+    /// <summary>A key: its label in <paramref name="role"/>'s size (a recent answer's in Row's, trimmed to the key's width).</summary>
+    private Control KeyCap(string label, int width, bool special, bool hot, TextRole role = TextRole.Figure)
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(width, KeyHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", hot ? HotKeyBox : KeyBox);
-        var l = HudText.Make(TextRole.Figure, color: hot ? HudTheme.GoldAccent
-            : label == "OK" ? HudTheme.GoldAccent
+        bool answer = role != TextRole.Figure;
+        var l = HudText.Make(role, color: hot ? HudTheme.GoldAccent
+            : label == "OK" && !answer ? HudTheme.GoldAccent
             : special ? HudTheme.MutedSepia : HudTheme.ParchmentText);
-        l.Text = label == "OK" && _request?.IsExtCommand == true ? "Run" : label == "⇧" ? "⇧ Aa" : label;
+        l.Text = answer ? label : label == "OK" && _request?.IsExtCommand == true ? "Run" : label == "⇧" ? "⇧ Aa" : label;
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;
+        if (answer) // clipped, it asks no width of its own: the key stays RecentKeyWidth
+        {
+            l.ClipText = true;
+            l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        }
         p.AddChild(l);
         return p;
     }
@@ -380,6 +403,8 @@ public partial class TextPrompt : CanvasLayer
                 return; // nothing to run: keep typing or Esc
             answer = _matches[_hot].Name;
         }
+        else if (_request != null)
+            _recent.Remember(_request.Prompt, answer);
         Close();
         Submitted?.Invoke(answer);
     }

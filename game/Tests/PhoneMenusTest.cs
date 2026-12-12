@@ -119,6 +119,9 @@ public static class PhoneMenusTest
         await ctx.Settle();
         await ctx.Shot("phone_map");
         Inside(ctx, "the Map view", main.MapScreen.PanelRect());
+        var (mapRect, keyRect) = main.MapScreen.MapAndKeyRects();
+        ctx.Check("phone: the map ends above its key, the key inside the panel",
+            mapRect.End.Y <= keyRect.Position.Y && keyRect.End.Y <= main.MapScreen.PanelRect().End.Y, $"map {mapRect} key {keyRect}");
         main.CloseViews();
         await ctx.Settle();
 

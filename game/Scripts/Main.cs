@@ -663,7 +663,7 @@ public partial class Main : Node3D
         Death.Reset(Cam, Fade);
         Messages.ClearHistory();
         History.Close();
-        TextInput.Close();
+        TextInput.Reset();
         _doors.Clear();
         _bumps.Clear();
         _skills.Clear();

@@ -135,7 +135,7 @@ public static class HudTheme
     public const float DimDialog = 0.55f;  // menus, text prompt
     public const int OverViewOutline = 4;  // the outline of text standing on the 3D view (Vitals, the Hub's names)
     public static readonly Color OverViewOutlineColor = new(0, 0, 0, 0.9f);
-    public const float FadedAlpha = 0.4f;  // a row or ring answer that can't be (or isn't likely) the answer now: Items view prompt mode, a prompt's ring
+    public const float FadedAlpha = 0.4f;  // a row or ring answer that can't be (or isn't likely) the answer now: Items view prompt mode, a prompt's ring; the log's lines from before the last Snapshot
 
     /// <summary>
     /// Where a full-screen surface goes in a window of `vp`: `Edge` in from the window's safe area (a phone's camera

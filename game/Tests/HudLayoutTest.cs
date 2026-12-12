@@ -142,8 +142,12 @@ public static class HudLayoutTest
         if (size.X == 1024)
         {
             string longLine = "You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs at a pile of rotting corpses.";
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = new[] { "You hit the gecko.", "The gecko bites!" } });
             main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = new[] { longLine } });
             await ctx.Settle();
+            ctx.Check($"layout {at}: a Snapshot's new lines fade the earlier ones",
+                main.Messages.EarlierLines().Contains("The gecko bites!") && !main.Messages.EarlierLines().Contains(longLine),
+                string.Join(" | ", main.Messages.EarlierLines()));
             Rect2 info = main.LevelInfo.GetGlobalRect();
             log = main.Messages.LinesRect();
             ctx.Check($"layout {at}: a long message wraps, clear of the top-left column, still right-aligned",
@@ -241,6 +245,13 @@ public static class HudLayoutTest
             await ctx.Click(main.Here.GetGlobalRect().GetCenter());
             await ctx.Settle();
             ctx.Check("phone: and a tap opens it again", !main.Here.Folded);
+            var outside = new Vector2(size.X / 2.0f, size.Y * 0.3f); // on the map, over the panel: a press and release no menu takes
+            ctx.Root.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = outside, GlobalPosition = outside });
+            ctx.Root.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = outside, GlobalPosition = outside });
+            await ctx.Settle();
+            ctx.Check("phone: a tap outside the open panel folds it", main.Here.Folded);
+            await ctx.Click(main.Here.GetGlobalRect().GetCenter());
+            await ctx.Settle();
             main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(11, 5), HereFeature = "fountain" });
             await ctx.Settle();
             ctx.Check("phone: the next Tile starts folded", main.Here.Folded);

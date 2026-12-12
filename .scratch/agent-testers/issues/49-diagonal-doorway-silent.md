@@ -1,6 +1,6 @@
 # 49 — A diagonal step into a doorway says nothing, and the wall words don't explain
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558
@@ -22,3 +22,7 @@ has no words for a doorway, so that bump stays silent. The newcomer also found "
   intact doorway." (hack.c `test_move`). Cases in `WallBumpsTests`.
 - `dotnet/NetHack3D.Core/NewcomerHints.cs`: a one-time `doorway` card on the first such bump: "Doorways are entered
   and left straight, never diagonally." Hints cost a veteran nothing (principle 2). The wall words stay NetHack's.
+
+## Comments
+
+2026-12-12: Fixed: `WallBumps` names a diagonal bump into or out of an open door with NetHack's mention_walls words (second bump, as the walls). Doorways without a door (or broken) let a diagonal through in NetHack, so they say nothing. No hint card: the words say why.

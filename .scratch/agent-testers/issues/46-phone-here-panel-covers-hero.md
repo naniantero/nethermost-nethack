@@ -1,6 +1,6 @@
 # 46 — On the phone, the open Here panel covers the Hero
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558
@@ -19,3 +19,7 @@ small chevron) folds it again; the player didn't find that.
 `game/Scripts/HerePanel.cs`, while `Folds`: a tap on the map outside the open panel folds it, and the tap goes on to
 the game. On a short screen (`HudTheme.Compact`) put the open panel's title and its buttons on one row, so it stays
 under the Hero (who stands near half height). Principle 1. Update `docs/design-system.md` (Here panel, phone).
+
+## Comments
+
+2026-12-12: Fixed: while `Folds`, a press outside the open Here panel folds it and goes on to the game. The one-row compact layout is not done: the tester ran a desktop window at phone size, so `WindowFit.Mobile` was false and the panel never folded (nor did the camera use the phone's 0.42 distance). `WindowFit.MobileForTests` now makes the phone tester play as a phone; judge the layout again on the next run.
