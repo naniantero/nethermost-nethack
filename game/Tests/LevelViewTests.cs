@@ -18,6 +18,37 @@ public static class LevelViewTests
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
+        await RunCardTally(ctx);
+    }
+
+    /// <summary>The agent testers' missing-models tally: a glyph drawn as a letter Card is counted, with its letter.</summary>
+    public static async Task RunCardTally(TestContext ctx)
+    {
+        var v = new LevelView { CardTally = new NetHack3D.Core.Testers.LetterCardTally(), TallyDepth = 4, TallyTurn = 77 };
+        ctx.Root.AddChild(v);
+        await ctx.WaitFrame();
+
+        var snap = TestContext.MakeSnap(hero: new Vector2I(8, 5));
+        var flags = snap["flags"].AsByteArray();
+        var gclass = TestContext.FilledBytes((byte)GlyphClass.Terrain);
+        var chars = TestContext.FilledInts('.');
+        var glyphs = snap["glyphs"].AsInt32Array();
+        int i = 5 * MapConstants.Cols + 16;
+        gclass[i] = (byte)GlyphClass.Object;
+        chars[i] = ']'; // a strange object: no item mesh, so a Card
+        glyphs[i] = 4321;
+        flags[i] = (byte)(TileFlags.CanSee | TileFlags.Lit | TileFlags.Seen);
+        snap["flags"] = flags; // Variant copies arrays: fill first, then store
+        snap["gclass"] = gclass;
+        snap["chars"] = chars;
+        snap["glyphs"] = glyphs;
+        v.Apply(snap);
+
+        var cards = v.CardTally.Cards;
+        ctx.Check("a letter Card is tallied with its letter, depth and turn",
+            cards.Count == 1 && cards[0] == new NetHack3D.Core.Testers.LetterCard(4321, "]", 1, 4, 77),
+            string.Join(",", cards));
+        v.QueueFree();
     }
 
     public static async Task RunBlockSurface(TestContext ctx)

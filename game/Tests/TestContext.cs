@@ -29,6 +29,12 @@ public sealed class TestContext
     /// <summary>A phone's window in points (an iPhone 15 Pro, landscape).</summary>
     public static readonly Vector2I PhoneSize = new(852, 393);
 
+    /// <summary>An iPhone 15 Pro's safe-area insets in landscape: the Dynamic Island's side and the home indicator.</summary>
+    public static readonly SafeInsets PhoneInsets = new(59, 0, 59, 21);
+
+    /// <summary>A stand-in for an iPhone's on-screen keyboard in landscape, its suggestion bar included (points).</summary>
+    public const float PhoneKeyboard = 200;
+
     /// <summary>A caster for the suites that need spells (Main.Character).</summary>
     public const string Wizard = "role:Wizard,race:human,gender:male,align:neutral";
 

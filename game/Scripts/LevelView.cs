@@ -1174,6 +1174,14 @@ void fragment() {
 
     public Dictionary<string, BlockLayer> Blocks { get; } = new();
     public List<Label3D> Cards { get; } = new();
+
+    /// <summary>When set (agent testers), every glyph drawn as a Card is counted here: a missing model.</summary>
+    public NetHack3D.Core.Testers.LetterCardTally? CardTally { get; set; }
+
+    /// <summary>The depth and turn <see cref="CardTally"/> stamps a first sighting with; set by its owner.</summary>
+    public int TallyDepth { get; set; }
+    public int TallyTurn { get; set; }
+
     public Dictionary<string, PackedScene?> ModelScenes { get; } = new();
     public Dictionary<string, List<Node3D>> Models { get; } = new();
     private readonly Dictionary<string, List<Node3D>> _corpses = new();
@@ -1885,6 +1893,7 @@ void fragment() {
                 }
 
                 var l = GetCard(used);
+                if (i < glyphs.Length) CardTally?.Saw(glyphs[i], chars[i], TallyDepth, TallyTurn);
                 used++;
                 l.Text = char.ConvertFromUtf32(chars[i]);
                 var c = NetHackPalette.At(colors[i]);

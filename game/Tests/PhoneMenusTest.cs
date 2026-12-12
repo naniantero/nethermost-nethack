@@ -13,18 +13,13 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class PhoneMenusTest
 {
-    /// <summary>An iPhone 15 Pro's safe-area insets in landscape: the Dynamic Island's side and the home indicator.</summary>
-    private static readonly SafeInsets PhoneInsets = new(59, 0, 59, 21);
-
-    /// <summary>A stand-in for an iPhone's on-screen keyboard in landscape, its suggestion bar included (points).</summary>
-    private const float PhoneKeyboard = 200;
     private static readonly Color KeyboardGrey = new(0.35f, 0.35f, 0.37f);
 
     public static async Task Run(TestContext ctx)
     {
         bool was = HudButton.KeysShown;
         HudButton.KeysShown = false; // as a phone builds its HUD: no key hints, a pad included
-        WindowFit.InsetsForTests = PhoneInsets;
+        WindowFit.InsetsForTests = TestContext.PhoneInsets;
         try
         {
             var g = await ctx.StartGame("phone", ctx.Rt("test_runtime_phone"), TestContext.PhoneSize, m => m.Character = TestContext.Wizard);
@@ -155,7 +150,7 @@ public static class PhoneMenusTest
         var h = main.History.PanelRect();
         var vp = (Vector2)ctx.Root.Size;
         ctx.Check("phone: the message history keeps clear of the camera cutout and home indicator",
-            h.Position.X >= PhoneInsets.Left - 1 && h.End.Y <= vp.Y - PhoneInsets.Bottom + 1 && h.End.X <= vp.X - PhoneInsets.Right + 1, $"{h}");
+            h.Position.X >= TestContext.PhoneInsets.Left - 1 && h.End.Y <= vp.Y - TestContext.PhoneInsets.Bottom + 1 && h.End.X <= vp.X - TestContext.PhoneInsets.Right + 1, $"{h}");
         main.History.Close();
         await ctx.Settle();
 
@@ -176,11 +171,11 @@ public static class PhoneMenusTest
     /// </summary>
     private static async Task OverKeyboard(TestContext ctx, GameSession g, Main main)
     {
-        float top = ctx.Root.Size.Y - PhoneKeyboard - HudTheme.Edge + 1;
+        float top = ctx.Root.Size.Y - TestContext.PhoneKeyboard - HudTheme.Edge + 1;
         await ctx.Key(Godot.Key.Numbersign, '#');
         await g.Until(() => main.TextInput.IsOpen());
         await ctx.Settle();
-        WindowFit.KeyboardForTests = PhoneKeyboard; // it rises once the field has focus
+        WindowFit.KeyboardForTests = TestContext.PhoneKeyboard; // it rises once the field has focus
         var kb = KeyboardStandIn(ctx);
         await ctx.Settle();
         await ctx.Shot("phone_textprompt_keyboard");
@@ -191,7 +186,7 @@ public static class PhoneMenusTest
             BesideField(p) && !p.TitleShown() && !p.MoreShown(), $"field {p.FieldRect()} cancel {p.CancelButton.GetGlobalRect()} more {p.MoreShown()}");
         ctx.Check("phone: over the keyboard the # prompt shows a command", p.ListRect().Size.Y >= HudTheme.ButtonLarge, $"{p.ListRect()}");
         ctx.Check("phone: the # prompt lies over the on-screen keyboard, inside the safe area",
-            p.PanelRect().End.Y <= top && p.PanelRect().Position.Y >= PhoneInsets.Top + HudTheme.Edge - 1, $"{p.PanelRect()} keyboard top {top}");
+            p.PanelRect().End.Y <= top && p.PanelRect().Position.Y >= TestContext.PhoneInsets.Top + HudTheme.Edge - 1, $"{p.PanelRect()} keyboard top {top}");
         p.Cancel();
         await ctx.Settle();
 
@@ -222,7 +217,7 @@ public static class PhoneMenusTest
         var layer = new CanvasLayer { Layer = HudLayers.TextInput + 1 };
         var r = new ColorRect { Color = KeyboardGrey, MouseFilter = Control.MouseFilterEnum.Ignore };
         r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
-        r.OffsetTop = -PhoneKeyboard;
+        r.OffsetTop = -TestContext.PhoneKeyboard;
         layer.AddChild(r);
         ctx.Root.AddChild(layer);
         return layer;
@@ -362,7 +357,7 @@ public static class PhoneMenusTest
     private static void Inside(TestContext ctx, string what, Rect2 r)
     {
         Vector2 vp = ctx.Root.Size;
-        var i = PhoneInsets;
+        var i = TestContext.PhoneInsets;
         var screen = new Rect2(i.Left + HudTheme.Edge, i.Top + HudTheme.Edge,
             vp.X - i.Left - i.Right - 2 * HudTheme.Edge, vp.Y - i.Top - i.Bottom - 2 * HudTheme.Edge).Grow(1);
         ctx.Check($"phone: {what} lies inside the safe area, Edge in", screen.Encloses(r), $"{r} in {screen}");
