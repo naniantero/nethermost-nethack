@@ -42,6 +42,10 @@ public partial class MainMenuView : CanvasLayer
     private const float TitleListGap = 76f;  // the logo's hairlines to the first choice
     private const float TitleHintFoot = 36f; // the key hint above the screen's foot
     private const float MinTitleScale = 0.5f;
+    // Sideways (a short screen): the choices narrower (the title's longest is "New game"), the logo and they apart.
+    private static readonly Vector2 SideChoiceSize = new(200, 56);
+    private const int SideGap = HudTheme.SpaceXxl * 2;
+    private const int SideMargin = HudTheme.SpaceXxl; // in from the safe area: the logo's swashes reach past its box
     private static readonly Vector2 VignetteCentre = new(0.5f, 0.42f); // a little above the middle, as the artboard
     private const float VignetteReach = 0.78f; // centre to rim, of the screen's height: past the bottom corners
     private const float VignetteCentreAlpha = 0.15f;
@@ -70,6 +74,9 @@ public partial class MainMenuView : CanvasLayer
     private readonly Control _top;
     private readonly TitleLogo _logo;
     private readonly Control _logoGap;
+    private readonly BoxContainer _stage;
+    private readonly Control _rest;
+    private bool _side;
     private readonly VBoxContainer _col;
     private readonly Control _foot;
     private readonly VBoxContainer _list;
@@ -116,21 +123,25 @@ public partial class MainMenuView : CanvasLayer
         HudTheme.OnClickBeside(_root, Back); // a click beside the choices goes back to the game (or from the question to the list)
         _root.Resized += LayoutTitle;
 
-        // A page down the screen: centred as the menu (equal room above and below), under the logo as the title.
+        // A page down the screen: centred as the menu (equal room above and below), under the logo as the title. On a
+        // short screen (a phone in landscape) the title's stage turns sideways: the logo on the left, the choices right.
         var page = _page = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         page.AddThemeConstantOverride("separation", 0);
         page.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(page);
         _top = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         page.AddChild(_top);
+        _stage = new BoxContainer { Vertical = true, MouseFilter = Control.MouseFilterEnum.Ignore };
+        page.AddChild(_stage);
         _logo = new TitleLogo { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
-        page.AddChild(_logo);
+        _stage.AddChild(_logo);
         _logoGap = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
-        page.AddChild(_logoGap);
+        _stage.AddChild(_logoGap);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         col.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
-        page.AddChild(_col = col);
-        page.AddChild(new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        _stage.AddChild(_col = col);
+        _rest = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        page.AddChild(_rest);
         _foot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop }; // a press between choices doesn't close
         _list.AddThemeConstantOverride("separation", HudTheme.SpaceS);
@@ -232,7 +243,33 @@ public partial class MainMenuView : CanvasLayer
         _hint.Reparent(_title ? _page : _col);
         if (_title)
             _page.MoveChild(_hint, _foot.GetIndex());
+        if (!_title)
+            SetSide(false);
         ShowHint(); // lays the title out too, the hint's room known
+    }
+
+    /// <summary>The title's stage sideways (`side`: the logo left, the choices right) or down the screen.</summary>
+    private void SetSide(bool side)
+    {
+        _side = side;
+        _stage.Vertical = !side;
+        _stage.AddThemeConstantOverride("separation", side ? SideGap : 0);
+        _stage.SizeFlagsVertical = side ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
+        _rest.Visible = !side;
+        _logoGap.Visible = _title && !side;
+        // Sideways each takes its half and stands centred in it; down the screen each is centred across it.
+        var across = side ? Control.SizeFlags.Expand | Control.SizeFlags.ShrinkCenter : Control.SizeFlags.ShrinkCenter;
+        var down = side ? Control.SizeFlags.ShrinkCenter : Control.SizeFlags.Fill;
+        foreach (var c in new Control[] { _logo, _col })
+        {
+            c.SizeFlagsHorizontal = across;
+            c.SizeFlagsVertical = down;
+        }
+        foreach (var b in _buttons)
+            b.CustomMinimumSize = side ? SideChoiceSize : ChoiceSize;
+        var i = WindowFit.Insets();
+        _page.OffsetLeft = side ? i.Left + SideMargin : 0;
+        _page.OffsetRight = side ? -(i.Right + SideMargin) : 0;
     }
 
     /// <summary>
@@ -246,6 +283,12 @@ public partial class MainMenuView : CanvasLayer
             return;
         float h = _root.Size.Y;
         float k = Mathf.Clamp(h / WindowFit.Reference.Y, MinTitleScale, 1f);
+        SetSide(HudTheme.Compact(_root.Size));
+        if (_side)
+        {
+            LayoutSide(h, k);
+            return;
+        }
         _logo.SetLogoSize(Mathf.RoundToInt(TitleLogo.FullSize * k));
         float gap = TitleListGap * k, foot = TitleHintFoot * k, inset = WindowFit.Insets().Bottom;
         float fixedPart = _logo.GetCombinedMinimumSize().Y + _col.GetCombinedMinimumSize().Y + (_hint.Visible ? _hint.GetCombinedMinimumSize().Y : 0) + inset;
@@ -256,6 +299,22 @@ public partial class MainMenuView : CanvasLayer
         // The logo's em box TitleTop from the top, as the artboard; less where the page doesn't fit.
         float left = spare - _logoGap.CustomMinimumSize.Y - (_foot.CustomMinimumSize.Y - inset);
         _top.CustomMinimumSize = new Vector2(0, Mathf.Clamp(TitleTop * k - _logo.LineAbove(), 0, Mathf.Max(0, left / 2)));
+    }
+
+    /// <summary>
+    /// The sideways title: the logo as big as the room beside the choices lets it be (not over FullSize), the stage
+    /// filling the height between the top and the hint.
+    /// </summary>
+    private void LayoutSide(float h, float k)
+    {
+        var i = WindowFit.Insets();
+        float room = _root.Size.X - i.Left - i.Right - 2 * SideMargin - SideChoiceSize.X - SideGap;
+        _logo.SetLogoSize(TitleLogo.FullSize);
+        float wide = _logo.GetCombinedMinimumSize().X;
+        _logo.SetLogoSize(Mathf.Clamp(Mathf.FloorToInt(TitleLogo.FullSize * room / wide), 1, TitleLogo.FullSize));
+        _logoGap.CustomMinimumSize = Vector2.Zero;
+        _top.CustomMinimumSize = new Vector2(0, i.Top);
+        _foot.CustomMinimumSize = new Vector2(0, Mathf.Round(TitleHintFoot * k + i.Bottom));
     }
 
     /// <summary>

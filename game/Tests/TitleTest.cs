@@ -8,7 +8,8 @@ namespace NetHack3D.Tests;
 /// The title screen (the Main menu's title mode), as the real game opens it at launch (<see cref="Main.ShowTitle"/>):
 /// a fresh game offers Start · Settings · Quit; a restored save Continue · New game · Settings · Quit. Esc, B and Select
 /// do nothing; Settings goes back to it; Start or Continue leaves it for good (the Main menu is the menu again). New
-/// game asks first and starts a new game straight in. At a phone's size the logo, the choices and the hint fit.
+/// game asks first and starts a new game straight in. At a phone's size the logo stands left of the choices, and they
+/// and the hint fit.
 /// With HUB_SHOTS set to a folder (and a window), saves each.
 /// </summary>
 public static class TitleTest
@@ -106,7 +107,7 @@ public static class TitleTest
         await Phone(ctx);
     }
 
-    /// <summary>At a phone's size (no key hints, an iPhone's insets) the logo and the choices fit, the logo above the choices.</summary>
+    /// <summary>At a phone's size (no key hints, an iPhone's insets) the logo and the choices fit, the logo left of the choices.</summary>
     private static async Task Phone(TestContext ctx)
     {
         bool was = HudButton.KeysShown;
@@ -123,8 +124,10 @@ public static class TitleTest
             ctx.Check("title phone: the logo and the last choice are on the screen",
                 screen.Encloses(title.LogoRect()) && screen.Encloses(last.GetGlobalRect()),
                 $"logo {title.LogoRect()} last {last.GetGlobalRect()}");
-            ctx.Check("title phone: the logo is above the first choice",
-                title.LogoRect().End.Y <= title.ChoiceButton(MainMenuView.Choice.Resume).GetGlobalRect().Position.Y);
+            var first = title.ChoiceButton(MainMenuView.Choice.Resume).GetGlobalRect();
+            ctx.Check("title phone: the logo stands left of the choices, in the safe area",
+                title.LogoRect().End.X <= first.Position.X && title.LogoRect().Position.X >= TestContext.PhoneInsets.Left,
+                $"logo {title.LogoRect()} first {first}");
             await ctx.WaitSeconds(0.5);
             await ctx.Shot("title_start_phone");
 
