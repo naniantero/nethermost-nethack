@@ -1,0 +1,25 @@
+{
+  "plan": "quadruped",
+  "real": 0.18,
+  "note": "NetHack: lizard.",
+  "body": [0.3, 0.1, 0.07],
+  "leg": 0.0315,
+  "leg_width": 0.03,
+  "leg_splay": 0.03,
+  "head": 0.09,
+  "head_shape": [1.0, 1.15, 0.6],
+  "muzzle": 0,
+  "nose": false,
+  "eye": 1.0,
+  "ear": 0,
+  "tail": 0.32,
+  "tail_angle": -8,
+  "tail_width": 1.6,
+  "tail_curl": 88,
+  "colors": {
+    "fur": [0.333, 0.514, 0.176],
+    "belly": [0.6, 0.6, 0.45],
+    "paw": [0.302, 0.459, 0.141],
+    "eye": [0.03, 0.03, 0.03]
+  }
+}

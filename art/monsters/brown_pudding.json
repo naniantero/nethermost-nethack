@@ -1,0 +1,13 @@
+{
+  "plan": "blob",
+  "real": 1.12,
+  "note": "NetHack: brown pudding.",
+  "dome": [0.22, 0.16],
+  "smooth": 2,
+  "colors": {
+    "body": [0.416, 0.22, 0.094],
+    "spot": [0.925, 0.78, 0.475]
+  },
+  "real_axis": "span",
+  "lumps": 5
+}

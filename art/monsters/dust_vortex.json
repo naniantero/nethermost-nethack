@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: dust vortex.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.722, 0.533, 0.306],
+    "rim": [0.925, 0.831, 0.627]
+  },
+  "whorls": 5
+}

@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 0.56,
+  "note": "NetHack: black light.",
+  "radius": 0.18,
+  "float": 0.38,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.086, 0.047, 0.149],
+    "nub": [0.408, 0.247, 0.573]
+  },
+  "nubs": 9
+}

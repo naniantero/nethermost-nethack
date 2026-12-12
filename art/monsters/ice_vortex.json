@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: ice vortex.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.459, 0.718, 0.937],
+    "rim": [0.898, 0.996, 1.0]
+  },
+  "whorls": 7
+}

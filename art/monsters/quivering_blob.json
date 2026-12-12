@@ -1,0 +1,13 @@
+{
+  "plan": "blob",
+  "real": 0.73,
+  "note": "NetHack: quivering blob.",
+  "dome": [0.22, 0.25],
+  "smooth": 2,
+  "colors": {
+    "body": [0.867, 0.851, 0.745],
+    "spot": [0.925, 0.78, 0.475]
+  },
+  "real_axis": "span",
+  "lumps": 4
+}

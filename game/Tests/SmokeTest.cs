@@ -45,7 +45,9 @@ public static class SmokeTest
             for (int mon = 0; NetHackBridgeClient.MonsterName(mon) is { Length: > 0 } species; mon++)
                 if (species == name)
                     forms.Add(LevelView.ModelId(mon));
-            ctx.Check($"smoke: distinct {name} models", forms.SequenceEqual(new[] { name, name + "_human" }));
+            ctx.Check($"smoke: distinct {name} models",
+                forms.SequenceEqual(new[] { name, name + "_human" })
+                && forms.All(id => ResourceLoader.Exists(LevelView.ModelPath(id))));
         }
 
         bool moved = false;

@@ -222,6 +222,15 @@ def _beast_head(d, hs, sw, sl, sh, hy, hz):
     if d.get("nose", True):
         box("nose", "head", (hs * 0.22, hs * 0.12, hs * 0.16),
             (0, front - mz + 0.005, hz - hs * (0.08 if mz else 0.05)), "nose", bevel=0.4)
+    if d.get("trunk"):
+        t = d["trunk"]
+        _tube("trunk", "head", [(0, front - y * t, hz - z * t) for y, z in
+              [(-0.04, 0), (0.18, 0.18), (0.22, 0.75), (0.4, 0.88), (0.51, 0.74)]],
+              [hs * f for f in (0.2, 0.18, 0.115, 0.09, 0.08)], "fur")
+        for sx in (1, -1):
+            _tube("tusk", "head", [(sx * hs * x, front - y * t, hz - z * hs) for x, y, z in
+                  [(0.23, -0.02, 0.2), (0.3, 0.3, 0.35), (0.35, 0.63, 0.18), (0.32, 0.76, -0.15)]],
+                  [hs * f for f in (0.1, 0.08, 0.055, 0.005)], "tusk")
     es = d.get("eye", 1.0)
     for sx in (1, -1):
         face_eye("head", (sx * hs * 0.24 * sw / 0.95, front, hz + hs * 0.12), hs * 0.14 * es, hs * 0.14 * es)
@@ -719,6 +728,15 @@ def bug(d):
     for k in range(d.get("stripes", 0)):
         sy = ay - al / 2 + al * (k + 0.75) / (d["stripes"] + 0.5)
         box("stripe", "body", (aw * 1.04, al * 0.14, ah * 1.04), (0, sy, zb + ah * 0.2), "stripe", bevel=0.45)
+    if d.get("scorpion"):
+        _tube("sting", "body", [(0, ay + al * y, zb + al * z) for y, z in
+              [(0.25, 0), (0.7, 0.25), (0.88, 0.86), (0.62, 1.35), (0.1, 1.54), (-0.22, 1.21)]],
+              [aw * f for f in (0.22, 0.21, 0.18, 0.15, 0.18, 0.01)], "sting")
+        for sx in (1, -1):
+            for finger in (0.6, 1.2):
+                _tube("claw", "body", [(sx * aw * x, parts_y[0][0] - al * y, zb) for x, y in
+                      [(0.2, -0.18), (0.91, 0.24), (finger, 0.61), (0.9, 0.98)]],
+                      [aw * f for f in (0.12, 0.19, 0.14, 0.01)], "leg")
     if d.get("stinger"):
         s = d["stinger"]
         cone("stinger", "body", aw * 0.12, 0.0, s, (0, ay + al / 2 + s / 2 - 0.005, zb + ah * 0.1), "stripe"
@@ -783,12 +801,19 @@ def flyer(d):
              "head": ((0, -L / 2, z), (0, -L / 2 - hs, z), "body")}
     box("body", "body", (W, L, H), (0, 0, z), "fur")
     hy = -L / 2 - hs * 0.4
+    if d.get("beak"):
+        cone("beak", "head", hs * 0.26, 0.005, d["beak"], (0, hy - hs * 0.48 - d["beak"] / 2, z),
+             "beak", rot=(90, 0, 0))
+        for i in range(d.get("comb", 0)):
+            cone("comb", "head", hs * 0.19, 0, hs * 0.48, (0, hy + (i - 1) * hs * 0.29, z + hs * 0.67),
+                 "comb", rot=(-18, 0, 0))
+        _along("tail", "body", (0, L * 0.35, z), (0, L, z + H * 0.5), W * 0.5, H * 0.32, "wing", taper=1.5)
     box("skull", "head", (hs, hs, hs * 0.9), (0, hy, z + H * 0.15), "fur")
     for side, sx in (("l", 1), ("r", -1)):
         face_eye("head", (sx * hs * 0.24, hy - hs / 2, z + H * 0.25), hs * 0.18, hs * 0.18)
-        ex = d["ear"]
-        cone("ear", "head", hs * 0.22, 0.0, ex, (sx * hs * 0.3, hy, z + H * 0.15 + hs * 0.45 + ex / 2 - 0.01), "ear",
-             rot=(0, sx * 15, 0), verts=4)
+        if (ex := d["ear"]):
+            cone("ear", "head", hs * 0.22, 0.0, ex, (sx * hs * 0.3, hy, z + H * 0.15 + hs * 0.45 + ex / 2 - 0.01), "ear",
+                 rot=(0, sx * 15, 0), verts=4)
         # wing: a thin fan from the shoulder, its bone pointing forward so "rot y" flaps it
         root = (sx * W / 2, -L * 0.15, z + H * 0.2)
         bones["wing_" + side] = (root, (root[0], root[1] - 0.1, root[2]), "body")
@@ -876,6 +901,13 @@ def serpent(d):
         if "belly" in MATS and pts[i][2] < Wd:
             _along("belly", name, (pts[i][0], pts[i][1], pts[i][2] - w0 * 0.3), (pts[i + 1][0], pts[i + 1][1],
                    pts[i + 1][2] - w1 * 0.3), w0 * 0.8, w0 * 0.3, "belly", taper=w1 / w0)
+    if d.get("fins"):
+        for sx in (1, -1):
+            _along("fin", "seg_0", pts[0], Vector(pts[0]) + Vector((0, Wd * 0.8, sx * Wd * 0.45)),
+                   Wd * 0.1, Wd * 0.36, "fin", taper=0.1)
+        mid = n // 2
+        cone("fin", "seg_%d" % mid, Wd * 0.44, 0, Wd, Vector(pts[mid]) + Vector((0, 0, Wd * 0.58)),
+             "fin", rot=(-28, 0, 0), verts=4)
     neck = Vector(pts[-1])
     bones["head"] = (tuple(neck), tuple(neck + Vector((0, -hl, 0))), "seg_%d" % (n - 1))
     hc = neck + Vector((0, -hl * 0.45, hh * 0.15))
