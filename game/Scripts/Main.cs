@@ -123,7 +123,8 @@ public partial class Main : Node3D
     /// </summary>
     private ulong _searchHeldSince;
 
-    /// <summary>The stick ran (right trigger held): no more steps until it is back at the centre.</summary>
+    /// <summary>The stick ran (right trigger held), or the Hero was hurt while it was held (agent-tester issue 28: a held
+    /// push into a fight kept attacking): no more steps until it is back at the centre.</summary>
     private bool _ranUntilCentre;
     private readonly TriggerPulls _triggers = new();
     private float _stackTop = HudTheme.BottomEdge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
@@ -470,6 +471,8 @@ public partial class Main : Node3D
     {
         if (!snap.Step)
             _awaiting = false;
+        if (_padNext != 0 && _snap != null && snap.Hp < _snap.Hp)
+            _ranUntilCentre = true; // a held stick stops once the Hero is hurt: the next push is the player's call
         _snap = snap;
 
         Level.Apply(snap, travelling ? TravelStep : LevelView.HeroStep);

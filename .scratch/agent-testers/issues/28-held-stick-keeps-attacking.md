@@ -1,6 +1,6 @@
 # 28 — A held stick keeps attacking while the Hero is being hurt
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-181310
@@ -26,3 +26,9 @@ must come back to the centre before it steps or attacks again. The first push al
 Trade-off: a pad player who wants to keep swinging pushes again after each hit taken. A milder version stops the hold
 only under half HP. Developer's choice. Case in `PadTest`: a held stick into a hostile that hits stops after that
 Snapshot.
+
+## Comments
+
+2026-12-12: developer's choice 2a (any HP loss). `Main.ApplySnapshot`: a Snapshot with lower HP while the stick is held
+sets `_ranUntilCentre` (the RT run's flag), so the stick must come back to the centre before it steps or attacks again.
+`PadTest` (`HeldIntoAFight`, wizard-mode ^G orc-captain) checks no turn passes after the hurt Snapshot during a 3 s hold.

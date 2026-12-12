@@ -168,5 +168,60 @@ public static class PadTest
         ctx.Check("pad: the full map is closed", !main.MapScreen.IsOpen());
 
         await g.End();
+        await HeldIntoAFight(ctx);
+    }
+
+    /// <summary>
+    /// A stick held into a fight stops once the Hero is hurt (agent-tester issue 28, developer's choice 2a: any HP loss):
+    /// no turn passes after the Snapshot that shows the hurt until the stick comes back to the centre.
+    /// </summary>
+    private static async Task HeldIntoAFight(TestContext ctx)
+    {
+        const string name = "pad: a held stick stops attacking once the Hero is hurt";
+        var g = await ctx.StartGame("pad", ctx.Rt("test_runtime_pad_hurt"), TestContext.WideSize,
+            m => { m.Seed = Seed; m.DebugMode = true; });
+        if (g == null)
+            return;
+        g.Main.SendKey(KeyCodes.Ctrl('g'));
+        await g.Until(() => g.Snap.TextInput != null);
+        g.Main.Bridge.SendText("orc-captain"); // wizard mode's ^G: a hostile beside the Hero that hits often and lasts a few blows
+        await g.NextSnap();
+        var hero = g.Snap.Hero;
+        (int Dx, int Dy)? toward = null;
+        foreach (var (way, _, _) in TileCommands.MoveKeys)
+        {
+            var t = new TilePos(hero.X + way.X, hero.Y + way.Y);
+            if (t.InBounds && g.Snap.GClass[t.Index] == (byte)GlyphClass.Monster
+                && Hostiles.IsHostileName(NetHack3D.Bridge.NetHackBridgeClient.GlyphName(g.Snap.Glyphs[t.Index])))
+            {
+                toward = (way.X, way.Y);
+                break;
+            }
+        }
+        if (toward is not var (dx, dy))
+        {
+            ctx.Skip(name, "no hostile beside the Hero after ^G");
+            await g.End();
+            return;
+        }
+
+        var seen = new System.Collections.Generic.List<(int Hp, int Turn)>();
+        void Note(Snapshot s)
+        {
+            if (!s.Step)
+                seen.Add((s.Hp, StatusLine.Turn(s)));
+        }
+        g.Main.Bridge.SnapshotReceived += Note;
+        await ctx.PadHold(3.0, x: dx, y: dy); // about 15 repeats if nothing stopped it
+        await g.NextSnap(0.5);
+        g.Main.Bridge.SnapshotReceived -= Note;
+
+        int hurt = Enumerable.Range(1, Math.Max(0, seen.Count - 1)).FirstOrDefault(i => seen[i].Hp < seen[i - 1].Hp);
+        if (hurt == 0)
+            ctx.Skip(name, $"the Hero wasn't hurt in the hold: {string.Join(" ", seen.Select(s => $"{s.Hp}@{s.Turn}"))}; said {string.Join(" | ", g.Said.TakeLast(12))}");
+        else
+            ctx.Check(name, seen.Skip(hurt + 1).All(s => s.Turn == seen[hurt].Turn),
+                string.Join(" ", seen.Select(s => $"{s.Hp}@{s.Turn}")));
+        await g.End();
     }
 }
