@@ -105,8 +105,7 @@ public static class TileCommands
             list.Add(Commands.PickUp);
             list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
-            list.Add(KeysEntry("Inventory", "i"));
-            list.Add(KeysEntry("Pray", KeyCodes.Meta('p')));
+            list.Add(KeysEntry("Inventory", "i")); // Pray is in More… (issue 51)
         }
         else
         {
@@ -266,6 +265,7 @@ public static class TileCommands
             Commands.Enhance,
             KeysEntry("Help", "?"),
         }),
+        KeysEntry("Pray", KeyCodes.Meta('p')), // out of the Hero's ring: not one step from the everyday entries (issue 51)
         KeysEntry("# Command", "#"), // the `#` list: with no keyboard, the way to every other Command
     };
 

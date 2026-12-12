@@ -15,6 +15,7 @@ public partial class MessageLog : CanvasLayer
 {
     public const int MAX_LINES = 6;
     private const float HOLD = 6.0f; // seconds a message stays fully readable
+    private const float ImportantHold = 20.0f; // an important line's (ImportantLines: life saving's)
     private const float FADE = 3.0f; // seconds it then takes to fade away
     private const float FADE_IN = 0.14f; // seconds a new message takes to appear
     // The log's own outlined line, not Vitals.TextLabel's look (ticket 52, decision 4).
@@ -23,14 +24,21 @@ public partial class MessageLog : CanvasLayer
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
-    // As _lines' children, oldest first; Earlier: from a Snapshot before the last one that said something (faded, issue 47).
-    private readonly List<(Label Label, float Age, float Height, bool Earlier)> _entries = new();
+    // As _lines' children, oldest first; Earlier: from a Snapshot before the last one that said something (faded, issue 47);
+    // Important: ImportantLines' (gold, held longer, never faded as earlier; issue 32). Earlier and important lines are
+    // both "old": the log drops the plain old ones first, then the important ones, and the newest Snapshot's last.
+    private readonly List<(Label Label, float Age, float Height, bool Earlier, bool Important, bool Old)> _entries = new();
+    private readonly ImportantLines _important = new();
     private CanvasLayer _promptLayer = null!; // over a prompt's ring's blur while beside it
 
     /// <summary>Every message this game, for the history window.</summary>
     public MessageHistory History { get; private set; } = new();
 
-    public void ClearHistory() => History = new MessageHistory();
+    public void ClearHistory()
+    {
+        History = new MessageHistory();
+        _important.Clear();
+    }
 
     /// <summary>Drops every shown line and the history: the log starts empty (a runner's setup leaves no trace).</summary>
     public void Clear()
@@ -97,10 +105,7 @@ public partial class MessageLog : CanvasLayer
         foreach (var e in _entries)
             used += e.Height + HudTheme.RowGap;
         while (_entries.Count > 0 && _top + used > bottom)
-        {
-            used -= _entries[0].Height + HudTheme.RowGap;
-            Drop();
-        }
+            used -= Drop() + HudTheme.RowGap;
     }
 
     /// <summary>The prompt line's box on screen: over the stack it's laid out on the next frame, so it's worked out here.</summary>
@@ -112,13 +117,20 @@ public partial class MessageLog : CanvasLayer
         return new Rect2((vp.X - size.X) / 2, vp.Y - _promptBottom - size.Y, size);
     }
 
-    /// <summary>The oldest line leaves the log.</summary>
-    private void Drop()
+    /// <summary>A line leaves the log: the oldest plain one from an earlier Snapshot, else the oldest important one from
+    /// one, else the oldest; its height.</summary>
+    private float Drop()
     {
-        var old = _entries[0].Label;
-        _entries.RemoveAt(0);
+        int i = _entries.FindIndex(e => e.Old && !e.Important);
+        if (i < 0)
+            i = _entries.FindIndex(e => e.Old);
+        if (i < 0)
+            i = 0;
+        var (old, _, h, _, _, _) = _entries[i];
+        _entries.RemoveAt(i);
         _lines.RemoveChild(old);
         old.QueueFree();
+        return h;
     }
 
 
@@ -246,7 +258,7 @@ public partial class MessageLog : CanvasLayer
         if (s.Messages.Count > 0)
             MarkEarlier();
         foreach (string m in s.Messages)
-            AddMessage(m);
+            AddMessage(m, _important.Note(m));
         if (s.Messages.Count == 0 && _prompt.Text == s.Prompt)
             return; // nothing new: most travel steps
         _prompt.Text = s.Prompt;
@@ -259,7 +271,7 @@ public partial class MessageLog : CanvasLayer
     private void MarkEarlier()
     {
         for (int i = 0; i < _entries.Count; i++)
-            _entries[i] = _entries[i] with { Earlier = true };
+            _entries[i] = _entries[i] with { Earlier = !_entries[i].Important, Old = true };
     }
 
     /// <summary>The texts now in the log that came before the last Snapshot's, oldest first (for tests).</summary>
@@ -269,7 +281,7 @@ public partial class MessageLog : CanvasLayer
     public void Say(string text)
     {
         MarkEarlier(); // a bump's own press: its Snapshot brought no line
-        AddMessage(text);
+        AddMessage(text, important: false);
         QueueFit();
     }
 
@@ -287,20 +299,24 @@ public partial class MessageLog : CanvasLayer
         return result;
     }
 
-    private void AddMessage(string text)
+    /// <summary>The texts now in the log that are important (gold, held longer), oldest first (for tests).</summary>
+    public string[] ImportantShown() => _entries.Where(e => e.Important).Select(e => e.Label.Text).ToArray();
+
+    private void AddMessage(string text, bool important)
     {
         History.Add(new[] { text });
         var l = new Label { Text = text };
-        Color tint = text.Contains("hit") || text.Contains("miss") || text.Contains("kill") || text.Contains("bite")
-            ? HudTheme.LogCombat
-            : (text.StartsWith("You see here") || (text.Length > 4 && text[1] == ' ' && text[2] == '-')
-                ? HudTheme.LogItem
-                : HudTheme.ParchmentText);
+        Color tint = important ? HudTheme.GoldAccent : MessageHistory.KindOf(text) switch
+        {
+            MessageKind.Combat => HudTheme.LogCombat,
+            MessageKind.Item => HudTheme.LogItem,
+            _ => HudTheme.ParchmentText,
+        };
         Style(l, HudTheme.TextLarge, tint);
         l.HorizontalAlignment = HorizontalAlignment.Right;
         float h = FitWidth(l);
         _lines.AddChild(l);
-        _entries.Add((l, 0.0f, h, false));
+        _entries.Add((l, 0.0f, h, false, important, false));
         while (_entries.Count > MAX_LINES)
             Drop();
         SetProcess(true);
@@ -312,11 +328,11 @@ public partial class MessageLog : CanvasLayer
         bool anyVisible = false;
         for (int i = 0; i < _entries.Count; i++)
         {
-            var (l, age, h, earlier) = _entries[i];
+            var (l, age, h, earlier, important, old) = _entries[i];
             age += dt;
-            _entries[i] = (l, age, h, earlier);
+            _entries[i] = (l, age, h, earlier, important, old);
             float fadeIn = Mathf.Clamp(age / FADE_IN, 0.0f, 1.0f);
-            float fadeOut = Mathf.Clamp(1.0f - (age - HOLD) / FADE, 0.0f, 1.0f);
+            float fadeOut = Mathf.Clamp(1.0f - (age - (important ? ImportantHold : HOLD)) / FADE, 0.0f, 1.0f);
             float a = Mathf.Min(fadeIn, fadeOut) * (earlier ? HudTheme.FadedAlpha : 1.0f);
             var mod = l.Modulate;
             if (mod.A != a)

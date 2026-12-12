@@ -18,9 +18,9 @@ public class TileCommandsTests
         var lbls = Fixtures.Labels(me);
         Assert.Contains("Pick up", lbls);
         Assert.Contains("Search", lbls);
-        Assert.Contains("Pray", lbls);
+        Assert.DoesNotContain("Pray", lbls); // in More… (agent-tester issue 51)
         Assert.Contains("More…", lbls);
-        Assert.Equal(((char)0xF0).ToString(), KeysOf(me, "Pray"));
+        Assert.Equal(((char)0xF0).ToString(), KeysOf(TileCommands.More(), "Pray"));
         Assert.DoesNotContain("Go down", lbls);
 
         s.Terrain[s.Hero.Index] = (byte)TerrainKind.StairsDown;
@@ -162,7 +162,7 @@ public class TileCommandsTests
         Assert.Equal(new[] { "Step", "Step, pick up" }, TileCommands.Hint(s, new TilePos(10, 6)));
 
         var more = far[^1].More!;
-        Assert.Equal(new[] { "Items", "Wear", "Actions", "Info", "# Command" }, Fixtures.Labels(more));
+        Assert.Equal(new[] { "Items", "Wear", "Actions", "Info", "Pray", "# Command" }, Fixtures.Labels(more));
         Assert.All(more, g => Assert.True(g.More == null || g.More.Count <= 8));
     }
 

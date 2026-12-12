@@ -1,6 +1,6 @@
 # 32 — Dlvl 10: missed swings and an instadeath from a quasit's poison
 
-Status: needs-triage
+Status: done
 Category: nethack
 Size: medium
 Seen in: 20261212-181310
@@ -35,3 +35,5 @@ crumbles to dust!") went to the log, which keeps six lines; at three quasit line
 screenshot. Nothing in our code drops them, and `HeroDie` only comes from `really_done`, after life saving. The second,
 real death (the poison's deadly roll) is NetHack's. Since issue 28's fix the stick stops at the first hurt, so the lines
 come at a still moment. Whether life saving gets a moment of its own on the HUD is the developer's call; left open.
+
+2026-12-12: developer's choice 2b: life saving's lines (Core `ImportantLines`, end.c `savelife`) are gold in the log, held 20 s, never faded as earlier, and the last to leave a full log. `HudLayoutTest` checks them through six fight Snapshots.

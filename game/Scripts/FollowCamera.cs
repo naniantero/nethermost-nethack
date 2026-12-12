@@ -26,6 +26,19 @@ public partial class FollowCamera : Camera3D
     /// </summary>
     public float Zoom { get; set; } = 1.0f;
 
+    /// <summary>The player's own zoom (wheel, pinch, the right stick) on top of the screen's distance: over 1 pulls back
+    /// to see more of the Level (agent-tester issue 07, developer's choice 2026-12-12).</summary>
+    public float PlayerZoom { get; private set; } = 1.0f;
+
+    private const float MinPlayerZoom = 0.8f;
+    private const float MaxPlayerZoom = 1.8f;
+
+    /// <summary>Back to the screen's own distance (for tests).</summary>
+    public void ResetPlayerZoom() => PlayerZoom = 1.0f;
+
+    /// <summary>Scales <see cref="PlayerZoom"/> by <paramref name="factor"/> (over 1 pulls back), within its bounds.</summary>
+    public void ZoomBy(float factor) => PlayerZoom = Mathf.Clamp(PlayerZoom * factor, MinPlayerZoom, MaxPlayerZoom);
+
     /// <summary>Current shake trauma in [0, 1]; shake amplitude scales with trauma^2.</summary>
     public float Trauma { get; private set; }
 
@@ -86,7 +99,7 @@ public partial class FollowCamera : Camera3D
     public override void _Process(double delta)
     {
         _focus = _focus.Lerp(_target, 1.0f - Mathf.Exp(-Stiffness * (float)delta));
-        Vector3 restPos = _focus + Offset * (_distance * Zoom);
+        Vector3 restPos = _focus + Offset * (_distance * Zoom * PlayerZoom);
         Position = restPos;
         LookAt(_focus, Vector3.Up);
 

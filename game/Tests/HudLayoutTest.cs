@@ -148,6 +148,22 @@ public static class HudLayoutTest
             ctx.Check($"layout {at}: a Snapshot's new lines fade the earlier ones",
                 main.Messages.EarlierLines().Contains("The gecko bites!") && !main.Messages.EarlierLines().Contains(longLine),
                 string.Join(" | ", main.Messages.EarlierLines()));
+            main.Messages.Apply(new NetHack3D.Core.Snapshot
+            {
+                Messages = new[] { "But wait...", "Your medallion begins to glow!", "You feel much better!", "The medallion crumbles to dust!" },
+            });
+            for (int i = 0; i < MessageLog.MAX_LINES; i++)
+                main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = new[] { "The quasit stings!", "You miss the quasit." } });
+            await ctx.Settle();
+            ctx.Check($"layout {at}: life saving's lines stay through a fight's lines, unfaded (issue 32)",
+                main.Messages.ImportantShown().Contains("Your medallion begins to glow!") && main.Messages.ImportantShown().Contains("You feel much better!")
+                    && !main.Messages.EarlierLines().Contains("Your medallion begins to glow!"),
+                string.Join(" | ", main.Messages.Lines()));
+            await ctx.Shot($"life_saving_{at}");
+
+            main.Messages.Clear();
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = new[] { longLine } });
+            await ctx.Settle();
             Rect2 info = main.LevelInfo.GetGlobalRect();
             log = main.Messages.LinesRect();
             ctx.Check($"layout {at}: a long message wraps, clear of the top-left column, still right-aligned",
@@ -186,7 +202,7 @@ public static class HudLayoutTest
             $"prompt {prompt} here {three}");
         main.Messages.Apply(new NetHack3D.Core.Snapshot());
 
-        var cmds = new[] { "Go up", "Pick up", "Search", "Look here", "Inventory", "Pray", "More…" }
+        var cmds = new[] { "Go up", "Dig down", "Pick up", "Search", "Look here", "Inventory", "More…" }
             .Select(l => new NetHack3D.Core.CommandEntry(l)).ToList();
         main.Here.OpenOther(cmds, false);
         await ctx.Settle();

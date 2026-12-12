@@ -80,6 +80,7 @@ public partial class LevelView : Node3D
     public const float GlowInView = 0.08f;
     public const float GlowRemembered = 0.12f;
     private const float CorridorGlowRemembered = 0.65f;
+    private const float FloorGlowRemembered = 0.45f; // room and cave floor out of sight: it reads as known ground (issue 07)
     private const float UnlitGlowScale = 0.65f; // debris, pit earth and plate: their glow where no light reaches
     public const float MonsterCardY = 0.6f; // a monster or object Card's centre above the floor
     public const float FogFade = 0.4f;
@@ -954,10 +955,12 @@ void fragment() {
 				float wet = terrain_at(tile_c) == {{(int)TerrainKind.Water}} ? smoothstep(0.2, 0.92, bank_depth) : 0.0;
 				ROUGHNESS = mix(0.88, 0.32, wet);
 			} else if (surface == SURF_FLOOR) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
-			// Rock also has a corridor block underneath it. Brighten only known passage tops.
+			// Rock also has a corridor block underneath it. Brighten only known passage tops, and known ground (issue 07).
 			float memory_glow = glow_remembered;
 			if (surface == SURF_CORRIDOR && top && terrain_at(tile_c) == {{(int)TerrainKind.Corridor}})
 				memory_glow = {{Glsl(CorridorGlowRemembered)}};
+			else if (surface == SURF_FLOOR) // room and cave ground: floor, a pool's bank, a pit's rim
+				memory_glow = {{Glsl(FloorGlowRemembered)}};
 			EMISSION = c * mix(memory_glow, glow_in_view, in_view);
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 			EMISSION *= mix(unlit_glow_scale, 1.0, lit);

@@ -1,6 +1,6 @@
 # 07 — Corridors are too dark to follow in the 3D view
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: high
 Seen in: 20261212-141213, 20261212-193558
@@ -54,3 +54,5 @@ did for corridors, judged on Deck (1280×800) and phone (852×393) renders. Then
 `game/Scripts/FollowCamera.cs` already has `Zoom` (used by the death stage); bind it to pinch (touch), the mouse wheel
 (keys) and a pad input, clamped, so a player can pull back to see a whole room. Light rule (PRODUCT.md) holds: a shade on
 what the Core says is known, no new light. Developer's choice which first.
+
+2026-12-12: developer's choice 1c (from Deck and phone renders of current / 1a / 1b / both): remembered room and cave floor keeps a 0.45 glow (`LevelView.FloorGlowRemembered`), and the player zooms the camera (`FollowCamera.PlayerZoom` 0.8–1.8): mouse wheel, trackpad or two-finger pinch (Core `Pinch`), the right stick on the map. Not done: in-view lit floor far from any light stays dim (option 1d, not chosen).

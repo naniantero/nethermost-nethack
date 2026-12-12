@@ -24,3 +24,6 @@ still comes at every locked door. The keyboard has Ctrl-D one key away, so the r
 - `game/Scripts/RadialMenu.cs` `_Input`: digits pick entries only on a ring the player opened, not on a game-opened one,
   so a count goes on to the game.
 - A keys case in `RingKeysTest`: `l` into a locked door opens no ring; `2`, `0`, `s` searches 20 turns.
+
+2026-12-12: developer's choice 3b: back to the ring after a key's bump too; the game-opened ring still takes no digits.
+DoorTest: a key bump opens the ring, `20s` over it searches 20 turns, the stick's bump opens it too.

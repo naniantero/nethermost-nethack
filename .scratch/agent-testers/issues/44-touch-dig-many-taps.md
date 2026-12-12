@@ -22,3 +22,5 @@ then a wedge of the direction ring. Nothing in a Tile's Command ring offers Dig,
 - Developer's choice: `OPTIONS=autodig` in `game/nethackrc`. It is NetHack's own option, not a rule change: with the
   pick-axe wielded, each tap or push into rock digs. A veteran who walks into a wall with a pick wielded digs too, as
   in a terminal with the option on.
+
+2026-12-12: developer's choice 4a: `OPTIONS=autodig` in `game/nethackrc`: with a digging tool wielded, walking into rock digs.

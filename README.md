@@ -23,6 +23,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
 | Gamepad: stick moves, B Esc, X the Here panel's first action (else pick up), Y search; Start opens the Hub, A the Here panel, D-pad ↑ Favourites (ADR 0008) | done, verified by `TestRunner -- pad` |
 | Pad search and run (2026-12-12, agent-tester issues 22, 23): Ⓨ held ~0.5 s searches 20 turns (the Core stops it); the Hero's ring shows Ⓨ on Search; right trigger held + a stick push runs (Shift+direction) | done, verified by `TestRunner -- pad` + `-- ring` |
+| Camera zoom (2026-12-12, agent-tester issue 07): the mouse wheel, a trackpad's or two fingers' pinch on the map, the right stick on the map; 0.8–1.8 of the screen's distance | done, verified by `TestRunner -- pad` + `PinchTests` |
 | Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | replaced by the Hub's Items view (ADR 0008), verified by `TestRunner -- hub` |
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
 | Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |

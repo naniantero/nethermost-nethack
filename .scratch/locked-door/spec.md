@@ -26,3 +26,6 @@ touch and pad.
 
 Tests: Core (detection, entries, keys); Godot ring keys (synthetic keys); real Core end to end (wizard
 mode Lua puts a locked door by the Hero: bump → ring; Kick and Unlock reach the Core).
+
+2026-12-12 (agent-tester issue 40, developer's choice 3b): item 1 holds for keys too. A ring the game opens shows no
+numbers and takes no digits, so a count typed after the bump (`20s`) stays the game's.

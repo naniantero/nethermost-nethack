@@ -24,6 +24,9 @@ public partial class Main : Node3D
     public const float HpBarHeight = 1.7f;
     public const float TravelStep = 0.12f;
 
+    private const float WheelZoomStep = 1.1f; // a wheel notch's zoom
+    private const float StickZoomRate = 1.2f; // the right stick held full: the zoom's change a second (a factor's log)
+
     private struct TouchState
     {
         public bool Active;
@@ -118,6 +121,7 @@ public partial class Main : Node3D
     private IReadOnlyList<SpellEntry> KnownSpells => _snap?.Spells ?? System.Array.Empty<SpellEntry>();
     private IReadOnlyList<InventoryItem> Pack => _snap?.Invent ?? System.Array.Empty<InventoryItem>();
     private bool _pointer;
+    private readonly Pinch _pinch = new(); // the fingers on the map: two zoom the camera
     private TouchState _touch;
     private Vector2? _hoverAt;
     private ulong _padNext;
@@ -528,9 +532,9 @@ public partial class Main : Node3D
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
             ShowQuestions(snap);
-        // Not in a fight: the ring would take the moves meant for the monster beside the Hero. Not after a key's bump
-        // either: NetHack's "This door is locked." stands, and the keys typed next (a count) stay the game's (issue 40).
-        if (!heroDied && _pointer && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null
+        // Not in a fight: the ring would take the moves meant for the monster beside the Hero. After a key's bump too
+        // (developer's choice 2026-12-12): the game's ring takes no digits, so a count typed next stays the game's (issue 40).
+        if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null
             && !Hostiles.Beside(snap, NetHackBridgeClient.GlyphName))
             OpenTileRing(door);
     }
@@ -667,6 +671,7 @@ public partial class Main : Node3D
         _doors.Clear();
         _bumps.Clear();
         _skills.Clear();
+        _pinch.Clear();
         _replies.Clear();
         Here.Reset();
         Vitals.SetCanEnhance(false);
@@ -688,6 +693,9 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        // Every finger down or up goes to the pinch, whatever is open: a finger lifted over a menu still leaves it.
+        if (e is InputEventScreenTouch finger)
+            _pinch.Touch(finger.Index, finger.Position.X, finger.Position.Y, finger.Pressed);
         // LT/RT in the Items view step its class, once per pull; the pulls are followed while it is closed too
         // (not while the Ring is open: it takes the pad's motion).
         if (e is InputEventJoypadMotion jm && _triggers.Pulled(jm.Axis, jm.AxisValue) is var pull and not 0 && Items.IsOpen())
@@ -920,6 +928,18 @@ public partial class Main : Node3D
         {
             return;
         }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+        {
+            // The wheel pulls the camera back (down) or in (up); a trackpad's scroll comes in smaller steps (Factor).
+            float step = Mathf.Pow(WheelZoomStep, wheel.Factor > 0 ? wheel.Factor : 1f);
+            Cam.ZoomBy(wheel.ButtonIndex == MouseButton.WheelDown ? step : 1f / step);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e is InputEventMagnifyGesture magnify && magnify.Factor > 0)
+        {
+            Cam.ZoomBy(1f / magnify.Factor); // a trackpad's pinch
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventMouseButton mb)
         {
             _hoverAt = null;
@@ -937,6 +957,12 @@ public partial class Main : Node3D
                     GetViewport().SetInputAsHandled();
             }
         }
+        else if (e is InputEventScreenTouch pinchTouch && pinchTouch.Index > 0 && !Menu.IsOpen())
+        {
+            if (pinchTouch.Pressed)
+                _touch.Moved = true; // a second finger: a pinch, not the first finger's tap or hold
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventScreenTouch st && st.Index == 0 && !Menu.IsOpen())
         {
             if (st.Pressed)
@@ -951,9 +977,12 @@ public partial class Main : Node3D
             }
             GetViewport().SetInputAsHandled();
         }
-        else if (e is InputEventScreenDrag sd && sd.Index == 0 && _touch.Active)
+        else if (e is InputEventScreenDrag sd)
         {
-            if (sd.Position.DistanceTo(_touch.At) > TapSlop)
+            float zoom = _pinch.Drag(sd.Index, sd.Position.X, sd.Position.Y);
+            if (zoom != 1f)
+                Cam.ZoomBy(zoom);
+            if (sd.Index == 0 && _touch.Active && sd.Position.DistanceTo(_touch.At) > TapSlop)
                 _touch.Moved = true;
         }
     }
@@ -1270,12 +1299,26 @@ public partial class Main : Node3D
         if (Time.GetTicksMsec() - _searchHeldSince < PadDirection.SearchHoldSeconds * 1000)
             return;
         _searchHeldSince = 0;
-        if (!OnMap() || Hub.IsOpen() || Settings.IsOpen() || MainMenu.IsOpen() || Here.OtherOpen() || TextInput.IsOpen() || Hints.NoteOpen())
+        if (!MapTakesPad())
             return; // a hint card stays up (the dead-end card teaches this hold); its Off note doesn't
         foreach (char c in PadDirection.HeldSearchCount.ToString())
             SendKey(c);
         Run(Commands.Search);
     }
+
+    /// <summary>The right stick on the map zooms the camera: down pulls back, up comes in (the left stick walks).</summary>
+    private void PadZoom(double delta)
+    {
+        if (!MapTakesPad())
+            return;
+        float y = PadInput.Stick(false).Y;
+        if (y != 0)
+            Cam.ZoomBy(Mathf.Exp(y * StickZoomRate * (float)delta));
+    }
+
+    /// <summary>The map has the pad to itself: no view, list, menu, prompt or hint card's Off note over it.</summary>
+    private bool MapTakesPad() =>
+        OnMap() && !Hub.IsOpen() && !Settings.IsOpen() && !MainMenu.IsOpen() && !Here.OtherOpen() && !TextInput.IsOpen() && !Hints.NoteOpen();
 
     /// <summary>No view, list or prompt over the map that takes the pad's directions (PadStep has left out the Hub's and
     /// menus' own before it asks).</summary>
@@ -1389,6 +1432,7 @@ public partial class Main : Node3D
                 AdvanceStep();
         }
         PadStep();
+        PadZoom(delta);
         if (HudHp.Visible)
             HudHp.Place(Cam.UnprojectPosition(Level.HeroDrawnPosition() + new Vector3(0, HpBarHeight, 0)));
         if (_hoverAt.HasValue)

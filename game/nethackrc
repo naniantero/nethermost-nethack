@@ -13,3 +13,5 @@ OPTIONS=showexp,time,statushilites:10
 OPTIONS=hilite_status:experience/<=100%/yellow
 # A locked door opens the Command ring (Kick, Unlock, …): no y/n for the key after the bump.
 OPTIONS=autounlock:none
+# Walking into rock or a wall with a wielded pick-axe or mattock digs (agent-tester issue 44, developer's choice 2026-12-12).
+OPTIONS=autodig

@@ -57,22 +57,14 @@ public static class DoorTest
             await g.Until(() => main.Ring.IsOpen() || g.Said.Count > 0);
         }
 
-        // ── a key's bump: NetHack's words, no ring ──
+        // ── a key's bump opens the ring on the door (developer's choice 2026-12-12) ──
         var door = await BuildRoom();
         ctx.Check("door: #wizloaddes puts a closed door east of the Hero",
             (TerrainKind)g.Snap.Terrain[door.Index] == TerrainKind.DoorClosed, string.Join(" | ", g.Said.TakeLast(4)));
         g.Said.Clear();
         await ctx.Key(Godot.Key.L);
-        await g.Until(() => g.Said.Contains(LockedDoors.Message));
-        await ctx.WaitSeconds(0.2);
-        ctx.Check("door: walking into it with a key says locked and opens no ring (issue 40)",
-            g.Said.Contains(LockedDoors.Message) && !main.Ring.IsOpen(), string.Join(" | ", g.Said));
-
-        // ── the stick's bump opens the ring on the door ──
-        g.Said.Clear();
-        await StickEast();
         await g.Until(() => main.Ring.IsOpen());
-        ctx.Check("door: walking into it says locked", g.Said.Contains(LockedDoors.Message), string.Join(" | ", g.Said));
+        ctx.Check("door: walking into it with a key says locked", g.Said.Contains(LockedDoors.Message), string.Join(" | ", g.Said));
         ctx.Check("door: the ring opens on its own: Kick, Check for traps, More…",
             main.Ring.IsOpen() && main.Ring.Labels().Select(v => v.AsString()).SequenceEqual(new[] { "Kick", "Check for traps", "More…" }),
             string.Join(",", main.Ring.Labels()));
@@ -85,6 +77,13 @@ public static class DoorTest
         await g.Until(() => StatusLine.Turn(g.Snap) >= turn0 + 20, 15);
         ctx.Check("door: 2 0 s typed over the door's ring closes it and searches 20 turns",
             !main.Ring.IsOpen() && StatusLine.Turn(g.Snap) >= turn0 + 20, $"turn {turn0} -> {StatusLine.Turn(g.Snap)}");
+
+        // ── the stick's bump opens it too ──
+        g.Said.Clear();
+        await StickEast();
+        await g.Until(() => main.Ring.IsOpen());
+        ctx.Check("door: the stick's bump opens the ring too", main.Ring.IsOpen() && g.Said.Contains(LockedDoors.Message),
+            string.Join(" | ", g.Said));
 
         // ── with a key, Unlock ──
         main.Ring.Close();

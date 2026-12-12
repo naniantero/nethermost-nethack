@@ -142,7 +142,7 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("low_hp", "You are badly hurt",
                 "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray can save you, but not often.",
                 "Step back from fights and rest (s), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
-                "Step back from fights and rest (touch and hold yourself, then hold Search: " + PadDirection.HeldSearchCount + " turns), or quaff a potion. When HP is very low, Pray in the same ring can save you, but not often.",
+                "Step back from fights and rest (touch and hold yourself, then hold Search: " + PadDirection.HeldSearchCount + " turns), or quaff a potion. When HP is very low, Pray (in More…) can save you, but not often.",
                 null);
         }
 

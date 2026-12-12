@@ -85,8 +85,8 @@ public static class RingKeysTest
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Escape));
         ctx.Check("ring keys: Esc cancels a prompt's ring, which still says it was one", asked && cancelled);
 
-        // The pad: the Hero's six entries put Search at the stick's NE, between the D-pad's Up and Right.
-        var hero = Entries("Pick up", "Search", "Look here", "Inventory", "Pray", "More…");
+        // The pad: the Hero's five entries put Search at the stick's NE, between the D-pad's Up and Right.
+        var hero = Entries("Pick up", "Search", "Look here", "Inventory", "More…");
         async Task Stick(float x, float y)
         {
             Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
