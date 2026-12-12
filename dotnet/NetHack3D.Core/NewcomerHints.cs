@@ -136,7 +136,7 @@ public sealed class NewcomerHints
                 null);
         }
 
-        if (Nearest(s, i => (GlyphClass)s.GClass[i] == GlyphClass.Monster && IsHostileName(glyphName(s.Glyphs[i])))
+        if (Nearest(s, i => (GlyphClass)s.GClass[i] == GlyphClass.Monster && Hostiles.IsHostileName(glyphName(s.Glyphs[i])))
             is TilePos mon)
         {
             yield return new NewcomerHint("monster", "A monster!",
@@ -207,9 +207,6 @@ public sealed class NewcomerHints
         (TerrainKind)s.Terrain[i] == TerrainKind.Feature
         && (GlyphClass)s.GClass[i] == GlyphClass.Terrain
         && glyphName(s.Glyphs[i]) == name;
-
-    private static bool IsHostileName(string name) =>
-        name != "" && !name.StartsWith("tame ", StringComparison.Ordinal);
 
     /// <summary>The Tile in view nearest the Hero (not the Hero's own) that `what` picks.</summary>
     private static TilePos? Nearest(Snapshot s, Func<int, bool> what)

@@ -1,6 +1,6 @@
 # 09 — The locked-door ring pops up in a fight and takes the stick
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -19,3 +19,9 @@ locked door was found, in a fight too. Skip the automatic ring while a hostile m
 (the hostile test `NewcomerHints` uses, `dotnet/NetHack3D.Core/NewcomerHints.cs`), leaving Kick in the ring the
 player opens with Ⓐ. Or, in `game/Scripts/RadialMenu.cs` `HandlePad`, let a stick push on a game-opened ring
 (`_stickFree` false) close it and go on to the game, as any key already does for the keyboard.
+
+## Comments
+
+2026-12-12: the first proposal. The game no longer opens a locked door's ring while it sees a hostile next to the
+Hero (`Hostiles.Beside`, the hostile test the newcomer hints use, now shared in the Core). Core cases in
+`HostilesTests`.

@@ -509,7 +509,9 @@ public partial class Main : Node3D
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
             ShowQuestions(snap);
-        if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null)
+        // Not in a fight: the ring would take the moves meant for the monster beside the Hero.
+        if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null
+            && !Hostiles.Beside(snap, NetHackBridgeClient.GlyphName))
             OpenTileRing(door);
     }
 
