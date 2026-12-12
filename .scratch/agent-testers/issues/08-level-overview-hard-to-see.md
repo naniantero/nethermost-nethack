@@ -1,6 +1,6 @@
 # 08 — No overview on screen, and the full map is drawn at whole-Level scale
 
-Status: needs-triage
+Status: ready-for-agent
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -23,3 +23,7 @@ the bottom-right corner of a mostly empty panel. Players lost the layout of the 
 - `game/Scripts/MapScreen.cs` `Layout` / `MinimapView` (`game/Scripts/Minimap.cs`): frame the explored tiles'
   bounding box plus a margin, scaled up to a cap on the cell size, instead of the whole 80×21; the whole Level once
   explored. Travel and the pad cursor keep working through `PointOf` / `TileAt` with the new frame.
+
+## Decision (developer, 2026-12-12)
+Remove the minimap from the HUD; the Map tab is the overview. Amend ADR 0008 (it keeps the minimap bottom left) in the
+same change. The Map tab's framing fix above (explored bounding box, capped cell size) is now required, not optional.

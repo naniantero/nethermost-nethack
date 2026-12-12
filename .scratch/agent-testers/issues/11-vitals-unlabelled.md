@@ -1,6 +1,6 @@
 # 11 — Vitals: bars and diamond carry no words; no Str/Dex/alignment at a glance
 
-Status: needs-triage
+Status: ready-for-agent
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -19,3 +19,6 @@ missed the terminal status line's Str, Dex and alignment.
 colour alone". Put the word in the bar figures ("HP 18 / 18", "Pw 1 / 1": `Bar` sets `_label.Text`) and a small
 "Lvl" caption under or beside the diamond. Str, Dex and alignment stay in the Character view; an optional status row
 for veterans is a separate product choice (principle 1 weighs against showing it by default).
+
+## Decision (developer, 2026-12-12)
+Labels only: "HP" / "Pw" in the bar figures and "Lvl" on the diamond. No Str/Dex/alignment row on the HUD.
