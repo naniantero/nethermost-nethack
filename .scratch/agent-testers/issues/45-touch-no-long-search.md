@@ -1,6 +1,6 @@
 # 45 — Touch has no way to search or rest for many turns
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558

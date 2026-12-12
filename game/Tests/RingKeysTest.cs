@@ -168,6 +168,37 @@ public static class RingKeysTest
         ctx.Check("ring pad: with nothing aimed, D-pad Right aims the right-hand entry", picked == "Search", picked);
         ring.Close();
 
+        // Touch: a tap on Search searches once, a touch held on it searches on, 20 turns (issue 45).
+        CommandEntry? got = null;
+        void Got(CommandEntry e) => got = e;
+        ring.Chosen += Got;
+        var touchRing = new[] { Commands.PickUp, Commands.Search, Commands.Quaff };
+        ring.Open(new Vector2(640, 400), touchRing, "you", false);
+        var searchAt = ring.EntryPoint(1);
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = searchAt, Pressed = true });
+        await ctx.WaitFrame();
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = searchAt, Pressed = false });
+        await ctx.WaitFrame();
+        ctx.Check("ring touch: a tap on Search searches once", got != null && string.Concat(got.Keys!.Select(k => (char)k)) == "s",
+            got == null ? "nothing" : string.Concat(got.Keys!.Select(k => (char)k)));
+        got = null;
+        ring.Open(new Vector2(640, 400), touchRing, "you", false);
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = searchAt, Pressed = true });
+        await ctx.WaitSeconds(PadDirection.SearchHoldSeconds + 0.2, realTime: true);
+        string heldKeys = got == null ? "nothing" : string.Concat(got.Keys!.Select(k => (char)k));
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = searchAt, Pressed = false });
+        await ctx.WaitFrame();
+        ctx.Check("ring touch: a touch held on Search searches on, 20 turns, before it is let go",
+            heldKeys == PadDirection.HeldSearchCount + "s" && !ring.IsOpen(), heldKeys);
+        got = null;
+        ring.Open(new Vector2(640, 400), touchRing, "you", false);
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = ring.EntryPoint(0), Pressed = true });
+        await ctx.WaitFrame();
+        ctx.Check("ring touch: a press on another entry still picks it at once", got?.Label == "Pick up", got?.Label ?? "nothing");
+        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Position = ring.EntryPoint(0), Pressed = false });
+        ring.Chosen -= Got;
+        ring.Close();
+
         HudButton.NoteDevice(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }); // as Main notes a pad press
         ring.Open(new Vector2(640, 400), new[] { Commands.PickUp, Commands.Search, Commands.Quaff }, "you", false);
         var drawn = ring.Drawn().Entries;

@@ -142,7 +142,7 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("low_hp", "You are badly hurt",
                 "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray can save you, but not often.",
                 "Step back from fights and rest (s), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
-                "Step back from fights and rest (touch and hold yourself, Search), or quaff a potion. When HP is very low, Pray in the same ring can save you, but not often.",
+                "Step back from fights and rest (touch and hold yourself, then hold Search: " + PadDirection.HeldSearchCount + " turns), or quaff a potion. When HP is very low, Pray in the same ring can save you, but not often.",
                 null);
         }
 
@@ -217,7 +217,7 @@ public sealed class NewcomerHints
             yield return new NewcomerHint("dead_end", "A dead end?",
                 "Dead ends often hide a passage. Press Ⓨ to search here, or hold it to search for a while: hidden doors and corridors show up.",
                 "Dead ends often hide a passage. Press s a few times (or " + PadDirection.HeldSearchCount + "s) to search here: hidden doors and corridors show up.",
-                "Dead ends often hide a passage. Touch and hold yourself and pick Search, a few times: hidden doors and corridors show up.",
+                "Dead ends often hide a passage. Touch and hold yourself, then hold Search to search " + PadDirection.HeldSearchCount + " turns: hidden doors and corridors show up.",
                 null);
         }
     }

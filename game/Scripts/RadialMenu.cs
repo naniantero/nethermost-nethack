@@ -113,6 +113,8 @@ public partial class RadialMenu : CanvasLayer
     private Tween? _blurTween;
     private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
     private bool _byGame; // the game opened it (a locked door), not the player: digits stay the game's (a count)
+    private int _holdSearch = -1; // Search under a touch still down: a tap searches once, a hold searches on
+    private ulong _holdSince;
 
     public override void _Ready()
     {
@@ -187,6 +189,7 @@ public partial class RadialMenu : CanvasLayer
     {
         Purpose = purpose;
         _byGame = byGame;
+        _holdSearch = -1;
         _up = up;
         _down = down;
         _inner = up != null || down != null ? SplitInner : INNER;
@@ -226,6 +229,7 @@ public partial class RadialMenu : CanvasLayer
         _canvas.Hide();
         _stack.Clear();
         _held = false;
+        _holdSearch = -1;
         SetProcess(false);
         if (was)
             Closed?.Invoke();
@@ -374,7 +378,13 @@ public partial class RadialMenu : CanvasLayer
         if (e.Device == InputEvent.DeviceIdEmulation)
             return; // a mouse event made from a touch: the touch itself counts
 
-        if (e is InputEventMouseMotion mm)
+        if (e is InputEventScreenTouch { Pressed: false } && _holdSearch >= 0)
+        {
+            int k = _holdSearch; // let go before the hold: one search
+            _holdSearch = -1;
+            Pick(k);
+        }
+        else if (e is InputEventMouseMotion mm)
         {
             Aim(mm.Position);
         }
@@ -398,7 +408,13 @@ public partial class RadialMenu : CanvasLayer
             Vector2 pos = e is InputEventMouseButton mb2 ? mb2.Position : ((InputEventScreenTouch)e).Position;
             int k = IndexAt(pos);
             bool middle = (pos - _center).Length() < _inner;
-            if (left && k >= 0)
+            if (e is InputEventScreenTouch && k >= 0 && IsSearch(_entries[k]))
+            {
+                _holdSearch = k; // picked on release, or searches on once held (issue 45: touch had no long search)
+                _holdSince = Time.GetTicksMsec();
+                SetProcess(true);
+            }
+            else if (left && k >= 0)
             {
                 Pick(k);
             }
@@ -550,8 +566,18 @@ public partial class RadialMenu : CanvasLayer
         EmitSignal(SignalName.cancelled);
     }
 
+    /// <summary>Search on a Tile's ring: a touch held on it searches on (<see cref="PadDirection.HeldSearchCount"/> turns), as a held Ⓨ.</summary>
+    private bool IsSearch(CommandEntry e) => Purpose == RingPurpose.Commands && e.Keys is [var key] && key == 's';
+
     public override void _Process(double delta)
     {
+        if (IsOpen() && _holdSearch >= 0 && Time.GetTicksMsec() - _holdSince >= PadDirection.SearchHoldSeconds * 1000)
+        {
+            var many = _entries[_holdSearch] with { Keys = (PadDirection.HeldSearchCount + "s").Select(c => (int)c).ToArray() };
+            Close();
+            Chosen?.Invoke(many);
+            return;
+        }
         if (!IsOpen() || !_held || _hover < 0)
             return;
         if (_entries[_hover].More == null)
@@ -618,6 +644,15 @@ public partial class RadialMenu : CanvasLayer
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, (hov ? HudTheme.GoldAccent : HudTheme.BronzeBright) with { A = alpha });
             }
             PaintLabel(at, icon != null ? BaselineUnderIcon : BaselineDrop, label, CapOf(k), hov, alpha, LabelWidth);
+            if (!HudButton.KeysShown && IsSearch(_entries[k])) // touch: no keycaps, so the hold is named under the words
+            {
+                string hold = "hold: " + PadDirection.HeldSearchCount;
+                var pos = new Vector2(at.X - LabelWidth * 0.5f, at.Y + BaselineUnderIcon + HudTheme.TextSmall);
+                _labelsLayer.DrawStringOutline(HudButton.SerifFont, pos, hold, HorizontalAlignment.Center, LabelWidth, HudTheme.TextSmall,
+                    LabelOutlineSize, LabelOutline);
+                _labelsLayer.DrawString(HudButton.SerifFont, pos, hold, HorizontalAlignment.Center, LabelWidth, HudTheme.TextSmall,
+                    HudTheme.MutedSepia);
+            }
         }
 
         // A direction ring's middle: Up over Self, Down under it, each in its band.
