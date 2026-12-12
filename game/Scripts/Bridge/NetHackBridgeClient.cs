@@ -14,6 +14,7 @@ public sealed class NetHackBridgeClient
     internal static readonly StringName ClassName = new("NetHackBridge");
     private static readonly StringName MethodStartGame = new("start_game");
     private static readonly StringName MethodSetSeed = new("set_seed");
+    private static readonly StringName MethodEndDebug = new("end_debug");
     private static readonly StringName MethodIsRunning = new("is_running");
     private static readonly StringName MethodMonsterName = new("monster_name");
     private static readonly StringName MethodGlyphName = new("glyph_name");
@@ -48,6 +49,9 @@ public sealed class NetHackBridgeClient
 
     /// <summary>Seeds the next game: the same seed makes the same dungeon and rolls; 0 is random. Main thread, before <see cref="StartGame"/>, never while a game runs.</summary>
     public void SetSeed(ulong seed) => _node.Call(MethodSetSeed, (long)seed);
+
+    /// <summary>Turns wizard mode off for the rest of the running game: a test set it up with wizard commands, and it now plays as an ordinary one (no "Die?", wizard questions or commands; an ordinary end).</summary>
+    public void EndDebug() => _node.Call(MethodEndDebug);
 
     private static bool _packPinned;
 

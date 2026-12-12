@@ -528,6 +528,11 @@ void nhb_set_seed(unsigned long seed)
     libnh_fixed_now = seed ? fixed_date() : 0;
 }
 
+void nhb_end_debug(void)
+{
+    flags.debug = FALSE;
+}
+
 void nhb_test_blind(long turns)
 {
     make_blinded(turns, FALSE);

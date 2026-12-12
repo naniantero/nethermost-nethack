@@ -25,6 +25,8 @@ public:
     bool start_game(const String &runtime_dir);
     // Seeds the next game (0 = random): same seed, same dungeon and rolls. Call main thread, before start_game, never while a game runs.
     void set_seed(int64_t seed);
+    // Turns wizard mode off for the rest of the running game (a test's setup used it). Main thread, while a game runs.
+    void end_debug();
     bool is_running() const;
     static String monster_name(int mon);
     static String glyph_name(int glyph);

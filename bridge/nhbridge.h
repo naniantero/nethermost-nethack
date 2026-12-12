@@ -232,6 +232,12 @@ void nhb_test_blind(long turns);
  * changes). 0 = off (both). Host thread, before nhmain. */
 void nhb_set_seed(unsigned long seed);
 
+/* Turn wizard mode (playmode:debug) off for the rest of this game: a game
+ * set up with wizard commands then plays as an ordinary one (no "Die?", no
+ * wizard questions or commands, an ordinary end). Host thread, while the
+ * Core waits for input. */
+void nhb_end_debug(void);
+
 #ifdef __cplusplus
 }
 #endif
