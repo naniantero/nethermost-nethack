@@ -32,6 +32,7 @@ public partial class TestRunner : SceneTree
         ("restart", RestartTest.Run),
         ("seed", SeedTest.Run),
         ("settings", SettingsTest.Run),
+        ("title", TitleTest.Run),
         ("hub", HubTest.Run),
         ("menu", MenuKeysTest.Run),
         ("spells", SpellsTest.Run),

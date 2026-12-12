@@ -77,6 +77,11 @@ public partial class Main : Node3D
     /// <summary>When set, every game after the first (a restart after death, or New game) starts on its seed (the soak's s*1000+k).</summary>
     public Func<ulong>? NextSeed { get; set; }
     private bool _started;
+    /// <summary>
+    /// The title screen opens as the app starts, over the game the Core restores or starts. The real game turns it on;
+    /// tests and previews leave it off (they expect the map straight away) or set it to see the title.
+    /// </summary>
+    public bool ShowTitle { get; set; }
     /// <summary>Where the Newcomer hints keep what was seen and the off switch.</summary>
     public string HintsPath { get; set; } = HintsDefault;
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
@@ -138,7 +143,10 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         if (GetTree().CurrentScene == this) // the real game, not a test or preview that adds Main itself
+        {
             WindowFit.Apply(GetWindow());
+            ShowTitle = true;
+        }
         Bridge = new NetHackBridgeClient(GetNode("Bridge"));
         Level = GetNode<LevelView>("Level");
         Cam = GetNode<FollowCamera>("Camera");
@@ -318,6 +326,10 @@ public partial class Main : Node3D
         if (_started && NextSeed != null)
             Seed = NextSeed();
         Bridge.SetSeed(Seed);
+        // Once per run, before the first Snapshot (no hint card under it): over the first game, its level blurred in as
+        // it comes (a death's or New game's next game goes straight in).
+        if (ShowTitle && !_started)
+            MainMenu.OpenTitle(saved: restoring);
         if (Bridge.StartGame(dir))
             _started = true;
         else

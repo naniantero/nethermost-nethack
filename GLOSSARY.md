@@ -121,6 +121,9 @@ _Avoid_: tile info, floor panel
 
 **Main menu**:
 The game's own menu over the blurred world, opened from the Hub (Main menu under the rose: Esc ↓ ↓ Enter from the map), or pad Back (Select); its choices one under another, like the Hub's names: Resume, New game (asks first, then throws this game away and starts another), Settings, "Save and quit" (the Core saves, as closing the window does, and the app closes; the next start restores the game). Never NetHack's `#quit`, which ends the game for good.
+
+**Title screen**:
+The Main menu's title mode, shown once as the app starts over the game the Core restored or started: the logo over Continue, New game, Settings, Quit (a save) or Start, Settings, Quit (a fresh game). It has no way back: leaving it (Continue, Start, a new game, Quit) ends it for the run.
 _Avoid_: pause menu, game menu
 
 **Settings menu**:
