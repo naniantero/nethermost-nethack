@@ -6,8 +6,8 @@ namespace NetHack3D.Core.Tests;
 public class TesterScenarioTests
 {
     private static string One(string id = "x", string persona = "newcomer-pad", string branch = "Dungeons of Doom",
-        int depth = 1, int maxTurns = 100) =>
-        $$$"""{"id":"{{{id}}}","seed":1,"branch":"{{{branch}}}","depth":{{{depth}}},"character":"role:Valkyrie","kit":[],"persona":"{{{persona}}}","goal":{"maxTurns":{{{maxTurns}}}}}""";
+        int depth = 1, int maxTurns = 100, string seed = "\"seed\":1,") =>
+        $$$"""{"id":"{{{id}}}",{{{seed}}}"branch":"{{{branch}}}","depth":{{{depth}}},"character":"role:Valkyrie","kit":[],"persona":"{{{persona}}}","goal":{"maxTurns":{{{maxTurns}}}}}""";
 
     [Fact]
     public void Parse_ReadsStarterFile()
@@ -32,7 +32,16 @@ public class TesterScenarioTests
 
     [Fact]
     public void Parse_MaxMinutesDefaultsTo40() =>
-        Assert.Equal(40, TesterScenarios.Parse("[" + One() + "]").Single().MaxMinutes);
+        Assert.Equal(TesterScenarios.DefaultMaxMinutes, TesterScenarios.Parse("[" + One() + "]").Single().MaxMinutes);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"seed\":0,")]
+    public void Parse_RejectsNoSeed(string seed)
+    {
+        var e = Assert.Throws<FormatException>(() => TesterScenarios.Parse("[" + One(seed: seed) + "]"));
+        Assert.Contains("seed", e.Message);
+    }
 
     [Fact]
     public void Parse_RejectsUnknownPersona()
@@ -65,10 +74,10 @@ public class TesterScenarioTests
         Assert.Contains("x", Assert.Throws<FormatException>(() => TesterScenarios.Parse("[" + One(depth: 0) + "]")).Message);
 
     [Fact]
-    public void Ended_DescendMet() => Assert.Equal("goal", ScenarioGoal.Ended(new(3, 1500), 2, 100, 5, 400));
+    public void Ended_DescendMet() => Assert.Equal(ScenarioOutcome.Goal, ScenarioGoal.Ended(new(3, 1500), 2, 100, 5, 400));
 
     [Fact]
-    public void Ended_TurnsMet() => Assert.Equal("goal", ScenarioGoal.Ended(new(null, 500), 4, 100, 4, 600));
+    public void Ended_TurnsMet() => Assert.Equal(ScenarioOutcome.Goal, ScenarioGoal.Ended(new(null, 500), 4, 100, 4, 600));
 
     [Fact]
     public void Ended_NotYet() => Assert.Null(ScenarioGoal.Ended(new(3, 1500), 2, 100, 4, 900));

@@ -74,9 +74,9 @@ public sealed class TesterSession
     {
         string how = ended["outcome"]?.GetValue<string>() switch
         {
-            "goal" => "You reached your goal.",
-            "died" => "You died.",
-            "stopped" => "Time is up.",
+            ScenarioOutcome.Goal => "You reached your goal.",
+            ScenarioOutcome.Died => "You died.",
+            ScenarioOutcome.Stopped => "Time is up.",
             _ => "The game stopped unexpectedly.",
         };
         return $"The game has ended. {how} Write any last notes, then stop.\n{ended.ToJsonString()}";

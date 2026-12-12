@@ -18,5 +18,17 @@ public class LetterCardTallyTests
     }
 
     [Fact]
+    public void FirstSeen_OncePerGlyph()
+    {
+        var t = new LetterCardTally();
+        var firsts = new List<LetterCard>();
+        t.FirstSeen += firsts.Add;
+        t.Saw(10, 'd', 3, 50);
+        t.Saw(10, 'd', 3, 51);
+        t.Saw(11, 'k', 3, 51);
+        Assert.Equal(new[] { new LetterCard(10, "d", 1, 3, 50), new LetterCard(11, "k", 1, 3, 51) }, firsts);
+    }
+
+    [Fact]
     public void Tally_StartsEmpty() => Assert.Empty(new LetterCardTally().Cards);
 }

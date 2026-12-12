@@ -9,6 +9,12 @@ public sealed record KeySpec(string? Named, char Char, bool Ctrl = false, bool S
 /// <summary>Reads the agent port's key and stick words: "s", "S", "ctrl+d", "Esc", "shift+Tab"; "N".."NW".</summary>
 public static class AgentKeys
 {
+    /// <summary>What a press may name: a key, a pad button or a stick direction, only one at a time.</summary>
+    public static readonly string[] PressKinds = { "key", "pad", "stick" };
+
+    /// <summary>The refusal of a press naming more than one of <see cref="PressKinds"/>.</summary>
+    public const string OnePress = "Press only one thing at a time: a key, a pad button or the stick.";
+
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Esc"] = "Escape", ["Escape"] = "Escape", ["Enter"] = "Enter", ["Return"] = "Enter", ["Tab"] = "Tab",
@@ -47,21 +53,15 @@ public static class AgentKeys
         return null;
     }
 
-    /// <summary>A stick push for a compass word (N, NE, … NW), y down as on a pad; null for anything else.</summary>
+    /// <summary>A full stick push for a compass word (<see cref="TileCommands.MoveKeys"/>' N, NE, … NW), y down as on a pad; null for anything else.</summary>
     public static (float X, float Y)? Stick(string dir)
     {
-        const float D = 0.70710677f;
-        return dir switch
+        foreach (var (step, _, label) in TileCommands.MoveKeys)
         {
-            "N" => (0f, -1f),
-            "NE" => (D, -D),
-            "E" => (1f, 0f),
-            "SE" => (D, D),
-            "S" => (0f, 1f),
-            "SW" => (-D, D),
-            "W" => (-1f, 0f),
-            "NW" => (-D, -D),
-            _ => null,
-        };
+            if (label != dir) continue;
+            float len = MathF.Sqrt(step.X * step.X + step.Y * step.Y);
+            return (step.X / len, step.Y / len);
+        }
+        return null;
     }
 }

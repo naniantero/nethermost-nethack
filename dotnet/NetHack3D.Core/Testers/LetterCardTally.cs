@@ -9,11 +9,17 @@ public sealed class LetterCardTally
     private readonly Dictionary<int, LetterCard> _cards = new();
     private readonly List<int> _order = new();
 
+    /// <summary>A glyph's first card, stamped with the depth and turn it was drawn at (its owner saves the tally).</summary>
+    public event Action<LetterCard>? FirstSeen;
+
+    /// <summary>Counts one card for <paramref name="glyph"/>, drawn at <paramref name="depth"/> on <paramref name="turn"/>.</summary>
     public void Saw(int glyph, int ch, int depth, int turn)
     {
         if (_cards.TryGetValue(glyph, out var c)) { _cards[glyph] = c with { Count = c.Count + 1 }; return; }
-        _cards[glyph] = new LetterCard(glyph, ((char)ch).ToString(), 1, depth, turn);
+        var card = new LetterCard(glyph, ((char)ch).ToString(), 1, depth, turn);
+        _cards[glyph] = card;
         _order.Add(glyph);
+        FirstSeen?.Invoke(card);
     }
 
     /// <summary>One card per glyph, in the order first seen.</summary>

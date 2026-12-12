@@ -9,8 +9,8 @@ public static class ViewSummary
     /// <summary>Doors, water and lava farther than this aren't worth a line.</summary>
     public const int NearTiles = 8;
 
-    /// <summary>The boulder's symbol: the game draws every object shown with it as a boulder (ItemMesh "rock").</summary>
-    public const char BoulderChar = '`';
+    /// <summary>The line for an object under the Hero: no direction.</summary>
+    private const string UnderYou = "an item under you";
 
     private readonly record struct Entry(string What, int Dx, int Dy, bool Stairs)
     {
@@ -36,7 +36,7 @@ public static class ViewSummary
 
             if (i != heroIdx && inView && s.Monsters[i] >= 0) found.Add(new("a creature", dx, dy, false));
             if (i != heroIdx && inView && cls == GlyphClass.Object)
-                found.Add(new(s.Chars[i] == BoulderChar ? "a boulder" : "an item", dx, dy, false));
+                found.Add(new(s.Chars[i] == MapConstants.BoulderChar ? "a boulder" : "an item", dx, dy, false));
             if (!seen) continue;
             if (terrain == TerrainKind.StairsUp) found.Add(new("stairs up", dx, dy, true));
             else if (terrain == TerrainKind.StairsDown) found.Add(new("stairs down", dx, dy, true));
@@ -45,7 +45,7 @@ public static class ViewSummary
                 found.Add(new(f, dx, dy, false));
             else if (terrain == TerrainKind.Water && near) water = Nearer(water, new("water", dx, dy, false));
             else if (terrain == TerrainKind.Lava && near) lava = Nearer(lava, new("lava", dx, dy, false));
-            if (cls == GlyphClass.Terrain && s.Chars[i] == '^') found.Add(new("a trap", dx, dy, false));
+            if (TerrainShapes.IsTrap(cls, s.Chars[i])) found.Add(new("a trap", dx, dy, false));
         }
         if (water is Entry w) found.Add(w);
         if (lava is Entry l) found.Add(l);
@@ -54,7 +54,7 @@ public static class ViewSummary
         int stairs = ordered.Count(e => e.Stairs);
         int others = Math.Max(0, max - stairs);
         var kept = new List<Entry>();
-        if (s.HereTotal > 0) { kept.Add(new("an item under you", 0, 0, false)); others--; }
+        if (s.HereTotal > 0) { kept.Add(new(UnderYou, 0, 0, false)); others--; }
         foreach (var e in ordered)
         {
             if (e.Stairs) kept.Add(e);
@@ -77,7 +77,7 @@ public static class ViewSummary
 
     private static string Line(Entry e)
     {
-        if (e.What == "an item under you") return e.What;
+        if (e.What == UnderYou) return e.What;
         if (e.Dx == 0 && e.Dy == 0) return e.What + " here";
         var parts = new List<string> { e.What };
         if (e.Dx != 0) parts.Add($"{Math.Abs(e.Dx)} {(e.Dx > 0 ? "E" : "W")}");

@@ -12,6 +12,9 @@ public sealed class CoreQuestion
     /// <summary>Wizard mode's "Are you sure you want to die?" question: the soak bot answers yes, the perf walk no.</summary>
     public const string DiePrompt = "Die?";
 
+    /// <summary>How the Core starts the Hero's death message ("You die..."); another creature's death reads "… dies!".</summary>
+    public const string DeathLine = "You die";
+
     private string _last = "";
 
     /// <summary>How many times in a row <see cref="Last"/> has been seen; 0 after a Snapshot without a question.</summary>
@@ -40,6 +43,9 @@ public sealed class CoreQuestion
 
     /// <summary>True when <paramref name="s"/> asks wizard mode's <see cref="DiePrompt"/>.</summary>
     public static bool IsDie(Snapshot s) => s.Prompt.StartsWith(DiePrompt, StringComparison.Ordinal);
+
+    /// <summary>True when a said <paramref name="line"/> is the Hero's own death (<see cref="DeathLine"/>).</summary>
+    public static bool IsDeath(string line) => line.StartsWith(DeathLine, StringComparison.Ordinal);
 
     /// <summary>Counts <paramref name="s"/>'s question: one more if it is <see cref="Last"/>, else a new count (0 when nothing is asked).</summary>
     public void See(Snapshot s)

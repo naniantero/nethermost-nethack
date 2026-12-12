@@ -42,6 +42,15 @@ public class CoreQuestionTests
     }
 
     [Fact]
+    public void DeathIsTheHerosOwnLine()
+    {
+        Assert.True(CoreQuestion.IsDeath("You die..."));
+        Assert.False(CoreQuestion.IsDeath("The soldier dies!"));
+        Assert.False(CoreQuestion.IsDeath("You kill the soldier! The soldier dies."));
+        Assert.False(CoreQuestion.IsDeath("Your kitten dies!"));
+    }
+
+    [Fact]
     public void SameQuestionInARowIsStuck()
     {
         var q = new CoreQuestion();

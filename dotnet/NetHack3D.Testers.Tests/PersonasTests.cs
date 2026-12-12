@@ -31,7 +31,7 @@ public class PersonasTests
         Assert.Null(Personas.Allows("keys", "tap", Args("""{"id":3}""")));
         Assert.Null(Personas.Allows("keys", "type", Args("""{"text":"Elbereth"}""")));
         Assert.Contains("keyboard", Personas.Allows("keys", "press", Args("""{"pad":"A"}""")));
-        Assert.NotNull(Personas.Allows("keys", "tap_tile", Args("""{"dx":1,"dy":0}""")));
+        Assert.Null(Personas.Allows("keys", "tap_tile", Args("""{"dx":1,"dy":0}"""))); // the mouse clicks the ground too
     }
 
     [Fact]
@@ -43,6 +43,14 @@ public class PersonasTests
         Assert.Null(Personas.Allows("touch", "tap_tile", Args("""{"dx":1,"dy":0}""")));
         Assert.Contains("phone", Personas.Allows("touch", "press", Args("""{"key":"s"}""")));
     }
+
+    [Theory]
+    [InlineData("pad", """{"pad":"A","key":"s"}""")]
+    [InlineData("pad", """{"pad":"A","stick":"N"}""")]
+    [InlineData("keys", """{"key":"s","pad":"A"}""")]
+    [InlineData("keys", """{"key":"s","stick":"N"}""")]
+    public void Allows_PressTakesOneOfKeyPadStick(string input, string args) =>
+        Assert.Contains("only one", Personas.Allows(input, "press", Args(args)));
 
     [Theory]
     [InlineData("pad")]

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -32,7 +33,7 @@ public static class ItemMesh
         ['%'] = "food",
         ['('] = "tool",
         ['+'] = "spellbook",
-        ['`'] = "rock",
+        [MapConstants.BoulderChar] = "rock",
         ['0'] = "ball",
         ['_'] = "chain",
     };

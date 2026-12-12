@@ -126,6 +126,9 @@ public sealed class Snapshot
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public IReadOnlyList<CombatEvent> Events { get; init; } = Array.Empty<CombatEvent>();
+
+    /// <summary>The Hero died in this Snapshot's turn (its <see cref="CombatEvent.HeroDie"/>; not a death life saving undid).</summary>
+    public bool HeroDied => Events.Any(e => e.Kind == CombatEvent.HeroDie);
     public IReadOnlyList<MonsterVanish> Vanishes { get; init; } = Array.Empty<MonsterVanish>();
     public IReadOnlyDictionary<string, string> Status { get; init; } = new Dictionary<string, string>();
     public IReadOnlyDictionary<string, StatusFieldInfo> StatusInfo { get; init; } = new Dictionary<string, StatusFieldInfo>();

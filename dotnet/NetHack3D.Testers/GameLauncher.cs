@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using NetHack3D.Core.Testers;
 
 namespace NetHack3D.Testers;
 
@@ -18,7 +19,7 @@ public sealed class GameLauncher(RunFolder run, Func<ProcessStartInfo, Process?>
     private readonly List<int> _started = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public static Launch EndedWith(JsonObject? ended) => new(null, ended ?? new JsonObject { ["outcome"] = "error" });
+    public static Launch EndedWith(JsonObject? ended) => new(null, ended ?? new JsonObject { ["outcome"] = ScenarioOutcome.Error });
 
     public async Task<Launch> Ensure(string id)
     {

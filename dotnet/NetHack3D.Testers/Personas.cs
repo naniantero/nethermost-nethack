@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using NetHack3D.Core.Testers;
 
 namespace NetHack3D.Testers;
 
@@ -40,21 +41,23 @@ public static class Personas
     private const string TouchOnly = "You're on a phone: there are no keys or buttons, only the touch screen. Tap what's on screen or the ground.";
     private const string NoField = "There's no text field on screen to type into.";
 
+
     /// <summary>
     /// Null when the persona's <paramref name="input"/> can make this call, otherwise a refusal in the player's terms.
-    /// pad: press with pad or stick; keys: press with key, type and tap (mouse); touch: tap, tap_tile, and type only
-    /// while <paramref name="lastScreen"/> shows a text prompt.
+    /// pad: press with pad or stick; keys: press with key, type, tap and tap_tile (the mouse); touch: tap, tap_tile, and
+    /// type only while <paramref name="lastScreen"/> shows a text prompt. A press names only one of key, pad and stick.
     /// </summary>
     public static string? Allows(string input, string tool, JsonObject args, string? lastScreen = null)
     {
         if (tool is not ("press" or "type" or "tap" or "tap_tile")) return null; // reading the screen isn't input
+        if (tool == "press" && AgentKeys.PressKinds.Count(k => args[k] != null) > 1) return AgentKeys.OnePress;
         switch (input)
         {
             case "pad":
                 return tool == "press" && (args["pad"] != null || args["stick"] != null) ? null : PadOnly;
             case "keys":
                 if (tool == "press") return args["key"] != null ? null : KeysOnly;
-                return tool is "type" or "tap" ? null : KeysOnly;
+                return null; // type, tap and tap_tile: the keyboard and the mouse
             case "touch":
                 if (tool is "tap" or "tap_tile") return null;
                 if (tool == "type") return lastScreen?.Contains("[text prompt") == true ? null : NoField;
