@@ -30,8 +30,10 @@ public static class AgentViewTest
             text.Contains("[vitals]") && text.Contains("[level]"), text);
         var level = text.Split('\n').FirstOrDefault(l => l.StartsWith("[level]")) ?? "";
         ctx.Check("agentview: the level panel shows the depth first: DLVL 1", level.StartsWith("[level] \"DLVL\"  \"1\""), level);
-        ctx.Check("agentview: vitals read as seen: red bar, blue bar, diamond",
-            text.Contains("\"red bar ") && text.Contains("\"blue bar ") && text.Contains("\"diamond "), text);
+        var vitals = text.Split('\n').FirstOrDefault(l => l.StartsWith("[vitals]")) ?? "";
+        ctx.Check("agentview: vitals read as seen and labelled: red bar HP, blue bar Pw, the Lvl diamond",
+            vitals.Contains("\"red bar HP ") && vitals.Contains("\"blue bar Pw ") && vitals.Contains("\"Lvl\"")
+                && vitals.Contains("\"diamond "), vitals);
         ctx.Check("agentview: the corner buttons read as [buttons]", text.Contains("[buttons] #") && !text.Contains("[other]"), text);
 
         var view = text.Split('\n').FirstOrDefault(l => l.StartsWith("[view]")) ?? "";

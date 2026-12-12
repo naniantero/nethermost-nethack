@@ -22,3 +22,9 @@ for veterans is a separate product choice (principle 1 weighs against showing it
 
 ## Decision (developer, 2026-12-12)
 Labels only: "HP" / "Pw" in the bar figures and "Lvl" on the diamond. No Str/Dex/alignment row on the HUD.
+
+## Comments
+
+2026-12-12: the bars read "HP 16 / 16" and "Pw 2 / 2"; the diamond has a "Lvl" caption over its number (serif, Caption
+role; the number down to TextLarge to make room; spaced capitals overran the diamond's edges). Case in
+`AgentViewTest`. No Str/Dex row (the developer's decision).

@@ -121,9 +121,9 @@ public sealed class HudWalker
     }
 
     /// <summary>
-    /// A text as it looks where colour or shape says what it is: the vitals' bars and diamond carry no words on screen,
-    /// so they read as "red bar 16 / 16", "blue bar 2 / 2", "diamond 1" (developer's choice 2026-12-12: what is seen,
-    /// not what it means).
+    /// A text as it looks where colour or shape says what it is: the vitals' bars and diamond read as "red bar HP 16 / 16",
+    /// "blue bar Pw 2 / 2", "diamond 1" (developer's choice 2026-12-12: what is seen, not what it means); the diamond's
+    /// "Lvl" caption is a label of its own.
     /// </summary>
     private static string Seen(Control c, string text) => (string)c.Name switch
     {

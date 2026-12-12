@@ -28,6 +28,8 @@ public partial class Vitals : Control
     private const float DiamondReach = 25.5f; // the diamond's half-diagonal: its tip above (and below) its centre
     private const float MarkX = 9.0f; // the enhance mark's left edge, right of the diamond's centre
     private const float LevelLabelHeight = 32.0f;
+    private const float LevelCaptionRise = 8.0f; // the Lvl caption's centre above the diamond's centre
+    private const float LevelFigureDrop = 6.0f; // the level number's centre below it, under the caption
     private const float XpWidth = 110.0f; // the XP bar, under the bars' inner ends
     private const float XpHeight = 4.0f;
     private const float XpTop = 29.0f; // the XP bar's frame below the bars' top
@@ -181,10 +183,10 @@ public partial class Vitals : Control
         float y = BarsY;
         var (hpMat, hpLabel) = MakeBar(new Vector2(0, y), HudTheme.HpTrough, HudTheme.HpFillTop, HudTheme.HpFillBottom, mirrorX: false);
         hpLabel.Name = HpTextName;
-        _hpBar = new Bar(hpMat, hpLabel, healFlash: 0.75f);
+        _hpBar = new Bar(hpMat, hpLabel, "HP", healFlash: 0.75f);
         var (pwMat, pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), HudTheme.PwTrough, HudTheme.PwFillTop, HudTheme.PwFillBottom, mirrorX: true);
         pwLabel.Name = PwTextName;
-        _pwBar = new Bar(pwMat, pwLabel, healFlash: 0.65f);
+        _pwBar = new Bar(pwMat, pwLabel, "Pw", healFlash: 0.65f);
 
         _diamond = new TipPanel
         {
@@ -228,15 +230,25 @@ public partial class Vitals : Control
         });
         AddChild(_enhanceMark);
 
-        _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _levelLabel = TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
         _levelLabel.Name = LevelTextName;
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
-        // The line box centres ascent + descent; the digits have no descent, so 2 px down puts them on the diamond's centre.
-        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y + DiamondCentreY - LevelLabelHeight / 2.0f + 2.0f);
+        // The line box centres ascent + descent; the digits have no descent, so 2 px down puts them where they're meant.
+        _levelLabel.Position = new Vector2((WIDTH - Diamond) / 2.0f, y + DiamondCentreY + LevelFigureDrop - LevelLabelHeight / 2.0f + 2.0f);
         _levelLabel.Size = new Vector2(Diamond, LevelLabelHeight);
         _levelLabel.ZIndex = 1;
         AddChild(_levelLabel);
+
+        // The diamond names its number: Lvl over it, in the serif face (the spaced capitals overrun the diamond).
+        var levelCaption = HudText.Make(TextRole.Caption, "Lvl");
+        HudText.Outline(levelCaption);
+        levelCaption.HorizontalAlignment = HorizontalAlignment.Center;
+        levelCaption.VerticalAlignment = VerticalAlignment.Center;
+        levelCaption.Position = new Vector2((WIDTH - Diamond) / 2.0f, y + DiamondCentreY - LevelCaptionRise - LevelLabelHeight / 2.0f);
+        levelCaption.Size = new Vector2(Diamond, LevelLabelHeight);
+        levelCaption.ZIndex = 1;
+        AddChild(levelCaption);
 
         var xpFrame = new Panel
         {
@@ -438,15 +450,18 @@ public partial class Vitals : Control
 
         private readonly ShaderMaterial _mat;
         private readonly Label _label;
+        private readonly string _caption;
         private readonly float _healFlash;
         private float _lag = 1.0f;
         private float _hold;
         private float _flash;
 
-        public Bar(ShaderMaterial mat, Label label, float healFlash)
+        /// <param name="caption">The word before the figures ("HP"): the bars differ by more than colour.</param>
+        public Bar(ShaderMaterial mat, Label label, string caption, float healFlash)
         {
             _mat = mat;
             _label = label;
+            _caption = caption;
             _healFlash = healFlash;
         }
 
@@ -476,7 +491,7 @@ public partial class Vitals : Control
         {
             _mat.SetShaderParameter("fill_ratio", frac);
             _mat.SetShaderParameter("lag_ratio", _lag);
-            _label.Text = text;
+            _label.Text = $"{_caption} {text}";
         }
 
         /// <summary>The low-HP pulse on or off.</summary>
