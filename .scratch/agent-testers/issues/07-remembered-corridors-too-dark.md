@@ -1,6 +1,6 @@
 # 07 — Corridors are too dark to follow in the 3D view
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: high
 Seen in: 20261212-141213
@@ -25,3 +25,9 @@ Give remembered corridor floor its own, higher emission floor (or a faint edge l
 so a known corridor and its branches read on the Deck while unlit room floor stays dark. This is a shade on what the
 Core says is known, not a new light source, so the light rule in PRODUCT.md holds. Judge on Deck screenshots
 (1280×800) of these scenarios; constants and shader only, so `scripts/bench.sh perf` should not move.
+
+## Comments
+
+2026-12-12: Selected 1b from 1280×800 Forward+ renders of a reconstructed dead end and a branching passage.
+The block shader uses 0.65 remembered emission on corridor tops. It checks the terrain mask because rock also
+uses the corridor mesh underneath. The existing fog blend fades the boost as the corridor comes into view.
