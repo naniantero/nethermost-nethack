@@ -1,4 +1,4 @@
-# NetHack 3D
+# Nethermost
 
 NetHack's unchanged rules, shown as a lit 3D dungeon on macOS, iOS and Android. The game decides everything; this project only shows it and turns touch, mouse and keys into NetHack commands.
 

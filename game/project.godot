@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="NetHack 3D"
+config/name="Nethermost"
 run/main_scene="res://main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

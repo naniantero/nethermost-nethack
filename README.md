@@ -1,4 +1,4 @@
-# NetHack, in lit 3D (Godot)
+# Nethermost: NetHack, in lit 3D (Godot)
 
 NetHack 5.0 (NetHack General Public License) runs in-process as `libnh.a`. A custom
 window-port callback turns its output into a 3D level with real lighting. Targets macOS, then iOS,
