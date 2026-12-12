@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-141213, 20261212-172124
+Seen in: 20261212-141213, 20261212-172124, 20261212-193558
 
 ## What players met
 Two testers stopped on a Level whose way on is behind hidden doors or corridors: the veteran searched about 500
@@ -24,3 +24,10 @@ gives these Levels to dlvl5-keys and dlvl9-pad every run; consider whether the s
 Two runs in a row ended here in under 60 turns, so the scenario tests this one Level's hidden way on, not the pad HUD
 at depth. A seed with an open way down would test more of the HUD (a scenario change: its own reviewed commit, per
 `testers/README.md`).
+
+2026-12-12, run 20261212-193558: met again, but not a stop. The veteran got through Dlvl 6 and 7 (the Oracle's Level)
+and reached Dlvl 8 at turn 583; the slow part was hidden ways on.
+- dlvl5-keys final report: "Dlvl 6 and 7 were slow to explore: doors everywhere, hidden passages, and Dlvl 7 (a
+  room-and-corridor Oracle level) had a hidden corridor."
+- Map screenshots `20261212-193558/dlvl5-keys/screens/010.png` (Dlvl 6), `025.png`, `029.png` (Dlvl 7).
+NetHack's Level generation (ADR 0003). The dlvl9-pad scenario (seed 4205) didn't meet it this run.

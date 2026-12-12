@@ -1,9 +1,9 @@
 # 07 — Corridors are too dark to follow in the 3D view
 
-Status: resolved
+Status: needs-triage
 Category: clunky
 Size: high
-Seen in: 20261212-141213
+Seen in: 20261212-141213, 20261212-193558
 
 ## What players met
 Four of five testers, on all three devices, couldn't see where corridors go: known corridors out of the Hero's light
@@ -31,3 +31,26 @@ Core says is known, not a new light source, so the light rule in PRODUCT.md hold
 2026-12-12: Selected 1b from 1280×800 Forward+ renders of a reconstructed dead end and a branching passage.
 The block shader uses 0.65 remembered emission on corridor tops. It checks the terrain mask because rock also
 uses the corridor mesh underneath. The existing fog blend fades the boost as the corridor comes into view.
+
+2026-12-12, run 20261212-193558 (at `184a6a9`): returned, wider than corridors. Three of five testers again found the 3D
+view too dark or too narrow to read. No one named corridors this time: remembered corridors now read in the
+screenshots (`dlvl1-pad/screens/004.png`, `dlvl9-pad/screens/016.png`). What is still black: remembered room floor out of
+the Hero's light, unlit rooms, Mines caves on the phone (Hero about 10 px tall at 852×393), and, on the desktop, the room
+edges outside the camera's frame.
+- dlvl1-pad (turn 60, depth 3, good): "Downsides: view is very dark". Final report: "Bad: scene is very dark and hard to
+  read." Screenshots `20261212-193558/dlvl1-pad/screens/002.png` (turn 11, the room behind the Hero near-black),
+  `004.png` (turn 54).
+- minetown-phone (turn 103, depth 6, clunky): "got stuck: dark cave, tiny view". Final report: "The 3D view is very dark
+  and shows little of the level." Screenshots `20261212-193558/minetown-phone/screens/010.png`, `011.png`, `012.png`
+  (turns 88–98, Dlvl 6 Mines).
+- dlvl5-keys final report: "The 3D camera cuts off the room edges, so I mostly relied on the [view] line and ctrl-m map."
+  Verdict (turn 583): "the 3D camera hides much of the room so I relied on the view line". Screenshots
+  `20261212-193558/dlvl5-keys/screens/003.png` (turn 35), `017.png` (turn 288).
+- Against: dlvl9-pad (turn 592): "the lit rooms look great".
+
+Next fix (wider than the corridor boost): `game/Scripts/LevelView.cs`: remembered room floor uses `RememberedShade` 0.55
+and `GlowRemembered` 0.12; give remembered floor (rooms and Mines) a raised emission floor as `CorridorGlowRemembered`
+did for corridors, judged on Deck (1280×800) and phone (852×393) renders. Then a player zoom:
+`game/Scripts/FollowCamera.cs` already has `Zoom` (used by the death stage); bind it to pinch (touch), the mouse wheel
+(keys) and a pad input, clamped, so a player can pull back to see a whole room. Light rule (PRODUCT.md) holds: a shade on
+what the Core says is known, no new light. Developer's choice which first.
