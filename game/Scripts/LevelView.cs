@@ -419,7 +419,19 @@ vec3 surf_door(vec2 uv, vec3 wp, vec4 vc, out float mold) {
 	return vec3(f, h, wood);
 }
 
-// Animated water: dual scrolling ripples, caustic interference, and fine height shimmer.
+// Continuous world-space slopes keep the reflection smooth across tiles and pixel quads.
+vec3 pool_normal(vec2 p) {
+	vec2 swell = cos(vec2(dot(p, vec2(3.1, 2.7)), dot(p, vec2(3.1, -2.7)))
+		+ TIME * vec2(0.4, 3.2));
+	vec2 slope = 0.006 * vec2(3.1 * (swell.x + swell.y), 2.7 * (swell.x - swell.y));
+	vec2 q = p + 0.065 * swell;
+	slope += vec2(0.016, 0.043) * cos(dot(q, vec2(5.3, 14.2)) - TIME * 1.7);
+	slope += vec2(-0.027, 0.019) * cos(dot(q, vec2(-17.5, 12.3)) + TIME * 2.1);
+	slope += vec2(0.008, 0.024) * cos(dot(q, vec2(11.1, 33.3)) + TIME * 2.8);
+	return normalize(vec3(-slope.x, 1.0, -slope.y));
+}
+
+// Fountain and sink water: caustic interference and splash rings.
 // Returns (ripple_shade, height, caustic).
 vec3 surf_water(vec3 wp, out float fine) {
 	vec2 uv1 = wp.xz * 2.1 + vec2(TIME * 0.22, TIME * 0.14);
@@ -432,7 +444,6 @@ vec3 surf_water(vec3 wp, out float fine) {
 	float c2 = 1.0 - abs(n2 * 2.0 - 1.0);
 	float caustic = pow(clamp(c1 * c2, 0.0, 1.0), 2.1);
 	float h = 0.015 * ripple + 0.005 * fine;
-	if (pool_surface) h += 0.007 * fine;
 	if (ring_strength > 0.0) {
 		float d = abs(length(wp.xz - tile_c - ring_origin) - ring_radius);
 		float w = sin(d * 85.0 - TIME * 6.0) * exp(-d * 11.0) * ring_strength;
@@ -816,6 +827,7 @@ void fragment() {
 		float crack = 0.0;
 		float mold = 0.0;
 		float cell_h = 0.5;
+		bool pool_water = surface == SURF_WATER && pool_surface;
 		float water_fine = 0.5;
 		float damp = 0.0;
 		vec2 fuv = clamp((wpos.xz + 0.5) / MAP_SIZE, vec2(0.001), vec2(0.999));
@@ -848,9 +860,11 @@ void fragment() {
 			iron = COLOR.b;
 		}
 		else if (surface == SURF_ROCK) fhg = vec3(surf_rock(wpos, n_world), 0.5);
-		else if (surface == SURF_WATER) fhg = surf_water(wpos, water_fine);
+		else if (surface == SURF_WATER && !pool_surface) fhg = surf_water(wpos, water_fine);
 		else if (surface == SURF_LAVA) fhg = surf_lava(wpos);
-		if (surface >= SURF_FLOOR && surface <= SURF_LAVA) { // surfaces with height
+		if (pool_water) {
+			if (n_world.y > 0.5) NORMAL = mat3(VIEW_MATRIX) * pool_normal(wpos.xz);
+		} else if (surface >= SURF_FLOOR && surface <= SURF_LAVA) { // surfaces with height
 			float h = fhg.y;
 			vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
 			float hx = dFdx(h), hy = dFdy(h);
@@ -860,13 +874,19 @@ void fragment() {
 				NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
 			}
 		}
-		if (surface == SURF_WATER) {
+		if (pool_water) {
+			ALBEDO = vec3(0.002, 0.004, 0.006) * mix(remembered_shade, 1.0, in_view);
+			ROUGHNESS = 0.17;
+			SPECULAR = 0.72 * in_view;
+			// A faint reflection of the cool ambient light between torch highlights.
+			float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+			EMISSION = cold_fill * (0.16 + 0.30 * smoothstep(0.10, 0.36, grazing)) * in_view;
+		} else if (surface == SURF_WATER) {
 			float ripple = fhg.x;
 			float caustic = fhg.z;
 			float depth_n = noise(wpos.xz * 0.9 + vec2(3.7, 8.1));
 			float variation = clamp(ripple * 0.65 + depth_n * 0.25 + caustic * 0.45, 0.0, 1.0);
 			vec3 c = base * mix(0.5, 1.35, variation) + vec3(0.12 * caustic);
-			if (pool_surface) c *= mix(0.94, 0.72, smoothstep(0.8, 2.2, bank_depth));
 			ALBEDO = c * mix(remembered_shade, 1.0, in_view);
 			ROUGHNESS = mix(0.08, 0.22, 1.0 - water_fine);
 			SPECULAR = 0.85;
