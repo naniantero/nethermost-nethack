@@ -1,6 +1,6 @@
 # 44 — Digging on the phone takes about five taps a Tile
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558

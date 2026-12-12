@@ -88,6 +88,35 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void Dig_WithADiggingTool_OnRockBesideAndDownHere()
+    {
+        // Issue 44: Hub, Items, pick-axe, Apply and a wedge cost five taps a Tile; the rock's own ring digs.
+        var pick = Fixtures.Item("x", "(", "a pick-axe (alternate weapon; not wielded)");
+        var s = Fixtures.Map(hero: new TilePos(10, 5), invent: new[] { Fixtures.Item("a", ")", "a long sword"), pick });
+        s.Terrain[new TilePos(11, 5).Index] = (byte)TerrainKind.Wall;
+        s.Terrain[new TilePos(10, 6).Index] = (byte)TerrainKind.Stone;
+        var east = TileCommands.ForTile(s, new TilePos(11, 5));
+        var dig = east[0];
+        Assert.Equal("Dig", dig.Label);
+        Assert.Equal("a", Fixtures.Keys(dig));
+        Assert.Equal("x", dig.Pick);
+        Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, 'l') }, dig.Answers);
+        Assert.Equal('j', TileCommands.ForTile(s, new TilePos(10, 6))[0].Answers![0].Key);
+        Assert.DoesNotContain("Dig", Fixtures.Labels(TileCommands.ForTile(s, new TilePos(9, 5)))); // floor
+        var down = TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Dig down");
+        Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, '>') }, down.Answers);
+
+        var mattock = Fixtures.Map(hero: new TilePos(10, 5), invent: new[] { Fixtures.Item("m", "(", "a broad pick") });
+        mattock.Terrain[new TilePos(11, 5).Index] = (byte)TerrainKind.Wall;
+        Assert.Equal("m", TileCommands.ForTile(mattock, new TilePos(11, 5))[0].Pick); // a dwarvish mattock, unidentified
+
+        var none = Fixtures.Map(hero: new TilePos(10, 5));
+        none.Terrain[new TilePos(11, 5).Index] = (byte)TerrainKind.Wall;
+        Assert.DoesNotContain("Dig", Fixtures.Labels(TileCommands.ForTile(none, new TilePos(11, 5))));
+        Assert.DoesNotContain("Dig down", Fixtures.Labels(TileCommands.ForTile(none, none.Hero)));
+    }
+
+    [Fact]
     public void Step_OfAMoveKey()
     {
         Assert.Equal(new TilePos(1, 0), TileCommands.Step('l'));

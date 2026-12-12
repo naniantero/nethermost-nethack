@@ -96,6 +96,8 @@ public static class TileCommands
                 list.Add(Commands.GoUp);
             DoorsBeside(s, TerrainKind.DoorClosed, "Open", "o", list);
             DoorsBeside(s, TerrainKind.DoorOpen, "Close", "c", list);
+            if (DiggingTool(s.Invent) is { } digger)
+                list.Add(Dig("Dig down", digger, '>'));
             list.Add(Commands.PickUp);
             list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
@@ -114,6 +116,8 @@ public static class TileCommands
             else if (Math.Abs(d.X) <= 1 && Math.Abs(d.Y) <= 1)
             {
                 string dir = DirKey(d);
+                if (!monster && terrain is TerrainKind.Wall or TerrainKind.Stone && DiggingTool(s.Invent) is { } digger)
+                    list.Add(Dig("Dig", digger, dir[0]));
                 if (monster)
                 {
                     list.Add(KeysEntry("Attack", "F" + dir));
@@ -165,6 +169,15 @@ public static class TileCommands
         if (s.Spells.Count > 0)
             list.Add(Commands.Cast);
     }
+
+    /// <summary>Apply the digging tool, its direction answered (dig.c use_pick_axe asks "In what direction do you want to dig?").</summary>
+    private static CommandEntry Dig(string label, InventoryItem tool, char dir) =>
+        KeysEntry(label, "a") with { Pick = tool.Letter, Answers = new[] { new Answer(CoreText.DirectionAsk, dir) } };
+
+    /// <summary>A pick-axe or a dwarvish mattock ("broad pick" until known): the tools apply digs with.</summary>
+    private static InventoryItem? DiggingTool(IReadOnlyList<InventoryItem> pack) =>
+        pack.FirstOrDefault(it => it.ItemClass is "(" or ")"
+            && System.Text.RegularExpressions.Regex.IsMatch(it.Name, @"\b(pick-axe|dwarvish mattock|broad pick)s?\b"));
 
     /// <summary>NetHack's own order (lock.c autokey): skeleton key ("key" unidentified), lock pick, credit card.</summary>
     private static InventoryItem? UnlockingTool(IReadOnlyList<InventoryItem> pack)
