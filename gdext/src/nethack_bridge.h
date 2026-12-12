@@ -31,6 +31,8 @@ public:
     static String monster_name(int mon);
     static String glyph_name(int glyph);
     static int corpse_species(int glyph);
+    static int statue_species(int glyph);
+    static int trap_type(int glyph);
     // Commands: a key (NetHack character code) or a click on a Tile.
     void send_key(int key);
     void send_click(int x, int y);

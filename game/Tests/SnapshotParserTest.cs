@@ -96,7 +96,7 @@ public static class SnapshotParserTest
             ("NHB_T_STAIRS_UP", (long)TerrainKind.StairsUp), ("NHB_T_STAIRS_DOWN", (long)TerrainKind.StairsDown),
             ("NHB_T_FEATURE", (long)TerrainKind.Feature), ("NHB_T_TREE", (long)TerrainKind.Tree),
             ("NHB_T_BARS", (long)TerrainKind.Bars), ("NHB_T_WATER", (long)TerrainKind.Water),
-            ("NHB_T_LAVA", (long)TerrainKind.Lava),
+            ("NHB_T_LAVA", (long)TerrainKind.Lava), ("NHB_T_PIT", (long)TerrainKind.Pit),
             ("NHB_PICK_NONE", (long)MenuHow.None), ("NHB_PICK_ONE", (long)MenuHow.One), ("NHB_PICK_ANY", (long)MenuHow.Any),
         };
         var wrong = new List<string>();

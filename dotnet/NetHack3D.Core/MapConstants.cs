@@ -32,6 +32,39 @@ public enum TerrainKind : byte
     Bars = 12,
     Water = 13,
     Lava = 14,
+    /// <summary>A pit or spiked pit: a hole in the floor.</summary>
+    Pit = 15,
+}
+
+/// <summary>
+/// NetHack's trap types (include/trap.h), as <c>NetHackBridgeClient.TrapType</c> gives them for a trap Glyph.
+/// </summary>
+public enum TrapKind
+{
+    None = 0,
+    Arrow = 1,
+    Dart = 2,
+    FallingRock = 3,
+    SqueakyBoard = 4,
+    BearTrap = 5,
+    LandMine = 6,
+    RollingBoulder = 7,
+    SleepingGas = 8,
+    Rust = 9,
+    Fire = 10,
+    Pit = 11,
+    SpikedPit = 12,
+    Hole = 13,
+    TrapDoor = 14,
+    Teleport = 15,
+    LevelTeleport = 16,
+    MagicPortal = 17,
+    Web = 18,
+    Statue = 19,
+    Magic = 20,
+    AntiMagic = 21,
+    Polymorph = 22,
+    VibratingSquare = 23,
 }
 
 /// <summary>What a <see cref="TerrainKind.Feature"/> Tile holds, by its map symbol.</summary>

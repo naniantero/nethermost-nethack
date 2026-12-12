@@ -82,6 +82,7 @@ static int cmap_terrain(int idx)
     case S_pool: case S_water: return NHB_T_WATER;
     case S_lava: case S_lavawall: return NHB_T_LAVA;
     case S_vcdbridge: case S_hcdbridge: return NHB_T_WALL; /* raised drawbridge */
+    case S_pit: case S_spiked_pit: return NHB_T_PIT;
     default: return NHB_T_FLOOR; /* room, ice, air, cloud, lowered bridge, traps */
     }
 }
@@ -312,6 +313,20 @@ int nhb_corpse_mon(int glyph)
     if (glyph < 0 || glyph >= MAX_GLYPH || !glyph_is_body(glyph))
         return -1;
     return glyph_to_body_corpsenm(glyph);
+}
+
+int nhb_statue_mon(int glyph)
+{
+    if (glyph < 0 || glyph >= MAX_GLYPH || !glyph_is_statue(glyph))
+        return -1;
+    return glyph_to_statue_corpsenm(glyph);
+}
+
+int nhb_trap_type(int glyph)
+{
+    if (glyph < 0 || glyph >= MAX_GLYPH || !glyph_is_trap(glyph))
+        return -1;
+    return glyph_to_trap(glyph);
 }
 
 /* src/windows.c: each field's format and whether it is shown, as

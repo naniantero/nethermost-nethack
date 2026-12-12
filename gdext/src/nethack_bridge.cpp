@@ -592,6 +592,8 @@ void NetHackBridge::_bind_methods() {
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("monster_name", "mon"), &NetHackBridge::monster_name);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("glyph_name", "glyph"), &NetHackBridge::glyph_name);
     ClassDB::bind_static_method("NetHackBridge", D_METHOD("corpse_species", "glyph"), &NetHackBridge::corpse_species);
+    ClassDB::bind_static_method("NetHackBridge", D_METHOD("statue_species", "glyph"), &NetHackBridge::statue_species);
+    ClassDB::bind_static_method("NetHackBridge", D_METHOD("trap_type", "glyph"), &NetHackBridge::trap_type);
     ClassDB::bind_method(D_METHOD("send_key", "key"), &NetHackBridge::send_key);
     ClassDB::bind_method(D_METHOD("send_click", "x", "y"), &NetHackBridge::send_click);
     ClassDB::bind_method(D_METHOD("send_menu", "picks"), &NetHackBridge::send_menu);
@@ -627,6 +629,7 @@ void NetHackBridge::_bind_methods() {
     BIND_CONSTANT(NHB_T_BARS);
     BIND_CONSTANT(NHB_T_WATER);
     BIND_CONSTANT(NHB_T_LAVA);
+    BIND_CONSTANT(NHB_T_PIT);
     BIND_CONSTANT(NHB_PICK_NONE);
     BIND_CONSTANT(NHB_PICK_ONE);
     BIND_CONSTANT(NHB_PICK_ANY);
@@ -687,6 +690,16 @@ String NetHackBridge::glyph_name(int glyph) {
 // Species id of a corpse glyph, -1 for anything else.
 int NetHackBridge::corpse_species(int glyph) {
     return nhb_corpse_mon(glyph);
+}
+
+// Species id of a statue glyph, -1 for anything else.
+int NetHackBridge::statue_species(int glyph) {
+    return nhb_statue_mon(glyph);
+}
+
+// Trap type (include/trap.h) of a trap glyph, -1 for anything else.
+int NetHackBridge::trap_type(int glyph) {
+    return nhb_trap_type(glyph);
 }
 
 // Species name for a Snapshot "monsters" entry; mons[] is constant data.

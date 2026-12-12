@@ -1,6 +1,6 @@
 # 17 — Model: pit
 
-Status: needs-triage
+Status: resolved
 Category: model
 Size: low
 Seen in: 20261212-141213
@@ -14,3 +14,10 @@ The pit trap was drawn as a letter card `^`. Glyph 4036, 5 draws over two tester
 
 ## Fix proposal
 A pit model (a hole in the floor Tile).
+
+## Comments
+
+2026-12-12: The Bridge sends pit and spiked pit Tiles as their own terrain (`NHB_T_PIT`, `TerrainKind.Pit`), so
+the Level memory keeps the hole while a creature stands on it. LevelView draws the floor's flagstones cut round a
+ragged opening (`pit_rim`, floor material) over earth walls (`pit`); a Hero or monster on the pit stands
+`PitSink` 0.42 down in it. Picked from renders.

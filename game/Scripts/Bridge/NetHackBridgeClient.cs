@@ -19,6 +19,8 @@ public sealed class NetHackBridgeClient
     private static readonly StringName MethodMonsterName = new("monster_name");
     private static readonly StringName MethodGlyphName = new("glyph_name");
     private static readonly StringName MethodCorpseSpecies = new("corpse_species");
+    private static readonly StringName MethodStatueSpecies = new("statue_species");
+    private static readonly StringName MethodTrapType = new("trap_type");
     private static readonly StringName MethodSendKey = new("send_key");
     private static readonly StringName MethodSendClick = new("send_click");
     private static readonly StringName MethodSendMenu = new("send_menu");
@@ -85,6 +87,14 @@ public sealed class NetHackBridgeClient
 
     public static int CorpseSpecies(int glyph) =>
         ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsInt32();
+
+    /// <summary>The species a statue Glyph shows; -1 for any other Glyph.</summary>
+    public static int StatueSpecies(int glyph) =>
+        ClassDB.ClassCallStatic(ClassName, MethodStatueSpecies, glyph).AsInt32();
+
+    /// <summary>The trap a trap Glyph shows; <see cref="TrapKind.None"/> for any other Glyph.</summary>
+    public static TrapKind TrapType(int glyph) =>
+        (TrapKind)Mathf.Max(0, ClassDB.ClassCallStatic(ClassName, MethodTrapType, glyph).AsInt32());
 
     private void OnSnapshot(Dictionary raw) => SnapshotReceived?.Invoke(SnapshotParser.Parse(raw));
 

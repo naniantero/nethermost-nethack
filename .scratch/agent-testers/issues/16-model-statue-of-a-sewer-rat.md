@@ -1,6 +1,6 @@
 # 16 — Model: statue of a sewer rat
 
-Status: needs-triage
+Status: resolved
 Category: model
 Size: medium
 Seen in: 20261212-141213
@@ -15,3 +15,9 @@ rat. Glyph 7314, letter `r`, drawn 190 times, first on depth 2 at turn 32.
 ## Fix proposal
 A statue model for statue glyphs (the monster's model in stone, or one generic statue), so no statue falls back to a
 letter card.
+
+## Comments
+
+2026-12-12: A statue Glyph (Bridge `statue_species`) draws the monster's model in grey stone on a low plinth,
+frozen in its idle pose (picked 1a from renders: grey stone + plinth, pale marble + plinth, no plinth). A statue of
+a monster without a model still shows its letter card.

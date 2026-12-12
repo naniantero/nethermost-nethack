@@ -1187,7 +1187,7 @@ void fragment() {
             {
                 StopHeroTween();
                 if (_hero != null)
-                    _hero.Position = HeroPosition();
+                    _hero.Position = StandAt(_heroTile);
                 PlayAnim(_heroAnim, "idle");
             }
         }
@@ -1204,6 +1204,8 @@ void fragment() {
     public Dictionary<string, PackedScene?> ModelScenes { get; } = new();
     public Dictionary<string, List<Node3D>> Models { get; } = new();
     private readonly Dictionary<string, List<Node3D>> _corpses = new();
+    private readonly Dictionary<string, List<Node3D>> _statues = new();
+    private readonly Dictionary<string, int> _statuesUsed = new();
     public Dictionary<Vector2I, Node3D> Dying { get; } = new();
     public Dictionary<string, MultiMeshInstance3D> Items { get; } = new();
     public MultiMeshInstance3D ItemOrbs { get; private set; } = null!;
@@ -1350,6 +1352,12 @@ void fragment() {
         ((ShaderMaterial)Blocks["front_door"].Material).SetShaderParameter("is_front_door", true);
         AddBlock("stairs_up", EnvMesh.StairsUp(), new Color(0.6f, 0.57f, 0.52f), -EnvMesh.StairsBase);
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
+        AddBlock("pit_rim", EnvMesh.PitRim(), FloorColor, -0.05f, SurfFloor);
+        AddBlock("pit", EnvMesh.Pit(), new Color(0.44f, 0.35f, 0.26f), 0.0f); // earth
+        AddBlock(TrapBlocks[TrapKind.RollingBoulder], EnvMesh.PressurePlate(), new Color(0.36f, 0.34f, 0.31f), 0.0f);
+        foreach (var k in new[] { "pit", TrapBlocks[TrapKind.RollingBoulder] })
+            ((ShaderMaterial)Blocks[k].Material).SetShaderParameter("unlit_glow_scale", 0.65f);
+        SetAccent(TrapBlocks[TrapKind.RollingBoulder], new Color(0.26f, 0.25f, 0.24f), 0.7f, 0.5f, Colors.Black, 0.0f, 0.9f); // iron
         AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), -EnvMesh.FeatureBase); // altar, and any unknown feature
         SetAccent("feature", new Color(0.42f, 0.05f, 0.07f), 0.0f, 0.9f, new Color(0.86f, 0.80f, 0.64f), 0.0f, 0.55f); // cloth, wax
         AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), -EnvMesh.FeatureBase);
@@ -1448,6 +1456,27 @@ void fragment() {
 
     public Vector3 HeroPosition() => TileCentre(_heroTile);
 
+    /// <summary>How far a creature on a pit stands below the floor: head and shoulders show above the rim.</summary>
+    public const float PitSink = 0.42f;
+
+    /// <summary>Where a creature on Tile <paramref name="t"/> stands: its centre, or down in the pit there.</summary>
+    private Vector3 StandAt(Vector2I t)
+    {
+        int i = new TilePos(t.X, t.Y).Index;
+        var known = _memory.Known;
+        bool pit = new TilePos(t.X, t.Y).InBounds && i < known.Length && known[i] == (byte)TerrainKind.Pit;
+        return TileCentre(t) + (pit ? Vector3.Down * PitSink : Vector3.Zero);
+    }
+
+    /// <summary>Turns a model to face <paramref name="target"/> level, whatever their heights (one may stand in a pit).</summary>
+    private static void FaceLevel(Node3D model, Vector3 target)
+    {
+        var at = model.GlobalPosition;
+        target.Y = at.Y;
+        if (at.DistanceSquaredTo(target) > 1e-6f)
+            model.LookAt(target, Vector3.Up, true);
+    }
+
     public Vector3 HeroDrawnPosition() => _hero.Position;
 
     /// <summary>The Tile under a screen point, on the ground plane; null off the map.</summary>
@@ -1488,7 +1517,7 @@ void fragment() {
             TakeDying(events, s.Monsters);
         }
 
-        BuildBlocks(known, flags);
+        BuildBlocks(known, flags, s);
         _poolMist.Rebuild(known, flags, WaterCenterY + WaterThickness / 2f);
         ApplyFog(known, flags, changed);
         BuildCards(s, events);
@@ -1624,7 +1653,7 @@ void fragment() {
 
     private void PlaceHero(bool changed, float stepTime)
     {
-        var to = HeroPosition();
+        var to = StandAt(_heroTile);
         var from = _hero.Position;
         StopHeroTween();
         if (!_animateMovement || changed || !_hero.Visible || from.DistanceTo(to) > HeroWalkMax)
@@ -1632,14 +1661,14 @@ void fragment() {
             bool teleported = !changed && _hero.Visible && from.DistanceTo(to) > HeroWalkMax;
             _hero.Position = to;
             if (from.DistanceTo(to) > 0.001f && !changed && _hero.Visible)
-                _heroBody.LookAt(_heroBody.GlobalPosition + (to - from), Vector3.Up, true);
+                FaceLevel(_heroBody, _heroBody.GlobalPosition + (to - from));
             if (teleported && _heroScene != null)
                 Fx.SpawnDissolveEcho(_heroScene, from, to - from, VanishTrailColor);
             PlayAnim(_heroAnim, "idle");
         }
         else if (from.DistanceTo(to) > 0.001f)
         {
-            _heroBody.LookAt(_heroBody.GlobalPosition + (to - from), Vector3.Up, true);
+            FaceLevel(_heroBody, _heroBody.GlobalPosition + (to - from));
             PlayAnim(_heroAnim, "walk");
             _heroTween = CreateTween();
             _heroTween.TweenProperty(_hero, "position", to, stepTime);
@@ -1653,13 +1682,19 @@ void fragment() {
             AmbientDust.Restart();
     }
 
+    /// <summary>The traps drawn as a block on the floor instead of a Card (a pit is its own terrain, <see cref="TerrainKind.Pit"/>).</summary>
+    private static readonly Dictionary<TrapKind, string> TrapBlocks = new() { [TrapKind.RollingBoulder] = "trap_plate" };
+
+    /// <summary>A trap drawn in 3D: no Card.</summary>
+    private static bool TrapIsModelled(TrapKind kind) => kind is TrapKind.Pit or TrapKind.SpikedPit || TrapBlocks.ContainsKey(kind);
+
     private const int StoneVariants = 3;
     private static readonly string[] DebrisMeshes = { "loose_stones", "stone_chip", "stone_chunk", "fallen_tile", "slab_shard" };
     private static readonly DebrisKinds DebrisKind =
         new(StoneVariants, DebrisMeshes.Length, EnvMesh.DebrisStoneReach, EnvMesh.DebrisSlabReach);
     private readonly List<DebrisPiece> _debris = new();
 
-    private void BuildBlocks(byte[] terrain, byte[] flags)
+    private void BuildBlocks(byte[] terrain, byte[] flags, Snapshot s)
     {
         foreach (var list in _blockTransforms.Values)
             list.Clear();
@@ -1700,6 +1735,10 @@ void fragment() {
                         _blockTransforms["floor"].Add(rotated);
                         _blockTransforms["stairs_up"].Add(at);
                         _blockTransforms["arrow_up"].Add(new Transform3D(ArrowFacing, at.Origin));
+                        break;
+                    case TerrainKind.Pit: // the pit is its own floor: it opens downward
+                        _blockTransforms["pit_rim"].Add(rotated);
+                        _blockTransforms["pit"].Add(rotated);
                         break;
                     case TerrainKind.StairsDown: // the stairwell is its own floor: it opens downward
                         _blockTransforms["stairs_down"].Add(at);
@@ -1749,6 +1788,13 @@ void fragment() {
                         break;
                 }
             }
+        }
+
+        for (int i = 0; i < s.Glyphs.Length && i < s.Chars.Length; i++)
+        {
+            if (TerrainShapes.IsTrap((GlyphClass)s.GClass[i], s.Chars[i])
+                && TrapBlocks.TryGetValue(NetHackBridgeClient.TrapType(s.Glyphs[i]), out var trapBlock))
+                _blockTransforms[trapBlock].Add(new Transform3D(Basis.Identity, TileCentre(TilePos.FromIndex(i))));
         }
 
         foreach (var p in _debris)
@@ -1853,6 +1899,7 @@ void fragment() {
         _unseenMist.Begin();
         _modelsUsed.Clear();
         _corpsesUsed.Clear();
+        _statuesUsed.Clear();
         foreach (var list in _itemSpots.Values)
             list.Clear();
         _orbSpots.Clear();
@@ -1881,6 +1928,9 @@ void fragment() {
                 if (monsters[i] >= 0 && PlaceModel(monsters[i], x, y))
                     continue;
 
+                if (TerrainShapes.IsTrap(g, chars[i]) && i < glyphs.Length && TrapIsModelled(NetHackBridgeClient.TrapType(glyphs[i])))
+                    continue;
+
                 if (TerrainShapes.IsUnseenMarker(g, monsters[i], chars[i]))
                 {
                     _unseenMist.Place(x, y, MapConstants.CanSee(flags, i));
@@ -1890,6 +1940,9 @@ void fragment() {
                 bool isCorpse = false;
                 if (g == GlyphClass.Object && i < glyphs.Length)
                 {
+                    int statue = NetHackBridgeClient.StatueSpecies(glyphs[i]);
+                    if (statue >= 0 && PlaceStatue(statue, x, y, MapConstants.CanSee(flags, i)))
+                        continue;
                     int sp = NetHackBridgeClient.CorpseSpecies(glyphs[i]);
                     isCorpse = sp >= 0;
                     if (isCorpse && PlaceCorpse(sp, x, y, MapConstants.CanSee(flags, i), _killedTiles.Contains(pos2)))
@@ -1943,6 +1996,14 @@ void fragment() {
                 HideCorpse(pool[j]);
         }
 
+        foreach (var kv in _statues)
+        {
+            int count = _statuesUsed.GetValueOrDefault(kv.Key, 0);
+            var pool = kv.Value;
+            for (int j = count; j < pool.Count; j++)
+                pool[j].Visible = false;
+        }
+
         FillItems();
     }
 
@@ -1956,7 +2017,7 @@ void fragment() {
         var pool = Models[id];
         int j = _modelsUsed.GetValueOrDefault(id, 0);
         _modelsUsed[id] = j + 1;
-        var to = TileCentre(x, y);
+        var to = StandAt(new Vector2I(x, y));
 
         if (j >= pool.Count)
         {
@@ -1986,7 +2047,7 @@ void fragment() {
             CombatFx.KillMetaTween(model, CombatFx.WalkTweenMeta);
             model.Position = to;
             if (hero.DistanceTo(to) > 0.01f)
-                model.LookAt(hero, Vector3.Up, true);
+                FaceLevel(model, hero);
             PlayAnim(anim, "idle");
         }
 
@@ -2002,8 +2063,7 @@ void fragment() {
     /// </summary>
     private static void MoveModel(Node3D model, AnimationPlayer? anim, Vector3 to, bool dash)
     {
-        var from = model.Position;
-        model.LookAt(to, Vector3.Up, true);
+        FaceLevel(model, to);
         PlayAnim(anim, "walk");
         CombatFx.KillMetaTween(model, CombatFx.WalkTweenMeta);
         var tw = model.CreateTween();
@@ -2092,6 +2152,82 @@ void fragment() {
             c.Visible = true;
         }
         return true;
+    }
+
+    /// <summary>Statue stone, in view and remembered (as dark as remembered blocks).</summary>
+    private readonly StandardMaterial3D _statueStone = NewStatueStone(1.0f);
+    private readonly StandardMaterial3D _statueStoneRemembered = NewStatueStone(0.55f);
+    private const float PlinthHeight = 0.08f;
+
+    private static StandardMaterial3D NewStatueStone(float shade) => new()
+    {
+        AlbedoColor = new Color(0.64f, 0.62f, 0.58f) * shade,
+        AlbedoTexture = new NoiseTexture2D
+        {
+            Seamless = true,
+            Noise = new FastNoiseLite { Frequency = 0.08f, FractalOctaves = 4 },
+            ColorRamp = new Gradient { Colors = new[] { new Color(0.72f, 0.72f, 0.72f), Colors.White } },
+        },
+        Uv1Triplanar = true,
+        Uv1Scale = new Vector3(4, 4, 4),
+        Roughness = 0.93f,
+        EmissionEnabled = true, // the blocks' own glow (glow_in_view), so stone reads as bright as the floor beside it
+        Emission = new Color(0.64f, 0.62f, 0.58f) * shade,
+        EmissionEnergyMultiplier = 0.07f,
+    };
+
+    /// <summary>A statue: the monster's model in stone on a low plinth, still in its idle pose; false without a model.</summary>
+    private bool PlaceStatue(int mon, int x, int y, bool seen)
+    {
+        string id = SpeciesId(mon);
+        var scene = ModelScenes[id];
+        if (scene == null)
+            return false;
+
+        if (!_statues.TryGetValue(id, out var pool))
+        {
+            pool = new List<Node3D>();
+            _statues[id] = pool;
+        }
+        int j = _statuesUsed.GetValueOrDefault(id, 0);
+        _statuesUsed[id] = j + 1;
+        if (j >= pool.Count)
+            pool.Add(NewStatue(scene));
+
+        var statue = pool[j];
+        statue.Position = TileCentre(x, y);
+        statue.Rotation = new Vector3(0, Mathf.PosMod(x * 1.7f + y * 2.9f, Mathf.Tau), 0);
+        var stone = seen ? _statueStone : _statueStoneRemembered;
+        foreach (var mi in CombatFx.Meshes(statue))
+            mi.MaterialOverride = stone;
+        statue.Visible = true;
+        return true;
+    }
+
+    private Node3D NewStatue(PackedScene scene)
+    {
+        var statue = scene.Instantiate<Node3D>();
+        AddChild(statue);
+        if (FindAnim(statue) is AnimationPlayer anim && anim.HasAnimation("idle"))
+        {
+            anim.Play("idle");
+            anim.Seek(0.0, true);
+            anim.Pause();
+        }
+
+        // the plinth under the model's footprint, a little wider all round
+        var b = CombatFx.BoundsOf(statue) ?? new Aabb(new Vector3(-0.2f, 0, -0.2f), new Vector3(0.4f, 0.5f, 0.4f));
+        var centre = b.GetCenter();
+        CombatFx.RigOf(statue).Position += Vector3.Up * PlinthHeight;
+        statue.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh
+            {
+                Size = new Vector3(Mathf.Clamp(b.Size.X + 0.08f, 0.2f, 0.95f), PlinthHeight, Mathf.Clamp(b.Size.Z + 0.08f, 0.2f, 0.95f)),
+            },
+            Position = new Vector3(centre.X, PlinthHeight / 2, centre.Z),
+        });
+        return statue;
     }
 
     private Node3D NewCorpse(PackedScene scene)

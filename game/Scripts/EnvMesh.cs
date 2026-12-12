@@ -292,6 +292,144 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    /// <summary>Depth of <see cref="Pit"/>'s bottom below the floor.</summary>
+    public const float PitDepth = 0.75f;
+
+    private const int PitSpokes = 16; // every 22.5 degrees: the quadrants' edges fall on spokes
+
+    /// <summary>The pit's ragged opening: its radius along each of <see cref="PitSpokes"/> spokes.</summary>
+    private static float PitRadius(int spoke) => Mathf.Lerp(0.28f, 0.35f, MeshKit.Hash3(spoke % PitSpokes, 7, 61));
+
+    private static Vector2 PitSpoke(int spoke)
+    {
+        float a = Mathf.Tau * spoke / PitSpokes;
+        return new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+    }
+
+    /// <summary>
+    /// The floor round a pit, in the floor's material and heights (<see cref="Floor"/>): its 2x2 flagstones with the
+    /// ragged opening cut out of them, over a mortar bed with the same hole.
+    /// </summary>
+    public static ArrayMesh PitRim()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const float bedY0 = -0.05f;
+        const float bedY1 = 0.032f;
+        const float mortar = 0.016f;
+        var cMortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
+        for (int q = 0; q < 4; q++)
+        {
+            // the quadrant's outline seen from its outer corner: one axis edge, the arc, the other axis edge
+            var sign = new Vector2(q == 0 || q == 3 ? 1 : -1, q < 2 ? 1 : -1);
+            var arc = new Vector2[5];
+            for (int k = 0; k < 5; k++)
+                arc[k] = PitSpoke(q * 4 + k) * PitRadius(q * 4 + k);
+            Vector2 Clamp(Vector2 p, float m) =>
+                new Vector2(Mathf.Clamp(p.X * sign.X, m, 0.5f - m) * sign.X, Mathf.Clamp(p.Y * sign.Y, m, 0.5f - m) * sign.Y);
+            Vector2[] Outline(float m)
+            {
+                var o = new Vector2[arc.Length + 2];
+                o[0] = Clamp(PitSpoke(q * 4) * 0.5f, m); // where the hole's edge meets the axis, out to the Tile's side
+                for (int k = 0; k < arc.Length; k++)
+                    o[k + 1] = Clamp(arc[k], m);
+                o[^1] = Clamp(PitSpoke(q * 4 + 4) * 0.5f, m);
+                return o;
+            }
+            var bed = Outline(0.0f);
+            var stone = Outline(mortar);
+            var corner = new Vector2(0.5f, 0.5f) * sign;
+            var stoneCorner = corner - sign * mortar;
+
+            st.SetUV(Vector2.Zero);
+            for (int k = 0; k + 1 < bed.Length; k++)
+                MeshKit.Tri(st, V(corner, bedY1), V(bed[k], bedY1), V(bed[k + 1], bedY1), Vector3.Up, cMortar);
+            for (int k = 1; k + 2 < bed.Length; k++) // the bed's cut face, down into the pit
+                MeshKit.Quad(st, V(bed[k], bedY1), V(bed[k + 1], bedY1), V(bed[k + 1], bedY0), V(bed[k], bedY0),
+                    -V(bed[k] + bed[k + 1], 0), cMortar);
+
+            int seed = 40 + q;
+            float lift = Mathf.Lerp(0.016f, 0.026f, MeshKit.Hash3(seed, 17, 3));
+            float shade = 0.82f + 0.36f * MeshKit.Hash3(seed, 17, 3);
+            float id = MeshKit.Hash3(seed, 151, 71);
+            var cFace = new Color(1.0f, 1.0f, shade, id);
+            var cSide = new Color(1.0f, 0.55f, shade, id);
+            var cBroken = new Color(1.0f, 0.62f, shade * 0.85f, id);
+            float top = bedY1 + lift;
+            st.SetUV(corner * 0.5f);
+            for (int k = 0; k + 1 < stone.Length; k++)
+                MeshKit.Tri(st, V(stoneCorner, top), V(stone[k], top), V(stone[k + 1], top), Vector3.Up, cFace);
+            // sides: the two outer edges stand in the mortar; the broken edge drops into the pit
+            var middle = corner * 0.5f;
+            void Side(Vector2 a, Vector2 b, float y0, Color c) =>
+                MeshKit.Quad(st, V(a, top), V(b, top), V(b, y0), V(a, y0), V((a + b) * 0.5f - middle, 0), c);
+            Side(stoneCorner, stone[0], bedY1, cSide);
+            Side(stone[0], stone[1], bedY1, cSide);
+            Side(stone[^2], stone[^1], bedY1, cSide);
+            Side(stone[^1], stoneCorner, bedY1, cSide);
+            for (int k = 1; k + 2 < stone.Length; k++)
+                Side(stone[k], stone[k + 1], bedY0, cBroken);
+        }
+        return st.Commit();
+    }
+
+    private static Vector3 V(Vector2 p, float y) => new(p.X, y, p.Y);
+
+    /// <summary>
+    /// A pit dug through the floor, under <see cref="PitRim"/> (1x1 Tile; LevelView draws no floor under it): earth
+    /// walls from the rim's ragged opening, narrowing as they fall into the dark.
+    /// </summary>
+    public static ArrayMesh Pit()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const float lipY = -0.02f;
+        const float bottom = -PitDepth;
+        const float narrow = 0.62f; // the bottom's width: the walls lean back, so the camera sees them
+        var wallTop = new Color(1.0f, 0.9f, 1.0f, 1.0f);
+        var wallBottom = new Color(1.0f, 0.08f, 1.0f, 1.0f);
+        for (int i = 0; i < PitSpokes; i++)
+        {
+            var a = PitSpoke(i) * (PitRadius(i) - 0.004f);
+            var b = PitSpoke(i + 1) * (PitRadius(i + 1) - 0.004f);
+            var inward = -V(a + b, 0);
+            MeshKit.TriCols(st, V(a, lipY), V(b, lipY), V(b * narrow, bottom), inward, wallTop, wallTop, wallBottom);
+            MeshKit.TriCols(st, V(a, lipY), V(b * narrow, bottom), V(a * narrow, bottom), inward, wallTop, wallBottom, wallBottom);
+            MeshKit.Tri(st, Vector3.Up * bottom, V(a * narrow, bottom), V(b * narrow, bottom), Vector3.Up, wallBottom);
+        }
+        return st.Commit();
+    }
+
+    /// <summary>
+    /// A rolling boulder trap's pressure plate, sitting on the floor (about 0.6x0.6): a raised stone plate in a dark
+    /// groove, iron studs at its corners and a round iron boss in the middle.
+    /// </summary>
+    public static ArrayMesh PressurePlate()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const float half = 0.29f;
+        const float gap = 0.025f;
+        MeshKit.Box(st, -half - gap, half + gap, 0.0f, 0.014f, -half - gap, half + gap, new Color(1.0f, 0.12f, 1.0f, 1.0f), false);
+        AddBevelBox(st, -half, half, 0.0f, 0.032f, -half, half, 0.014f, new Color(1.0f, 0.92f, 1.0f, 1.0f));
+        var iron = new Color(0.0f, 0.75f, 1.0f, 1.0f); // accent
+        float s = half - 0.05f;
+        foreach (var (sx, sz) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+            AddBevelBox(st, sx * s - 0.018f, sx * s + 0.018f, 0.03f, 0.042f, sz * s - 0.018f, sz * s + 0.018f, 0.006f, iron);
+        // the boss: a low octagonal dome
+        const int m = 8;
+        const float bossR = 0.09f;
+        var top = new Vector3(0, 0.05f, 0);
+        for (int i = 0; i < m; i++)
+        {
+            float a0 = Mathf.Tau * i / m, a1 = Mathf.Tau * (i + 1) / m;
+            var p0 = new Vector3(Mathf.Cos(a0) * bossR, 0.03f, Mathf.Sin(a0) * bossR);
+            var p1 = new Vector3(Mathf.Cos(a1) * bossR, 0.03f, Mathf.Sin(a1) * bossR);
+            MeshKit.Tri(st, p0, p1, top, (p0 + p1) with { Y = 0.15f }, iron);
+        }
+        return st.Commit();
+    }
+
     /// <summary>
     /// Iron portcullis / jail bars (0.12xheightx1.0).
     /// </summary>

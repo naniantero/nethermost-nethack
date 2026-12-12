@@ -79,7 +79,8 @@ enum {
     NHB_T_TREE,
     NHB_T_BARS,
     NHB_T_WATER,
-    NHB_T_LAVA
+    NHB_T_LAVA,
+    NHB_T_PIT         /* pit or spiked pit: a hole in the floor */
 };
 
 /* what kind of thing a Glyph shows */
@@ -154,6 +155,10 @@ void nhb_reset_vanishes(void);
 void nhb_hp(int *hp, int *hpmax);
 /* Species id of a corpse glyph, -1 for any other glyph. Any thread. */
 int nhb_corpse_mon(int glyph);
+/* Species id of a statue glyph, -1 for any other glyph. Any thread. */
+int nhb_statue_mon(int glyph);
+/* Trap type (include/trap.h, e.g. PIT 11) of a trap glyph, -1 for any other glyph. Any thread. */
+int nhb_trap_type(int glyph);
 /* The status line's fields, as include/botl.h numbers them (BL_*): how many
  * (MAXBLSTATS) and the conditions' field. nhbridge.c checks both against the
  * fork's. */

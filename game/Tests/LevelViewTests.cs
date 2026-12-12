@@ -15,6 +15,7 @@ public static class LevelViewTests
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
         await RunPoolBanks(ctx);
+        await RunPit(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
@@ -445,6 +446,37 @@ public static class LevelViewTests
         terrain[corner.Index] = (byte)TerrainKind.Water;
         flags[corner.Index] = (byte)TileFlags.CanSee;
         ctx.Check("revealed water opens the center corner", Apply() == 8 && view.Blocks["lava"].InstanceCount == 0);
+        view.QueueFree();
+    }
+
+    /// <summary>A pit opens the floor, stays when a creature stands on it, and whoever stands on it stands down in it.</summary>
+    private static async Task RunPit(TestContext ctx)
+    {
+        var view = new LevelView();
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        string id = TestContext.UseJackal(view);
+        var (terrain, flags) = TestContext.Room(8, 8, 12, 12);
+        var pit = new Vector2I(10, 10);
+        terrain[new TilePos(pit.X, pit.Y).Index] = (byte)TerrainKind.Pit;
+
+        view.Apply(TestContext.MakeSnap(terrain, flags, new Vector2I(9, 9)));
+        int floors = view.Blocks["floor"].InstanceCount;
+        ctx.Check("pit: its own floor, no flagstones under it", view.Blocks["pit"].InstanceCount == 1
+            && view.Blocks["pit_rim"].InstanceCount == 1 && floors == 3 * 3 - 1);
+
+        // a jackal on the pit: the Bridge sends no terrain under it, the memory keeps the pit
+        var covered = (byte[])terrain.Clone();
+        covered[new TilePos(pit.X, pit.Y).Index] = (byte)TerrainKind.None;
+        view.Apply(TestContext.WithJackals(TestContext.MakeSnap(covered, flags, new Vector2I(9, 9)), pit));
+        ctx.Check("pit: kept under a creature", view.Blocks["pit"].InstanceCount == 1);
+        ctx.Check("pit: the creature stands down in it",
+            view.Models[id][0].Position.IsEqualApprox(LevelView.TileCentre(pit) + Vector3.Down * LevelView.PitSink));
+
+        view.AnimateMovement = false;
+        view.Apply(TestContext.MakeSnap(terrain, flags, pit));
+        ctx.Check("pit: the Hero stands down in it",
+            view.HeroDrawnPosition().IsEqualApprox(LevelView.TileCentre(pit) + Vector3.Down * LevelView.PitSink));
         view.QueueFree();
     }
 
