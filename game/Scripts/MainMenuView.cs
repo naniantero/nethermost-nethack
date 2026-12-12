@@ -53,8 +53,11 @@ public partial class MainMenuView : CanvasLayer
 
     /// <summary>Settings picked: Main closes the menu and opens Settings.</summary>
     public event Action? SettingsPicked;
-    /// <summary>Save and quit (the title's Quit) picked: Main saves the game and closes the app.</summary>
-    public event Action? Quit;
+    /// <summary>
+    /// Save and quit (or the title's Quit) picked: Main closes the app, saving the game when `keep` (false: the title's
+    /// Quit over a fresh game, never played: the next start is a new game).
+    /// </summary>
+    public event Action<bool>? Quit;
     /// <summary>New game picked and Yes answered: Main abandons this game (no save) and starts a new one.</summary>
     public event Action? NewGame;
     /// <summary>The menu closed back to the game (not on to Settings).</summary>
@@ -450,8 +453,9 @@ public partial class MainMenuView : CanvasLayer
             case Choice.NewGame: Ask(); break;
             case Choice.Settings: SettingsPicked?.Invoke(); break;
             case Choice.Quit:
+                bool keep = !_title || _saved;
                 LeaveTitle();
-                Quit?.Invoke();
+                Quit?.Invoke(keep);
                 break;
         }
     }

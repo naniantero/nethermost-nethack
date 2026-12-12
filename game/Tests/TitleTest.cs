@@ -7,7 +7,7 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// The title screen (the Main menu's title mode), as the real game opens it at launch (<see cref="Main.ShowTitle"/>):
 /// a fresh game offers Start · Settings · Quit; a restored save Continue · New game · Settings · Quit. Esc, B and Select
-/// do nothing; Settings goes back to it; Start or Continue leaves it for good (the Main menu is the menu again). New
+/// do nothing; Settings goes back to it; Quit over a fresh game keeps no save; Start or Continue leaves it for good (the Main menu is the menu again). New
 /// game asks first and starts a new game straight in. At a phone's size the logo stands left of the choices, and they
 /// and the hint fit.
 /// With HUB_SHOTS set to a folder (and a window), saves each.
@@ -104,7 +104,28 @@ public static class TitleTest
         ctx.Check("title: no title over the new game", !title.IsOpen());
         await g.End();
 
+        await FreshQuit(ctx);
         await Phone(ctx);
+    }
+
+    /// <summary>Quit on a fresh game's title keeps nothing: the app closes without a save, so the next start is a new game.</summary>
+    private static async Task FreshQuit(TestContext ctx)
+    {
+        var g = await ctx.StartGame("title fresh quit", ctx.Rt("test_runtime_title_quit"), TestContext.DefaultSize, m => m.ShowTitle = true);
+        if (g == null)
+            return;
+        var main = g.Main;
+        bool quit = false;
+        main.QuitApp = () => quit = true;
+        await ctx.Key(Key.Down);
+        await ctx.Key(Key.Down);
+        ctx.Check("title fresh quit: Quit lit", main.MainMenu.Highlighted() == MainMenuView.Choice.Quit);
+        await ctx.Key(Key.Enter);
+        string save = ProjectSettings.GlobalizePath(main.RuntimeDir + "/save");
+        ctx.Check("title fresh quit: the app closes, the Core stopped, no save left",
+            quit && !main.Bridge.IsRunning() && !System.IO.Directory.EnumerateFiles(save).Any(),
+            string.Join(",", System.IO.Directory.GetFiles(save)));
+        await g.End();
     }
 
     /// <summary>At a phone's size (no key hints, an iPhone's insets) the logo and the choices fit, the logo left of the choices.</summary>

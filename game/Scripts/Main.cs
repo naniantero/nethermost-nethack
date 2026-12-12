@@ -264,7 +264,7 @@ public partial class Main : Node3D
             MainMenu.HideForSettings();
             OpenSettings();
         };
-        MainMenu.Quit += SaveAndQuit;
+        MainMenu.Quit += keep => { if (keep) SaveAndQuit(); else QuitUnsaved(); };
         MainMenu.NewGame += AbandonAndStartNew;
         MainMenu.Closed += () =>
         {
@@ -1008,6 +1008,26 @@ public partial class Main : Node3D
     }
 
     /// <summary>
+    /// The title's Quit over a fresh game (Start): nothing was played, so nothing is kept. The Core saves and stops (its
+    /// only way out between turns), the save is deleted, and the app closes; the next start is a new game.
+    /// </summary>
+    private void QuitUnsaved()
+    {
+        MainMenu.HideForSettings();
+        Bridge.SaveAndStop();
+        DeleteSave();
+        (QuitApp ?? (() => GetTree().Quit()))();
+    }
+
+    private void DeleteSave()
+    {
+        string save = System.IO.Path.Combine(ProjectSettings.GlobalizePath(RuntimeDir), "save");
+        if (System.IO.Directory.Exists(save))
+            foreach (string f in System.IO.Directory.GetFiles(save))
+                System.IO.File.Delete(f);
+    }
+
+    /// <summary>
     /// The Main menu's New game (after Yes): this game is thrown away, not ended by the Core. The Core saves and
     /// stops (its only way out between turns), the save is deleted, and a new game starts as after a death,
     /// without the end screen or a high-score entry.
@@ -1018,10 +1038,7 @@ public partial class Main : Node3D
         CloseViews();
         CloseRing();
         Bridge.SaveAndStop();
-        string save = System.IO.Path.Combine(ProjectSettings.GlobalizePath(RuntimeDir), "save");
-        if (System.IO.Directory.Exists(save))
-            foreach (string f in System.IO.Directory.GetFiles(save))
-                System.IO.File.Delete(f);
+        DeleteSave();
         ResetForNewGame();
         StartGame();
     }
