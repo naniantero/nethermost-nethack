@@ -1172,7 +1172,11 @@ public partial class Main : Node3D
         {
             case JoyButton.DpadUp: OpenFavourites(); break; // the D-pad walks no more: the left stick does
             case JoyButton.A: OpenHereOther(true); break;
-            case JoyButton.B: SendKey(KeyCodes.Esc); break;
+            case JoyButton.B:
+                // The Core asking nothing, Ⓑ folds the Here panel (an Esc would do nothing there); else Esc answers.
+                if (_snap is not { Prompt.Length: 0 } || !Here.PadFold())
+                    SendKey(KeyCodes.Esc);
+                break;
             case JoyButton.X:
                 // The Here panel's first action (Go down, Pick up, Quaff…); Pick up when it has none.
                 if (Here.Actions.Count > 0)

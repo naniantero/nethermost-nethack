@@ -33,6 +33,15 @@ public static class PadTest
         await ctx.Pad(JoyButton.B);
         ctx.Check("pad: B goes back to the Here panel's things and buttons",
             !main.Here.OtherOpen() && main.Here.ButtonTexts()[^1].StartsWith("Other…"));
+        // Ⓑ on the map, the Core asking nothing: the Here panel folds to its title row (agent-tester issue 29).
+        await ctx.Pad(JoyButton.B);
+        ctx.Check("pad: B on the map folds the Here panel to its title row",
+            main.Here.Visible && main.Here.Folded && !main.Here.ButtonsShown(), $"folded {main.Here.Folded} buttons {main.Here.ButtonsShown()}");
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("pad: A opens the folded panel's Other…", main.Here.OtherOpen() && !main.Here.Folded);
+        await ctx.Pad(JoyButton.B);
+        await ctx.Pad(JoyButton.B);
+        ctx.Check("pad: the panel stays folded while the Hero stays on the Tile", main.Here.Folded);
 
         var start = g.Snap.Hero;
         await ctx.Pad(JoyButton.DpadLeft);
@@ -59,6 +68,7 @@ public static class PadTest
             break;
         }
         ctx.Check("pad: the left stick walks", g.Snap.Hero != start, g.Snap.Hero.ToString());
+        ctx.Check("pad: a new Tile opens a folded Here panel again", !main.Here.Folded);
 
         // Ⓨ tapped searches once; held past SearchHoldMs it searches on (20s).
         async Task Answered()
