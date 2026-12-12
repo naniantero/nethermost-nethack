@@ -1,0 +1,17 @@
+{
+  "plan": "serpent",
+  "real": 1.6,
+  "note": "NetHack: electric eel.",
+  "length": 0.7,
+  "width": 0.095,
+  "head": [0.1102, 0.095, 0.0855],
+  "rise": 0.01,
+  "colors": {
+    "body": [0.208, 0.325, 0.553],
+    "belly": [0.7, 0.68, 0.45],
+    "eye": [0.03, 0.03, 0.03],
+    "fin": [0.906, 0.918, 0.282]
+  },
+  "fins": true,
+  "wave": 0.044
+}

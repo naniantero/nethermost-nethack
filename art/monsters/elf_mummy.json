@@ -1,0 +1,22 @@
+{
+  "plan": "humanoid",
+  "real": 1.66,
+  "note": "NetHack: elf mummy.",
+  "leg": 0.36,
+  "leg_width": 0.095,
+  "torso": [0.27, 0.15, 0.33],
+  "head": 0.21,
+  "arm": 0.33,
+  "arm_width": 0.072,
+  "nose": 0.1,
+  "anims": "shamble",
+  "bands": 6,
+  "colors": {
+    "skin": [0.72, 0.68, 0.55],
+    "shirt": [0.72, 0.68, 0.55],
+    "pants": [0.72, 0.68, 0.55],
+    "eye": [0.9, 0.2, 0.1],
+    "band": [0.337, 0.451, 0.353]
+  },
+  "ear": 0.082
+}

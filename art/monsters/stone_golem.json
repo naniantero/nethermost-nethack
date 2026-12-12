@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "real": 2.396,
+  "note": "NetHack: stone golem.",
+  "leg": 0.36,
+  "leg_width": 0.13,
+  "torso": [0.36, 0.22, 0.36],
+  "head": 0.22,
+  "arm": 0.36,
+  "arm_width": 0.119,
+  "nose": 0,
+  "anims": "stomp",
+  "colors": {
+    "skin": [0.506, 0.494, 0.459],
+    "shirt": [0.506, 0.494, 0.459],
+    "pants": [0.376, 0.365, 0.337],
+    "eye": [0.976, 0.761, 0.282],
+    "band": [0.376, 0.365, 0.337]
+  },
+  "bands": 4
+}

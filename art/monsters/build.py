@@ -142,6 +142,10 @@ def quadruped(d):
         box("belly", "body", (W * 0.7, L * 0.6, H * 0.2), (0, -L * 0.1, z - H * 0.42), "belly", bevel=0.4)
     for i, (x, y, r) in enumerate(d.get("spots", [])):   # markings on the back, in body fractions
         box("spot", "body", (W * r, L * r, H * 0.1), (W * x, L * y, z + H * 0.47), "spot", bevel=0.4)
+    if path := d.get("shoulder_tendrils"):  # paired shoulder tentacles in torso units
+        for sx in (1, -1):
+            _tube("tendril", "body", [(sx * W * x, L * y, z + H * lift) for x, y, lift, _ in path],
+                  [W * radius for _, _, _, radius in path], "tendril", verts=6)
     rider = d.get("rider")
     if rider:   # centaur: a human upper body where the neck would be
         n0 = len(parts)
@@ -562,6 +566,12 @@ def humanoid(d):
         nz = d.get("nose", 0.18)
         box("nose", "head", (hs * nz, hs * nz * 0.8, hs * nz * 1.2), (0, -hs / 2 - hs * nz * 0.3, hz - hs * 0.08),
             "nose" if "nose" in MATS else "skin", bevel=0.4)
+    count = d.get("feelers", 0)  # mind flayers: a fan below the eyes
+    for i in range(count):
+        x = (i - (count - 1) / 2) / max(1, count - 1)
+        _tube("feeler", "head", [(hs * x * spread, -hs * reach, hz - hs * drop) for spread, reach, drop in
+              [(0.56, 0.45, 0.12), (0.75, 0.72, 0.28), (1, 0.8, 0.82), (1.33, 0.97, 0.72)]],
+              [hs * f for f in (0.1, 0.09, 0.066, 0.01)], "feeler", verts=5)
     if d.get("hair"):
         box("hair", "head", (hs * 1.06, hs * 1.06, hs * d["hair"]), (0, hs * 0.05, hz + hs / 2 - hs * d["hair"] / 2 + 0.01),
             "hair", bevel=0.3)
@@ -633,11 +643,28 @@ def _rand(i):
     return (math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1.0
 
 
+def _box_blob(r, h, chest):
+    if not chest:
+        box("gel", "body", (2 * r, 2 * r, h), (0, 0, h / 2), "body", bevel=0.12)
+        return
+    # Mimics: a gaping lid and two rows of teeth.
+    box("base", "body", (2 * r, 1.45 * r, h * 0.53), (0, 0, h * 0.265), "body", bevel=0.08)
+    box("mouth", "body", (1.87 * r, 1.3 * r, h * 0.36), (0, 0.06 * r, h * 0.66), "mouth", bevel=0.05)
+    box("lid", "body", (2 * r, 1.5 * r, h * 0.3), (0, 0, h * 0.87), "rim", rot=(-12, 0, 0))
+    for i in range(9):
+        up = i % 2
+        cone("fang", "body", r * 0.11, 0, h * 0.24, ((i - 4) * r * 0.2, -r * 0.68, h * (0.62 + up * 0.14)),
+             "tooth", rot=(180 * up, 0, 0), verts=4)
+
+
 def blob(d):
     """A heap on the floor: lichens, molds, acid blobs; with `stalk`, a mushroom."""
     r, h = d["dome"]
     bones = {"body": ((0, 0, h * 0.4), (0, -r, h * 0.4), None)}
-    if d.get("spire"):   # piercers: chipped stone tapering to a point
+    if d.get("box"):
+        _box_blob(r, h, d.get("chest"))
+        top = h
+    elif d.get("spire"):   # piercers: chipped stone tapering to a point
         cone("base", "body", r, r * 0.75, h * 0.3, (0, 0, h * 0.15), "body", verts=7)
         cone("tip", "body", r * 0.78, 0, h * 0.74, (0, 0, h * 0.63), "tip", verts=7)
         top = h
@@ -930,6 +957,11 @@ def serpent(d):
     for sx in (1, -1):
         off = Vector((sx * hw * (0.25 if d.get("face") else 0.42), ey, ez))
         face_eye("head", tuple(hc + off), hw * 0.16, hh * 0.2, (0, -1, 0) if d.get("face") else (sx, -0.35, 0))
+    if d.get("wings"):
+        span, chord, up = d["wings"]
+        for sx in (1, -1):
+            _membrane("seg_%d" % (n - 2), Vector(pts[-2]), sx, [(0, 0), (span, -chord * 0.4),
+                      (span * 0.75, chord), (span * 0.42, chord * 0.72), (0, chord)], up, "wing")
     if d.get("hood"):   # cobra: a flat shield round the raised neck
         hb = Vector(pts[-2])
         _along("hood", "seg_%d" % (n - 1), hb, neck, d["hood"], Wd * 0.25, "hood" if "hood" in MATS else "body",

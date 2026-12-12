@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "real": 2.284,
+  "note": "NetHack: clay golem.",
+  "leg": 0.36,
+  "leg_width": 0.13,
+  "torso": [0.36, 0.22, 0.36],
+  "head": 0.22,
+  "arm": 0.36,
+  "arm_width": 0.111,
+  "nose": 0,
+  "anims": "stomp",
+  "colors": {
+    "skin": [0.69, 0.369, 0.22],
+    "shirt": [0.69, 0.369, 0.22],
+    "pants": [0.533, 0.259, 0.141],
+    "eye": [0.976, 0.761, 0.282],
+    "band": [0.533, 0.259, 0.141]
+  },
+  "bands": 3
+}

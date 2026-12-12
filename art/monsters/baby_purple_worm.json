@@ -1,0 +1,15 @@
+{
+  "plan": "serpent",
+  "real": 1.46,
+  "note": "NetHack: baby purple worm.",
+  "length": 0.7,
+  "width": 0.135,
+  "head": [0.145, 0.157, 0.14],
+  "rise": 0.14,
+  "colors": {
+    "body": [0.51, 0.208, 0.475],
+    "stripe": [0.706, 0.412, 0.655],
+    "eye": [0.835, 0.741, 0.467]
+  },
+  "wave": 0.1
+}

@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 2.67,
+  "note": "NetHack: kraken.",
+  "radius": 0.32,
+  "float": 0.53,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.576, 0.149, 0.224],
+    "tendril": [0.404, 0.137, 0.235]
+  },
+  "tendrils": 8
+}

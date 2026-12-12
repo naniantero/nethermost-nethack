@@ -1,0 +1,18 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: beholder.",
+  "radius": 0.18,
+  "float": 0.3,
+  "nubs": 12,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.529, 0.2, 0.278],
+    "nub": [0.906, 0.773, 0.592],
+    "iris": [0.812, 0.851, 0.286],
+    "pupil": [0.129, 0.098, 0.125]
+  },
+  "iris": 0.64,
+  "tendrils": 6
+}

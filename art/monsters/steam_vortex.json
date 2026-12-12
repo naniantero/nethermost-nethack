@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: steam vortex.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.8, 0.824, 0.851],
+    "rim": [0.588, 0.612, 0.631]
+  },
+  "whorls": 7
+}

@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: energy vortex.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.522, 0.2, 0.682],
+    "rim": [0.933, 0.643, 1.0]
+  },
+  "whorls": 6
+}

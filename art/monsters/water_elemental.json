@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "real": 2.5,
+  "note": "NetHack: water elemental.",
+  "leg": 0.36,
+  "leg_width": 0.13,
+  "torso": [0.36, 0.22, 0.36],
+  "head": 0.22,
+  "arm": 0.36,
+  "arm_width": 0.098,
+  "nose": 0,
+  "anims": "stomp",
+  "colors": {
+    "skin": [0.2, 0.541, 0.722],
+    "shirt": [0.2, 0.541, 0.722],
+    "pants": [0.11, 0.322, 0.482],
+    "eye": [1.0, 0.953, 0.588],
+    "band": [0.11, 0.322, 0.482]
+  },
+  "bands": 6
+}

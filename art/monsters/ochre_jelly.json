@@ -1,0 +1,11 @@
+{
+  "plan": "blob",
+  "real": 1.12,
+  "note": "NetHack: ochre jelly.",
+  "dome": [0.22, 0.25],
+  "smooth": 2,
+  "colors": {
+    "body": [0.749, 0.529, 0.114]
+  },
+  "real_axis": "span"
+}

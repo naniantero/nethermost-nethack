@@ -1,0 +1,41 @@
+{
+  "plan": "quadruped",
+  "real": 1.04,
+  "note": "NetHack: tiger.",
+  "body": [0.33, 0.142, 0.135],
+  "leg": 0.13,
+  "leg_width": 0.054,
+  "head": 0.133,
+  "head_shape": [1, 0.94, 0.9],
+  "muzzle": 0.025,
+  "muzzle_taper": [0.5, 0.6],
+  "ear": 0.049,
+  "ear_tilt": 20,
+  "tail": 0.4,
+  "tail_angle": 18,
+  "tail_width": 0.86,
+  "colors": {
+    "fur": [0.906, 0.439, 0.078],
+    "belly": [0.808, 0.682, 0.529],
+    "muzzle": [0.671, 0.533, 0.373],
+    "ear": [0.906, 0.439, 0.078],
+    "paw": [0.906, 0.439, 0.078],
+    "nose": [0.271, 0.161, 0.204],
+    "eye": [0.729, 0.867, 0.263],
+    "tail": [0.906, 0.439, 0.078]
+  },
+  "tail_curl": 45,
+  "texture": {
+    "size": 512,
+    "stripes": {
+      "color": [0.165, 0.11, 0.09],
+      "period": 0.051,
+      "wobble": 2.4,
+      "on": [
+        "fur",
+        "tail",
+        "ear"
+      ]
+    }
+  }
+}

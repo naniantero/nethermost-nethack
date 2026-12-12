@@ -1,0 +1,22 @@
+{
+  "plan": "humanoid",
+  "real": 2.5,
+  "note": "NetHack: fire elemental.",
+  "leg": 0.36,
+  "leg_width": 0.13,
+  "torso": [0.36, 0.22, 0.36],
+  "head": 0.22,
+  "arm": 0.36,
+  "arm_width": 0.098,
+  "nose": 0,
+  "anims": "stomp",
+  "colors": {
+    "skin": [0.922, 0.267, 0.09],
+    "shirt": [0.922, 0.267, 0.09],
+    "pants": [1.0, 0.71, 0.118],
+    "eye": [1.0, 0.953, 0.588],
+    "band": [1.0, 0.71, 0.118]
+  },
+  "bands": 5,
+  "horns": [0.15, 20]
+}

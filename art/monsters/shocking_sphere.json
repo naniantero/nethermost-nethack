@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 0.69,
+  "note": "NetHack: shocking sphere.",
+  "radius": 0.18,
+  "float": 0.3,
+  "nubs": 22,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.153, 0.157, 0.694],
+    "nub": [0.922, 0.984, 1.0]
+  }
+}

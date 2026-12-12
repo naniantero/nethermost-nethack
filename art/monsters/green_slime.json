@@ -1,0 +1,12 @@
+{
+  "plan": "blob",
+  "real": 0.88,
+  "note": "NetHack: green slime.",
+  "dome": [0.22, 0.17],
+  "smooth": 2,
+  "colors": {
+    "body": [0.412, 0.682, 0.141]
+  },
+  "real_axis": "span",
+  "lumps": 7
+}

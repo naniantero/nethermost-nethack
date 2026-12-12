@@ -1,0 +1,21 @@
+{
+  "plan": "humanoid",
+  "real": 1.75,
+  "note": "NetHack: skeleton.",
+  "leg": 0.33,
+  "leg_width": 0.049,
+  "torso": [0.26, 0.15, 0.32],
+  "head": 0.225,
+  "arm": 0.32,
+  "arm_width": 0.045,
+  "nose": 0,
+  "anims": "shamble",
+  "colors": {
+    "skin": [0.937, 0.89, 0.745],
+    "shirt": [0.859, 0.824, 0.706],
+    "pants": [0.835, 0.776, 0.6],
+    "eye": [0.082, 0.067, 0.098],
+    "band": [0.345, 0.302, 0.286]
+  },
+  "bands": 5
+}

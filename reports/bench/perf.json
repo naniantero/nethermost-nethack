@@ -1,6 +1,6 @@
 {
   "info": {
-    "commit": "659f72b-dirty",
+    "commit": "1b19a75-dirty",
     "godot": "4.7.2-stable (official)",
     "renderer": "mobile",
     "width": 1280,
@@ -17,9 +17,9 @@
       "terrainHash": "f31dc5473981169b",
       "peakTris": 507362,
       "medianTris": 288039,
-      "peakDraws": 183,
+      "peakDraws": 184,
       "medianDraws": 129,
-      "buildMs": 95.89,
+      "buildMs": 85.792,
       "logTail": ""
     },
     {
@@ -33,7 +33,7 @@
       "medianTris": 226469,
       "peakDraws": 194,
       "medianDraws": 134,
-      "buildMs": 16.35,
+      "buildMs": 14.15,
       "logTail": ""
     },
     {
@@ -47,7 +47,7 @@
       "medianTris": 167934,
       "peakDraws": 173,
       "medianDraws": 126,
-      "buildMs": 11.176,
+      "buildMs": 6.981,
       "logTail": ""
     },
     {
@@ -61,7 +61,7 @@
       "medianTris": 309864,
       "peakDraws": 186,
       "medianDraws": 162,
-      "buildMs": 7.239,
+      "buildMs": 21.714,
       "logTail": ""
     },
     {
@@ -75,7 +75,7 @@
       "medianTris": 208287,
       "peakDraws": 182,
       "medianDraws": 126,
-      "buildMs": 24.358,
+      "buildMs": 11.341,
       "logTail": ""
     },
     {
@@ -86,10 +86,10 @@
       "outcome": "ok",
       "terrainHash": "6d92e2c5835bc3f5",
       "peakTris": 313438,
-      "medianTris": 234689,
+      "medianTris": 236295,
       "peakDraws": 167,
       "medianDraws": 134,
-      "buildMs": 17.484,
+      "buildMs": 44.26,
       "logTail": ""
     },
     {
@@ -103,35 +103,7 @@
       "medianTris": 255855,
       "peakDraws": 189,
       "medianDraws": 139,
-      "buildMs": 13.661,
-      "logTail": ""
-    },
-    {
-      "id": "bigrm-s1",
-      "seed": 1,
-      "branch": "Dungeons of Doom",
-      "depth": 12,
-      "outcome": "ok",
-      "terrainHash": "6e606c8f54bb8b86",
-      "peakTris": 357455,
-      "medianTris": 293583,
-      "peakDraws": 157,
-      "medianDraws": 132,
-      "buildMs": 47.688,
-      "logTail": ""
-    },
-    {
-      "id": "castle-s1",
-      "seed": 1,
-      "branch": "Dungeons of Doom",
-      "depth": 27,
-      "outcome": "ok",
-      "terrainHash": "9d2abd9e08ab0dc8",
-      "peakTris": 877260,
-      "medianTris": 703164,
-      "peakDraws": 141,
-      "medianDraws": 127,
-      "buildMs": 21.997,
+      "buildMs": 22.276,
       "logTail": ""
     },
     {
@@ -145,7 +117,7 @@
       "medianTris": 259707,
       "peakDraws": 195,
       "medianDraws": 130,
-      "buildMs": 10.219,
+      "buildMs": 32.721,
       "logTail": ""
     },
     {
@@ -159,7 +131,7 @@
       "medianTris": 243102,
       "peakDraws": 199,
       "medianDraws": 149,
-      "buildMs": 16.421,
+      "buildMs": 22.544,
       "logTail": ""
     },
     {
@@ -170,38 +142,10 @@
       "outcome": "ok",
       "terrainHash": "e6d3c7c3cd2837fc",
       "peakTris": 308550,
-      "medianTris": 255843,
+      "medianTris": 256707,
       "peakDraws": 171,
       "medianDraws": 136,
-      "buildMs": 15.091,
-      "logTail": ""
-    },
-    {
-      "id": "medusa-s1",
-      "seed": 1,
-      "branch": "Dungeons of Doom",
-      "depth": 26,
-      "outcome": "ok",
-      "terrainHash": "d01817366e069e5c",
-      "peakTris": 798428,
-      "medianTris": 538778,
-      "peakDraws": 172,
-      "medianDraws": 98,
-      "buildMs": 13.863,
-      "logTail": ""
-    },
-    {
-      "id": "minend-s1",
-      "seed": 1,
-      "branch": "Gnomish Mines",
-      "depth": 11,
-      "outcome": "ok",
-      "terrainHash": "a6e014a1e180ba80",
-      "peakTris": 369578,
-      "medianTris": 202044,
-      "peakDraws": 146,
-      "medianDraws": 108,
-      "buildMs": 29.085,
+      "buildMs": 7.066,
       "logTail": ""
     },
     {
@@ -215,7 +159,21 @@
       "medianTris": 303472,
       "peakDraws": 163,
       "medianDraws": 111,
-      "buildMs": 35.619,
+      "buildMs": 49.425,
+      "logTail": ""
+    },
+    {
+      "id": "minend-s1",
+      "seed": 1,
+      "branch": "Gnomish Mines",
+      "depth": 11,
+      "outcome": "ok",
+      "terrainHash": "a6e014a1e180ba80",
+      "peakTris": 369578,
+      "medianTris": 202044,
+      "peakDraws": 146,
+      "medianDraws": 108,
+      "buildMs": 37.573,
       "logTail": ""
     },
     {
@@ -229,7 +187,49 @@
       "medianTris": 411103,
       "peakDraws": 163,
       "medianDraws": 149,
-      "buildMs": 15.307,
+      "buildMs": 29.441,
+      "logTail": ""
+    },
+    {
+      "id": "bigrm-s1",
+      "seed": 1,
+      "branch": "Dungeons of Doom",
+      "depth": 12,
+      "outcome": "ok",
+      "terrainHash": "6e606c8f54bb8b86",
+      "peakTris": 362059,
+      "medianTris": 297580,
+      "peakDraws": 157,
+      "medianDraws": 132,
+      "buildMs": 89.092,
+      "logTail": ""
+    },
+    {
+      "id": "medusa-s1",
+      "seed": 1,
+      "branch": "Dungeons of Doom",
+      "depth": 26,
+      "outcome": "ok",
+      "terrainHash": "d01817366e069e5c",
+      "peakTris": 798428,
+      "medianTris": 538778,
+      "peakDraws": 172,
+      "medianDraws": 97,
+      "buildMs": 10.293,
+      "logTail": ""
+    },
+    {
+      "id": "castle-s1",
+      "seed": 1,
+      "branch": "Dungeons of Doom",
+      "depth": 27,
+      "outcome": "ok",
+      "terrainHash": "9d2abd9e08ab0dc8",
+      "peakTris": 877260,
+      "medianTris": 703164,
+      "peakDraws": 141,
+      "medianDraws": 127,
+      "buildMs": 22.429,
       "logTail": ""
     }
   ],

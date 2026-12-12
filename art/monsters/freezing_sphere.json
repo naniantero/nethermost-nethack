@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 0.69,
+  "note": "NetHack: freezing sphere.",
+  "radius": 0.18,
+  "float": 0.3,
+  "nubs": 22,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.475, 0.812, 0.988],
+    "nub": [0.843, 0.98, 1.0]
+  }
+}

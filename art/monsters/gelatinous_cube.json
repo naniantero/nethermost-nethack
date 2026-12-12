@@ -1,0 +1,11 @@
+{
+  "plan": "blob",
+  "real": 1.68,
+  "note": "NetHack: gelatinous cube.",
+  "dome": [0.22, 0.44],
+  "colors": {
+    "body": [0.376, 0.741, 0.867]
+  },
+  "real_axis": "span",
+  "box": true
+}

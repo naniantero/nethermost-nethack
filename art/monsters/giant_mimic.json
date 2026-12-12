@@ -1,0 +1,15 @@
+{
+  "plan": "blob",
+  "real": 1.64,
+  "note": "NetHack: giant mimic.",
+  "dome": [0.22, 0.325],
+  "colors": {
+    "body": [0.322, 0.157, 0.149],
+    "rim": [0.804, 0.569, 0.208],
+    "mouth": [0.259, 0.035, 0.125],
+    "tooth": [1.0, 0.925, 0.745]
+  },
+  "real_axis": "span",
+  "chest": true,
+  "box": true
+}

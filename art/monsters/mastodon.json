@@ -1,0 +1,29 @@
+{
+  "plan": "quadruped",
+  "real": 3.18,
+  "note": "NetHack: mastodon.",
+  "body": [0.49, 0.295, 0.3],
+  "leg": 0.225,
+  "leg_width": 0.105,
+  "head": 0.235,
+  "head_shape": [0.85, 1.2, 0.8],
+  "muzzle": 0,
+  "muzzle_taper": [0.5, 0.6],
+  "ear": 0.178,
+  "ear_shape": "round",
+  "ear_tilt": 20,
+  "tail": 0.17,
+  "tail_angle": -65,
+  "tail_width": 0.5,
+  "colors": {
+    "fur": [0.31, 0.196, 0.145],
+    "belly": [0.502, 0.361, 0.231],
+    "ear": [0.31, 0.196, 0.145],
+    "paw": [0.176, 0.125, 0.094],
+    "eye": [0.03, 0.03, 0.03],
+    "tail": [0.192, 0.122, 0.094],
+    "tusk": [0.957, 0.867, 0.631]
+  },
+  "trunk": 0.41,
+  "nose": false
+}

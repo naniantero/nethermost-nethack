@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 0.69,
+  "note": "NetHack: flaming sphere.",
+  "radius": 0.18,
+  "float": 0.3,
+  "nubs": 22,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.925, 0.216, 0.09],
+    "nub": [1.0, 0.631, 0.059]
+  }
+}

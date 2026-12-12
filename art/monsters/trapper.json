@@ -1,0 +1,12 @@
+{
+  "plan": "blob",
+  "real": 1.58,
+  "note": "NetHack: trapper.",
+  "dome": [0.22, 0.067],
+  "smooth": 2,
+  "colors": {
+    "body": [0.455, 0.365, 0.286]
+  },
+  "real_axis": "span",
+  "fronds": 6
+}

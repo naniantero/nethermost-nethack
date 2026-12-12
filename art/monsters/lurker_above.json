@@ -1,0 +1,12 @@
+{
+  "plan": "blob",
+  "real": 1.58,
+  "note": "NetHack: lurker above.",
+  "dome": [0.22, 0.04],
+  "smooth": 2,
+  "colors": {
+    "body": [0.345, 0.329, 0.404]
+  },
+  "real_axis": "span",
+  "fronds": 6
+}

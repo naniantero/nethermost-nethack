@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: fire vortex.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.827, 0.192, 0.063],
+    "rim": [1.0, 0.686, 0.086]
+  },
+  "whorls": 8
+}
