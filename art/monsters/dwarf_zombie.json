@@ -1,5 +1,6 @@
 {
   "plan": "humanoid",
+  "style": "dwarf",
   "real": 1.3,
   "note": "NetHack: dwarf zombie, red Z.",
   "leg": 0.1749,
@@ -9,7 +10,6 @@
   "arm": 0.2469,
   "arm_width": 0.0617,
   "beard": 0.18,
-  "nose": 0.25,
   "anims": "shamble",
   "colors": {
     "skin": [0.58, 0.52, 0.45],

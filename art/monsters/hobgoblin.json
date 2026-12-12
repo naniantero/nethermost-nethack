@@ -1,5 +1,6 @@
 {
   "plan": "humanoid",
+  "style": "goblin",
   "real": 1.6,
   "note": "NetHack: hobgoblin, brown o.",
   "leg": 0.2343,
@@ -9,8 +10,6 @@
   "arm": 0.2811,
   "arm_width": 0.0703,
   "ear": 0.1054,
-  "ear_tilt": 15,
-  "nose": 0.22,
   "colors": {
     "skin": [0.6, 0.45, 0.3],
     "shirt": [0.4, 0.3, 0.2],

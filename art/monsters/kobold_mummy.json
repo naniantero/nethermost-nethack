@@ -1,5 +1,7 @@
 {
   "plan": "humanoid",
+  "style": "kobold",
+  "eye_style": {"iris": 1.1, "pupil": "slit", "pupil_size": 0.3},
   "real": 0.9,
   "note": "NetHack: kobold mummy, red M.",
   "leg": 0.1714,
@@ -9,7 +11,6 @@
   "arm": 0.2057,
   "arm_width": 0.0514,
   "bands": 4,
-  "nose": 0.12,
   "anims": "shamble",
   "muzzle": 0.06,
   "tail": 0.12,

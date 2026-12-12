@@ -1,5 +1,6 @@
 {
   "plan": "humanoid",
+  "style": "goblin",
   "real": 1.1,
   "note": "NetHack: goblin, gray o. Long ears, green skin.",
   "leg": 0.1771,
@@ -9,8 +10,6 @@
   "arm": 0.2126,
   "arm_width": 0.0531,
   "ear": 0.1063,
-  "ear_tilt": 5,
-  "nose": 0.22,
   "colors": {
     "skin": [0.45, 0.55, 0.3],
     "shirt": [0.45, 0.45, 0.45],

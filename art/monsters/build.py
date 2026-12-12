@@ -268,15 +268,7 @@ def _humanoid_bones(hip, neck):
     }
 
 
-def gnome(d):
-    """Stocky humanoid proportions in head units. Keep the humanoid clip pivots."""
-    h = d["head"]
-    hip = d["leg"] / h
-    neck = hip + d["torso_height"] / h
-    bones = _humanoid_bones(d["leg"], d["leg"] + d["torso_height"])
-    face = neck + 0.5
-    wizard = "robe" in d
-
+def _head_units(h):
     def point(x, y, z):
         return (x * h, y * h, z * h)
 
@@ -298,6 +290,19 @@ def gnome(d):
             for i in range(sides):
                 ob.data.polygons[1 + row * sides + i].material_index = MAT_INDEX[colour]
 
+    return point, form
+
+
+def gnome(d):
+    """Stocky humanoid proportions in head units. Keep the humanoid clip pivots."""
+    h = d["head"]
+    hip = d["leg"] / h
+    neck = hip + d["torso_height"] / h
+    bones = _humanoid_bones(d["leg"], d["leg"] + d["torso_height"])
+    face = neck + 0.5
+    wizard = "robe" in d
+
+    point, form = _head_units(h)
     form("coat", "chest", "shirt", [
         (hip - 0.12, 0.58, 0.44, 0, 0), (hip + 0.13, 0.55, 0.42, 0, 0),
         (hip + 0.27, 0.54, 0.41, 0, 0), (hip + 0.6, 0.61, 0.46, 0, 0),
@@ -359,10 +364,138 @@ def gnome(d):
     return bones
 
 
+def _short_humanoid(d):
+    """Reuse the box rig exactly. Shape the clothes and faces in head units."""
+    h = d["head"]
+    leg, lw = d["leg"], d["leg_width"]
+    width, depth, height = d["torso"]
+    aw = d["arm_width"]
+    hip, neck = leg / h, (leg + height) / h
+    bones = _humanoid_bones(leg, leg + height)
+    point, form = _head_units(h)
+    dwarf = d["style"] == "dwarf"
+    kobold = d["style"] == "kobold"
+    wrapped = "band" in MATS
+    # Spend the original per-variant budgets on exposed faces and broad
+    # cloth panels. The shambler without boots has the smallest mesh.
+    bare = kobold and not wrapped and "boots" not in MATS
+    helmet = "helmet" in d
+    panels = 8 if bare else 10 if helmet or d["style"] == "goblin" else 12
+    eyes = 8 if helmet or bare or "beard" in d else 10 if kobold else 12
+    trim = "band" if wrapped else "belt" if "belt" in MATS else "pants"
+    w, r = width / (2 * h), depth / (2 * h)
+    lean = 0.18 if kobold else 0 if dwarf else 0.09
+    rows = [(hip - 0.12, w, r * 1.14, 0, 0), (hip + 0.13, w * 0.87, r, 0, 0),
+            (hip + 0.27, w * 0.86, r, 0, 0), (neck - 0.45, w, r * 1.18, 0, 0),
+            (neck - 0.16, w * 1.09, r * 1.1, 0, -lean / 2), (neck + 0.17, 0.32, 0.31, 0, -lean)]
+    bands = {1: trim}
+    if wrapped:
+        rows = [rows[0]]
+        bands = {}
+        for i in range(d["bands"]):
+            z = hip + (i + 0.4) * height / h / d["bands"]
+            radius = w * (0.9 if i < 2 else 1.04)
+            bands[len(rows)] = trim
+            rows.extend([(z, radius, r * 1.12, 0, 0), (z + 0.08, radius, r * 1.12, 0, 0)])
+        rows.append((neck + 0.17, 0.32, 0.31, 0, -lean))
+    form("tunic", "chest", "shirt", rows, panels, bands)
+
+    for side, s in (("l", 1), ("r", -1)):
+        foot, arm = "leg_" + side, "arm_" + side
+        lx = s * (width / 2 - lw / 2 - 0.005)
+        bones[foot] = ((lx, 0, leg), (lx, 0, 0), "body")
+        x, leg_radius = lx / h, lw / (2 * h)
+        form("trousers", foot, "pants", [
+            (0.22, leg_radius * 0.8, leg_radius, x, 0.06), (hip * 0.62, leg_radius, leg_radius, x, -0.05),
+            (hip + 0.09, leg_radius * 1.1, leg_radius * 1.22, x * 0.88, 0)], 8 if wrapped else 6)
+        form("foot", foot, "boots" if "boots" in MATS else "skin", [
+            (0, leg_radius * 1.2, 0.35, x, -0.13), (0.12, leg_radius * 1.22, 0.37, x, -0.13),
+            (0.24, leg_radius, 0.22, x, 0.02), (0.38, leg_radius * 1.08, 0.22, x, 0.04)], 9 if wrapped and dwarf else 7,
+            {2: trim} if wrapped else None)
+        ax = s * (width / 2 + aw / 2 + 0.003)
+        top = leg + height - aw * 0.4
+        bones[arm] = ((ax, 0, top), (ax, 0, top - d["arm"]), "chest")
+        x, z = ax / h, top / h
+        wrist = z - d["arm"] * 0.8 / h
+        a = 0.22 if dwarf else 0.17
+        form("sleeve", arm, "shirt", [
+            (wrist, a, a, x, -0.18), (wrist + 0.12, a, a, x, -0.14),
+            (z - 0.46, a * 0.9, a, x * 1.07, 0.04), (z - 0.1, a * 1.25, a * 1.35, x, 0),
+            (z + 0.12, a * 0.7, a * 0.8, x * 0.84, -lean / 2)], 9 if wrapped and dwarf else 7, {0: trim})
+        _egg("hand", arm, point(a * 0.92, a, 0.2), point(x, -0.22, wrist - 0.11), "skin",
+             7 if kobold and not (bare or helmet) else 6, 4)
+
+    # Match the old crown height so automatic sizing preserves the rig scale.
+    crown = neck + 1 + 0.005 / h
+    face = crown - 0.55
+    form("skull", "head", "skin", [
+        (face - 0.5, 0.26, 0.27, 0, -lean - 0.08), (face - 0.31, 0.39, 0.43, 0, -lean - 0.06),
+        (face - 0.1, 0.54, 0.5, 0, -lean), (face + 0.16, 0.55, 0.51, 0, -lean),
+        (face + 0.38, 0.45, 0.43, 0, -lean + 0.04), (face + 0.55, 0.17, 0.2, 0, -lean + 0.08)],
+        12, {1: trim, 3: trim} if wrapped else None)
+    for s in (-1, 1):
+        eye_part("head", point(0.12, 0.06, 0.096), point(s * 0.245, -lean - 0.432, face + 0.025),
+                 (s * 0.45, -1, 0), 0.108 * h, rot=(0, -s * 12, s * 24), segs=eyes, rings=5)
+        _egg("brow", "head", point(0.22, 0.1, 0.075), point(s * 0.25, -lean - 0.43, face + 0.15),
+             "beard" if "beard" in MATS else "skin", 6, 3, rot=(0, -s * 17, s * 28))
+        if "ear" in d:
+            reach = d["ear"] / h
+            form("ear", "head", "ear" if kobold else "skin", [
+                (face - 0.17, 0.08, 0.06, s * 0.47, -lean),
+                (face + 0.05, 0.21, 0.14, s * 0.55, -lean + 0.06),
+                (face + 0.24, 0.16, 0.09, s * 0.71, -lean + 0.15),
+                (face + (0.54 if kobold else 0.4), 0.012, 0.015, s * (0.51 + reach), 0.32)], 6 if kobold else 8)
+
+    if kobold:
+        tip = -lean - 0.5 - d["muzzle"] / h
+        form("snout", "head", "skin", [
+            (face - 0.41, 0.2, 0.18, 0, tip + 0.21), (face - 0.28, 0.31, 0.3, 0, tip + 0.28),
+            (face - 0.24, 0.32, 0.31, 0, tip + 0.28), (face - 0.1, 0.3, 0.32, 0, tip + 0.27),
+            (face + 0.04, 0.14, 0.18, 0, -lean - 0.43)], 8, {1: trim})
+        if not bare:
+            for s in (-1, 1):
+                _egg("nostril", "head", point(0.048, 0.035, 0.038), point(s * 0.12, tip + 0.027, face - 0.1),
+                     trim, 5, 3)
+        t = d["tail"]
+        bones["tail"] = ((0, depth / 2, leg), (0, depth / 2 + t, leg - t * 0.5), "body")
+        _tube("tail", "tail", [point(x, r + y * t / h, hip - z) for x, y, z in
+              [(0, -0.18, 0), (0, 0.32, 0.14), (0.08, 0.82, 0.39), (0.25, 1.25, 0.45), (0.39, 1.52, 0.36)]],
+              [h * v for v in (0.2, 0.17, 0.12, 0.065, 0.012)], "skin")
+    elif dwarf:
+        if "beard" in d:
+            tip = face - 0.19 - d["beard"] / h
+            form("beard", "head", "beard", [
+                (tip, 0.18, 0.1, 0, -0.65), (tip + 0.18, 0.25, 0.14, 0, -0.61),
+                (tip + 0.27, 0.27, 0.16, 0, -0.6), (face - 0.42, 0.48, 0.32, 0, -0.37),
+                (face - 0.09, 0.51, 0.26, 0, -0.26)], 12, {1: trim})
+            for s in (-1, 1):
+                _egg("moustache", "head", point(0.3, 0.14, 0.13), point(s * 0.21, -0.56, face - 0.27),
+                     "beard", 8, 4, rot=(0, s * 26, s * 18))
+        _egg("nose", "head", point(0.18, 0.19, 0.15), point(0, -0.54, face - 0.09), "nose", 8, 5)
+    else:
+        form("nose", "head", "skin", [
+            (face - 0.22, 0.05, 0.07, 0, -0.81), (face - 0.12, 0.15, 0.17, 0, -0.69),
+            (face + 0.03, 0.11, 0.14, 0, -0.59), (face + 0.21, 0.07, 0.08, 0, -0.54)], 9)
+        form("jaw", "head", "skin", [
+            (face - 0.49, 0.17, 0.12, 0, -0.42), (face - 0.31, 0.32, 0.2, 0, -0.47),
+            (face - 0.27, 0.32, 0.21, 0, -0.46), (face - 0.12, 0.24, 0.13, 0, -0.48)], 8, {1: trim})
+
+    if helmet:
+        base = face + 0.24
+        crown += 0.3 * d["helmet"] / h
+        form("helmet", "head", "shirt" if kobold else "helmet", [
+            (base, 0.61, 0.6, 0, -lean), (base + 0.1, 0.62, 0.61, 0, -lean),
+            (base + 0.14, 0.56, 0.55, 0, -lean), (crown - 0.12, 0.41, 0.4, 0, -lean),
+            (crown, 0.15, 0.15, 0, -lean)], 10, {0: trim})
+    return bones
+
+
 def humanoid(d):
     """Upright on two legs: kobolds, gnomes, goblins, hobbits, dwarves, orcs."""
     if d.get("style") == "gnome":
         return gnome(d)
+    if d.get("style") in ("goblin", "kobold", "dwarf"):
+        return _short_humanoid(d)
     leg, lw = d["leg"], d["leg_width"]
     W, D, H = d["torso"]
     hs, arm, aw = d["head"], d["arm"], d["arm_width"]

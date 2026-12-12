@@ -1,5 +1,7 @@
 {
   "plan": "humanoid",
+  "style": "kobold",
+  "eye_style": {"iris": 1.1, "pupil": "slit", "pupil_size": 0.3},
   "real": 1.2,
   "note": "NetHack: kobold leader (lord/lady), magenta k.",
   "leg": 0.2229,
@@ -10,7 +12,6 @@
   "arm_width": 0.0669,
   "muzzle": 0.078,
   "ear": 0.0891,
-  "ear_tilt": 10,
   "tail": 0.1671,
   "helmet": 0.0669,
   "colors": {

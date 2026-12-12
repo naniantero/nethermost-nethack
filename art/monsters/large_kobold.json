@@ -1,5 +1,7 @@
 {
   "plan": "humanoid",
+  "style": "kobold",
+  "eye_style": {"iris": 1.1, "pupil": "slit", "pupil_size": 0.3},
   "real": 1.1,
   "note": "NetHack: large kobold, red k.",
   "leg": 0.2057,
@@ -10,7 +12,6 @@
   "arm_width": 0.0617,
   "muzzle": 0.072,
   "ear": 0.0823,
-  "ear_tilt": 10,
   "tail": 0.1543,
   "colors": {
     "skin": [0.6, 0.32, 0.22],
