@@ -101,7 +101,7 @@ the iOS one reuses its generated `date.c`, `nhlua.h` and `nhdat`.
 godot-mono --headless --path game --export-debug iOS ../build/ios/export/NetHack3D.ipa   # signed .ipa
 xcrun devicectl list devices     # the phone's identifier
 xcrun devicectl device install app --device <id> build/ios/export/NetHack3D.ipa
-xcrun devicectl device process launch --device <id> --console --terminate-existing fi.matkala.nethack3d   # phone unlocked
+xcrun devicectl device process launch --device <id> --console --terminate-existing fi.matkala.nethermost   # phone unlocked
 ```
 On a phone or tablet the HUD is drawn in the screen's points (`WindowFit`, 3× on an iPhone) and shows no keys
 (`HudButton.KeysShown`): no keycaps, key hints or their room.
