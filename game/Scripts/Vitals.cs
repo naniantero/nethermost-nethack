@@ -57,6 +57,9 @@ public partial class Vitals : Control
     /// <summary>Node names of the HP bar's, the Pw bar's and the level diamond's text, for readers of the HUD (the agent testers).</summary>
     public const string HpTextName = "HpText", PwTextName = "PwText", LevelTextName = "LevelText";
 
+    /// <summary>The level diamond's caption, over its number, and its node's name (the agent testers read it with the number).</summary>
+    public const string LevelCaption = "Lvl", LevelCaptionName = "LevelCaption";
+
     private readonly Bar _hpBar;
     private readonly Bar _pwBar;
     private readonly Label _levelLabel;
@@ -239,7 +242,8 @@ public partial class Vitals : Control
         AddChild(_levelLabel);
 
         // The diamond names its number: Lvl over it, in the serif face (the spaced capitals overrun the diamond).
-        var levelCaption = HudText.Make(TextRole.Caption, "Lvl");
+        var levelCaption = HudText.Make(TextRole.Caption, LevelCaption);
+        levelCaption.Name = LevelCaptionName;
         HudText.Outline(levelCaption);
         levelCaption.HorizontalAlignment = HorizontalAlignment.Center;
         levelCaption.VerticalAlignment = VerticalAlignment.Center;

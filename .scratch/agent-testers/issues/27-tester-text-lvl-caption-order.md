@@ -1,6 +1,6 @@
 # 27 — Tester text screen: the diamond's "Lvl" reads after its number
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: low
 Seen in: 20261212-181310
@@ -21,3 +21,8 @@ the game, but it misleads every tester who reads the vitals.
 after it in tree order. Read the diamond as one item in the order seen, `"diamond Lvl 1"`, and skip the caption's own
 Label. Or move the caption before the number in `game/Scripts/Vitals.cs`'s tree. Update the `AgentViewTest` case.
 The veteran's wish for a terminal-style status row was declined in issue 11 (developer, 2026-12-12).
+
+## Comments
+
+2026-12-12: `HudWalker` reads the diamond as `"diamond Lvl 1"` and skips the caption's own label (named
+`Vitals.LevelCaptionName`). `AgentViewTest` checks it.

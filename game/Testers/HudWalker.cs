@@ -125,14 +125,14 @@ public sealed class HudWalker
 
     /// <summary>
     /// A text as it looks where colour or shape says what it is: the vitals' bars and diamond read as "red bar HP 16 / 16",
-    /// "blue bar Pw 2 / 2", "diamond 1" (developer's choice 2026-12-12: what is seen, not what it means); the diamond's
-    /// "Lvl" caption is a label of its own.
+    /// "blue bar Pw 2 / 2", "diamond Lvl 1" (developer's choice 2026-12-12: what is seen, not what it means); the diamond
+    /// reads with its caption first, as on screen, and the caption's own label isn't read again (<see cref="Plain"/>).
     /// </summary>
     private static string Seen(Control c, string text) => (string)c.Name switch
     {
         Vitals.HpTextName => "red bar " + text,
         Vitals.PwTextName => "blue bar " + text,
-        Vitals.LevelTextName => "diamond " + text,
+        Vitals.LevelTextName => $"diamond {Vitals.LevelCaption} {text}",
         _ => text,
     };
 
@@ -190,8 +190,11 @@ public sealed class HudWalker
         return new Rect2(xf.Origin, c.Size * xf.Scale);
     }
 
+    /// <summary>A label's or rich text's words, or null: none, or the diamond's caption (read with its number, <see cref="Seen"/>).</summary>
     private static string? Plain(Control c)
     {
+        if ((string)c.Name == Vitals.LevelCaptionName)
+            return null;
         string t = c switch
         {
             Label l => l.Text,
