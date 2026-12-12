@@ -62,34 +62,40 @@ public record BenchRun(RunInfo Info, IReadOnlyList<PerfStop> Stops, IReadOnlyLis
         return run;
     }
 
-    private void Validate(string path)
+    /// <summary>Throws InvalidDataException when a part of the run is missing or a stop id or seed is there twice; <paramref name="name"/> names the run.</summary>
+    public void Validate(string name)
     {
-        if (Info == null) throw Bad(path, "info");
-        if (Stops == null) throw Bad(path, "stops");
-        if (Seeds == null) throw Bad(path, "seeds");
+        if (Info == null) throw Bad(name, "info");
+        if (Stops == null) throw Bad(name, "stops");
+        if (Seeds == null) throw Bad(name, "seeds");
         var ids = new HashSet<string>();
         for (var i = 0; i < Stops.Count; i++)
         {
-            if (Stops[i] == null) throw Bad(path, $"stops[{i}]");
-            if (!ids.Add(Stops[i].Id)) throw new InvalidDataException($"{path}: duplicate stop id {Stops[i].Id}");
+            if (Stops[i] == null) throw Bad(name, $"stops[{i}]");
+            if (!ids.Add(Stops[i].Id)) throw new InvalidDataException($"{name}: duplicate stop id {Stops[i].Id}");
         }
         var seeds = new HashSet<ulong>();
         for (var i = 0; i < Seeds.Count; i++)
         {
-            var s = Seeds[i] ?? throw Bad(path, $"seeds[{i}]");
-            if (!seeds.Add(s.Seed)) throw new InvalidDataException($"{path}: duplicate seed {s.Seed}");
-            if (s.Errors == null) throw Bad(path, $"seeds[{i}].errors");
+            var s = Seeds[i] ?? throw Bad(name, $"seeds[{i}]");
+            if (!seeds.Add(s.Seed)) throw new InvalidDataException($"{name}: duplicate seed {s.Seed}");
+            if (s.Errors == null) throw Bad(name, $"seeds[{i}].errors");
             for (var j = 0; j < s.Errors.Count; j++)
             {
-                var e = s.Errors[j] ?? throw Bad(path, $"seeds[{i}].errors[{j}]");
-                if (e.LastCommands == null) throw Bad(path, $"seeds[{i}].errors[{j}].lastCommands");
-                if (e.LastMessages == null) throw Bad(path, $"seeds[{i}].errors[{j}].lastMessages");
+                var e = s.Errors[j] ?? throw Bad(name, $"seeds[{i}].errors[{j}]");
+                if (e.LastCommands == null) throw Bad(name, $"seeds[{i}].errors[{j}].lastCommands");
+                if (e.LastMessages == null) throw Bad(name, $"seeds[{i}].errors[{j}].lastMessages");
             }
         }
     }
 
-    private static InvalidDataException Bad(string path, string field) => new($"{path}: missing {field}");
+    private static InvalidDataException Bad(string name, string field) => new($"{name}: missing {field}");
 
-    /// <summary>Writes the run as indented camelCase JSON.</summary>
-    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+    /// <summary>Writes the run as indented camelCase JSON, whole or not at all (a killed writer leaves no half file).</summary>
+    public void Save(string path)
+    {
+        string part = path + ".part";
+        File.WriteAllText(part, JsonSerializer.Serialize(this, Json));
+        File.Move(part, path, overwrite: true);
+    }
 }

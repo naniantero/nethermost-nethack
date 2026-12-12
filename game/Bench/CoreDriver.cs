@@ -39,6 +39,9 @@ internal sealed class CoreDriver
     /// <summary>Frames a wait for rest takes at most (10 s at the fixed 60 fps).</summary>
     private const int MaxRestFrames = 600;
 
+    /// <summary>Frames a Command waits for the death sequence to end (its 2 s stage is ~120), at most (10 s at the fixed 60 fps).</summary>
+    private const int MaxStagingFrames = 600;
+
     /// <summary>Wizard mode's level teleport.</summary>
     private static readonly int LevelTeleport = KeyCodes.Ctrl('v');
 
@@ -89,9 +92,10 @@ internal sealed class CoreDriver
     public Task SendText(string text, ulong graceMs = CoreGraceMs) => Command(() => _main.Bridge.SendText(text), graceMs);
 
     /// <summary>
-    /// Waits out the death sequence (Main drops keys while it plays, as it does a player's), sends, then holds the main thread <paramref name="graceMs"/> (no frame passes) so the Core has published its whole
-    /// answer before the Bridge's next poll; then waits for the settled Snapshot, Main's playback of it included. None in
-    /// <see cref="CommandTimeout"/> is a hang.
+    /// Waits out the death sequence (Main drops keys while it plays, as it does a player's; one longer than
+    /// <see cref="MaxStagingFrames"/> is stuck: the Core is fine, Main is not), sends, then holds the main thread <paramref name="graceMs"/> (no frame
+    /// passes) so the Core has published its whole answer before the Bridge's next poll; then waits for the settled
+    /// Snapshot, Main's playback of it included. None in <see cref="CommandTimeout"/> is a hang.
     /// <para>
     /// Determinism: every Command is answered on the same frame after it went, so the frames (and what moves in them)
     /// don't depend on how fast the Core was; and the Bridge, which merges a travel's last Step into its settled Snapshot
@@ -101,8 +105,13 @@ internal sealed class CoreDriver
     /// </summary>
     public async Task Command(Action send, ulong graceMs = CoreGraceMs)
     {
-        for (int f = 0; f < MaxRestFrames && _main.Staging(); f++)
+        for (int f = 0; _main.Staging(); f++)
+        {
+            if (f == MaxStagingFrames)
+                throw new PartEnded(BenchOutcome.Stuck, BenchRunner.ExitStuck,
+                    $"the death sequence still plays after {MaxStagingFrames} frames{SaidHead}{LastSaid()}");
             await NextFrame();
+        }
         BeforeSend?.Invoke();
         _sentFrame = Engine.GetProcessFrames();
         _answerFrame = 0;

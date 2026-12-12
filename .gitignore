@@ -10,3 +10,4 @@ dotnet/**/obj/
 build/
 .DS_Store
 .local/
+tmp/

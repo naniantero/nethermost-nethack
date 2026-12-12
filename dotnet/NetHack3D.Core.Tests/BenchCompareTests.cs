@@ -185,6 +185,21 @@ public class BenchCompareTests
         Assert.Equal(160, BenchCompare.ErrorSignature("error", new string('x', 500)).Length);
 
     [Fact]
+    public void A_save_leaves_only_its_file_and_replaces_an_old_one()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"bench-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var path = Path.Combine(dir, "run.json");
+            Run(stops: [Stop("old")]).Save(path);
+            Run(stops: [Stop("new")]).Save(path);
+            Assert.Equal(new[] { path }, Directory.GetFiles(dir));
+            Assert.Equal("new", BenchRun.Load(path).Stops.Single().Id);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
     public void RoundTrip()
     {
         var run = Run(stops: [Stop()], seeds: [Seed(errors: Err())]);

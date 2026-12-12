@@ -20,6 +20,13 @@ public class BenchPartsTests
     }
 
     [Fact]
+    public void A_merge_refuses_a_stop_or_seed_twice()
+    {
+        Assert.Throws<InvalidDataException>(() => BenchParts.Merge([new(Info(), [Stop("a")], []), new(Info(), [Stop("a")], [])], ""));
+        Assert.Throws<InvalidDataException>(() => BenchParts.Merge([new(Info(), [], [Seed(1)]), new(Info(), [], [Seed(1)])], ""));
+    }
+
+    [Fact]
     public void A_merge_takes_the_first_measured_parts_info_with_the_commit()
     {
         var failed = BenchParts.Failed("perf", "a", BenchOutcome.Crash, "boom");

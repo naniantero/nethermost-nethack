@@ -130,6 +130,28 @@ public partial class BenchRunner : SceneTree
         return ctx;
     }
 
+    /// <summary>
+    /// A part's shared end: writes <paramref name="run"/> to <paramref name="outPath"/> and says so after
+    /// <paramref name="said"/>, lets go of the game and frees it with its runtime folder (not a hung Core's: it can't save,
+    /// so its folder is left to the quit), and stops catching the log. Returns <paramref name="code"/>.
+    /// </summary>
+    internal static async Task<int> Finish(TestContext ctx, BenchRun run, string outPath, string said, int code,
+        CoreDriver? driver, GameSession? game, BenchLogger logger)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+        run.Save(outPath);
+        GD.Print($"{said}, wrote {outPath}");
+        driver?.Detach();
+        if (code != ExitHang && game != null)
+        {
+            await game.End();
+            Directory.SetCurrentDirectory(ProjectSettings.GlobalizePath("user://")); // the Core ran in the folder about to go
+            ctx.RemoveRunPaths();
+        }
+        OS.RemoveLogger(logger);
+        return code;
+    }
+
     /// <summary>The run's description; Commit is left for the CLI to fill.</summary>
     internal static RunInfo Info(Window root, string mode) =>
         new("", Engine.GetVersionInfo()["string"].AsString(), RenderingServer.GetCurrentRenderingMethod(),
@@ -269,25 +291,14 @@ internal sealed class PerfPart(BenchRunner tree)
             code = BenchRunner.ExitError;
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-        new BenchRun(BenchRunner.Info(tree.Root, BenchRunner.PerfModeName), new[] { result }, Array.Empty<SoakSeed>()).Save(outPath);
-        GD.Print($"bench perf {stop.Id}: {result.Outcome}, wrote {outPath}");
-
-        _driver?.Detach();
         if (_main != null)
         {
             _main.Ready -= OnMainReady;
             if (_main.Bridge != null)
                 _main.Bridge.SnapshotReceived -= OnSnapshot;
         }
-        if (code != BenchRunner.ExitHang && _game != null) // a hung Core can't save: leave it to the quit, keep its folder
-        {
-            await _game.End();
-            Directory.SetCurrentDirectory(ProjectSettings.GlobalizePath("user://")); // the Core ran in the folder about to go
-            ctx.RemoveRunPaths();
-        }
-        OS.RemoveLogger(_logger);
-        return code;
+        var run = new BenchRun(BenchRunner.Info(tree.Root, BenchRunner.PerfModeName), new[] { result }, Array.Empty<SoakSeed>());
+        return await BenchRunner.Finish(ctx, run, outPath, $"bench perf {stop.Id}: {result.Outcome}", code, _driver, _game, _logger);
     }
 
     /// <summary>Headless draws nothing, and another renderer isn't the phone's: either run's numbers would mean nothing.</summary>

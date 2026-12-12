@@ -14,15 +14,17 @@ public static class BenchParts
 
     /// <summary>
     /// One run of <paramref name="parts"/>' stops and seeds, in order. Its Info is the first part's that was measured (a
-    /// failed part knows no renderer or window), with <paramref name="commit"/>.
+    /// failed part knows no renderer or window), with <paramref name="commit"/>. A stop or seed in two parts is refused (<see cref="BenchRun.Validate"/>).
     /// </summary>
     public static BenchRun Merge(IReadOnlyList<BenchRun> parts, string commit)
     {
         if (parts.Count == 0)
             throw new ArgumentException("no parts to merge", nameof(parts));
         var info = (parts.FirstOrDefault(p => p.Info.Renderer.Length > 0) ?? parts[0]).Info;
-        return new BenchRun(info with { Commit = commit },
+        var run = new BenchRun(info with { Commit = commit },
             parts.SelectMany(p => p.Stops).ToList(), parts.SelectMany(p => p.Seeds).ToList());
+        run.Validate("the merged run");
+        return run;
     }
 
     /// <summary>

@@ -8,6 +8,9 @@ namespace NetHack3D.Core;
 /// </summary>
 public static class StatusLine
 {
+    /// <summary>The key of the Core's turn count ("T:123"), shown with the time option.</summary>
+    private const string TurnKey = "time";
+
     private static readonly Regex FirstNumber = new(@"-?\d+", RegexOptions.Compiled);
 
     /// <summary>A status field without its "St:" style prefix: "AC:-3" → "-3".</summary>
@@ -29,9 +32,6 @@ public static class StatusLine
         var m = FirstNumber.Match(field);
         return m.Success && int.TryParse(m.Value, out int v) ? v : 0;
     }
-
-    /// <summary>The key of the Core's turn count ("T:123"), shown with the time option.</summary>
-    public const string TurnKey = "time";
 
     /// <summary>The Core's turn count now; 0 when the status has none.</summary>
     public static int Turn(Snapshot s) => Number(s, TurnKey);

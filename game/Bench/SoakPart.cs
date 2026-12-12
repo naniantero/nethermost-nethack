@@ -116,11 +116,6 @@ internal sealed class SoakPart(BenchRunner tree)
         Engine.TimeScale = 1;
 
         var result = new SoakSeed(seed, outcome, _tally.Turns, _tally.Games, _tally.Deaths, _logger.WarningCount, _errors.ToList());
-        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-        new BenchRun(BenchRunner.Info(tree.Root, BenchRunner.SoakModeName), Array.Empty<PerfStop>(), new[] { result }).Save(outPath);
-        GD.Print($"bench soak {seed}: {outcome}, wrote {outPath}");
-
-        driver?.Detach();
         if (_main != null)
         {
             _main.Ready -= OnMainReady;
@@ -130,14 +125,8 @@ internal sealed class SoakPart(BenchRunner tree)
                 _main.Bridge.GameEnded -= OnGameEnded;
             }
         }
-        if (code != BenchRunner.ExitHang && _game != null) // a hung Core can't save: leave it to the quit, keep its folder
-        {
-            await _game.End();
-            Directory.SetCurrentDirectory(ProjectSettings.GlobalizePath("user://")); // the Core ran in the folder about to go
-            ctx.RemoveRunPaths();
-        }
-        OS.RemoveLogger(_logger);
-        return code;
+        var run = new BenchRun(BenchRunner.Info(tree.Root, BenchRunner.SoakModeName), Array.Empty<PerfStop>(), new[] { result });
+        return await BenchRunner.Finish(ctx, run, outPath, $"bench soak {seed}: {outcome}", code, driver, _game, _logger);
     }
 
     /// <summary>
