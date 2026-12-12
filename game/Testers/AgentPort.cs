@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Core;
+using NetHack3D.Core.Testers;
+using NetHack3D.Tests;
+
+namespace NetHack3D.Testers;
+
+/// <summary>
+/// The agent testers' debug port: line-delimited JSON on 127.0.0.1. Reads the HUD as text (<see cref="HudWalker"/>) and
+/// turns requests into synthetic input (never the real mouse or keyboard, never a Command for the tester).
+/// </summary>
+public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game, AgentPort.Device device, string dir)
+{
+    public enum Device { Deck, Desktop, Phone }
+
+    /// <summary>How long an answer waits for the screen to settle before it answers <c>stable:false</c>.</summary>
+    public const double StableLimit = 5;
+
+    /// <summary>A Snapshot this recent means the Core may still be answering.</summary>
+    private const double SnapQuiet = 0.25;
+
+    /// <summary>A menu's fade-in: no screen is read sooner after an input.</summary>
+    private const double AfterInput = 0.2;
+
+    /// <summary>A screenshot no wider than this (pixels).</summary>
+    private const int ShotWidth = 1280;
+
+    private static readonly Dictionary<string, JoyButton> Buttons = new()
+    {
+        ["A"] = JoyButton.A, ["B"] = JoyButton.B, ["X"] = JoyButton.X, ["Y"] = JoyButton.Y,
+        ["Start"] = JoyButton.Start, ["Back"] = JoyButton.Back, ["LB"] = JoyButton.LeftShoulder,
+        ["RB"] = JoyButton.RightShoulder, ["Up"] = JoyButton.DpadUp, ["Down"] = JoyButton.DpadDown,
+        ["Left"] = JoyButton.DpadLeft, ["Right"] = JoyButton.DpadRight,
+    };
+
+    private static readonly Dictionary<string, JoyAxis> Triggers = new() { ["LT"] = JoyAxis.TriggerLeft, ["RT"] = JoyAxis.TriggerRight };
+
+    private readonly HudWalker _walker = new();
+    private IReadOnlyDictionary<int, Control> _ids = new Dictionary<int, Control>();
+    private ulong _lastSnapMs;
+    private int _shots;
+    private TcpServer? _server;
+    private readonly List<(StreamPeerTcp Peer, StringBuilder Buffer)> _peers = new();
+    private bool _busy;
+
+    /// <summary>The runner's end record (null while the scenario runs), sent with every answer.</summary>
+    public Func<JsonObject?>? Ended { get; set; }
+
+    /// <summary>Called once an answer has gone out (the runner counts down to quitting after the end).</summary>
+    public Action? Answered { get; set; }
+
+    private bool _hooked;
+
+    private void Hook()
+    {
+        if (_hooked) return;
+        _hooked = true;
+        _lastSnapMs = Time.GetTicksMsec();
+        game.Main.Bridge.SnapshotReceived += _ => _lastSnapMs = Time.GetTicksMsec();
+    }
+
+    /// <summary>Does one request and answers it; every answer carries <c>ended</c>.</summary>
+    public async Task<JsonObject> Handle(JsonObject request)
+    {
+        Hook();
+        JsonObject answer;
+        try { answer = await Do(request); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            answer = new JsonObject { ["ok"] = false, ["error"] = $"{e.GetType().Name}: {e.Message}" };
+        }
+        answer["ended"] = Ended?.Invoke()?.DeepClone();
+        return answer;
+    }
+
+    private async Task<JsonObject> Do(JsonObject r)
+    {
+        string op = r["op"]?.GetValue<string>() ?? "";
+        switch (op)
+        {
+            case "screen":
+                return await Screen(Time.GetTicksMsec());
+            case "look":
+                return Look();
+            case "state":
+                return State();
+            case "press":
+            {
+                ulong at = Time.GetTicksMsec();
+                if (r["key"]?.GetValue<string>() is string key)
+                {
+                    if (AgentKeys.Parse(key) is not KeySpec k) return Refuse($"There is no key called \"{key}\".");
+                    await Key(k);
+                }
+                else if (r["pad"]?.GetValue<string>() is string pad)
+                {
+                    if (Buttons.TryGetValue(pad, out var b)) await ctx.Pad(b);
+                    else if (Triggers.TryGetValue(pad, out var axis)) await Trigger(axis);
+                    else return Refuse($"There is no button called \"{pad}\".");
+                }
+                else if (r["stick"]?.GetValue<string>() is string stick)
+                {
+                    if (AgentKeys.Stick(stick) is not var (x, y)) return Refuse($"The stick can't push \"{stick}\": use N, NE, E, SE, S, SW, W or NW.");
+                    await Stick(x, y, r["hold"]?.GetValue<double>() ?? 0.3);
+                }
+                else return Refuse("press needs a key, a pad button or a stick direction.");
+                return await Screen(at);
+            }
+            case "type":
+            {
+                ulong at = Time.GetTicksMsec();
+                foreach (char c in r["text"]?.GetValue<string>() ?? "")
+                    if (AgentKeys.Parse(c.ToString()) is KeySpec k) await Key(k);
+                return await Screen(at);
+            }
+            case "tap":
+            {
+                int id = r["id"]?.GetValue<int>() ?? 0;
+                if (!_ids.TryGetValue(id, out var c) || !GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree())
+                {
+                    var fresh = await Screen(Time.GetTicksMsec());
+                    fresh["ok"] = false;
+                    fresh["error"] = $"#{id} is no longer on screen";
+                    return fresh;
+                }
+                ulong at = Time.GetTicksMsec();
+                await Tap(HudWalker.ScreenRect(c).GetCenter());
+                return await Screen(at);
+            }
+            case "tap_tile":
+            {
+                var hero = game.Snap.Hero;
+                var w = new Vector3(hero.X + (r["dx"]?.GetValue<int>() ?? 0), 0, hero.Y + (r["dy"]?.GetValue<int>() ?? 0));
+                if (game.Main.Cam.IsPositionBehind(w)) return Refuse("That spot isn't on screen.");
+                var at2 = game.Main.Cam.UnprojectPosition(w);
+                if (!new Rect2(Vector2.Zero, ctx.Root.GetVisibleRect().Size).HasPoint(at2)) return Refuse("That spot isn't on screen.");
+                ulong at = Time.GetTicksMsec();
+                await Tap(at2);
+                return await Screen(at);
+            }
+            default:
+                return Refuse($"Unknown op \"{op}\".");
+        }
+    }
+
+    private static JsonObject Refuse(string why) => new() { ["ok"] = false, ["error"] = why };
+
+    private JsonObject State()
+    {
+        var s = game.Snap;
+        return new JsonObject
+        {
+            ["ok"] = true,
+            ["alive"] = Ended?.Invoke() == null,
+            ["depth"] = s.Depth,
+            ["turn"] = Turn(s),
+        };
+    }
+
+    /// <summary>The game turn the status line shows.</summary>
+    public static int Turn(Snapshot s) =>
+        int.TryParse(StatusLine.Field(s, "time"), out int n) ? n : 0;
+
+    /// <summary>Waits for the screen to settle (or <see cref="StableLimit"/>), then reads it.</summary>
+    private async Task<JsonObject> Screen(ulong inputMs)
+    {
+        bool stable = await WaitStable(inputMs);
+        var (text, ids) = _walker.Walk(ctx.Root, game.Snap);
+        _ids = ids;
+        return new JsonObject { ["ok"] = true, ["screen"] = text, ["stable"] = stable };
+    }
+
+    private async Task<bool> WaitStable(ulong inputMs)
+    {
+        ulong end = Time.GetTicksMsec() + (ulong)(StableLimit * 1000);
+        var lastCam = game.Main.Cam.GlobalTransform;
+        int still = 0;
+        while (Time.GetTicksMsec() < end)
+        {
+            await ctx.WaitFrame();
+            var cam = game.Main.Cam.GlobalTransform;
+            still = cam.IsEqualApprox(lastCam) ? still + 1 : 0;
+            lastCam = cam;
+            ulong now = Time.GetTicksMsec();
+            if (now - _lastSnapMs >= SnapQuiet * 1000 && now - inputMs >= AfterInput * 1000 && still >= 2
+                && !game.Main.Awaiting() && !game.Main.IsStepping() && Engine.TimeScale == 1.0)
+                return true;
+        }
+        return false;
+    }
+
+    private async Task Key(KeySpec k)
+    {
+        Key code = k.Named != null ? OS.FindKeycodeFromString(k.Named) : (Key)char.ToUpperInvariant(k.Char);
+        char uni = k.Ctrl || k.Meta ? '\0' : k.Char;
+        Input.ParseInputEvent(new InputEventKey
+        {
+            Keycode = code, PhysicalKeycode = code, Unicode = uni, Pressed = true,
+            CtrlPressed = k.Ctrl, ShiftPressed = k.Shift, MetaPressed = k.Meta,
+        });
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = false, CtrlPressed = k.Ctrl, ShiftPressed = k.Shift, MetaPressed = k.Meta });
+        await ctx.WaitFrame();
+    }
+
+    private async Task Trigger(JoyAxis axis)
+    {
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 1 });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 0 });
+        await ctx.WaitFrame();
+    }
+
+    private async Task Stick(float x, float y, double hold)
+    {
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y });
+        await ctx.WaitSeconds(Math.Clamp(hold, 0.05, 3), realTime: true);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0 });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0 });
+        await ctx.WaitFrame();
+    }
+
+    /// <summary>A click on desktop and deck, a finger's tap (touch, emulated to a click by Godot) on the phone.</summary>
+    private async Task Tap(Vector2 at)
+    {
+        if (device != Device.Phone)
+        {
+            await ctx.Click(at);
+            return;
+        }
+        Input.ParseInputEvent(new InputEventScreenTouch { Index = 0, Position = at, Pressed = true });
+        await ctx.WaitFrame();
+        await ctx.WaitFrame();
+        Input.ParseInputEvent(new InputEventScreenTouch { Index = 0, Position = at, Pressed = false });
+        await ctx.WaitFrame();
+    }
+
+    private JsonObject Look()
+    {
+        var shots = Path.Combine(dir, "screens");
+        Directory.CreateDirectory(shots);
+        var img = ctx.Root.GetTexture().GetImage();
+        if (img.GetWidth() > ShotWidth)
+            img.Resize(ShotWidth, img.GetHeight() * ShotWidth / img.GetWidth(), Image.Interpolation.Bilinear);
+        var path = Path.Combine(shots, $"{++_shots:000}.png");
+        img.SavePng(path);
+        return new JsonObject { ["ok"] = true, ["path"] = path };
+    }
+
+    /// <summary>Opens the port on 127.0.0.1; requests are read each frame and answered one at a time.</summary>
+    public void Listen(int port)
+    {
+        Hook();
+        _server = new TcpServer();
+        var err = _server.Listen((ushort)port, "127.0.0.1");
+        if (err != Error.Ok) throw new IOException($"agent port {port}: {err}");
+        tree.ProcessFrame += Poll;
+    }
+
+    public void Stop()
+    {
+        tree.ProcessFrame -= Poll;
+        foreach (var (peer, _) in _peers) peer.DisconnectFromHost();
+        _peers.Clear();
+        _server?.Stop();
+        _server = null;
+    }
+
+    private void Poll()
+    {
+        while (_server != null && _server.IsConnectionAvailable())
+            _peers.Add((_server.TakeConnection(), new StringBuilder()));
+        for (int i = _peers.Count - 1; i >= 0; i--)
+        {
+            var (peer, buf) = _peers[i];
+            peer.Poll();
+            var status = peer.GetStatus();
+            if (status is StreamPeerTcp.Status.Error or StreamPeerTcp.Status.None)
+            {
+                _peers.RemoveAt(i);
+                continue;
+            }
+            int n = peer.GetAvailableBytes();
+            if (n > 0)
+            {
+                var got = peer.GetData(n);
+                if ((Error)got[0].AsInt32() == Error.Ok) buf.Append(Encoding.UTF8.GetString(got[1].AsByteArray()));
+            }
+            if (_busy) continue;
+            var text = buf.ToString();
+            int nl = text.IndexOf('\n');
+            if (nl < 0) continue;
+            buf.Remove(0, nl + 1);
+            _ = Serve(peer, text[..nl]);
+        }
+    }
+
+    private async Task Serve(StreamPeerTcp peer, string line)
+    {
+        _busy = true;
+        try
+        {
+            JsonObject answer;
+            try { answer = JsonNode.Parse(line) is JsonObject req ? await Handle(req) : Refuse("Send one JSON object per line."); }
+            catch (System.Text.Json.JsonException e) { answer = Refuse("Bad JSON: " + e.Message); }
+            peer.PutData(Encoding.UTF8.GetBytes(answer.ToJsonString() + "\n"));
+            Answered?.Invoke();
+        }
+        finally { _busy = false; }
+    }
+}

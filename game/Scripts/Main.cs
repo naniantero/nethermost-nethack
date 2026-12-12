@@ -432,6 +432,9 @@ public partial class Main : Node3D
 
     public bool IsStepping() => _stepQueue.Count > 0 || _stepTimer > 0.0;
 
+    /// <summary>A Command went to the Core and its answer (a settled Snapshot) hasn't come yet.</summary>
+    public bool Awaiting() => _awaiting;
+
     /// <summary>Finish any queued travel animation immediately, preserving intermediate messages; nothing while not stepping.</summary>
     public void FlushSteps()
     {
