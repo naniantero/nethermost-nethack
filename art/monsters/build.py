@@ -260,19 +260,116 @@ def _membrane(bone, root, sx, pts, up, mat):
     return _obj("wing", bone, bm, mat)
 
 
+def _humanoid_bones(hip, neck):
+    return {
+        "body": ((0, 0, hip), (0, -0.1, hip), None),
+        "chest": ((0, 0, hip), (0, 0, neck), "body"),
+        "head": ((0, 0, neck), (0, -0.1, neck), "chest"),
+    }
+
+
+def gnome(d):
+    """Stocky humanoid proportions in head units. Keep the humanoid clip pivots."""
+    h = d["head"]
+    hip = d["leg"] / h
+    neck = hip + d["torso_height"] / h
+    bones = _humanoid_bones(d["leg"], d["leg"] + d["torso_height"])
+    face = neck + 0.5
+    wizard = "robe" in d
+
+    def point(x, y, z):
+        return (x * h, y * h, z * h)
+
+    def form(name, bone, mat, rows, sides=8, trim=None):
+        """Stack elliptical sections (z, x radius, y radius, x, y), bottom up.
+        Trim colours the strip above a row without adding a separate shell."""
+        bm = bmesh.new()
+        rings = []
+        for z, rx, ry, x, y in rows:
+            rings.append([bm.verts.new(point(x + rx * math.sin(a), y - ry * math.cos(a), z))
+                          for a in (math.tau * i / sides for i in range(sides))])
+        bm.faces.new(rings[0][::-1])
+        for low, high in zip(rings, rings[1:]):
+            for i in range(sides):
+                bm.faces.new((low[i - 1], low[i], high[i], high[i - 1]))
+        bm.faces.new(rings[-1])
+        ob = _obj(name, bone, bm, mat)
+        for row, colour in (trim or {}).items():
+            for i in range(sides):
+                ob.data.polygons[1 + row * sides + i].material_index = MAT_INDEX[colour]
+
+    form("coat", "chest", "shirt", [
+        (hip - 0.12, 0.58, 0.44, 0, 0), (hip + 0.13, 0.55, 0.42, 0, 0),
+        (hip + 0.27, 0.54, 0.41, 0, 0), (hip + 0.6, 0.61, 0.46, 0, 0),
+        (neck - 0.17, 0.57, 0.36, 0, 0), (neck + 0.11, 0.33, 0.3, 0, 0)], 9 if d.get("badge") else 10, {1: "belt"})
+    if wizard:
+        hem = hip * (1 - d["robe"])
+        form("robe", "body", "robe", [
+            (hem, 0.77, 0.83, 0, 0), (hem + 0.07, 0.75, 0.8, 0, 0),
+            (hip + 0.08, 0.51, 0.38, 0, 0)], 8, {0: "belt"})
+
+    for side, s in (("l", 1), ("r", -1)):
+        leg, arm = "leg_" + side, "arm_" + side
+        x = s * 0.31
+        bones[leg] = (point(x, 0, hip), point(x, 0, 0), "body")
+        form("trousers", leg, "pants", [
+            (0.32, 0.18, 0.19, x, 0), (0.72, 0.24, 0.24, x, 0), (hip + 0.09, 0.23, 0.26, x, 0)], 6)
+        form("boot", leg, "boots", [
+            (0, 0.23, 0.35, x, -0.12), (0.13, 0.24, 0.37, x, -0.12),
+            (0.29, 0.2, 0.23, x, 0), (0.46, 0.22, 0.22, x, 0)])
+        x = s * 0.63
+        top = neck - 0.13
+        wrist = top - d["arm"] / h * 0.8
+        bones[arm] = (point(x, 0, top), point(x, 0, wrist - 0.24), "chest")
+        form("sleeve", arm, "shirt", [
+            (wrist, 0.19, 0.2, x * 1.14, -0.13), (wrist + 0.12, 0.19, 0.2, x * 1.14, -0.1),
+            (top - 0.46, 0.17, 0.18, x * 1.1, 0.02), (top - 0.1, 0.22, 0.24, x, 0),
+            (top + 0.11, 0.12, 0.14, x * 0.9, 0)], 7, {0: "belt"})
+        _egg("hand", arm, point(0.16, 0.17, 0.2), point(x * 1.14, -0.17, wrist - 0.1), "skin", 6, 4)
+
+    _egg("skull", "head", point(0.55, 0.51, 0.56), point(0, 0, face), "skin", 12, 6)
+    tip = face - 0.19 - d["beard"] / h
+    form("beard", "head", "beard", [
+        (tip, 0.05, 0.06, 0.04, -0.61), (tip + 0.22, 0.26, 0.17, 0, -0.54),
+        (face - 0.34, 0.46, 0.28, 0, -0.37), (face - 0.09, 0.5, 0.25, 0, -0.26)], 10)
+    for s in (-1, 1):
+        cone("ear", "head", 0.16 * h, 0.015 * h, 0.38 * h, point(s * 0.55, 0, face),
+             "skin", rot=(0, s * 62, 0), verts=5)
+        eye_part("head", point(0.093, 0.055, 0.1), point(s * 0.215, -0.443, face + 0.025),
+                 (s * 0.36, -1, 0), 0.093 * h, rot=(0, 0, s * 21), segs=8, rings=5)
+        _egg("brow", "head", point(0.16, 0.07, 0.055), point(s * 0.23, -0.432, face + 0.15),
+             "beard", 5, 3, rot=(0, -s * 10, s * 24))
+        _egg("moustache", "head", point(0.28, 0.13, 0.11), point(s * 0.2, -0.55, face - 0.24),
+             "beard", 6, 4, rot=(0, s * 22, s * 14))
+    _egg("nose", "head", point(0.17, 0.18, 0.16), point(0, -0.53, face - 0.085), "nose", 8, 5)
+
+    # Roll the cap over the forehead and bend the crown back. The wizard
+    # has a wide brim, the leader a gold band and the miner a leather one.
+    base = face + (0.31 if wizard else 0.24)
+    rise = d["cap_height"] / h + 0.24
+    brim = 0.84 if wizard else 0.61
+    form("cap", "head", "hat", [
+        (base, brim, brim, 0, 0), (base + 0.085, brim + 0.015, brim + 0.015, 0, 0),
+        (base + 0.13, 0.58, 0.58, 0, 0), (base + 0.24, 0.55, 0.55, 0, 0.015),
+        (base + rise * 0.48, 0.4, 0.41, -0.04, 0.1), (base + rise * 0.8, 0.22, 0.23, -0.15, 0.26),
+        (base + rise, 0.05, 0.05, -0.34, 0.48)], 9, {2: "belt"})
+    if d.get("badge"):
+        box("badge", "head", point(0.18, 0.07, 0.18), point(0, -0.56, base + 0.22),
+            "belt", bevel=0, rot=(0, 45, 0))
+    return bones
+
+
 def humanoid(d):
     """Upright on two legs: kobolds, gnomes, goblins, hobbits, dwarves, orcs."""
+    if d.get("style") == "gnome":
+        return gnome(d)
     leg, lw = d["leg"], d["leg_width"]
     W, D, H = d["torso"]
     hs, arm, aw = d["head"], d["arm"], d["arm_width"]
     hip, neck = leg, leg + H
     hz = neck + hs / 2 + 0.005
     sx_arm = W / 2 + aw / 2 + 0.003
-    bones = {
-        "body": ((0, 0, hip), (0, -0.1, hip), None),
-        "chest": ((0, 0, hip), (0, 0, neck), "body"),
-        "head": ((0, 0, neck), (0, -0.1, neck), "chest"),
-    }
+    bones = _humanoid_bones(hip, neck)
     legs = not d.get("no_legs")   # a centaur's rider has a horse instead
     # torso, belt, pants; golems and mummies leave out belt and boots
     box("torso", "chest", (W, D, H), (0, 0, hip + H / 2), "shirt", taper=(1, 1), bevel=0.2)
