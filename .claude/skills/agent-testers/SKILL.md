@@ -47,10 +47,9 @@ give the developer the command, in CLAUDE.md's format:
 cd /Users/janimatkala/dev/nethack && CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 claude
 ```
 
-Two things are still unverified, which the smoke (step 3) checks on every run:
-- whether `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1` removes `gitStatus` for subagents too;
-- whether a workflow's `agent({agentType})` honours the agent definition's `omitClaudeMd`,
-  `mcpServers` and `tools`.
+The smoke (step 3) checks on every run that `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1` keeps
+`gitStatus` out of the testers and that a workflow's `agent({agentType})` honours the agent
+definition's `omitClaudeMd` and `tools` (both held on 2026-12-12).
 
 Never spawn an `agent-tester` with the Agent tool: testers run only through the workflow,
 against a prepared run.
@@ -76,9 +75,12 @@ against a prepared run.
    The tester `smoke` writes one note listing its tools and any project, git, memory or code
    context it sees, reads the screen once and stops; no triage. Read its answer and
    `.local/agent-testers/$RUN/smoke/diary.jsonl`. It passes only when its tools are exactly the
-   `mcp__nethack-tester__*` ones (brief, scenario, screen, look, press, type, tap, tap_tile, note),
-   it sees no project, repository, git, CLAUDE.md or memory context, and its screen shows the
-   game's HUD. Otherwise stop (step 6 still runs) and report it as ❌ with its lists. A smoke
+   `mcp__nethack-tester__*` ones (brief, scenario, screen, look, press, type, tap, tap_tile, note)
+   plus the harness's `SubagentHandback`, it sees no gitStatus (branch, changed files, commits),
+   CLAUDE.md, memory or code, and its screen shows the game's HUD. Allowed, as the harness gives
+   every subagent (accepted 2026-12-12, run 20261212-135733): the environment block (working
+   directory, "Is a git repository", scratchpad path) and other MCP servers' instructions without
+   their tools. They name the project but tell nothing about the code or recent changes. Otherwise stop (step 6 still runs) and report it as ❌ with its lists. A smoke
    asked for alone ends here: tear down (step 6) and report.
 4. **Run the workflow** `agent-testers` with `{"scenarios": [<ids from step 2>], "parallel": 3}`
    (or the developer's args). Wait for it to finish. Each scenario's tester launches its game on

@@ -64,8 +64,10 @@ to survive.
 - The HUD is being restyled (2026-12): the text view describes what is on screen, never fixed positions or node
   paths a tester could learn.
 - Claude Code: the run's session starts with `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`; tester agents have
-  `omitClaudeMd: true` and only the tester tools. Whether both hold for workflow subagents is unverified in sali;
-  the smoke (§7) checks it every run.
+  `omitClaudeMd: true` and only the tester tools. Both hold for workflow subagents (smoke 2026-12-12); the smoke
+  (§7) still checks it every run. The harness's environment block (working directory, "Is a git repository",
+  scratchpad path), other MCP servers' instructions and `SubagentHandback` still reach the tester: accepted, they
+  name the project but tell nothing of the code or recent changes.
 
 ## Approaches
 
@@ -201,8 +203,9 @@ note models that look wrong (unreadable, wrong size, wrong creature); they don't
   its own port and RuntimeDir), one `agent-tester` plays it, the process stops. At most `parallel` at once
   (default 3: each is a Godot window).
 - **Smoke, first every run:** one tester writes one note listing its tools and any project, git, memory or code
-  context it can see, calls `screen` once, stops. It passes only with exactly the tester tools and no project
-  context. Otherwise the run stops.
+  context it can see, calls `screen` once, stops. It passes only with exactly the tester tools (plus
+  `SubagentHandback`) and no gitStatus, CLAUDE.md, memory or code context (the environment block is allowed, see
+  above). Otherwise the run stops.
 - **The app under test is a frozen build** (call made after the builder check): before the testers start, the
   skill builds and copies the project (built DLL, gdext lib, assets) into the run folder and every scenario's
   Godot runs from that copy. Other sessions keep building in `game/` during a run (memory: build-when-no-godot
