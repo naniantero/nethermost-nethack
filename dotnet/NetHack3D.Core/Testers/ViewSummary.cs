@@ -1,0 +1,83 @@
+namespace NetHack3D.Core.Testers;
+
+/// <summary>
+/// What a player tells from the 3D view without inspecting it, for the agent testers: "a creature 2 E 1 N",
+/// stairs, doors, features, water, traps. Never a name, letter or coordinate from the Snapshot.
+/// </summary>
+public static class ViewSummary
+{
+    /// <summary>Doors, water and lava farther than this aren't worth a line.</summary>
+    public const int NearTiles = 8;
+
+    private readonly record struct Entry(string What, int Dx, int Dy, bool Stairs)
+    {
+        public int Reach => Math.Max(Math.Abs(Dx), Math.Abs(Dy));
+        public int Dist2 => Dx * Dx + Dy * Dy;
+    }
+
+    /// <summary>The entries nearest first, at most <paramref name="max"/>, stairs always kept.</summary>
+    public static IReadOnlyList<string> Lines(Snapshot s, int max = 15)
+    {
+        var found = new List<Entry>();
+        Entry? water = null, lava = null;
+        int heroIdx = s.Hero.Index;
+        for (int i = 0; i < s.Terrain.Length; i++)
+        {
+            var p = TilePos.FromIndex(i);
+            int dx = p.X - s.Hero.X, dy = p.Y - s.Hero.Y;
+            bool seen = MapConstants.Known(s.Flags, i);
+            bool inView = MapConstants.CanSee(s.Flags, i);
+            var cls = (GlyphClass)s.GClass[i];
+            var terrain = (TerrainKind)s.Terrain[i];
+            bool near = Math.Max(Math.Abs(dx), Math.Abs(dy)) <= NearTiles;
+
+            if (i != heroIdx && inView && s.Monsters[i] >= 0) found.Add(new("a creature", dx, dy, false));
+            if (i != heroIdx && inView && cls == GlyphClass.Object) found.Add(new("an item", dx, dy, false));
+            if (!seen) continue;
+            if (terrain == TerrainKind.StairsUp) found.Add(new("stairs up", dx, dy, true));
+            else if (terrain == TerrainKind.StairsDown) found.Add(new("stairs down", dx, dy, true));
+            else if (MapConstants.IsDoor(terrain) && near) found.Add(new("a door", dx, dy, false));
+            else if (terrain == TerrainKind.Feature && cls == GlyphClass.Terrain && Feature(s.Chars[i]) is string f)
+                found.Add(new(f, dx, dy, false));
+            else if (terrain == TerrainKind.Water && near) water = Nearer(water, new("water", dx, dy, false));
+            else if (terrain == TerrainKind.Lava && near) lava = Nearer(lava, new("lava", dx, dy, false));
+            if (cls == GlyphClass.Terrain && s.Chars[i] == '^') found.Add(new("a trap", dx, dy, false));
+        }
+        if (water is Entry w) found.Add(w);
+        if (lava is Entry l) found.Add(l);
+
+        var ordered = found.OrderBy(e => e.Reach).ThenBy(e => e.Dist2).ToList();
+        int stairs = ordered.Count(e => e.Stairs);
+        int others = Math.Max(0, max - stairs);
+        var kept = new List<Entry>();
+        if (s.HereTotal > 0) { kept.Add(new("an item under you", 0, 0, false)); others--; }
+        foreach (var e in ordered)
+        {
+            if (e.Stairs) kept.Add(e);
+            else if (others > 0) { kept.Add(e); others--; }
+        }
+        return kept.Select(Line).ToList();
+    }
+
+    private static Entry Nearer(Entry? a, Entry b) => a is Entry x && x.Dist2 <= b.Dist2 ? x : b;
+
+    private static string? Feature(int ch) => FeatureKinds.Of(ch) switch
+    {
+        FeatureKind.Altar => "an altar",
+        FeatureKind.Fountain => "a fountain",
+        FeatureKind.Throne => "a throne",
+        FeatureKind.Sink => "a sink",
+        FeatureKind.Grave => "a grave",
+        _ => null,
+    };
+
+    private static string Line(Entry e)
+    {
+        if (e.What == "an item under you") return e.What;
+        if (e.Dx == 0 && e.Dy == 0) return e.What + " here";
+        var parts = new List<string> { e.What };
+        if (e.Dx != 0) parts.Add($"{Math.Abs(e.Dx)} {(e.Dx > 0 ? "E" : "W")}");
+        if (e.Dy != 0) parts.Add($"{Math.Abs(e.Dy)} {(e.Dy > 0 ? "S" : "N")}");
+        return string.Join(' ', parts);
+    }
+}
