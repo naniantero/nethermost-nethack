@@ -23,3 +23,7 @@ run rule instead: rerun after the fix to tell which.
 
 2026-12-12: `AgentKeys.Parse` upper-cases a letter under Shift (not under Ctrl), so `shift+l` types `L` as a
 keyboard does. The next dlvl5-keys run tells whether a remaining one-step stop is NetHack's own run rule.
+
+2026-12-12: checked by test instead of a rerun (developer's choice 3b). `AgentViewTest` (seed 2): the port's
+`press shift+h` runs the Hero six Tiles. On seed 1 the same rush stops after one Tile because a creature steps in
+front (hack.c `lookaround`), and a direct `L` does the same: a one-step stop is NetHack's rule, not the key path.

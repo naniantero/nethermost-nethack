@@ -21,7 +21,7 @@ public static class AgentViewTest
     public static async Task Run(TestContext ctx)
     {
         var game = await ctx.StartGame("agentview", ctx.Rt("test_runtime_agentview"), TestContext.DefaultSize,
-            m => { m.Character = TestContext.Wizard; m.DebugMode = true; });
+            m => { m.Character = TestContext.Wizard; m.DebugMode = true; m.Seed = 2; }); // seeded: the Shift run below has open floor, clear of creatures
         if (game == null) return;
         var walker = new HudWalker();
 
@@ -146,6 +146,26 @@ public static class AgentViewTest
             var walked = await port.Handle(new JsonObject { ["op"] = "tap_tile", ["dx"] = dx, ["dy"] = 0 });
             ctx.Check("agentview: port tap_tile walks the Hero", game.Snap.Hero.X == hero.X + dx,
                 $"{hero} -> {game.Snap.Hero}; tapped {tapAt} = tile {tileThere}; hub {game.Main.Hub.IsOpen()} menu {game.Main.Menu.IsOpen()} ring {game.Main.Ring.IsOpen()} text {game.Main.TextInput.IsOpen()} items {game.Main.Items.IsOpen()}; prompt '{game.Snap.Prompt}'; said {string.Join(" / ", game.Said.TakeLast(3))}");
+        }
+
+        // shift+<letter> types the capital, and the Hero runs (agent-tester issue 05: "Shift+direction runs only one step").
+        var runFrom = game.Snap.Hero;
+        // Open floor three Tiles on, and no creature within two Tiles of that line: NetHack's rush stops for one in front.
+        bool Clear((string, int, int) w) => Enumerable.Range(1, 3).All(n => Walkable(game.Snap, new TilePos(runFrom.X + w.Item2 * n, runFrom.Y + w.Item3 * n)))
+            && !Enumerable.Range(0, game.Snap.Terrain.Length).Any(i => game.Snap.GClass[i] == (byte)GlyphClass.Monster
+                && Enumerable.Range(1, 3).Any(n => TilePos.FromIndex(i) is var m && m != runFrom
+                    && System.Math.Max(System.Math.Abs(m.X - (runFrom.X + w.Item2 * n)), System.Math.Abs(m.Y - (runFrom.Y + w.Item3 * n))) <= 2));
+        var runWay = new[] { ("l", 1, 0), ("h", -1, 0), ("j", 0, 1), ("k", 0, -1) }.FirstOrDefault(Clear);
+        if (runWay.Item1 == null)
+            ctx.Skip("agentview: port press shift+<direction> runs more than one Tile", "no line of three open floor Tiles clear of creatures");
+        else
+        {
+            await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "shift+" + runWay.Item1 });
+            await game.Until(() => game.Snap.Hero != runFrom);
+            await game.Quiet(1.0); // the run's later steps
+            int ran = System.Math.Max(System.Math.Abs(game.Snap.Hero.X - runFrom.X), System.Math.Abs(game.Snap.Hero.Y - runFrom.Y));
+            ctx.Check("agentview: port press shift+<direction> runs more than one Tile", ran >= 2,
+                $"shift+{runWay.Item1}: {runFrom} -> {game.Snap.Hero}; said {string.Join(" / ", game.Said.TakeLast(3))}");
         }
 
         var far = FarFloor(game.Snap);

@@ -25,3 +25,6 @@ Principle 2 (a veteran loses no speed).
 
 2026-12-12: fixed in `Main._UnhandledInput`: Esc while `Snapshot.Prompt` is set goes to the Core as Esc; the Hub
 opens only when the Core waits on a plain command. Case in `HubTest` (Ctrl-D, Esc → no prompt, Hub shut).
+
+2026-12-12: no tester has reached it since (soko-keys stops at turn 2); `HubTest`'s case stands in for that (developer's
+choice 3b).
