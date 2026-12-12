@@ -42,7 +42,6 @@ public partial class RadialMenu : CanvasLayer
     private const float GAP = 0.03f; // radians between segments
     private const float DWELL = 0.35f; // seconds resting on a More… entry while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
-    private const float AimTilt = 0.8f; // a stick tilted this far aims; a full NE push is 1, its N half on the way back 0.71
     private const int LabelOutlineSize = 4;
     private const float LabelWidth = 104.0f; // a segment's label room: the keycap and the words
     private const float LabelIconSize = 18.0f; // a segment's icon over its words
@@ -410,8 +409,7 @@ public partial class RadialMenu : CanvasLayer
             _stickFree = v == Vector2.Zero; // let go once before it aims
             return;
         }
-        // The axes come back one at a time: a NE push passes N on its way home. Aim only near full tilt.
-        if (v.Length() >= AimTilt)
+        if (PadDirection.Aims(v.X, v.Y))
             Aim(_center + v.Normalized() * MidRadius);
     }
 

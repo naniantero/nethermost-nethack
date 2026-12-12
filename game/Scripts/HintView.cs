@@ -94,6 +94,15 @@ public partial class HintView : CanvasLayer
     /// <summary>True while the Off note ("Hints are off") is up.</summary>
     public bool NoteOpen() => _note;
 
+    /// <summary>A pad button while the Off note is up: closes it; true when the button did only that (Ⓐ, Ⓑ).</summary>
+    public bool NotePad(JoyButton b)
+    {
+        if (!_note)
+            return false;
+        Close();
+        return b is JoyButton.A or JoyButton.B;
+    }
+
     /// <summary>The id of the card on show, or "".</summary>
     public string ShownId() => _card?.Id ?? "";
 
@@ -171,10 +180,12 @@ public partial class HintView : CanvasLayer
         HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
     }
 
-    /// <summary>The Off note's keys: any key closes it; Enter, Space or Esc are taken, any other goes on (a modifier alone does nothing).</summary>
+    /// <summary>
+    /// The Off note closes on any input, as a key or a pad button: Enter, Space, Esc, Ⓐ and Ⓑ only close it, any other
+    /// goes on to the game (a modifier key alone does nothing). Keys here; the pad's buttons through <see cref="NotePad"/>.
+    /// </summary>
     public override void _Input(InputEvent e)
     {
-        // Any key closes the Off note; Enter, Space and Esc only close it, any other goes on to the game.
         if (_note && e is InputEventKey { Pressed: true } k && k.Keycode is not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta))
         {
             Close();

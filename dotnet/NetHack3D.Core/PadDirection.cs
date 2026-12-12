@@ -22,6 +22,15 @@ public static class PadDirection
         return horizontal ? (MathF.Sign(x), 0) : (0, MathF.Sign(y));
     }
 
+    /// <summary>How far a stick tilts before it aims a ring's entry: a full diagonal is 1, its half on the way back 0.71.</summary>
+    public const float AimTilt = 0.8f;
+
+    /// <summary>
+    /// Whether the stick at (<paramref name="x"/>, <paramref name="y"/>) aims: tilted past <see cref="AimTilt"/>. The axes
+    /// come back one at a time, so a NE push passes N on its way home; that half doesn't re-aim.
+    /// </summary>
+    public static bool Aims(float x, float y) => MathF.Sqrt(x * x + y * y) >= AimTilt;
+
     /// <summary>How far an axis tilts before <see cref="Step8"/> counts it.</summary>
     public const float AxisTilt = 0.38f;
 

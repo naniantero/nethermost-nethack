@@ -73,11 +73,11 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
                                  # Settings: also pad Select and the ≡ button; Tab: the Here panel's buttons
                                  # Favourites (~ or F1, pad D-pad ↑, the ★ button); star with * / pad Y
                                  # Ctrl-P / Cmd-P: message history; # opens the command list
-                                 # minimap: click travels; Ctrl-M opens the full map
+                                 # Ctrl-M (or the Hub's Map) opens the full map: click travels
                                  # `;` / `_`: a cursor on the map, confirm with . / Enter / A or the button
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
 godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or one suite: names in TestRunner.Suites (game/Tests/TestRunner.cs)
-dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, favourites, history, # matching, minimap, getpos cursor, character sheet
+dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, favourites, history, # matching, map model and frame, getpos cursor, character sheet
 scripts/bench.sh perf | soak            # deterministic tris/draws per Level and a seeded soak (hangs, errors); compare with reports/bench/ (AGENTS.md "Bench")
 OUT=/abs/dir godot-mono --path game -s res://Tests/ItemShowcase.cs   # renders every floor item, both stairs and an altar to PNGs
 ```

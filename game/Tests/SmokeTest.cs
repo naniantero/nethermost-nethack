@@ -37,7 +37,7 @@ public static class SmokeTest
         var start = g.Snap.Hero;
         ctx.Check("smoke: HP bar shows", main.HudHp.Visible);
         ctx.Check("smoke: vitals show HP", main.Vitals.HpText() == $"{g.Snap.Hp} / {g.Snap.HpMax}", main.Vitals.HpText());
-        ctx.Check("smoke: level info shows Dlvl 1", main.LevelInfo.Values()["dlvl"].AsString() == "Dlvl 1");
+        ctx.Check("smoke: level info shows Dlvl 1", main.LevelInfo.Values()["dlvl"].AsString() == "1", main.LevelInfo.Values()["dlvl"].AsString());
         ctx.Check("smoke: invent carries wielded spear",
             g.Snap.Invent.Count > 0 && g.Snap.Invent[0].Letter == "a" && g.Snap.Invent[0].Slot == SlotId.Weapon
             && g.Snap.Invent[0].Name.Contains("spear"));

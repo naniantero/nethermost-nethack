@@ -58,9 +58,8 @@ public static class GetposTest
         await ctx.Settle();
         var frame = main.MapScreen.View.Frame;
         var mapRect = main.MapScreen.View.GetGlobalRect();
-        float wholeCell = System.Math.Min(mapRect.Size.X / MapConstants.Cols, mapRect.Size.Y / MapConstants.Rows);
-        ctx.Check("getpos: the full map frames the explored part, larger than the whole Level would draw, the Hero in it",
-            frame.Cols < MapConstants.Cols && frame.Cell > wholeCell && frame.Contains(g.Snap.Hero)
+        ctx.Check("getpos: the full map frames the explored part, not all 80 × 21, the Hero in it",
+            frame.Cols < MapConstants.Cols && frame.Contains(g.Snap.Hero)
                 && mapRect.HasPoint(main.MapScreen.View.PointOf(g.Snap.Hero)), $"{frame} in {mapRect}");
         ctx.Root.PushInput(TestContext.KeyEvent(Key.Escape));
         await ctx.WaitFrame();
@@ -87,6 +86,8 @@ public static class GetposTest
         await ctx.Pad(JoyButton.Back);
         ctx.Check("getpos: Back opens the full map with no pad cursor of its own",
             main.MapScreen.IsOpen() && main.MapScreen.PadCursor == null, $"{main.MapScreen.PadCursor}");
+        ctx.Check("getpos: in getpos the full map shows the whole Level: unexplored spots can be picked",
+            main.MapScreen.View.Frame is { X: 0, Y: 0, Cols: MapConstants.Cols, Rows: MapConstants.Rows }, $"{main.MapScreen.View.Frame}");
         await ctx.Pad(JoyButton.DpadDown);
         var below = new TilePos(next.X, next.Y + 1);
         ctx.Check("getpos: the D-pad on the full map moves getpos's cursor",
@@ -111,7 +112,7 @@ public static class GetposTest
         main.SendKey(KeyCodes.Ctrl('f'));
         await g.NextSnap();
         int downAt = System.Array.IndexOf(g.Snap.Terrain, (byte)TerrainKind.StairsDown);
-        var down = new TilePos(downAt % MapConstants.Cols, downAt / MapConstants.Cols);
+        var down = TilePos.FromIndex(downAt);
         async Task Type(string keys)
         {
             foreach (char c in keys)

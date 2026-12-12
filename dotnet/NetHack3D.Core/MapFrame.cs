@@ -26,9 +26,8 @@ public sealed record MapFrame(int X, int Y, int Cols, int Rows, float Cell)
                 Take(x, y);
         foreach (var mk in m.Markers)
             Take(mk.At.X, mk.At.Y);
-        if (x1 < 0)
-            return new MapFrame(0, 0, MapConstants.Cols, MapConstants.Rows,
-                Math.Min(maxCell, Math.Min(width / MapConstants.Cols, height / MapConstants.Rows)));
+        if (x1 < 0) // a guard: Build always marks the Hero
+            return Whole(width, height);
 
         x0 = Math.Max(0, x0 - Margin); x1 = Math.Min(MapConstants.Cols - 1, x1 + Margin);
         y0 = Math.Max(0, y0 - Margin); y1 = Math.Min(MapConstants.Rows - 1, y1 + Margin);
@@ -41,9 +40,14 @@ public sealed record MapFrame(int X, int Y, int Cols, int Rows, float Cell)
         return new MapFrame(fx, fy, cols, rows, cell);
     }
 
+    /// <summary>The whole Level as large as fits (getpos may pick an unexplored spot).</summary>
+    public static MapFrame Whole(float width, float height) =>
+        new(0, 0, MapConstants.Cols, MapConstants.Rows, Math.Min(width / MapConstants.Cols, height / MapConstants.Rows));
+
     /// <summary>The frame's size in px.</summary>
     public (float Width, float Height) Size => (Cols * Cell, Rows * Cell);
 
+    /// <summary>Whether Tile <paramref name="t"/> is in the frame.</summary>
     public bool Contains(TilePos t) => t.X >= X && t.X < X + Cols && t.Y >= Y && t.Y < Y + Rows;
 
     /// <summary>The Tile in the frame nearest <paramref name="t"/>.</summary>

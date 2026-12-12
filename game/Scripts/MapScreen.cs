@@ -81,9 +81,10 @@ public partial class MapScreen : CanvasLayer
     /// <summary>The text of the pad cursor's tile tip on show, or "".</summary>
     public string ShownTip() => _tip != null ? _tipText : "";
 
-    /// <summary>Opens the map; the pad opens it with its cursor at `padAt`.</summary>
-    public void Open(Snapshot s, TilePos? padAt = null)
+    /// <summary>Opens the map; the pad opens it with its cursor at `padAt`. `whole` shows the whole Level, not what is explored (getpos).</summary>
+    public void Open(Snapshot s, TilePos? padAt = null, bool whole = false)
     {
+        _whole = whole;
         Apply(s);
         Visible = true;
         if (padAt is TilePos t)
@@ -139,7 +140,7 @@ public partial class MapScreen : CanvasLayer
         _snap = s;
         View.Apply(MinimapModel.Build(s));
         Refit();
-        _title.Text = StatusLine.Level(s); // as LevelInfo's tile: "Dlvl 6", "Home 1"
+        _title.Text = StatusLine.Level(s); // the Level as the status line names it: "Dlvl 6", "Home 1"
         if (_tip != null && PadCursor is TilePos t && TileTipText(s, t, Doors) != _tipText)
         {
             HideTip(); // the tile changed under a resting cursor: show it anew
@@ -154,6 +155,7 @@ public partial class MapScreen : CanvasLayer
     private const float MinMapHeight = 40;
     private const float MaxCell = 40; // a Tile's most size: a first room shows large, still with room round it
     private Vector2 _room = new(MinMapWidth, MinMapHeight); // the map's room in the panel (Layout)
+    private bool _whole; // the whole Level, for getpos
 
     /// <summary>Doors the Hero found locked: their tips say so.</summary>
     public LockedDoors? Doors { get; set; }
@@ -225,7 +227,7 @@ public partial class MapScreen : CanvasLayer
     {
         if (View.Model is not { } m)
             return;
-        View.Frame = MapFrame.Fit(m, _room.X, _room.Y, MaxCell);
+        View.Frame = _whole ? MapFrame.Whole(_room.X, _room.Y) : MapFrame.Fit(m, _room.X, _room.Y, MaxCell);
         var (w, h) = View.Frame.Size;
         View.CustomMinimumSize = new Vector2(w, h);
         View.QueueRedraw();

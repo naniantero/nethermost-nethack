@@ -103,7 +103,7 @@ public partial class LevelInfo : PanelContainer
     {
         if (s.Status.Count == 0)
             return;
-        string dlvl = StatusLine.Level(s);
+        string dlvl = StatusLine.LevelFigure(s);
         string gold = StatusLine.Field(s, "gold");
         string turn = StatusLine.Field(s, "time");
         string ac = StatusLine.Field(s, "ac");
@@ -114,7 +114,7 @@ public partial class LevelInfo : PanelContainer
             ["turn"] = turn,
             ["ac"] = ac,
         };
-        _labels["dlvl"].Text = StatusLine.Field(s, "leveldesc");
+        _labels["dlvl"].Text = dlvl;
         _labels["gold"].Text = gold;
         _labels["turn"].Text = turn;
         _labels["ac"].Text = ac;

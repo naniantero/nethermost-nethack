@@ -46,6 +46,13 @@ public class MapFrameTests
     }
 
     [Fact]
+    public void TheWholeLevel_AsLargeAsFits()
+    {
+        var f = MapFrame.Whole(1600f, 600f);
+        Assert.Equal((0, 0, 80, 21, 20f), (f.X, f.Y, f.Cols, f.Rows, f.Cell));
+    }
+
+    [Fact]
     public void APointAndATile_RoundTrip_AndOffTheFrameIsNoTile()
     {
         var f = MapFrame.Fit(Explored(70, 15, 75, 19), 1200f, 600f, Cap);

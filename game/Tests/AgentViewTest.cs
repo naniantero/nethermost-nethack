@@ -62,7 +62,7 @@ public static class AgentViewTest
         // The Command ring draws its entries itself: the walker lists them, the aimed one selected.
         var ringEntries = new[] { "Pick up", "Search", "Look here" }.Select(l => new CommandEntry(l, new[] { (int)'x' })).ToArray();
         game.Main.Ring.Open(new Vector2(400, 300), ringEntries, "you", false);
-        await ctx.Pad(JoyButton.DpadRight, JoyButton.DpadRight);
+        await ctx.Pad(JoyButton.DpadUp, JoyButton.DpadRight);
         var (withRing, _) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: an open ring lists its entries under its title, the aimed one selected",
             withRing.Contains("[ring") && withRing.Contains("you") && withRing.Contains("\"Pick up\"")

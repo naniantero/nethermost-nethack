@@ -11,6 +11,9 @@ public static class StatusLine
     /// <summary>The key of the Core's turn count ("T:123"), shown with the time option.</summary>
     private const string TurnKey = "time";
 
+    /// <summary>The key of the Core's level ("Dlvl:6", "Home 1").</summary>
+    private const string LevelKey = "leveldesc";
+
     private static readonly Regex FirstNumber = new(@"-?\d+", RegexOptions.Compiled);
 
     /// <summary>A status field without its "St:" style prefix: "AC:-3" → "-3".</summary>
@@ -35,7 +38,10 @@ public static class StatusLine
 
     /// <summary>The Level as the status line names it ("Dlvl 6", "Home 1"); "Dlvl" and the depth when it has no such field.</summary>
     public static string Level(Snapshot s) =>
-        s.Status.TryGetValue("leveldesc", out var v) && v != "" ? v.Replace(":", " ") : $"Dlvl {s.Depth}";
+        s.Status.TryGetValue(LevelKey, out var v) && v != "" ? v.Replace(":", " ") : $"Dlvl {s.Depth}";
+
+    /// <summary>The level under a "Dlvl" caption: "6" for "Dlvl:6", the Core's words elsewhere ("Home 1"); the depth when the status has no such field.</summary>
+    public static string LevelFigure(Snapshot s) => Field(s, LevelKey) is { Length: > 0 } v ? v : s.Depth.ToString();
 
     /// <summary>The Core's turn count now; 0 when the status has none.</summary>
     public static int Turn(Snapshot s) => Number(s, TurnKey);

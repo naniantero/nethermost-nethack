@@ -32,7 +32,7 @@ right after opening does nothing visible. The tester stopped the scenario becaus
 
 ## Comments
 
-2026-12-12: fixed in `RadialMenu.HandlePad`. D-pad Left/Right step to the previous/next entry (from nothing aimed:
-Right the first, Left the last); Up/Down aim as before. The stick aims only past `AimTilt` (0.8), so the half-way
-state on its way back no longer re-aims. Pad cases in `RingKeysTest`. The ring still opens with nothing aimed (A then
+2026-12-12: fixed in `RadialMenu.HandlePad`. The D-pad aims its way; on a Command ring with an entry aimed, Left/Right
+step to the previous/next entry (a direction ring's D-pad keeps its compass). The stick aims only past
+`PadDirection.AimTilt` (0.8), so the half-way state on its way back no longer re-aims. Pad cases in `RingKeysTest`. The ring still opens with nothing aimed (A then
 picks the middle entry if there is one).

@@ -28,7 +28,7 @@ public partial class GetposView : CanvasLayer
     /// <summary>The top of what shows at the bottom centre (the vitals over the Here panel): the box sits PanelGap above it.</summary>
     public Func<float> BottomTop { get; set; } = () => 0;
 
-    /// <summary>The cursor moved (Main mirrors it on the minimap).</summary>
+    /// <summary>The cursor moved (Main mirrors it on the full map).</summary>
     public event Action<TilePos?>? Moved;
     public event Action<TilePos>? Confirmed;
     public event Action? Cancelled;

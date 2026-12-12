@@ -49,4 +49,11 @@ public class PadDirectionTests
     [InlineData(-0.2f, -0.2f, 0, 0)]
     public void Step8_each_axis_past_its_threshold(float x, float y, int dx, int dy) =>
         Assert.Equal((dx, dy), PadDirection.Step8(x, y));
+
+    [Theory]
+    [InlineData(0.7071f, -0.7071f, true)] // a full NE push
+    [InlineData(0f, -0.7071f, false)]     // its N half as the stick comes back, one axis at a time
+    [InlineData(0f, -1f, true)]
+    public void Aims_only_near_full_tilt(float x, float y, bool aims) =>
+        Assert.Equal(aims, PadDirection.Aims(x, y));
 }

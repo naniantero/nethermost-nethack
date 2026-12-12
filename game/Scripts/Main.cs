@@ -1041,13 +1041,8 @@ public partial class Main : Node3D
 
     private void PadButton(JoyButton b)
     {
-        if (Hints.NoteOpen())
-        {
-            // Any button closes the Hints-off note: A and B only that, any other goes on, as any key does.
-            Hints.Close();
-            if (b is JoyButton.A or JoyButton.B)
-                return;
-        }
+        if (Hints.NotePad(b))
+            return;
         if (Items.IsOpen())
         {
             ListViewPadButton(b, Items.PadButton);
@@ -1332,7 +1327,7 @@ public partial class Main : Node3D
         }
         else if (_snap != null)
         {
-            MapScreen.Open(_snap, padAt);
+            MapScreen.Open(_snap, padAt, whole: Getpos.IsOpen()); // getpos may pick an unexplored spot
             Getpos.FrameShown = false;
         }
     }

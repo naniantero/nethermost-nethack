@@ -124,10 +124,10 @@ public static class RingKeysTest
         await ctx.Pad(JoyButton.A);
         ctx.Check("ring pad: in a direction ring D-pad Left aims W, not the last entry", picked == "W", picked);
         picked = "";
-        ring.Open(new Vector2(640, 400), hero, "you", false);
+        ring.Open(new Vector2(640, 400), Entries("Pick up", "Search", "Look here", "Inventory"), "you", false);
         await ctx.Pad(JoyButton.DpadRight);
         await ctx.Pad(JoyButton.A);
-        ctx.Check("ring pad: with nothing aimed, D-pad Right aims the right-hand entry", picked == "Look here", picked);
+        ctx.Check("ring pad: with nothing aimed, D-pad Right aims the right-hand entry", picked == "Search", picked);
         ring.Close();
 
         ring.QueueFree();

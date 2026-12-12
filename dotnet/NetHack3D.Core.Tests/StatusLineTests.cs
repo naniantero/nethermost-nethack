@@ -16,8 +16,17 @@ public class StatusLineTests
         Assert.Equal(expected, StatusLine.Level(With(("leveldesc", field))));
 
     [Fact]
-    public void WithoutALevelField_TheLevelIsTheDepth() =>
+    public void WithoutALevelField_TheLevelIsTheDepth()
+    {
         Assert.Equal("Dlvl 3", StatusLine.Level(new Snapshot { Depth = 3 }));
+        Assert.Equal("3", StatusLine.LevelFigure(new Snapshot { Depth = 3 }));
+    }
+
+    [Theory]
+    [InlineData("Dlvl:6", "6")]
+    [InlineData("Home 1", "Home 1")]
+    public void TheLevelFigure_DropsOnlyTheDlvlPrefix(string field, string expected) =>
+        Assert.Equal(expected, StatusLine.LevelFigure(With(("leveldesc", field))));
 
     [Theory]
     [InlineData("AC:-3", "-3")]

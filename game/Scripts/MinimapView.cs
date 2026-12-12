@@ -7,12 +7,11 @@ namespace NetHack3D;
 /// <summary>
 /// Draws a MinimapModel in its <see cref="Frame"/> (the part of the Level shown, at its cell size): explored tiles
 /// only, the ones out of the Hero's sight dimmer, markers for the Hero, stairs, altars, fountains and seen monsters.
-/// On the full map (Interactive) clicking a tile, or pointing at it, is reported; Main decides what it means.
+/// Clicking a tile, or pointing at it, is reported; Main decides what it means. Only the full map (MapScreen) draws
+/// it now; the name stays from the HUD minimap it was first (removed 2026-12-12, ADR 0008).
 /// </summary>
 public partial class MinimapView : Control
 {
-    public override GodotObject _MakeCustomTooltip(string forText) => HudTip.Panel(forText);
-
     private static readonly Color Floor = new(0.42f, 0.36f, 0.27f);
     private static readonly Color Corridor = new(0.32f, 0.28f, 0.22f);
     private static readonly Color Door = new(0.75f, 0.5f, 0.25f);
@@ -36,20 +35,6 @@ public partial class MinimapView : Control
 
     public event Action<TilePos>? TileClicked;
     public event Action<TilePos>? TileHovered;
-
-    /// <summary>Report clicks and pointing (the full map). Off, a view only: it still takes the mouse, so a
-    /// click on it never reaches the 3D view under it, and shows its tip.</summary>
-    public bool Interactive
-    {
-        get => _interactive;
-        set
-        {
-            _interactive = value;
-            MouseDefaultCursorShape = value ? CursorShape.PointingHand : CursorShape.Arrow;
-        }
-    }
-
-    private bool _interactive = true;
 
     public MinimapView()
     {
@@ -77,12 +62,6 @@ public partial class MinimapView : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (!Interactive)
-        {
-            if (e is InputEventMouseButton)
-                AcceptEvent();
-            return;
-        }
         if (e is InputEventMouseMotion mm && TileAtLocal(mm.Position) is TilePos h)
             Hover(h);
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb
@@ -98,8 +77,12 @@ public partial class MinimapView : Control
         if (Model == null)
             return;
         var f = Frame;
-        float px = f.Cell, py = f.Cell;
-        Vector2 Corner(int x, int y) => new((x - f.X) * px, (y - f.Y) * py);
+        float px = f.Cell; // a square cell
+        Vector2 Corner(int x, int y)
+        {
+            var (cx, cy) = f.CornerOf(new TilePos(x, y));
+            return new Vector2(cx, cy);
+        }
         for (int y = f.Y; y < f.Y + f.Rows; y++)
         {
             for (int x = f.X; x < f.X + f.Cols; x++)
@@ -119,7 +102,7 @@ public partial class MinimapView : Control
                 };
                 if (!Model.InSight(x, y))
                     c = c.Darkened(0.35f);
-                DrawRect(new Rect2(Corner(x, y), new Vector2(px + 0.2f, py + 0.2f)), c);
+                DrawRect(new Rect2(Corner(x, y), new Vector2(px + 0.2f, px + 0.2f)), c);
             }
         }
         bool large = px >= 8; // the full-screen map: markers fit in their tile
@@ -129,7 +112,7 @@ public partial class MinimapView : Control
         {
             if (!f.Contains(mk.At))
                 continue;
-            var ctr = Corner(mk.At.X, mk.At.Y) + new Vector2(px, py) / 2;
+            var ctr = Corner(mk.At.X, mk.At.Y) + new Vector2(px, px) / 2;
             switch (mk.Kind)
             {
                 case MinimapMarkerKind.Hero:
@@ -165,8 +148,8 @@ public partial class MinimapView : Control
             }
         }
         if (Cursor is TilePos cg && CursorGlow && f.Contains(cg))
-            HudTheme.DrawGlow(this, new Rect2(Corner(cg.X, cg.Y), new Vector2(px, py)));
+            HudTheme.DrawGlow(this, new Rect2(Corner(cg.X, cg.Y), new Vector2(px, px)));
         else if (Cursor is TilePos cur && f.Contains(cur))
-            DrawRect(new Rect2(Corner(cur.X, cur.Y) - new Vector2(2, 2), new Vector2(px + 4, py + 4)), HudTheme.CursorGold, false, 2);
+            DrawRect(new Rect2(Corner(cur.X, cur.Y) - new Vector2(2, 2), new Vector2(px + 4, px + 4)), HudTheme.CursorGold, false, 2);
     }
 }
