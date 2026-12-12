@@ -1,6 +1,6 @@
 # 01 — Command ring: the pad can't aim Search on your own Tile
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: high
 Seen in: 20261212-141213
@@ -29,3 +29,10 @@ right after opening does nothing visible. The tester stopped the scenario becaus
   it is let go").
 - Add pad cases to `game/Tests/RingKeysTest.cs`: stick NE then release on a six-entry ring leaves Search aimed;
   D-pad Right twice from Pick up reaches Look here via Search.
+
+## Comments
+
+2026-12-12: fixed in `RadialMenu.HandlePad`. D-pad Left/Right step to the previous/next entry (from nothing aimed:
+Right the first, Left the last); Up/Down aim as before. The stick aims only past `AimTilt` (0.8), so the half-way
+state on its way back no longer re-aims. Pad cases in `RingKeysTest`. The ring still opens with nothing aimed (A then
+picks the middle entry if there is one).

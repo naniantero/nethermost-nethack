@@ -79,6 +79,45 @@ public static class RingKeysTest
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Escape));
         ctx.Check("ring keys: Esc cancels a prompt's ring, which still says it was one", asked && cancelled);
 
+        // The pad: the Hero's six entries put Search at the stick's NE, between the D-pad's Up and Right.
+        var hero = Entries("Pick up", "Search", "Look here", "Inventory", "Pray", "More…");
+        async Task Stick(float x, float y)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y });
+            await ctx.WaitFrame();
+            // Let go one axis at a time, as a stick passes back through the in-between state.
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0 });
+            await ctx.WaitFrame();
+            Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0 });
+            await ctx.WaitFrame();
+        }
+
+        picked = "";
+        ring.Open(new Vector2(640, 400), hero, "you", false);
+        await Stick(0.7071f, -0.7071f);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: the stick pushed NE and let go leaves Search aimed", picked == "Search", picked);
+
+        picked = "";
+        ring.Open(new Vector2(640, 400), hero, "you", false);
+        await ctx.Pad(JoyButton.DpadUp, JoyButton.DpadRight);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: D-pad Up, then Right steps to the next entry clockwise", picked == "Search", picked);
+
+        picked = "";
+        ring.Open(new Vector2(640, 400), hero, "you", false);
+        await ctx.Pad(JoyButton.DpadUp, JoyButton.DpadRight, JoyButton.DpadRight);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: Right twice from Pick up reaches Look here", picked == "Look here", picked);
+
+        picked = "";
+        ring.Open(new Vector2(640, 400), hero, "you", false);
+        await ctx.Pad(JoyButton.DpadUp, JoyButton.DpadLeft);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: Left from Pick up wraps to the last entry", picked == "More…", picked);
+        ring.Close();
+
         ring.QueueFree();
         await ctx.WaitFrame();
     }

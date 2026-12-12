@@ -41,6 +41,7 @@ public partial class RadialMenu : CanvasLayer
     private const float GAP = 0.03f; // radians between segments
     private const float DWELL = 0.35f; // seconds resting on a More… entry while holding opens it
     private const float STILL = 12.0f; // a release this near the press counts as not moved
+    private const float AimTilt = 0.8f; // a stick tilted this far aims; a full NE push is 1, its N half on the way back 0.71
     private const int LabelOutlineSize = 4;
     private const float LabelWidth = 104.0f; // a segment's label room: the keycap and the words
     private const float LabelIconSize = 18.0f; // a segment's icon over its words
@@ -183,7 +184,7 @@ public partial class RadialMenu : CanvasLayer
         _held = held;
         _pressedAt = at;
         _centerEntry = center;
-        _stickFree = held || (PadInput.Stick(false) == Vector2.Zero && PadInput.Move() == Vector2.Zero);
+        _stickFree = held || (PadInput.Stick(false) == Vector2.Zero && PadInput.Stick(true) == Vector2.Zero);
         bool blurred = _canvas.Visible && _blur.Visible; // the Core asks again: the blur stays
         _canvas.Show();
         _blur.Visible = purpose == RingPurpose.Prompt; // a Tile's Commands keep the view (developer's choice 2026-12-11)
@@ -358,47 +359,55 @@ public partial class RadialMenu : CanvasLayer
     }
 
     /// <summary>
-    /// Gamepad: a stick or the d-pad aims (the entry stays aimed when it is let
-    /// go), A picks (or the middle entry), B goes back or closes.
+    /// Gamepad: a stick tilted far aims (the entry stays aimed as it falls back and is let go), D-pad Up and Down aim
+    /// straight up and down, Left and Right step to the previous and next entry; A picks (or the middle entry), B goes
+    /// back or closes.
     /// </summary>
     private void HandlePad(InputEvent e)
     {
         if (e is InputEventJoypadButton jb)
         {
-            if (jb.Pressed && jb.ButtonIndex == JoyButton.A)
+            if (!jb.Pressed)
+                return;
+            switch (jb.ButtonIndex)
             {
-                if (_hover >= 0)
-                {
+                case JoyButton.A when _hover >= 0:
                     Pick(_hover);
-                }
-                else if (_centerEntry is { } center && _stack.Count == 0)
-                {
+                    break;
+                case JoyButton.A when _centerEntry is { } center && _stack.Count == 0:
                     PickCenter(center);
-                }
-                return;
+                    break;
+                case JoyButton.B:
+                    BackOrDismiss();
+                    break;
+                case JoyButton.DpadUp or JoyButton.DpadDown:
+                    Aim(_center + (Vector2)PadInput.Dir(jb.ButtonIndex) * MidRadius);
+                    break;
+                case JoyButton.DpadLeft or JoyButton.DpadRight when _entries.Count > 0:
+                    int step = PadInput.Dir(jb.ButtonIndex).X;
+                    AimIndex(_hover < 0 ? (step > 0 ? 0 : _entries.Count - 1) : Mathf.PosMod(_hover + step, _entries.Count));
+                    break;
             }
-            if (jb.Pressed && jb.ButtonIndex == JoyButton.B)
-            {
-                BackOrDismiss();
-                return;
-            }
+            return;
         }
 
         Vector2 v = PadInput.Stick(false);
         if (v == Vector2.Zero)
-            v = PadInput.Move();
+            v = PadInput.Stick(true);
         if (!_stickFree)
         {
             _stickFree = v == Vector2.Zero; // let go once before it aims
             return;
         }
-        if (v != Vector2.Zero)
+        // The axes come back one at a time: a NE push passes N on its way home. Aim only near full tilt.
+        if (v.Length() >= AimTilt)
             Aim(_center + v.Normalized() * MidRadius);
     }
 
-    private void Aim(Vector2 p)
+    private void Aim(Vector2 p) => AimIndex(IndexAt(p));
+
+    private void AimIndex(int h)
     {
-        int h = IndexAt(p);
         if (h != _hover)
         {
             _hover = h;
