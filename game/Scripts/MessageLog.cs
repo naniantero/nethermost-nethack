@@ -252,6 +252,13 @@ public partial class MessageLog : CanvasLayer
         QueueFit();
     }
 
+    /// <summary>A line of the HUD's own, among the Core's (a wall bump named, <see cref="NetHack3D.Core.WallBumps"/>).</summary>
+    public void Say(string text)
+    {
+        AddMessage(text);
+        QueueFit();
+    }
+
     /// <summary>
     /// The texts now in the log, oldest first.
     /// </summary>

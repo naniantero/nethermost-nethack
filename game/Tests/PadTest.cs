@@ -213,6 +213,40 @@ public static class PadTest
         else
             ctx.Skip("full map: A travels to a far Tile", "no seen floor Tile 3–6 away");
 
+        // A stick held into a wall: the walk ends at it, and the second bump says what it is, once (agent-tester issue 33).
+        var from2 = g.Snap.Hero;
+        (int X, int Y)? wallWay = null;
+        foreach (var (way, _, _) in TileCommands.MoveKeys)
+        {
+            if (way.X != 0 && way.Y != 0)
+                continue;
+            for (int n = 1; n <= 6; n++)
+            {
+                var t = new TilePos(from2.X + way.X * n, from2.Y + way.Y * n);
+                if (!t.InBounds || g.Snap.GClass[t.Index] != (byte)GlyphClass.Terrain)
+                    break;
+                if (g.Snap.Terrain[t.Index] == (byte)TerrainKind.Wall)
+                {
+                    wallWay = (way.X, way.Y);
+                    break;
+                }
+                if (g.Snap.Terrain[t.Index] != (byte)TerrainKind.Floor)
+                    break;
+            }
+            if (wallWay != null)
+                break;
+        }
+        if (wallWay is var (wx, wy))
+        {
+            await ctx.PadHold(3.0, x: wx, y: wy);
+            await g.NextSnap(0.5);
+            int walls = main.Messages.Lines().Count(l => l.AsString() == "It's a wall.");
+            ctx.Check("pad: a stick held into a wall says \"It's a wall.\" once", walls == 1,
+                $"{walls} in {string.Join(" | ", main.Messages.Lines())}");
+        }
+        else
+            ctx.Skip("pad: a stick held into a wall says \"It's a wall.\" once", "no wall in a straight line of floor from the Hero");
+
         await g.End();
         await HeldIntoAFight(ctx);
     }

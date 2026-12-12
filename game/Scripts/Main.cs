@@ -130,6 +130,7 @@ public partial class Main : Node3D
     private float _stackTop = HudTheme.BottomEdge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
     private readonly PendingReplies _replies = new(); // what we owe the Core's next questions, and where the last move aimed
     private readonly LockedDoors _doors = new();
+    private readonly WallBumps _bumps = new();
     private readonly SkillAdvance _skills = new(); // a skill can rise: Enhance first on the Hero, the level diamond marked
     private readonly Queue<Snapshot> _stepQueue = new();
     private double _stepTimer;
@@ -506,6 +507,8 @@ public partial class Main : Node3D
         else
             OfferHint(snap);
         var lockedDoor = _doors.Note(snap, _replies.Aimed);
+        if (_bumps.Note(snap, _replies.Aimed) is string bump)
+            Messages.Say(bump);
         if (heroDied)
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
@@ -644,6 +647,7 @@ public partial class Main : Node3D
         History.Close();
         TextInput.Close();
         _doors.Clear();
+        _bumps.Clear();
         _skills.Clear();
         _replies.Clear();
         Here.Reset();
