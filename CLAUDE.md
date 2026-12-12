@@ -29,15 +29,16 @@ A deterministic bot plays the real game on fixed seeds (spec `docs/superpowers/s
 `perf` walks each stop of `game/Bench/perf-stops.json` and records tris and draws per Level; `soak` plays seeds 1–5 for
 2000 turns each and records hangs, crashes, Godot errors and the Core's `impossible()`.
 
-Run it after changes to Level meshes, lighting, fog, items, monsters, shaders or Snapshot parsing, and before calling a
-perf change done:
+It runs at most once a day, on a schedule; a session starts it only when the developer asks. Changes to Level meshes,
+lighting, fog, items, monsters, shaders or Snapshot parsing are judged by the next scheduled run:
 - `scripts/bench.sh perf [--stops d01-s1,d05-s1]`, `scripts/bench.sh soak [--seeds 1,2] [--turns N]`: each prints the
   path of its run file (`tmp/bench/<mode>-<time>.json`, parts and logs beside it).
 - `scripts/bench.sh compare reports/bench/perf.json <run file>` (or `soak.json`): ✅ or ❌ with a table; exit 1 on a
   regression (tris/draws over 2 %, a new error signature, a worse outcome). `LevelChanged` means the stop's terrain
   differs, so its numbers aren't judged.
 
-A change that moves the numbers updates `reports/bench/perf.json` / `soak.json` in the same commit, saying why. A new
+A run that moves the numbers updates `reports/bench/perf.json` / `soak.json` in its own commit, naming the commits since
+the last run that moved them. A new
 soak error that isn't fixed goes into the baseline as known and gets a ticket under `.scratch/bench/issues/`.
 
 The run takes the screen's Godot slot: it refuses to start while another Godot runs, and nothing else should start one
