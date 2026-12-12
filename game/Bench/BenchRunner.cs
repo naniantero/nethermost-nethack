@@ -36,7 +36,8 @@ public partial class BenchRunner : SceneTree
     public const int ExitStuck = 4;
 
     /// <summary>
-    /// No valid result (its JSON says error): a runner fault, or a window that couldn't draw.
+    /// No valid result (its JSON says error): a runner fault, headless or not the mobile renderer, a window that couldn't
+    /// draw, or a Core that answered late.
     /// </summary>
     public const int ExitError = 5;
 
@@ -113,8 +114,14 @@ internal sealed class PerfPart(BenchRunner tree)
 {
     private const string StopsPath = "res://Bench/perf-stops.json";
 
-    /// <summary>Survives random play longest (spec); no pet, so nothing else walks the route.</summary>
-    private const string Valkyrie = "role:Valkyrie,race:human,gender:female,align:neutral,pettype:none";
+    /// <summary>The spec's lawful Valkyrie, who survives random play longest; with pettype:none (not in the spec) so nothing else walks the route.</summary>
+    private const string Valkyrie = "role:Valkyrie,race:human,gender:female,align:lawful,pettype:none";
+
+    /// <summary>The renderer the numbers stand for: the phone's.</summary>
+    private const string MobileRenderer = "mobile";
+
+    /// <summary>DisplayServer's name when there is no window (headless draws nothing: 0 tris).</summary>
+    private const string HeadlessDisplay = "headless";
 
     /// <summary>NetHack's extended-command key.</summary>
     private const int ExtendedCommand = '#';
@@ -167,6 +174,7 @@ internal sealed class PerfPart(BenchRunner tree)
     private readonly CoreQuestion _questions = new();
     private ulong _sentFrame;
     private ulong _answerFrame;
+    private int _lateAnswers;
 
     private Snapshot Snap => _game!.Snap;
     private bool AtStop => Snap.Dnum == _dnum && Snap.Depth == _stop.Depth;
@@ -199,6 +207,7 @@ internal sealed class PerfPart(BenchRunner tree)
         int code = BenchRunner.ExitOk;
         try
         {
+            RefuseUnmeasurable();
             _game = await ctx.Boot(ctx.Rt("bench/" + stop.Id), TestContext.DefaultSize, m =>
             {
                 m.Seed = stop.Seed;
@@ -216,6 +225,9 @@ internal sealed class PerfPart(BenchRunner tree)
             await Rest();
             hash = TerrainHash.Of(Snap.Terrain);
             await Walk();
+            if (_lateAnswers > 0)
+                throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError,
+                    $"the Core answered late {_lateAnswers} times (after {CoreGraceMs} ms); machine busy, run again");
             if (_sampler.UndrawnFrames > 0)
                 throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError,
                     $"the window couldn't draw {_sampler.UndrawnFrames} of {_sampler.Tris.Count} sampled frames (hidden or minimized): its numbers are stale, run it again with the window on screen");
@@ -258,6 +270,17 @@ internal sealed class PerfPart(BenchRunner tree)
         }
         OS.RemoveLogger(_logger);
         return code;
+    }
+
+    /// <summary>Headless draws nothing, and another renderer isn't the phone's: either run's numbers would mean nothing.</summary>
+    private static void RefuseUnmeasurable()
+    {
+        if (DisplayServer.GetName() == HeadlessDisplay)
+            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError, "headless: no frame is drawn, run it windowed");
+        string renderer = RenderingServer.GetCurrentRenderingMethod();
+        if (renderer != MobileRenderer)
+            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError,
+                $"renderer {renderer}, not {MobileRenderer}: run with --rendering-method {MobileRenderer}");
     }
 
     private PerfStop Stop(string outcome, string hash, int peakTris, int medianTris, int peakDraws, int medianDraws, string tail) =>
@@ -391,7 +414,7 @@ internal sealed class PerfPart(BenchRunner tree)
     /// <para>
     /// Determinism: every Command is answered on the same frame after it went, so the frames (and what moves in them)
     /// don't depend on how fast the Core was; and the Bridge, which merges a travel's last Step into its settled Snapshot
-    /// only while both are queued, never polls between them. An answer later than that is logged, as the run may then differ.
+    /// only while both are queued, never polls between them. An answer later than that is counted: any fails the part.
     /// </para>
     /// </summary>
     private async Task Command(Action send, ulong graceMs = CoreGraceMs)
@@ -404,7 +427,10 @@ internal sealed class PerfPart(BenchRunner tree)
             throw new PartEnded(BenchOutcome.Hang, BenchRunner.ExitHang,
                 $"no settled Snapshot in {CommandTimeout} s; last said: {string.Join(" | ", _game.Said.TakeLast(SaidLines))}");
         if (_answerFrame - _sentFrame > AnswerFrames)
-            GD.Print($"bench perf {_stop.Id}: the Core answered {_answerFrame - _sentFrame} frames after a Command, not {AnswerFrames}: this run may differ from others");
+        {
+            _lateAnswers++;
+            GD.Print($"bench perf {_stop.Id}: the Core answered {_answerFrame - _sentFrame} frames after a Command, not {AnswerFrames}");
+        }
     }
 
     /// <summary>
