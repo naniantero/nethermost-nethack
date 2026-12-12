@@ -48,27 +48,28 @@ public sealed class HudWalker
             {
                 if (c is BaseButton b)
                 {
-                    if (section?.Name != "minimap") AddButton(section ??= Other(), b);
+                    if (section?.Name != "minimap") AddButton(section ?? Loose("buttons"), b);
                     return; // a button is one item: its labels and keycap are read with it
                 }
-                if (Plain(c) is string t && !WizardTraces.Hides(t)) (section ??= Other()).Items.Add(new ScreenItem(null, t));
+                if (Plain(c) is string t && !WizardTraces.Hides(t)) (section ??= Loose("other")).Items.Add(new ScreenItem(null, Seen(c, t)));
                 else if (c is not (Label or RichTextLabel) && !string.IsNullOrWhiteSpace(c.TooltipText) && !Labels(c).Any())
-                    (section ??= Other()).Items.Add(new ScreenItem(null, c.TooltipText.Trim(), ItemState.Icon)); // a status icon
+                    (section ??= Loose("other")).Items.Add(new ScreenItem(null, c.TooltipText.Trim(), ItemState.Icon)); // a status icon
                 if (c is LineEdit field)
                 {
                     int id = ids.Count + 1;
                     ids[id] = field;
                     var shown = field.Text != "" ? field.Text : field.PlaceholderText;
-                    (section ??= Other()).Items.Add(new ScreenItem(id, "text field: " + shown,
+                    (section ??= Loose("other")).Items.Add(new ScreenItem(id, "text field: " + shown,
                         field.HasFocus() ? ItemState.Focused : ItemState.None));
                 }
             }
             foreach (var child in node.GetChildren()) Visit(child, section);
         }
 
-        Section Other()
+        // A button outside every HUD part goes to "buttons" (the corner icons); any other loose item to "other".
+        Section Loose(string name)
         {
-            var s = sections.LastOrDefault(x => x.Name == "other") ?? new Section("other", null);
+            var s = sections.LastOrDefault(x => x.Name == name) ?? new Section(name, null);
             if (!sections.Contains(s)) sections.Add(s);
             return s;
         }
@@ -89,6 +90,19 @@ public sealed class HudWalker
             section.Items.Add(new ScreenItem(id, text, state, Key(b)));
         }
     }
+
+    /// <summary>
+    /// A text as it looks where colour or shape says what it is: the vitals' bars and diamond carry no words on screen,
+    /// so they read as "red bar 16 / 16", "blue bar 2 / 2", "diamond 1" (developer's choice 2026-12-12: what is seen,
+    /// not what it means).
+    /// </summary>
+    private static string Seen(Control c, string text) => (string)c.Name switch
+    {
+        Vitals.HpTextName => "red bar " + text,
+        Vitals.PwTextName => "blue bar " + text,
+        Vitals.LevelTextName => "diamond " + text,
+        _ => text,
+    };
 
     /// <summary>The menu's or prompt's own title Label, already the section's title.</summary>
     private static bool IsTitle(Section s, ScreenItem i) => i.Id == null && s.Title != null && i.Text == s.Title;

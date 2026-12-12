@@ -52,6 +52,9 @@ public partial class Vitals : Control
     private bool _hasApplied;
     private readonly List<Condition> _icons = new(); // the status words shown as icons, in order (Conditions.Of)
 
+    /// <summary>Node names of the HP bar's, the Pw bar's and the level diamond's text, for readers of the HUD (the agent testers).</summary>
+    public const string HpTextName = "HpText", PwTextName = "PwText", LevelTextName = "LevelText";
+
     private readonly Bar _hpBar;
     private readonly Bar _pwBar;
     private readonly Label _levelLabel;
@@ -177,8 +180,10 @@ public partial class Vitals : Control
 
         float y = BarsY;
         var (hpMat, hpLabel) = MakeBar(new Vector2(0, y), HudTheme.HpTrough, HudTheme.HpFillTop, HudTheme.HpFillBottom, mirrorX: false);
+        hpLabel.Name = HpTextName;
         _hpBar = new Bar(hpMat, hpLabel, healFlash: 0.75f);
         var (pwMat, pwLabel) = MakeBar(new Vector2(WIDTH - BAR.X, y), HudTheme.PwTrough, HudTheme.PwFillTop, HudTheme.PwFillBottom, mirrorX: true);
+        pwLabel.Name = PwTextName;
         _pwBar = new Bar(pwMat, pwLabel, healFlash: 0.65f);
 
         _diamond = new TipPanel
@@ -224,6 +229,7 @@ public partial class Vitals : Control
         AddChild(_enhanceMark);
 
         _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.GoldAccent);
+        _levelLabel.Name = LevelTextName;
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
         // The line box centres ascent + descent; the digits have no descent, so 2 px down puts them on the diamond's centre.

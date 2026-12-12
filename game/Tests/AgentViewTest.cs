@@ -28,6 +28,9 @@ public static class AgentViewTest
         var (text, _) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: the plain HUD lists vitals, level and message log sections",
             text.Contains("[vitals]") && text.Contains("[level]"), text);
+        ctx.Check("agentview: vitals read as seen: red bar, blue bar, diamond",
+            text.Contains("\"red bar ") && text.Contains("\"blue bar ") && text.Contains("\"diamond "), text);
+        ctx.Check("agentview: the corner buttons read as [buttons]", text.Contains("[buttons] #") && !text.Contains("[other]"), text);
 
         var view = text.Split('\n').FirstOrDefault(l => l.StartsWith("[view]")) ?? "";
         ctx.Check("agentview: the view sees a creature (the kitten)", view.Contains("a creature"), view);
