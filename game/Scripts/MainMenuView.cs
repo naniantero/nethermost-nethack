@@ -13,7 +13,7 @@ namespace NetHack3D;
 /// beside goes back to the list on New game. Opening it sends nothing to the Core.
 /// <para>
 /// The title screen is this menu in its title mode (<see cref="OpenTitle"/>, start screen A, developer's pick
-/// 2026-12-12): the logo above the choices, a darker vignette, the key hint at the foot, and no way back (Esc, B
+/// 2026-12-12): the logo above the choices, a flooded tunnel, the key hint at the foot, and no way back (Esc, B
 /// and a click beside do nothing). With a save: Continue, New game, Settings, Quit; a fresh game has no New game
 /// and starts on Start. Leaving it by Continue, Start, Yes to New game or Quit ends the title mode.
 /// </para>
@@ -46,13 +46,6 @@ public partial class MainMenuView : CanvasLayer
     private static readonly Vector2 SideChoiceSize = new(200, 56);
     private const int SideGap = HudTheme.SpaceXxl * 2;
     private const int SideMargin = HudTheme.SpaceXxl; // in from the safe area: the logo's swashes reach past its box
-    private static readonly Vector2 VignetteCentre = new(0.5f, 0.42f); // a little above the middle, as the artboard
-    private const float VignetteReach = 0.78f; // centre to rim, of the screen's height: past the bottom corners
-    private const float VignetteCentreAlpha = 0.15f;
-    private const float VignetteMidAt = 0.55f;
-    private static readonly Color VignetteMid = HudTheme.ObsidianDeep with { A = 0.55f };
-    private static readonly Color VignetteEdge = HudTheme.ObsidianDeep.Darkened(0.45f) with { A = 0.92f };
-
     // A choice's room: wide enough for "Save and quit" at TextTitle with the mark's hairline reaching past it,
     // tall enough for the line and the mark's glow and pip under it (the Hub's names are 88 with their icon).
     private static readonly Vector2 ChoiceSize = new(280, 56);
@@ -69,7 +62,7 @@ public partial class MainMenuView : CanvasLayer
 
     private readonly Control _root;
     private readonly ColorRect _blur;
-    private readonly TextureRect _vignette;
+    private readonly ColorRect _tunnel;
     private readonly VBoxContainer _page;
     private readonly Control _top;
     private readonly TitleLogo _logo;
@@ -100,26 +93,14 @@ public partial class MainMenuView : CanvasLayer
         AddChild(_root);
         _blur = HudTheme.Blur();
         _root.AddChild(_blur);
-        _vignette = new TextureRect
+        _tunnel = new ColorRect
         {
-            Texture = new GradientTexture2D
-            {
-                Fill = GradientTexture2D.FillEnum.Radial,
-                FillFrom = VignetteCentre,
-                FillTo = VignetteCentre + new Vector2(0, VignetteReach), // an ellipse as the screen is wide
-                Gradient = new Gradient
-                {
-                    Offsets = new[] { 0f, VignetteMidAt, 1f },
-                    Colors = new[] { VignetteMid with { A = VignetteCentreAlpha }, VignetteMid, VignetteEdge },
-                },
-            },
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/title_tunnel.gdshader") },
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Visible = false,
         };
-        _vignette.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _root.AddChild(_vignette);
+        _tunnel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(_tunnel);
         HudTheme.OnClickBeside(_root, Back); // a click beside the choices goes back to the game (or from the question to the list)
         _root.Resized += LayoutTitle;
 
@@ -210,7 +191,7 @@ public partial class MainMenuView : CanvasLayer
 
     /// <summary>
     /// Opens the title screen, on Continue (`saved`: the Core restored a save) or Start (a fresh game, without New game),
-    /// the world blurring in behind the logo.
+    /// the tunnel behind the logo.
     /// </summary>
     public void OpenTitle(bool saved)
     {
@@ -236,7 +217,8 @@ public partial class MainMenuView : CanvasLayer
         _buttons[IndexOf(Choice.NewGame)].Visible = !_title || _saved;
         _logo.Visible = _title;
         _logoGap.Visible = _title;
-        _vignette.Visible = _title;
+        _tunnel.Visible = _title;
+        _blur.Visible = !_title;
         _foot.Visible = _title;
         _top.SizeFlagsVertical = _title ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
         // The key hint: under the choices in the menu, at the screen's foot on the title.
@@ -289,7 +271,11 @@ public partial class MainMenuView : CanvasLayer
             LayoutSide(h, k);
             return;
         }
+        // Leave room for the swashes on narrower windows.
         _logo.SetLogoSize(Mathf.RoundToInt(TitleLogo.FullSize * k));
+        float width = _logo.GetCombinedMinimumSize().X;
+        if (width > _root.Size.X * 0.9f)
+            _logo.SetLogoSize(Mathf.Max(1, Mathf.FloorToInt(TitleLogo.FullSize * k * _root.Size.X * 0.9f / width)));
         float gap = TitleListGap * k, foot = TitleHintFoot * k, inset = WindowFit.Insets().Bottom;
         float fixedPart = _logo.GetCombinedMinimumSize().Y + _col.GetCombinedMinimumSize().Y + (_hint.Visible ? _hint.GetCombinedMinimumSize().Y : 0) + inset;
         float spare = Mathf.Max(0, h - fixedPart);
@@ -329,13 +315,14 @@ public partial class MainMenuView : CanvasLayer
         Highlight(IndexOf(on), force: true);
         ShowHint();
         _openTween?.Kill();
-        _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        HudTheme.FadeBlur(_blur, _openTween, fade ? 0f : 1f);
-        foreach (var c in new CanvasItem[] { _list, _logo, _vignette, _hint })
+        _openTween = _title && !fade ? null : CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+        if (!_title)
+            HudTheme.FadeBlur(_blur, _openTween!, fade ? 0f : 1f);
+        foreach (var c in new CanvasItem[] { _list, _logo, _tunnel, _hint })
         {
             c.Modulate = new Color(1, 1, 1, fade ? 0 : 1);
             if (fade)
-                _openTween.TweenProperty(c, "modulate:a", 1f, OpenTime);
+                _openTween!.TweenProperty(c, "modulate:a", 1f, OpenTime);
         }
     }
 

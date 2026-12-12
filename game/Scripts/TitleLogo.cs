@@ -12,7 +12,7 @@ public partial class TitleLogo : VBoxContainer
 {
     private const string Word = "Nethermost";
     /// <summary>The logo's size at the reference window (1280×800); a smaller one scales it down (<see cref="SetLogoSize"/>).</summary>
-    public const int FullSize = 96;
+    public const int FullSize = 112;
 
     // The logo's own face, not a HUD role's (HudButton keeps those): nothing else draws in it.
     private static readonly FontFile Face = GD.Load<FontFile>("res://Assets/Fonts/CinzelDecorative-Bold.ttf");
@@ -22,14 +22,14 @@ public partial class TitleLogo : VBoxContainer
     // At FullSize, as the picked artboard draws it; a smaller logo scales them with it.
     private const float Tracking = 0.04f;     // letter-spacing, of the size
     private const float Drop = 3f;            // the black shadow's drop
-    private const float GlowReach = 28f;      // how far the gold glow reaches past the letters
-    private const float GlowAlpha = 0.3f;
+    private const float GlowReach = 48f;      // how far the gold glow reaches past the letters
+    private const float GlowAlpha = 0.17f;
     private const float GlowMidAt = 0.55f, GlowMidAlpha = GlowAlpha * 0.4f; // a soft shoulder, not a cone
     private const float GlowTall = 0.5f;      // its reach above and below, of its reach to the sides (the word is long)
     private const float RuleGap = 18f;        // logo to the hairlines
-    private const float RuleLength = 90f;
+    private const float RuleLength = 158f;
     private const float RuleSpace = 14f;      // hairline to the ◆
-    private const int PipSize = 11;
+    private const int PipSize = 17;
     private const int MinPipSize = 8;
     private const int HairlineSteps = 64;     // the fading line's texture, stretched to its length
 
