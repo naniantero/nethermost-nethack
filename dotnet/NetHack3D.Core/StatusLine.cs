@@ -33,6 +33,10 @@ public static class StatusLine
         return m.Success && int.TryParse(m.Value, out int v) ? v : 0;
     }
 
+    /// <summary>The Level as the status line names it ("Dlvl 6", "Home 1"); "Dlvl" and the depth when it has no such field.</summary>
+    public static string Level(Snapshot s) =>
+        s.Status.TryGetValue("leveldesc", out var v) && v != "" ? v.Replace(":", " ") : $"Dlvl {s.Depth}";
+
     /// <summary>The Core's turn count now; 0 when the status has none.</summary>
     public static int Turn(Snapshot s) => Number(s, TurnKey);
 

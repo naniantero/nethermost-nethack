@@ -10,6 +10,16 @@ public class StatusLineTests
         new() { Status = fields.ToDictionary(f => f.Key, f => f.Value) };
 
     [Theory]
+    [InlineData("Dlvl:6", "Dlvl 6")]
+    [InlineData("Home 1", "Home 1")]
+    public void TheLevelReadsAsTheStatusLineNamesIt(string field, string expected) =>
+        Assert.Equal(expected, StatusLine.Level(With(("leveldesc", field))));
+
+    [Fact]
+    public void WithoutALevelField_TheLevelIsTheDepth() =>
+        Assert.Equal("Dlvl 3", StatusLine.Level(new Snapshot { Depth = 3 }));
+
+    [Theory]
     [InlineData("AC:-3", "-3")]
     [InlineData("$:40", "40")]
     [InlineData("T:1234", "1234")]

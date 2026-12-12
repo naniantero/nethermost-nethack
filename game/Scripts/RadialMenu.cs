@@ -370,9 +370,10 @@ public partial class RadialMenu : CanvasLayer
     }
 
     /// <summary>
-    /// Gamepad: a stick tilted far aims (the entry stays aimed as it falls back and is let go), D-pad Up and Down aim
-    /// straight up and down, Left and Right step to the previous and next entry; A picks (or the middle entry), B goes
-    /// back or closes.
+    /// Gamepad: a stick tilted far aims (the entry stays aimed as it falls back and is let go); the D-pad aims its way,
+    /// and on a Command ring with an entry aimed Left and Right step to the previous and next entry (six entries leave
+    /// some between the D-pad's four ways). A direction ring's D-pad keeps its compass. A picks (or the middle entry),
+    /// B goes back or closes.
     /// </summary>
     private void HandlePad(InputEvent e)
     {
@@ -391,12 +392,11 @@ public partial class RadialMenu : CanvasLayer
                 case JoyButton.B:
                     BackOrDismiss();
                     break;
-                case JoyButton.DpadUp or JoyButton.DpadDown:
-                    Aim(_center + (Vector2)PadInput.Dir(jb.ButtonIndex) * MidRadius);
+                case JoyButton.DpadLeft or JoyButton.DpadRight when Purpose == RingPurpose.Commands && _hover >= 0:
+                    AimIndex(Mathf.PosMod(_hover + PadInput.Dir(jb.ButtonIndex).X, _entries.Count));
                     break;
-                case JoyButton.DpadLeft or JoyButton.DpadRight when _entries.Count > 0:
-                    int step = PadInput.Dir(jb.ButtonIndex).X;
-                    AimIndex(_hover < 0 ? (step > 0 ? 0 : _entries.Count - 1) : Mathf.PosMod(_hover + step, _entries.Count));
+                case JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight:
+                    Aim(_center + (Vector2)PadInput.Dir(jb.ButtonIndex) * MidRadius);
                     break;
             }
             return;

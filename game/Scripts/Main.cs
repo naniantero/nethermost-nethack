@@ -1041,6 +1041,13 @@ public partial class Main : Node3D
 
     private void PadButton(JoyButton b)
     {
+        if (Hints.NoteOpen())
+        {
+            // Any button closes the Hints-off note: A and B only that, any other goes on, as any key does.
+            Hints.Close();
+            if (b is JoyButton.A or JoyButton.B)
+                return;
+        }
         if (Items.IsOpen())
         {
             ListViewPadButton(b, Items.PadButton);

@@ -139,7 +139,7 @@ public partial class MapScreen : CanvasLayer
         _snap = s;
         View.Apply(MinimapModel.Build(s));
         Refit();
-        _title.Text = "Dlvl " + s.Depth;
+        _title.Text = StatusLine.Level(s); // as LevelInfo's tile: "Dlvl 6", "Home 1"
         if (_tip != null && PadCursor is TilePos t && TileTipText(s, t, Doors) != _tipText)
         {
             HideTip(); // the tile changed under a resting cursor: show it anew

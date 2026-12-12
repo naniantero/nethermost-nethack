@@ -171,11 +171,11 @@ public partial class HintView : CanvasLayer
         HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
     }
 
-    /// <summary>The Off note's keys: Enter, Space or Esc closes it and takes the event; anything else goes on.</summary>
+    /// <summary>The Off note's keys: any key closes it; Enter, Space or Esc are taken, any other goes on (a modifier alone does nothing).</summary>
     public override void _Input(InputEvent e)
     {
         // Any key closes the Off note; Enter, Space and Esc only close it, any other goes on to the game.
-        if (_note && e is InputEventKey { Pressed: true } k)
+        if (_note && e is InputEventKey { Pressed: true } k && k.Keycode is not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta))
         {
             Close();
             if (PadInput.IsAccept(k.Keycode) || k.Keycode == Key.Escape)

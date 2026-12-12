@@ -116,6 +116,18 @@ public static class RingKeysTest
         await ctx.Pad(JoyButton.DpadUp, JoyButton.DpadLeft);
         await ctx.Pad(JoyButton.A);
         ctx.Check("ring pad: Left from Pick up wraps to the last entry", picked == "More…", picked);
+
+        picked = "";
+        ring.Open(new Vector2(640, 400), TileCommands.MoveKeys.Select(m => new CommandEntry(m.Label, new[] { (int)m.Key })).ToArray(),
+            "In what direction?", false, null, RingPurpose.Prompt);
+        await ctx.Pad(JoyButton.DpadLeft);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: in a direction ring D-pad Left aims W, not the last entry", picked == "W", picked);
+        picked = "";
+        ring.Open(new Vector2(640, 400), hero, "you", false);
+        await ctx.Pad(JoyButton.DpadRight);
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: with nothing aimed, D-pad Right aims the right-hand entry", picked == "Look here", picked);
         ring.Close();
 
         ring.QueueFree();
