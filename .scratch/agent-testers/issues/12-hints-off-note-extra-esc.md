@@ -1,6 +1,6 @@
 # 12 — After "No more hints", the "Hints are off" note costs an extra Esc
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: low
 Seen in: 20261212-141213
@@ -18,3 +18,8 @@ two Esc presses to close (the first one closed the note, which stayed up over th
 (`i`) act on the game behind it, so the Items view opens under the note and the next Esc goes to the note. Close the
 note on any key press and let that key go on (handle only Enter/Space/Esc as now). The note itself is the GLOSSARY's
 "small modal", so it stays; the extra press goes (principle 2).
+
+## Comments
+
+2026-12-12: `HintView._Input`: any key press closes the Off note; Enter, Space and Esc are taken, any other key goes
+on to the game. Case in `HintsTest` (i closes the note and opens Items, one Esc closes Items).

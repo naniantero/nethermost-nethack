@@ -59,6 +59,17 @@ public static class HintsTest
         await ctx.Pad(JoyButton.A);
         ctx.Check("hints: A closes the Off note", !main.Hints.IsOpen() && !main.Ring.IsOpen());
 
+        // Any other key closes the note too and goes on: i opens Items, and one Esc closes them.
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", null));
+        await ctx.WaitFrame();
+        main.Hints.PressNoMore();
+        await ctx.WaitFrame();
+        await ctx.Key(Godot.Key.I, 'i');
+        ctx.Check("hints: i closes the Off note and opens Items", !main.Hints.NoteOpen() && main.Items.IsOpen(),
+            $"note {main.Hints.NoteOpen()} items {main.Items.IsOpen()}");
+        await ctx.Key(Godot.Key.Escape);
+        ctx.Check("hints: then one Esc closes Items", !main.Items.IsOpen() && !main.Hints.IsOpen());
+
         // The Hero starts on the up staircase: the Here panel names it, bottom centre.
         var here = main.Here;
         ctx.Check("here: the panel shows on the start staircase", here.Visible, string.Join("|", here.ButtonTexts()));

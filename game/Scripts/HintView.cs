@@ -174,11 +174,12 @@ public partial class HintView : CanvasLayer
     /// <summary>The Off note's keys: Enter, Space or Esc closes it and takes the event; anything else goes on.</summary>
     public override void _Input(InputEvent e)
     {
-        if (_note && e is InputEventKey { Pressed: true } k
-            && (PadInput.IsAccept(k.Keycode) || k.Keycode == Key.Escape))
+        // Any key closes the Off note; Enter, Space and Esc only close it, any other goes on to the game.
+        if (_note && e is InputEventKey { Pressed: true } k)
         {
             Close();
-            GetViewport().SetInputAsHandled();
+            if (PadInput.IsAccept(k.Keycode) || k.Keycode == Key.Escape)
+                GetViewport().SetInputAsHandled();
             return;
         }
     }
