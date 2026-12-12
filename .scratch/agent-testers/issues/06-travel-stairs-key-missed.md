@@ -1,6 +1,6 @@
 # 06 — Travel `_` then `>` once left the cursor on the Hero
 
-Status: needs-triage
+Status: wontfix
 Category: bug
 Size: low
 Seen in: 20261212-141213
@@ -18,3 +18,9 @@ failed from keys sent too fast. The message log at the failure also holds "Count
 Unconfirmed. `dotnet/NetHack3D.Core/GetposCursor.cs` `KeyAction` passes `>` to the Core like `<`, so the HUD looks
 right. Add a case to `game/Tests/GetposTest.cs`: `_`, `>` on a Level with stairs down in view moves the getpos cursor
 there (and the same after a count, `20` then `_`). If it passes, close this as tester input timing.
+
+## Comments
+
+2026-12-12: not reproduced. `GetposTest` types `_ >` and `20 _ >` the way the agent port's `type` does (one key
+event per character, 0.15 s apart) on a mapped Level: both put travel's cursor on the stairs down. Closed as tester
+input timing; the case stays as a guard.

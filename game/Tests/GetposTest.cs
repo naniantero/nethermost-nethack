@@ -12,7 +12,7 @@ public static class GetposTest
 {
     public static async Task Run(TestContext ctx)
     {
-        var g = await ctx.StartGame("getpos", ctx.Rt("test_runtime_getpos"), TestContext.WideSize);
+        var g = await ctx.StartGame("getpos", ctx.Rt("test_runtime_getpos"), TestContext.WideSize, m => m.DebugMode = true); // ^F maps for travel
         if (g == null)
             return;
         var main = g.Main;
@@ -100,6 +100,27 @@ public static class GetposTest
         await g.NextSnap();
         ctx.Check("getpos: the Select button picks the tile", !main.Getpos.IsOpen() && g.Snap.Getpos == null && g.Snap.Messages.Count > 0,
             string.Join(" | ", g.Snap.Messages));
+
+        // Travel: `_` then `>` puts the cursor on the stairs down, typed as the agent port types (agent-tester issue 06);
+        // the same after a count. The level mapped first (wizard mode) so the stairs are known.
+        main.SendKey(KeyCodes.Ctrl('f'));
+        await g.NextSnap();
+        int downAt = System.Array.IndexOf(g.Snap.Terrain, (byte)TerrainKind.StairsDown);
+        var down = new TilePos(downAt % MapConstants.Cols, downAt / MapConstants.Cols);
+        async Task Type(string keys)
+        {
+            foreach (char c in keys)
+                await ctx.Key((Key)c, c);
+            await g.Until(() => g.Snap.Getpos != null, 2);
+        }
+        foreach (var (keys, name) in new[] { ("_>", "_ >"), ("20_>", "a count, then _ >") })
+        {
+            await Type(keys);
+            ctx.Check($"getpos: {name} puts travel's cursor on the stairs down",
+                downAt >= 0 && g.Snap.Getpos == down, $"{g.Snap.Getpos} vs {down}; prompt '{g.Snap.Prompt}' said {string.Join(" | ", g.Snap.Messages)}");
+            main.SendKey(KeyCodes.Esc);
+            await g.Until(() => g.Snap.Getpos == null, 2);
+        }
 
         main.Bridge.SaveAndStop();
         await g.End();
