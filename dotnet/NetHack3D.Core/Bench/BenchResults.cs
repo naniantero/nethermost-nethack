@@ -25,6 +25,21 @@ public static class BenchOutcome
     /// <summary>The stop or seed ran to its end.</summary>
     public const string Ok = "ok";
 
+    /// <summary>The perf stop's Level could not be reached by level teleport on its seed.</summary>
+    public const string Unreachable = "unreachable";
+
+    /// <summary>The Core gave no settled Snapshot in time (the runner's wait, or the supervisor's wall-clock limit).</summary>
+    public const string Hang = "hang";
+
+    /// <summary>The part's process died without writing its JSON (the supervisor's word).</summary>
+    public const string Crash = "crash";
+
+    /// <summary>The same question came back every time it was answered: the run could not go on.</summary>
+    public const string Stuck = "stuck";
+
+    /// <summary>The part has no valid result: the runner failed, or (perf) the window could not draw some sampled frames.</summary>
+    public const string Error = "error";
+
     /// <summary>Shown in a row where there is no value (no such stop before or after).</summary>
     public const string None = "-";
 }

@@ -1,0 +1,18 @@
+[
+  {"id": "d01-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 1, "level": null},
+  {"id": "d02-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 2, "level": null},
+  {"id": "d03-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 3, "level": null},
+  {"id": "d04-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 4, "level": null},
+  {"id": "d05-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 5, "level": null},
+  {"id": "d06-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 6, "level": null},
+  {"id": "d07-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 7, "level": null},
+  {"id": "d08-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 8, "level": null},
+  {"id": "d09-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 9, "level": null},
+  {"id": "d10-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 10, "level": null},
+  {"id": "minetn-s1", "seed": 1, "branch": "Gnomish Mines", "depth": 5, "level": "minetn"},
+  {"id": "minend-s1", "seed": 1, "branch": "Gnomish Mines", "depth": 11, "level": "minend"},
+  {"id": "soko4-s1", "seed": 1, "branch": "Sokoban", "depth": 6, "level": "soko4"},
+  {"id": "bigrm-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 12, "level": "bigrm"},
+  {"id": "medusa-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 26, "level": "medusa"},
+  {"id": "castle-s1", "seed": 1, "branch": "Dungeons of Doom", "depth": 27, "level": "castle"}
+]

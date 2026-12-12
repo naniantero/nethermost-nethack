@@ -15,8 +15,8 @@ public sealed class SoakBot(ulong seed)
     /// <summary>The Key of a travel action, which sends no key.</summary>
     public const int NoKey = 0;
 
-    /// <summary>The game's "Are you sure you want to die?" question, answered yes.</summary>
-    private const string DiePrompt = "Die?";
+    /// <summary>Wizard mode's "Are you sure you want to die?" question: the soak bot answers yes, the perf walk no.</summary>
+    public const string DiePrompt = "Die?";
 
     private const string Moves = "hjklyubn";
     private const double DownChance = 0.30, UpChance = 0.10;
