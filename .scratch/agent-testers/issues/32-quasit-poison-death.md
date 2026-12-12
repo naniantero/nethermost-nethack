@@ -25,3 +25,13 @@ None: to-hit, the quasit's poison and its 1-in-30 deadly roll are NetHack's rule
 issue 26 (the low-HP card came only at the death) and issue 28 (the held stick kept attacking). The one-time
 `monster` hint fired early (`setup.log` 18:14:03). It names resting the cursor on a monster to see what it is.
 Worth checking in a replay: whether "Your medallion begins to glow!" showed and was readable.
+
+## Comments
+
+2026-12-12: life saving almost surely fired at turn 266–267, during the held stick (issue 28). NetHack's `savelife`
+(end.c) sets HP to max (38) and makes the Hero helpless for the turn, so the quasit's free hits to 27/38 by turn 268 fit,
+with max HP unchanged. Its lines ("But wait... Your medallion begins to glow! You feel much better! The medallion
+crumbles to dust!") went to the log, which keeps six lines; at three quasit lines a turn they were gone before the turn-268
+screenshot. Nothing in our code drops them, and `HeroDie` only comes from `really_done`, after life saving. The second,
+real death (the poison's deadly roll) is NetHack's. Since issue 28's fix the stick stops at the first hurt, so the lines
+come at a still moment. Whether life saving gets a moment of its own on the HUD is the developer's call; left open.
