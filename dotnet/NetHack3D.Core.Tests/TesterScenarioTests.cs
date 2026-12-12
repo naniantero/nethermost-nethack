@@ -5,13 +5,6 @@ namespace NetHack3D.Core.Tests;
 
 public class TesterScenarioTests
 {
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "NetHack3D.sln"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("NetHack3D.sln not found above " + AppContext.BaseDirectory);
-    }
-
     private static string One(string id = "x", string persona = "newcomer-pad", string branch = "Dungeons of Doom",
         int depth = 1, int maxTurns = 100) =>
         $$$"""{"id":"{{{id}}}","seed":1,"branch":"{{{branch}}}","depth":{{{depth}}},"character":"role:Valkyrie","kit":[],"persona":"{{{persona}}}","goal":{"maxTurns":{{{maxTurns}}}}}""";
@@ -19,7 +12,7 @@ public class TesterScenarioTests
     [Fact]
     public void Parse_ReadsStarterFile()
     {
-        var all = TesterScenarios.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "testers", "scenarios.json")));
+        var all = TesterScenarios.Parse(File.ReadAllText(Path.Combine(Fixtures.RepoRoot(), "testers", "scenarios.json")));
         Assert.True(all.Count >= 6);
         Assert.Equal(all.Count, all.Select(s => s.Id).Distinct().Count());
         Assert.Contains(all, s => s.Id == "smoke");

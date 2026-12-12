@@ -16,16 +16,19 @@ public partial class BenchSampler : Node
 {
     private const double UsecPerMs = 1000.0;
 
+    /// <summary>Frames the lists hold before they first grow: more than most walks take (medusa's takes ~57000).</summary>
+    private const int FramesCapacity = 16384;
+
     private ulong _frameStartUsec;
     private ulong _arrivalFrame;
     private ulong _arrivalStartUsec;
     private bool _timingArrival;
 
     /// <summary>Triangles drawn per sampled frame.</summary>
-    public List<int> Tris { get; } = new(capacity: 16384);
+    public List<int> Tris { get; } = new(capacity: FramesCapacity);
 
     /// <summary>Draw calls per sampled frame.</summary>
-    public List<int> Draws { get; } = new(capacity: 16384);
+    public List<int> Draws { get; } = new(capacity: FramesCapacity);
 
     /// <summary>Every frame is sampled while this holds (the walk).</summary>
     public bool Sampling { get; set; }
@@ -59,6 +62,7 @@ public partial class BenchSampler : Node
         _timingArrival = true;
     }
 
+    /// <summary>Swallows the OS's input event before any other node sees it.</summary>
     public override void _Input(InputEvent e)
     {
         BlockedInputs++;

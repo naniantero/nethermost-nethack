@@ -14,15 +14,16 @@ namespace NetHack3D.Bench;
 /// <summary>
 /// The bench's one part per process (docs/superpowers/specs/2026-12-11-bench-design.md, "The runner"). Run windowed:
 /// <c>godot-mono --rendering-method mobile --fixed-fps 60 --path game -s res://Bench/BenchRunner.cs -- perf --stop &lt;id&gt; [--out &lt;abs json&gt;]</c>.
-/// Writes a <see cref="BenchRun"/> with the part's result, then exits with <see cref="ExitOk"/>, <see cref="ExitUnreachable"/>,
-/// <see cref="ExitHang"/> or <see cref="ExitStuck"/>; <see cref="ExitUsage"/> for bad arguments or a runner fault.
+/// Writes a <see cref="BenchRun"/> with the part's result, then exits with its code: 0 ok (<see cref="ExitOk"/>), 1 bad
+/// arguments (<see cref="ExitUsage"/>, nothing written), 2 unreachable (<see cref="ExitUnreachable"/>), 3 hang
+/// (<see cref="ExitHang"/>), 4 stuck (<see cref="ExitStuck"/>), 5 error (<see cref="ExitError"/>: no valid result).
 /// </summary>
 public partial class BenchRunner : SceneTree
 {
     /// <summary>The part ran to its end.</summary>
     public const int ExitOk = 0;
 
-    /// <summary>Bad arguments, or no valid result: a runner fault or a window that could not draw (its JSON then says error).</summary>
+    /// <summary>Bad arguments: no such mode, stop or branch. Nothing is written.</summary>
     public const int ExitUsage = 1;
 
     /// <summary>The perf stop's Level can't be reached on its seed.</summary>
@@ -34,11 +35,17 @@ public partial class BenchRunner : SceneTree
     /// <summary>A question kept coming back however it was answered.</summary>
     public const int ExitStuck = 4;
 
+    /// <summary>
+    /// No valid result (its JSON says error): a runner fault, or a window that couldn't draw.
+    /// </summary>
+    public const int ExitError = 5;
+
     /// <summary>The perf mode's name on the command line and in RunInfo.Mode.</summary>
     internal const string PerfModeName = "perf";
     private const string StopArg = "--stop";
     private const string OutArg = "--out";
 
+    /// <summary>Starts the part once the tree is up.</summary>
     public override void _Initialize()
     {
         Callable.From(RunAsync).CallDeferred();
@@ -109,11 +116,17 @@ internal sealed class PerfPart(BenchRunner tree)
     /// <summary>Survives random play longest (spec); no pet, so nothing else walks the route.</summary>
     private const string Valkyrie = "role:Valkyrie,race:human,gender:female,align:neutral,pettype:none";
 
+    /// <summary>NetHack's extended-command key.</summary>
+    private const int ExtendedCommand = '#';
+
+    /// <summary>Wizard mode's magic mapping.</summary>
+    private static readonly int MapLevel = KeyCodes.Ctrl('f');
+
+    /// <summary>Wizard mode's level teleport.</summary>
+    private static readonly int LevelTeleport = KeyCodes.Ctrl('v');
+
     /// <summary>Snapshots a route target gets (one per travel click or answered question) before the walk moves on.</summary>
     private const int SnapsPerTarget = 60;
-
-    /// <summary>The same question this many times in a row, each answered with Esc, ends the part as stuck.</summary>
-    private const int StuckAfter = SoakBot.StuckAfter;
 
     /// <summary>Seconds a Command gets for its settled Snapshot: a new Level's creation, a long travel played back.</summary>
     private const double CommandTimeout = 20;
@@ -139,23 +152,8 @@ internal sealed class PerfPart(BenchRunner tree)
     /// <summary>The Hero's experience level on the walk: the top, for the hit points to cross a deep Level's monsters.</summary>
     private const int HeroLevel = 30;
 
-    /// <summary>The eight move keys, the <see cref="Orthogonal"/> four first: the order <see cref="BlockerKey"/> looks round the Hero in.</summary>
-    private const string MoveKeys = "hjklyubn";
-
-    /// <summary>How many of <see cref="MoveKeys"/> step straight, not diagonally.</summary>
-    private const int Orthogonal = 4;
-
     /// <summary>Message lines quoted when a stop fails or a route target is missed.</summary>
     private const int SaidLines = 4;
-
-    /// <summary>Snapshot.Dnum of each branch a stop can name: the order of dat/dungeon.lua's dungeons.</summary>
-    private static readonly Dictionary<string, int> DungeonNumbers = new()
-    {
-        ["Dungeons of Doom"] = 0,
-        ["Gehennom"] = 1,
-        ["Gnomish Mines"] = 2,
-        ["Sokoban"] = 4,
-    };
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -166,8 +164,7 @@ internal sealed class PerfPart(BenchRunner tree)
     private Main? _main;
     private GameSession? _game;
     private bool _arrived;
-    private string _question = "";
-    private int _repeats;
+    private readonly CoreQuestion _questions = new();
     private ulong _sentFrame;
     private ulong _answerFrame;
 
@@ -179,11 +176,11 @@ internal sealed class PerfPart(BenchRunner tree)
     {
         var stops = JsonSerializer.Deserialize<List<PerfStopEntry>>(Godot.FileAccess.GetFileAsString(StopsPath), Json) ?? new();
         var stop = stops.FirstOrDefault(s => s.Id == id);
-        if (stop == null || !DungeonNumbers.TryGetValue(stop.Branch, out _dnum))
+        if (stop == null || !DungeonBranches.Numbers.TryGetValue(stop.Branch, out _dnum))
         {
             GD.PrintErr(stop == null
                 ? $"No perf stop '{id}' in {StopsPath}. Stops: {string.Join(", ", stops.Select(s => s.Id))}"
-                : $"Stop {stop.Id}: unknown branch '{stop.Branch}'. Branches: {string.Join(", ", DungeonNumbers.Keys)}");
+                : $"Stop {stop.Id}: unknown branch '{stop.Branch}'. Branches: {string.Join(", ", DungeonBranches.Numbers.Keys)}");
             return BenchRunner.ExitUsage;
         }
         _stop = stop;
@@ -214,13 +211,13 @@ internal sealed class PerfPart(BenchRunner tree)
             await Teleport();
             await Rest();
             await LevelUp();
-            await Send(KeyCodes.Ctrl('f')); // wizard magic mapping: the whole Level, the phone's worst case
+            await Send(MapLevel); // the whole Level, the phone's worst case
             await ClearQuestions();
             await Rest();
             hash = TerrainHash.Of(Snap.Terrain);
             await Walk();
             if (_sampler.UndrawnFrames > 0)
-                throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitUsage,
+                throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError,
                     $"the window couldn't draw {_sampler.UndrawnFrames} of {_sampler.Tris.Count} sampled frames (hidden or minimized): its numbers are stale, run it again with the window on screen");
             var (peakTris, medianTris) = BenchStats.Of(_sampler.Tris);
             var (peakDraws, medianDraws) = BenchStats.Of(_sampler.Draws);
@@ -240,7 +237,7 @@ internal sealed class PerfPart(BenchRunner tree)
         {
             GD.PrintErr($"bench perf {stop.Id}: runner fault: {ex}");
             result = Stop(BenchOutcome.Error, hash, 0, 0, 0, 0, _logger.Tail());
-            code = BenchRunner.ExitUsage;
+            code = BenchRunner.ExitError;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
@@ -290,7 +287,7 @@ internal sealed class PerfPart(BenchRunner tree)
     {
         if (AtStop)
             return; // the game starts here: Boot's first Snapshot was the arrival
-        await Send(KeyCodes.Ctrl('v'));
+        await Send(LevelTeleport);
         if (Snap.TextInput == null)
             throw Unreachable("^V asked no level");
         string answer = _stop.Level ?? _stop.Depth.ToString();
@@ -304,12 +301,12 @@ internal sealed class PerfPart(BenchRunner tree)
     /// <summary>#levelchange to <see cref="HeroLevel"/>: a level-1 Valkyrie dies over and over among a deep Level's monsters.</summary>
     private async Task LevelUp()
     {
-        await Send('#');
+        await Send(ExtendedCommand);
         if (Snap.TextInput == null)
-            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitUsage, "# asked for no command");
+            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError, "# asked for no command");
         await Command(() => _main!.Bridge.SendText(LevelChange));
         if (Snap.TextInput == null)
-            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitUsage, $"#{LevelChange} asked for no level");
+            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitError, $"#{LevelChange} asked for no level");
         await Command(() => _main!.Bridge.SendText(HeroLevel.ToString()));
         await ClearQuestions();
     }
@@ -333,26 +330,26 @@ internal sealed class PerfPart(BenchRunner tree)
                     _sampler.Sampling = false;
                     return;
                 }
-                if (Asking(Snap))
+                if (CoreQuestion.Asking(Snap))
                     await ClearQuestions(); // wizard mode's "Die?" (Esc: no), or left by a fight key ("Really attack?")
                 else
                 {
                     var from = Snap.Hero;
                     await Command(() => _main!.Bridge.SendClick(t.X, t.Y));
-                    if (Asking(Snap) && !Snap.Prompt.StartsWith(SoakBot.DiePrompt, StringComparison.Ordinal))
+                    if (CoreQuestion.Asking(Snap) && !CoreQuestion.IsDie(Snap))
                     {
                         // The travel itself asks (a known trap on the way): declined, so this target is out of reach.
-                        declined = Question(Snap);
+                        declined = CoreQuestion.Key(Snap);
                         await Rest();
                         await ClearQuestions();
                         await Rest();
                         break;
                     }
                     Settled();
-                    if (Snap.Hero == from && !Asking(Snap) && BlockerKey() is char key)
+                    if (Snap.Hero == from && !CoreQuestion.Asking(Snap) && PerfWalk.BlockerKey(Snap) is char key)
                     {
                         await Rest();
-                        await Send(key); // travel neither attacks nor opens doors: either would block the walk
+                        await Send(key);
                     }
                 }
                 await Rest();
@@ -364,61 +361,25 @@ internal sealed class PerfPart(BenchRunner tree)
         _sampler.Sampling = false;
     }
 
-    /// <summary>Esc on every question until there is none; the same one <see cref="StuckAfter"/> times in a row ends the part.</summary>
+    /// <summary>Esc on every question until there is none; the same one <see cref="CoreQuestion.StuckAfter"/> times in a row ends the part.</summary>
     private async Task ClearQuestions()
     {
-        while (Asking(Snap))
-            await Answer();
+        while (CoreQuestion.Asking(Snap))
+        {
+            _questions.See(Snap);
+            if (_questions.Stuck)
+                throw new PartEnded(BenchOutcome.Stuck, BenchRunner.ExitStuck, $"'{_questions.Last}' came back {_questions.Repeats} times");
+            await Send(KeyCodes.Esc);
+        }
         Settled();
-    }
-
-    private async Task Answer()
-    {
-        string question = Question(Snap);
-        _repeats = question == _question ? _repeats + 1 : 1;
-        _question = question;
-        if (_repeats >= StuckAfter)
-            throw new PartEnded(BenchOutcome.Stuck, BenchRunner.ExitStuck, $"'{question}' came back {_repeats} times");
-        await Send(KeyCodes.Esc);
     }
 
     /// <summary>A Snapshot without a question: the next question starts a new count.</summary>
     private void Settled()
     {
-        if (Asking(Snap))
-            return;
-        _question = "";
-        _repeats = 0;
+        if (!CoreQuestion.Asking(Snap))
+            _questions.See(Snap);
     }
-
-    /// <summary>
-    /// The move key into what stops a travel next to the Hero, or null: a monster (moving into it attacks), else a closed
-    /// door straight ahead (moving into it opens it; doors can't be entered diagonally). Looked for in <see cref="MoveKeys"/> order.
-    /// </summary>
-    private char? BlockerKey()
-    {
-        foreach (char k in MoveKeys)
-        {
-            var p = Snap.Hero + TileCommands.Step(k)!.Value;
-            if (p.InBounds && Snap.Monsters[p.Index] >= 0)
-                return k;
-        }
-        foreach (char k in MoveKeys.AsSpan(0, Orthogonal))
-        {
-            var p = Snap.Hero + TileCommands.Step(k)!.Value;
-            if (p.InBounds && (TerrainKind)Snap.Terrain[p.Index] == TerrainKind.DoorClosed)
-                return k;
-        }
-        return null;
-    }
-
-    private static bool Asking(Snapshot s) => s.Menu != null || s.TextInput != null || s.Getpos != null || s.Prompt.Length > 0;
-
-    private static string Question(Snapshot s) =>
-        s.Menu != null ? "menu: " + s.Menu.Prompt
-        : s.TextInput != null ? "text: " + s.TextInput.Prompt
-        : s.Getpos != null ? "getpos"
-        : s.Prompt;
 
     /// <summary>A key through Main, as the player's.</summary>
     private Task Send(int key) => Command(() => _main!.SendKey(key));

@@ -2,9 +2,17 @@ using NetHack3D.Core;
 
 namespace NetHack3D.Core.Tests;
 
-/// <summary>Builders the Core tests share: a whole-map Snapshot, pack items, menu lines, spells, and the keys and labels tests compare.</summary>
+/// <summary>Builders the Core tests share: a whole-map Snapshot, pack items, menu lines, spells, and the keys and labels tests compare, and the repository's top folder.</summary>
 internal static class Fixtures
 {
+    /// <summary>The repository's top folder (the one holding NetHack3D.sln), for tests that read the project's data files.</summary>
+    public static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "NetHack3D.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("NetHack3D.sln not found above " + AppContext.BaseDirectory);
+    }
+
     /// <summary>
     /// A Snapshot whose every tile is <paramref name="fill"/> with <paramref name="flags"/>, no monster (-1) and glyph
     /// <paramref name="glyphFill"/> (-1: none; NewcomerHintsTests names glyph 0 "floor of a room"). Every map array is full size.

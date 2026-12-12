@@ -9,37 +9,24 @@ public sealed record BotAction(int Key, TilePos? Travel, string Label);
 /// </summary>
 public sealed class SoakBot(ulong seed)
 {
-    /// <summary>The same prompt answered this many times in a row, no prompt-free Snapshot between, means the bot cannot get out of it.</summary>
-    public const int StuckAfter = 20;
-
     /// <summary>The Key of a travel action, which sends no key.</summary>
     public const int NoKey = 0;
 
-    /// <summary>Wizard mode's "Are you sure you want to die?" question: the soak bot answers yes, the perf walk no.</summary>
-    public const string DiePrompt = "Die?";
-
-    private const string Moves = "hjklyubn";
     private const double DownChance = 0.30, UpChance = 0.10;
     private const int MovePct = 55, TravelPct = 15, SearchPct = 15, PickupPct = 10; // the rest waits
 
     private readonly Random _rng = new(unchecked((int)(seed ^ (seed >> 32))));
-    private string _lastPrompt = "";
-    private int _repeats;
+    private readonly CoreQuestion _question = new();
 
-    /// <summary>True once the bot has met the same prompt <see cref="StuckAfter"/> times in a row.</summary>
-    public bool Stuck => _repeats >= StuckAfter;
+    /// <summary>True once the bot has met the same question <see cref="CoreQuestion.StuckAfter"/> times in a row.</summary>
+    public bool Stuck => _question.Stuck;
 
     /// <summary>The bot's next key or travel click for what the game shows now.</summary>
     public BotAction Next(Snapshot snap)
     {
-        string prompt = snap.Menu?.Prompt ?? snap.Prompt;
-        if (prompt.Length == 0)
-            prompt = snap.Menu is not null ? "<menu>" : snap.Getpos is not null ? "<getpos>" : snap.TextInput is not null ? "<textinput>" : "";
-        if (prompt.Length > 0 && prompt == _lastPrompt) _repeats++;
-        else _repeats = prompt.Length > 0 ? 1 : 0;
-        _lastPrompt = prompt;
+        _question.See(snap);
 
-        if (snap.Prompt.StartsWith(DiePrompt, StringComparison.Ordinal)) return Key('y');
+        if (CoreQuestion.IsDie(snap)) return Key('y');
         if (snap.Menu is not null) return new BotAction(KeyCodes.Esc, null, "esc menu");
         if (snap.TextInput is not null) return new BotAction(KeyCodes.Esc, null, "esc text");
         if (snap.Getpos is not null) return new BotAction(KeyCodes.Esc, null, "esc getpos");
@@ -52,16 +39,18 @@ public sealed class SoakBot(ulong seed)
         int roll = _rng.Next(100);
         if (roll < MovePct)
         {
-            char m = Moves[_rng.Next(Moves.Length)];
+            char m = Move();
             return Key(_rng.Next(2) == 0 ? m : char.ToUpperInvariant(m));
         }
         roll -= MovePct;
-        if (roll < TravelPct) return Travel(snap) ?? Key(Moves[_rng.Next(Moves.Length)]);
+        if (roll < TravelPct) return Travel(snap) ?? Key(Move());
         roll -= TravelPct;
         if (roll < SearchPct) return Key('s');
         roll -= SearchPct;
         return roll < PickupPct ? Key(',') : Key('.');
     }
+
+    private char Move() => TileCommands.MoveKeys[_rng.Next(TileCommands.MoveKeys.Count)].Key;
 
     private static TerrainKind Hero(Snapshot snap) =>
         snap.Hero.InBounds && snap.Hero.Index < snap.Terrain.Length ? (TerrainKind)snap.Terrain[snap.Hero.Index] : TerrainKind.None;
