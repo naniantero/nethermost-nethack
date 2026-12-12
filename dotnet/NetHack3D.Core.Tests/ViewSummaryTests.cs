@@ -36,6 +36,17 @@ public class ViewSummaryTests
     }
 
     [Fact]
+    public void Lines_PetReadsAsYourPet()
+    {
+        // The 3D view marks the pet with a ring (issue 41): the view line says what the ring says.
+        var s = Room();
+        Monster(s, 12, 9, glyph: 700);
+        Monster(s, 8, 10, glyph: 100);
+        string Name(int g) => g == 700 ? "tame kitten" : "jackal";
+        Assert.Equal(new[] { "a creature 2 W", "your pet 2 E 1 N" }, ViewSummary.Lines(s, Name));
+    }
+
+    [Fact]
     public void Lines_CreatureDirection()
     {
         var s = Room();
@@ -109,7 +120,7 @@ public class ViewSummaryTests
         var s = Room();
         for (int k = 0; k < 20; k++) Monster(s, 11 + k % 10, 11 + k / 10);
         Terrain(s, 40, 10, TerrainKind.StairsDown, '>');
-        var lines = ViewSummary.Lines(s, 15);
+        var lines = ViewSummary.Lines(s, max: 15);
         Assert.Equal(15, lines.Count);
         Assert.Equal("stairs down 30 E", lines[^1]);
     }

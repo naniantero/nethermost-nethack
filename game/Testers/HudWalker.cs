@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using NetHack3D.Core;
+using NetHack3D.Bridge;
 using NetHack3D.Core.Testers;
 
 namespace NetHack3D.Testers;
@@ -71,7 +72,7 @@ public sealed class HudWalker
         Visit(root, null);
         var text = ScreenText.Format(
             sections.Select(s => new ScreenSection(s.Name, s.Title, s.Items.Where(i => !IsTitle(s, i)).ToList())),
-            ViewSummary.Lines(snap));
+            ViewSummary.Lines(snap, NetHackBridgeClient.GlyphName));
         return (text, ids);
 
         void Visit(Node node, Section? section)

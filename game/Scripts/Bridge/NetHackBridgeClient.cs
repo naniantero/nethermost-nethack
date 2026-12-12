@@ -87,6 +87,15 @@ public sealed class NetHackBridgeClient
 
     // A Glyph's meaning is fixed for the build: each is asked of the Bridge once.
     private static readonly System.Collections.Generic.Dictionary<int, int> CorpseSpeciesOf = new();
+    private static readonly System.Collections.Generic.Dictionary<int, bool> PetGlyphs = new();
+
+    /// <summary>The Glyph shows the Hero's pet (the Core names it "tame …").</summary>
+    public static bool IsPet(int glyph)
+    {
+        if (!PetGlyphs.TryGetValue(glyph, out bool pet))
+            PetGlyphs[glyph] = pet = NetHack3D.Core.Hostiles.IsPetName(GlyphName(glyph));
+        return pet;
+    }
     private static readonly System.Collections.Generic.Dictionary<int, int> StatueSpeciesOf = new();
 
     /// <summary>The species a corpse Glyph shows; -1 for any other Glyph.</summary>

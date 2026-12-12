@@ -23,6 +23,32 @@ public static class LevelViewTests
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
         await RunCardTally(ctx);
+        await RunPetMark(ctx);
+    }
+
+    /// <summary>A pet (the Core's Glyph names it "tame …") stands on a gold ring; any other monster on none (issue 41).</summary>
+    public static async Task RunPetMark(TestContext ctx)
+    {
+        // Without a running Core species names are empty, but a pet Glyph still reads "tame …".
+        int petGlyph = TestContext.FirstGlyph(g => Hostiles.IsPetName(NetHackBridgeClient.GlyphName(g)));
+        int wildGlyph = TestContext.FirstGlyph(g => !Hostiles.IsPetName(NetHackBridgeClient.GlyphName(g)));
+        var v = new LevelView();
+        ctx.Root.AddChild(v);
+        await ctx.WaitFrame();
+        TestContext.UseJackal(v);
+        var tile = new Vector2I(10, 5);
+        bool? Marked(int glyph)
+        {
+            var snap = TestContext.WithJackals(TestContext.MakeSnap(hero: new Vector2I(8, 5)), tile);
+            var glyphs = snap["glyphs"].AsInt32Array();
+            glyphs[tile.Y * MapConstants.Cols + tile.X] = glyph;
+            snap["glyphs"] = glyphs;
+            v.Apply(snap);
+            return v.PetMarked(tile);
+        }
+        ctx.Check("pet mark: a tame jackal stands on the pet ring", Marked(petGlyph) == true, $"glyph {petGlyph}");
+        ctx.Check("pet mark: a wild jackal on none", Marked(wildGlyph) == false, $"glyph {wildGlyph}");
+        v.QueueFree();
     }
 
     /// <summary>The agent testers' missing-models tally: a glyph drawn as a letter Card is counted, with its letter and its own Snapshot's depth and turn.</summary>

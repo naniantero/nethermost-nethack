@@ -1,6 +1,6 @@
 # 41 — The pet looks like any other creature
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558

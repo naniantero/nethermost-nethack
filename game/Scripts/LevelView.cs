@@ -1963,7 +1963,7 @@ void fragment() {
                 if (!card || pos2 == _heroTile)
                     continue;
 
-                if (monsters[i] >= 0 && PlaceModel(monsters[i], x, y))
+                if (monsters[i] >= 0 && PlaceModel(monsters[i], x, y, i < glyphs.Length && NetHackBridgeClient.IsPet(glyphs[i])))
                     continue;
 
                 if (TerrainShapes.IsTrap(g, chars[i]) && i < glyphs.Length && TrapIsModelled(i, glyphs[i]))
@@ -2025,7 +2025,7 @@ void fragment() {
         FillItems();
     }
 
-    private bool PlaceModel(int mon, int x, int y)
+    private bool PlaceModel(int mon, int x, int y, bool pet)
     {
         string id = SpeciesId(mon);
         var scene = ModelScenes[id];
@@ -2057,9 +2057,58 @@ void fragment() {
 
         model.Visible = true;
         model.SetMeta(MonMeta, mon);
+        MarkPet(model, pet);
         _tileModels[new Vector2I(x, y)] = model;
         return true;
     }
+
+    private static readonly StringName PetMarkName = "PetMark";
+    private const float PetMarkRadius = 0.36f; // the ring's outer edge, in Tiles: round the feet, inside the Tile
+    private const float PetMarkWidth = 0.05f;
+    private const float PetMarkLift = 0.02f; // over the floor, clear of its bumps
+    private const float PetMarkAlpha = 0.85f;
+    private static Mesh? _petMarkMesh;
+
+    /// <summary>
+    /// The Hero's pet stands on a thin gold ring (agent-tester issue 41: a veteran killed their dog, taking it for a
+    /// hostile): the Core's Glyph says it is tame, the mark only shows it. A child of the model, so it walks with it.
+    /// </summary>
+    private static void MarkPet(Node3D model, bool pet)
+    {
+        var mark = model.GetNodeOrNull<MeshInstance3D>(new NodePath(PetMarkName));
+        if (mark == null)
+        {
+            if (!pet)
+                return;
+            mark = new MeshInstance3D
+            {
+                Name = PetMarkName,
+                Mesh = _petMarkMesh ??= new TorusMesh
+                {
+                    InnerRadius = PetMarkRadius - PetMarkWidth,
+                    OuterRadius = PetMarkRadius,
+                    Rings = 48,
+                    RingSegments = 4,
+                    Material = new StandardMaterial3D
+                    {
+                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                        AlbedoColor = HudTheme.GoldAccent with { A = PetMarkAlpha },
+                        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    },
+                },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            model.AddChild(mark);
+        }
+        mark.Visible = pet;
+        var s = model.Scale;
+        mark.Scale = new Vector3(1 / s.X, 0.25f / s.Y, 1 / s.Z); // a Tile's size, flat, whatever the model's scale
+        mark.Position = new Vector3(0, PetMarkLift / s.Y, 0);
+    }
+
+    /// <summary>Whether the monster model on `tile` stands on the pet ring; null when no model stands there. For tests.</summary>
+    public bool? PetMarked(Vector2I tile) =>
+        _tileModels.TryGetValue(tile, out var m) ? m.GetNodeOrNull<MeshInstance3D>(new NodePath(PetMarkName))?.Visible == true : null;
 
     private Node3D NewModel(PackedScene scene, Vector3 at)
     {

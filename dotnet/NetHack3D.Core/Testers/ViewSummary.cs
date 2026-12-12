@@ -19,7 +19,8 @@ public static class ViewSummary
     }
 
     /// <summary>The entries nearest first, at most <paramref name="max"/>, stairs always kept.</summary>
-    public static IReadOnlyList<string> Lines(Snapshot s, int max = 15)
+    /// <param name="glyphName">The Core's Glyph names, only to tell the pet (marked in the 3D view) from other creatures.</param>
+    public static IReadOnlyList<string> Lines(Snapshot s, Func<int, string>? glyphName = null, int max = 15)
     {
         var found = new List<Entry>();
         Entry? water = null, lava = null;
@@ -34,7 +35,8 @@ public static class ViewSummary
             var terrain = (TerrainKind)s.Terrain[i];
             bool near = Math.Max(Math.Abs(dx), Math.Abs(dy)) <= NearTiles;
 
-            if (i != heroIdx && inView && s.Monsters[i] >= 0) found.Add(new("a creature", dx, dy, false));
+            if (i != heroIdx && inView && s.Monsters[i] >= 0)
+                found.Add(new(glyphName != null && Hostiles.IsPetName(glyphName(s.Glyphs[i])) ? "your pet" : "a creature", dx, dy, false));
             if (i != heroIdx && inView && cls == GlyphClass.Object)
                 found.Add(new(s.Chars[i] == MapConstants.BoulderChar ? "a boulder" : "an item", dx, dy, false));
             if (!seen) continue;

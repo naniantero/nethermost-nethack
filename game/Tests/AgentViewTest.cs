@@ -37,7 +37,8 @@ public static class AgentViewTest
         ctx.Check("agentview: the corner buttons read as [buttons]", text.Contains("[buttons] #") && !text.Contains("[other]"), text);
 
         var view = text.Split('\n').FirstOrDefault(l => l.StartsWith("[view]")) ?? "";
-        ctx.Check("agentview: the view sees a creature (the kitten)", view.Contains("a creature"), view);
+        ctx.Check("agentview: the view sees the pet as your pet (issue 41)", view.Contains("your pet"), view);
+        await ctx.Shot("agentview-start"); // the pet beside the Hero, on its ring (issue 41)
         var leaked = Names(game.Snap).Where(w => view.Split(' ', '·').Contains(w)).ToList();
         ctx.Check("agentview: no Snapshot names leak", leaked.Count == 0, string.Join(",", leaked) + " in " + view);
 
