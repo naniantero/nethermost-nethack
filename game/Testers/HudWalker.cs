@@ -6,6 +6,18 @@ using NetHack3D.Core.Testers;
 
 namespace NetHack3D.Testers;
 
+/// <summary>What an <c>#id</c> taps: a Control's middle, or a point a ring draws (its entries are no Controls).</summary>
+public sealed record HudTarget(Control? Control, Vector2 Point, int RingShown = 0)
+{
+    /// <summary>Still on screen as it was read: the Control lives and shows, or the ring then shown still is.</summary>
+    public bool OnScreen(RadialMenu? ring) => Control != null
+        ? GodotObject.IsInstanceValid(Control) && Control.IsVisibleInTree()
+        : ring != null && ring.IsOpen() && RadialMenu.Shown == RingShown;
+
+    /// <summary>Where a tap goes.</summary>
+    public Vector2 At => Control != null ? HudWalker.ScreenRect(Control).GetCenter() : Point;
+}
+
 /// <summary>
 /// Reads the HUD as the agent testers' text view (<see cref="ScreenText"/>): the visible Controls in tree order, grouped
 /// by the HUD part they belong to, each button with an id the tester taps by. No node paths, coordinates or Snapshot names.
@@ -15,6 +27,12 @@ public sealed class HudWalker
 {
     /// <summary>A Control fainter than this is fading out (or not yet in): not on screen for a player.</summary>
     private const float MinAlpha = 0.05f;
+
+    /// <summary>A button fainter than this reads "(dimmed)": drawn faded, as a row the Core didn't offer.</summary>
+    private const float DimAlpha = 0.5f;
+
+    /// <summary>The id each ring entry was given, by the ring's showing and the entry's words.</summary>
+    private readonly Dictionary<(int Shown, string Label), int> _ringGiven = new();
 
     /// <summary>The id each Control was given (by instance id), kept while the Control lives.</summary>
     private readonly Dictionary<ulong, int> _given = new();
@@ -31,6 +49,7 @@ public sealed class HudWalker
     private void Prune()
     {
         foreach (var key in _given.Keys.Where(k => !GodotObject.IsInstanceIdValid(k)).ToList()) _given.Remove(key);
+        foreach (var key in _ringGiven.Keys.Where(k => k.Shown != RadialMenu.Shown).ToList()) _ringGiven.Remove(key);
     }
 
     private sealed class Section(string name, string? title)
@@ -40,12 +59,12 @@ public sealed class HudWalker
         public List<ScreenItem> Items { get; } = new();
     }
 
-    /// <summary>The text view, and which Control each <c>#id</c> in it stands for.</summary>
-    public (string Text, IReadOnlyDictionary<int, Control> Ids) Walk(Window root, Snapshot snap)
+    /// <summary>The text view, and what each <c>#id</c> in it taps.</summary>
+    public (string Text, IReadOnlyDictionary<int, HudTarget> Ids) Walk(Window root, Snapshot snap)
     {
         var sections = new List<Section>();
         var byNode = new Dictionary<Node, Section>();
-        var ids = new Dictionary<int, Control>();
+        var ids = new Dictionary<int, HudTarget>();
         var view = new Rect2(Vector2.Zero, root.GetVisibleRect().Size);
         HubView? hub = null; // the open Hub, whose choices are read with their place on the rose
         Prune();
@@ -71,8 +90,14 @@ public sealed class HudWalker
                 var (centre, entries) = ring.Drawn();
                 var s = new Section("ring", Titled(centre));
                 sections.Add(s);
-                foreach (var (label, key, aimed) in entries)
-                    s.Items.Add(new ScreenItem(null, label, aimed ? ItemState.Selected : ItemState.None, key));
+                foreach (var e in entries)
+                {
+                    var rk = (RadialMenu.Shown, e.Label);
+                    if (!_ringGiven.TryGetValue(rk, out int id)) _ringGiven[rk] = id = ++_lastId;
+                    ids[id] = new HudTarget(null, e.Point, RadialMenu.Shown);
+                    var state = (e.Aimed ? ItemState.Selected : ItemState.None) | (e.Offered ? ItemState.None : ItemState.Dimmed);
+                    s.Items.Add(new ScreenItem(id, e.Label, state, e.Key));
+                }
                 return;
             }
             if (node is Control c && Shown(c, view))
@@ -88,7 +113,7 @@ public sealed class HudWalker
                 if (c is LineEdit field)
                 {
                     int id = IdOf(field);
-                    ids[id] = field;
+                    ids[id] = new HudTarget(field, default);
                     var shown = field.Text != "" ? field.Text : field.PlaceholderText;
                     (section ??= Loose("other")).Items.Add(new ScreenItem(id, "text field: " + shown,
                         field.HasFocus() ? ItemState.Focused : ItemState.None));
@@ -110,6 +135,7 @@ public sealed class HudWalker
             var (text, state) = ButtonText(b);
             if (text == "") return;
             if (b.Disabled) state |= ItemState.Disabled;
+            if (Alpha(b) < DimAlpha) state |= ItemState.Dimmed;
             if (b is Button btn)
             {
                 if (HudButton.Marked(btn) || btn.ButtonPressed && btn.ToggleMode) state |= ItemState.Selected;
@@ -118,7 +144,7 @@ public sealed class HudWalker
             }
             if (b.HasFocus()) state |= ItemState.Focused;
             int id = IdOf(b);
-            ids[id] = b;
+            ids[id] = new HudTarget(b, default);
             section.Items.Add(new ScreenItem(id, text, state, Key(b)));
         }
     }

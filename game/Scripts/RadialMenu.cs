@@ -240,14 +240,29 @@ public partial class RadialMenu : CanvasLayer
         return result;
     }
 
+    /// <summary>One entry as drawn: its words, keycap, whether it is aimed or dimmed, and its middle on screen.</summary>
+    public readonly record struct DrawnEntry(string Label, string? Key, bool Aimed, bool Offered, Vector2 Point);
+
+    /// <summary>Counts every ring shown (a More… ring too): an entry's place holds only while its ring's count does.</summary>
+    public static int Shown { get; private set; }
+
     /// <summary>
-    /// The ring as drawn, for the agent testers' text view: its centre text and each entry's label, keycap and whether
-    /// it is aimed.
+    /// The ring as drawn, for the agent testers' text view: its centre text and each entry (the wedges, then a direction
+    /// ring's Up, Self and Down in the middle).
     /// </summary>
-    public (string Centre, IReadOnlyList<(string Label, string? Key, bool Aimed)> Entries) Drawn() =>
-        (CentreText(), Enumerable.Range(0, _entries.Count).Select(k => (LabelOf(k), CapOf(k), k == _hover))
-            .Concat(MiddleExtras().Select(m => (m.Entry.Label, CapOf(m.Entry), _band == m.Band)))
-            .ToList());
+    public (string Centre, IReadOnlyList<DrawnEntry> Entries) Drawn()
+    {
+        var list = Enumerable.Range(0, _entries.Count)
+            .Select(k => new DrawnEntry(LabelOf(k), CapOf(k), k == _hover, _entries[k].Offered, EntryPoint(k))).ToList();
+        foreach (var (entry, band) in MiddleExtras())
+            list.Add(new DrawnEntry(entry.Label, CapOf(entry), _band == band, entry.Offered, _center + new Vector2(0, BandOffset(band))));
+        if (_stack.Count == 0 && _centerEntry is { } self)
+            list.Add(new DrawnEntry(self.Label, null, _band == 1, self.Offered, _center));
+        return (CentreText(), list);
+    }
+
+    /// <summary>How far below the centre a middle band's words sit (Up's above: negative).</summary>
+    private float BandOffset(int band) => (band - 1) * (BandHalf + (_inner - BandHalf) * 0.5f);
 
     /// <summary>Up and Down, with their bands, while the root ring has them.</summary>
     private IEnumerable<(CommandEntry Entry, int Band)> MiddleExtras()
@@ -265,6 +280,7 @@ public partial class RadialMenu : CanvasLayer
 
     private void ShowRing(IReadOnlyList<CommandEntry> entries, string title)
     {
+        Shown++;
         _entries = entries;
         _title = title;
         _hover = -1;
@@ -608,7 +624,7 @@ public partial class RadialMenu : CanvasLayer
         float bandW = (_inner - CentrePad) * 2.0f;
         foreach (var (entry, band) in MiddleExtras())
         {
-            var at = midPt + new Vector2(0, (band - 1) * (BandHalf + (_inner - BandHalf) * 0.5f) - 2.0f);
+            var at = midPt + new Vector2(0, BandOffset(band) - 2.0f);
             PaintLabel(at, BaselineDrop, entry.Label, CapOf(entry), _band == band, entry.Offered ? 1.0f : HudTheme.FadedAlpha, bandW);
         }
 

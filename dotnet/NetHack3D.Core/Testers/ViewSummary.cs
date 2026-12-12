@@ -2,7 +2,7 @@ namespace NetHack3D.Core.Testers;
 
 /// <summary>
 /// What a player tells from the 3D view without inspecting it, for the agent testers: "a creature 2 E 1 N",
-/// stairs, doors, features, water, traps. Never a name, letter or coordinate from the Snapshot.
+/// stairs, doors, corridors leading on, features, water, traps. Never a name, letter or coordinate from the Snapshot.
 /// </summary>
 public static class ViewSummary
 {
@@ -41,6 +41,7 @@ public static class ViewSummary
             if (terrain == TerrainKind.StairsUp) found.Add(new("stairs up", dx, dy, true));
             else if (terrain == TerrainKind.StairsDown) found.Add(new("stairs down", dx, dy, true));
             else if (MapConstants.IsDoor(terrain) && near) found.Add(new("a door", dx, dy, false));
+            else if (terrain == TerrainKind.Corridor && near && i != heroIdx && OpenEnd(s, p)) found.Add(new("a corridor", dx, dy, false));
             else if (terrain == TerrainKind.Feature && cls == GlyphClass.Terrain && Feature(s.Chars[i]) is string f)
                 found.Add(new(f, dx, dy, false));
             else if (terrain == TerrainKind.Water && near) water = Nearer(water, new("water", dx, dy, false));
@@ -61,6 +62,24 @@ public static class ViewSummary
             else if (others > 0) { kept.Add(e); others--; }
         }
         return kept.Select(Line).ToList();
+    }
+
+    /// <summary>
+    /// A seen corridor Tile with one known way on (a corridor, a door, floor): it leads on out of what is known, or
+    /// ends. Where a corridor is seen end to end each Tile has two.
+    /// </summary>
+    private static bool OpenEnd(Snapshot s, TilePos p)
+    {
+        int ways = 0;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                var n = new TilePos(p.X + dx, p.Y + dy);
+                if ((dx != 0 || dy != 0) && n.InBounds && MapConstants.Known(s.Flags, n.Index)
+                    && (TerrainKind)s.Terrain[n.Index] is not (TerrainKind.Stone or TerrainKind.Wall or TerrainKind.None))
+                    ways++;
+            }
+        return ways == 1;
     }
 
     private static Entry Nearer(Entry? a, Entry b) => a is Entry x && x.Dist2 <= b.Dist2 ? x : b;

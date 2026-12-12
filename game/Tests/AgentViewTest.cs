@@ -73,7 +73,7 @@ public static class AgentViewTest
         await ctx.Settle();
         var (hub, ids) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: the Hub lists its choices with ids",
-            hub.Contains("[hub") && hub.Contains('#') && ids.Count > 0 && ids.Values.All(c => c.IsVisibleInTree()), hub);
+            hub.Contains("[hub") && hub.Contains('#') && ids.Count > 0 && ids.Values.All(t => t.OnScreen(game.Main.Ring)), hub);
         await ctx.Pad(JoyButton.DpadDown);
         await ctx.Settle();
         var (hubDown, _) = walker.Walk(ctx.Root, game.Snap);
@@ -130,6 +130,32 @@ public static class AgentViewTest
         ctx.Check("agentview: port tapping the freed button's id taps nothing",
             tapA["ok"]?.GetValue<bool>() == false && tapA["error"]?.GetValue<string>().Contains("no longer on screen") == true, tapA.ToJsonString());
         buttonB.QueueFree();
+
+        // A direction ring's entries carry ids that tap the entry itself (issue 38); the ones its prompt leaves out read dimmed.
+        // Every entry looks (:) here, so a tap moves nothing.
+        var dig = PromptAnswers.ForPrompt("In what direction do you want to dig? [hb>]", "")!;
+        CommandEntry Look(CommandEntry e) => e with { Keys = new[] { (int)':' } };
+        void OpenDig() => game.Main.Ring.Open(new Vector2(640, 400), dig.Entries.Select(Look).ToList(), dig.Title, false,
+            Look(dig.Center!), RingPurpose.Prompt, Look(dig.Up!), Look(dig.Down!));
+        string tapped = "";
+        void Picked(CommandEntry e) => tapped = e.Label;
+        game.Main.Ring.Chosen += Picked;
+        foreach (var want in new[] { "E", "Down", "Self" })
+        {
+            tapped = "";
+            OpenDig();
+            var ringScreen = await port.Handle(new JsonObject { ["op"] = "screen" });
+            int? id = IdOf(ringScreen, want);
+            if (want == "E")
+                ctx.Check("agentview: a direction ring's left-out entries read dimmed, the listed ones not",
+                    ringScreen["screen"]!.GetValue<string>() is var rs && rs.Contains("\"E\" (dimmed)") && rs.Contains("\"W\"")
+                        && !rs.Contains("\"W\" (dimmed)"), ringScreen.ToJsonString());
+            await port.Handle(new JsonObject { ["op"] = "tap", ["id"] = id ?? 0 });
+            ctx.Check($"agentview: port tap on a ring's {want} id picks {want}", id != null && tapped == want,
+                $"#{id} picked '{tapped}' in {ringScreen["screen"]}");
+            game.Main.Ring.Close();
+        }
+        game.Main.Ring.Chosen -= Picked;
 
         var stale = await port.Handle(new JsonObject { ["op"] = "tap", ["id"] = 9999 });
         ctx.Check("agentview: port a stale id is refused", stale["ok"]?.GetValue<bool>() == false

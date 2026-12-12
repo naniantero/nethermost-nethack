@@ -41,6 +41,14 @@ public class ScreenTextTests
     }
 
     [Fact]
+    public void Format_Dimmed()
+    {
+        // A row drawn faded (the Core didn't offer it) reads so: it is there, but not the likely answer.
+        var sections = new[] { new ScreenSection("items", null, new[] { new ScreenItem(4, "a dagger", ItemState.Dimmed, "a") }) };
+        Assert.StartsWith("[items] #4 \"a dagger\" (dimmed) [key a]", ScreenText.Format(sections, Array.Empty<string>()));
+    }
+
+    [Fact]
     public void Format_IconAndSelected()
     {
         var sections = new[]

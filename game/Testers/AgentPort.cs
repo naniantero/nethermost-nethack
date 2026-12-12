@@ -49,7 +49,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     private static readonly Dictionary<string, JoyAxis> Triggers = new() { ["LT"] = JoyAxis.TriggerLeft, ["RT"] = JoyAxis.TriggerRight };
 
     private readonly HudWalker _walker = new();
-    private IReadOnlyDictionary<int, Control> _ids = new Dictionary<int, Control>();
+    private IReadOnlyDictionary<int, HudTarget> _ids = new Dictionary<int, HudTarget>();
     private ulong _lastSnapMs;
     private int _shots;
     private TcpServer? _server;
@@ -83,6 +83,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             answer = new JsonObject { ["ok"] = false, ["error"] = $"{e.GetType().Name}: {e.Message}" };
+            GD.PrintErr($"AgentPort: {request.ToJsonString()} failed: {e}"); // into godot.log, for the run's triage
         }
         answer["ended"] = Ended?.Invoke()?.DeepClone();
         return answer;
@@ -140,7 +141,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             {
                 int id = r["id"]?.GetValue<int>() ?? 0;
                 // Ids are the last screen's, and never reused: an old one taps nothing.
-                if (!_ids.TryGetValue(id, out var c) || !GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree())
+                if (!_ids.TryGetValue(id, out var target) || !target.OnScreen(game.Main.Ring))
                 {
                     var fresh = await Screen(Time.GetTicksMsec());
                     fresh["ok"] = false;
@@ -148,7 +149,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                     return fresh;
                 }
                 ulong at = Time.GetTicksMsec();
-                await Tap(HudWalker.ScreenRect(c).GetCenter());
+                await Tap(target.At);
                 return await Screen(at);
             }
             case "tap_tile":

@@ -12,6 +12,8 @@ public enum ItemState
     Focused = 4,
     /// <summary>A button drawn as an icon; its text is its tip.</summary>
     Icon = 8,
+    /// <summary>Drawn faded: on offer, but not what the game expects (a row the Core didn't offer).</summary>
+    Dimmed = 16,
 }
 
 /// <summary>One thing on screen: interactive when it has an <see cref="Id"/>; <see cref="Key"/> is a keycap shown beside it.</summary>
@@ -48,6 +50,7 @@ public static class ScreenText
         if (it.State.HasFlag(ItemState.Icon)) b.Append("icon ");
         b.Append('"').Append(OneLine(it.Text)).Append('"');
         if (it.State.HasFlag(ItemState.Disabled)) b.Append(" (disabled)");
+        if (it.State.HasFlag(ItemState.Dimmed)) b.Append(" (dimmed)");
         if (it.State.HasFlag(ItemState.Selected)) b.Append(" (selected)");
         if (it.State.HasFlag(ItemState.Focused)) b.Append(" (focused)");
         if (!string.IsNullOrEmpty(it.Key)) b.Append(" [key ").Append(it.Key).Append(']');

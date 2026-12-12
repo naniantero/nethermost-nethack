@@ -123,6 +123,56 @@ public class ViewSummaryTests
         Assert.Empty(ViewSummary.Lines(s));
     }
 
+    /// <summary>Unknown stone round the Hero, with seen Tiles of `kind` along a row.</summary>
+    private static Snapshot Dark(TerrainKind kind, int y, params int[] xs)
+    {
+        var s = Fixtures.Map(TerrainKind.Stone, Hero);
+        foreach (int x in xs)
+        {
+            Terrain(s, x, y, kind, '#');
+            s.Flags[new TilePos(x, y).Index] = (byte)TileFlags.Seen;
+        }
+        return s;
+    }
+
+    [Fact]
+    public void Lines_CorridorsOpenEndListed()
+    {
+        // The Hero on a corridor running east: its far end goes on out of view; the Hero's own end isn't listed.
+        var s = Dark(TerrainKind.Corridor, 10, 10, 11, 12, 13);
+        Assert.Equal(new[] { "a corridor 3 E" }, ViewSummary.Lines(s));
+    }
+
+    [Fact]
+    public void Lines_CorridorFromADoorListed()
+    {
+        var s = Dark(TerrainKind.Floor, 10, 8, 9, 10, 11, 12);
+        foreach (int y in new[] { 9, 11 })
+            for (int x = 8; x <= 12; x++)
+            {
+                Terrain(s, x, y, TerrainKind.Floor);
+                s.Flags[new TilePos(x, y).Index] = (byte)TileFlags.Seen;
+            }
+        foreach (var (x, k) in new[] { (13, TerrainKind.Doorway), (14, TerrainKind.Corridor) })
+        {
+            Terrain(s, x, 10, k, '#');
+            s.Flags[new TilePos(x, 10).Index] = (byte)TileFlags.Seen;
+        }
+        Assert.Equal(new[] { "a door 3 E", "a corridor 4 E" }, ViewSummary.Lines(s));
+    }
+
+    [Fact]
+    public void Lines_CorridorsMiddleLeftOut()
+    {
+        // Seen end to end between two doors: no open end.
+        var s = Dark(TerrainKind.Corridor, 10, 10, 11, 12, 13);
+        Terrain(s, 9, 10, TerrainKind.DoorOpen, '|');
+        Terrain(s, 14, 10, TerrainKind.DoorOpen, '|');
+        s.Flags[new TilePos(9, 10).Index] = (byte)TileFlags.Seen;
+        s.Flags[new TilePos(14, 10).Index] = (byte)TileFlags.Seen;
+        Assert.Equal(new[] { "a door 1 W", "a door 4 E" }, ViewSummary.Lines(s));
+    }
+
     [Fact]
     public void Lines_FarDoorLeftOut()
     {

@@ -41,7 +41,8 @@ Pass your tester id as `tester` every time.
 - `scenario`: where you are in the game and what you set out to do.
 - `screen`: what is on the screen now, as text. Each part of the screen is one line (`[vitals]`,
   `[message log]`, a menu…). Things you can tap or click have a number (`#7 "Eat"`); `(focused)`
-  marks where your controller's or keyboard's cursor is; `[key s]` is a key shown beside it. The
+  marks where your controller's or keyboard's cursor is; `(dimmed)` an item drawn faded, there but not
+  what the game expects; `[key s]` is a key shown beside it. The
   `[view]` line is what you can tell from the 3D view at a glance, with directions from you
   (`a creature 2 E 1 N`: two steps east, one north). It never names a creature or an item: to
   learn what something is, do what a player would (look at it, read the messages).

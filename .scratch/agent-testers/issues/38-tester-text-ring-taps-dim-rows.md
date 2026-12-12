@@ -1,6 +1,6 @@
 # 38 — Tester text screen: ring entries can't be tapped, dimmed rows read as offered, corridors are missing
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261212-193558
