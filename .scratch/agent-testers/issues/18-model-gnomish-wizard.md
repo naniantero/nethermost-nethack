@@ -1,6 +1,6 @@
 # 18 — Model: gnomish wizard
 
-Status: needs-triage
+Status: resolved
 Category: model
 Size: low
 Seen in: 20261212-141213
@@ -13,3 +13,8 @@ A gnomish wizard was drawn as a letter card `G`. Glyph 167, once, on depth 5 at 
 
 ## Fix proposal
 A gnomish wizard model (the gnome's model with a wizard's robe and hat would do).
+
+## Comments
+
+2026-12-12: `art/monsters/gnomish_wizard.json` is the gnome grown a robe, a taller pointed hat and a longer beard, in
+bright blue (NetHack's colour). Humanoid plan, 1202 tris.
