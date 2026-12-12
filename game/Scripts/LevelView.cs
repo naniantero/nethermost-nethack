@@ -1490,8 +1490,9 @@ void fragment() {
         int hp = s.Hp;
         if (_sameLevel && _lastHp >= 0 && hp < _lastHp)
         {
-            Fx.Word(HeroPosition(), $"-{_lastHp - hp}", HpDropColor);
-            Fx.FlashBloodMist();
+            int lostHp = _lastHp - hp;
+            Fx.Word(HeroPosition(), $"-{lostHp}", HpDropColor);
+            Fx.FlashBloodMist((float)lostHp / Mathf.Max(1, s.HpMax));
         }
         _lastHp = hp;
     }

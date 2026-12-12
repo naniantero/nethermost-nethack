@@ -359,13 +359,14 @@ void fragment() {
         }
     }
 
-    public void FlashBloodMist()
+    public void FlashBloodMist(float healthFractionLost)
     {
         if (_bloodMist == null)
         {
             _bloodMist = new ColorRect
             {
                 Name = "BloodMist",
+                Modulate = new Color(1f, 1f, 1f, 0f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/blood_mist.gdshader") },
             };
@@ -375,9 +376,11 @@ void fragment() {
 
         _bloodMistFade?.Kill();
         _bloodMist.Show();
-        _bloodMist.Modulate = Colors.White;
+        float addedOpacity = Mathf.Clamp(healthFractionLost, 0.12f, 0.45f);
+        float opacity = Mathf.Min(_bloodMist.Modulate.A + addedOpacity, 0.8f);
+        _bloodMist.Modulate = new Color(1f, 1f, 1f, opacity);
         _bloodMistFade = _bloodMist.CreateTween().SetIgnoreTimeScale(true);
-        _bloodMistFade.TweenProperty(_bloodMist, "modulate:a", 0f, 0.48)
+        _bloodMistFade.TweenProperty(_bloodMist, "modulate:a", 0f, 2.4)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         _bloodMistFade.TweenCallback(Callable.From(_bloodMist.Hide));
     }
