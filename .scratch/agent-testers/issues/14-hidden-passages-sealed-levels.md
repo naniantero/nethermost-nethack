@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-141213
+Seen in: 20261212-141213, 20261212-172124
 
 ## What players met
 Two testers stopped on a Level whose way on is behind hidden doors or corridors: the veteran searched about 500
@@ -16,3 +16,11 @@ times on Dlvl 6 and found one hidden door whose corridor dead-ended; the newcome
 ## Fix proposal
 None: NetHack's Level generation. How the HUD shows corridors and teaches Search is issues 07, 08 and 10. Seed 4201
 gives these Levels to dlvl5-keys and dlvl9-pad every run; consider whether the scenarios should keep them.
+
+## Comments
+
+2026-12-12, run 20261212-172124: same Level, same stop. dlvl9-pad stopped at turn 49 on Dlvl 9.
+- dlvl9-pad (turn 49, depth 9, clunky): "Stuck at turn 49 on DL9: start room only leads to two dead-end corridors, about 12 searches found nothing. No way to see where the stairs down are."; screenshot `20261212-172124/dlvl9-pad/screens/007.png` (Map tab: the start room and its two dead-end corridors).
+Two runs in a row ended here in under 60 turns, so the scenario tests this one Level's hidden way on, not the pad HUD
+at depth. A seed with an open way down would test more of the HUD (a scenario change: its own reviewed commit, per
+`testers/README.md`).
