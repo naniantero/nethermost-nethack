@@ -492,6 +492,9 @@ public static class HudButton
 
     private const string CapKeyMeta = "keycap_key";
 
+    /// <summary>The key a <see cref="Keycap"/> shows (a list row's item letter), or "" for any other node.</summary>
+    public static string KeycapKeyOf(Node n) => n.HasMeta(CapKeyMeta) ? n.GetMeta(CapKeyMeta).AsString() : "";
+
     /// <summary>Changes the key a <see cref="Keycap"/> shows (LB for ⇧Tab when the pad is in use); its width follows.</summary>
     public static void SetKeycapKey(PanelContainer cap, string key)
     {

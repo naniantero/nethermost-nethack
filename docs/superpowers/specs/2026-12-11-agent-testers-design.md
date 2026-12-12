@@ -56,8 +56,9 @@ to survive.
 - Windowed (headless renders nothing; screenshots and models need a renderer), at the persona's device size
   (§4), own `user://` RuntimeDir
   per tester (memory: preview-own-runtime-dir), builds wait until no Godot runs (memory: build-when-no-godot).
-- Wizard mode (`DebugMode`) is needed for setup (`^V`, `^W`) and the "Die?" prompt. Anything it adds to the HUD
-  must be hidden from or absent for the tester.
+- Wizard mode (`DebugMode`) is needed for setup (`^V`, `^W`) only: the runner turns it off once the setup is done
+  (`NetHackBridgeClient.EndDebug`), so the tester plays an ordinary game (no "Die?", wizard questions or commands,
+  an ordinary end).
 - Newcomer hints (`Main.HintsPath`): suites run with hints off; testers run with them on, from a fresh hints
   file per scenario, as a new player would.
 - The HUD is being restyled (2026-12): the text view describes what is on screen, never fixed positions or node
@@ -98,8 +99,7 @@ then opens a TCP port on 127.0.0.1 with a line-delimited JSON protocol. Requests
   player does); then the new `screen`.
 - `state` → for the tool layer only, not the tester: alive, depth, turn, scenario goal met.
 
-The port never sends Commands to the Bridge for the tester. The only Commands it sends itself are the setup's
-and the answer to wizard mode's "Die?" (§3).
+The port never sends Commands to the Bridge for the tester. The only Commands it sends itself are the setup's (§3).
 
 ### 2. The text view
 
@@ -140,8 +140,8 @@ the Level to settle, clear the message log and any setup prompt from the HUD, th
 sees setup. A scenario ends when its goal is met (descended N Levels, or survived `maxTurns`), on death, or on a
 wall-clock limit.
 
-**Death:** the port answers wizard mode's "Die?" itself with yes, records the death (cause, depth, turn, last
-messages) and shows the tester the death screen an ordinary game shows. The tester notes whether the death was
+**Death:** the runner records the death at the Core's `hero_die` event (cause, depth, turn, last messages) and the
+tester sees the death screen an ordinary game shows, end questions included. The tester notes whether the death was
 understandable and whether the HUD warned in time, then the scenario ends.
 
 A starter set (builder fills in seeds that start believably): Dlvl 1 plain start, Dlvl 4–5 with a modest kit,

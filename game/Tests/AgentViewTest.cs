@@ -13,8 +13,8 @@ using NetHack3D.Testers;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// The agent testers' view of a real game: the HUD read as text (<see cref="HudWalker"/>), with no Snapshot names and
-/// no wizard-mode traces.
+/// The agent testers' view of a real game: the HUD read as text (<see cref="HudWalker"/>), with no Snapshot names, and
+/// wizard mode turned off after a wizard-mode setup.
 /// </summary>
 public static class AgentViewTest
 {
@@ -26,7 +26,7 @@ public static class AgentViewTest
         var walker = new HudWalker();
 
         var (text, _) = walker.Walk(ctx.Root, game.Snap);
-        ctx.Check("agentview: the plain HUD lists vitals, level and message log sections",
+        ctx.Check("agentview: the plain HUD lists vitals and level sections",
             text.Contains("[vitals]") && text.Contains("[level]"), text);
         ctx.Check("agentview: vitals read as seen: red bar, blue bar, diamond",
             text.Contains("\"red bar ") && text.Contains("\"blue bar ") && text.Contains("\"diamond "), text);
@@ -46,6 +46,15 @@ public static class AgentViewTest
         ctx.Check("agentview: an icon with a tip reads as its tip", withIcon.Contains("icon \"Hungry\""), withIcon);
         tipped.QueueFree();
 
+        var (row, _) = ListRow.Make("q", 40, HudTheme.TextBody);
+        row.Size = new Vector2(300, 40);
+        row.AddChild(new Label { Text = "a test row" });
+        ctx.Root.AddChild(row);
+        await ctx.Settle();
+        var (withRow, _) = walker.Walk(ctx.Root, game.Snap);
+        ctx.Check("agentview: a list row reads with its keycap's letter", withRow.Contains("\"a test row\" [key q]"), withRow);
+        row.QueueFree();
+
         await ctx.Pad(JoyButton.Start);
         await ctx.Settle();
         var (hub, ids) = walker.Walk(ctx.Root, game.Snap);
@@ -54,13 +63,21 @@ public static class AgentViewTest
         await ctx.Pad(JoyButton.B);
         await ctx.Settle();
 
+        game.Main.Bridge.EndDebug(); // as the agent runner does after its setup
+        await ctx.Key(Godot.Key.W, ctrl: true);
+        await game.Quiet();
+        ctx.Check("agentview: with wizard mode off, ^W asks no wish",
+            !game.Main.TextInput.IsOpen() && !game.Snap.Prompt.Contains("wish"), $"prompt '{game.Snap.Prompt}', said {string.Join(" / ", game.Said.TakeLast(2))}");
+        for (int i = 0; i < 2 && game.Main.TextInput.IsOpen(); i++) await ctx.Key(Godot.Key.Escape);
+
         await ctx.Key(Godot.Key.Numbersign, '#');
         foreach (var ch in "wiz")
             await ctx.Key(Godot.Key.A + (ch - 'a'), ch);
         await ctx.Settle();
         var (ext, _) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: the # list is on screen", ext.Contains("[text prompt"), ext);
-        ctx.Check("agentview: no wizard command shows in the # list", !ext.Contains("wizwish") && !ext.Contains("wizmap"), ext);
+        var list = ext.Split('\n').FirstOrDefault(l => l.StartsWith("[text prompt")) ?? ""; // the log may say ^W's "Unavailable command 'wizwish'", as any game does
+        ctx.Check("agentview: with wizard mode off, no wizard command shows in the # list", !list.Contains("wizwish") && !list.Contains("wizmap"), ext);
         for (int i = 0; i < 3 && game.Main.TextInput.IsOpen(); i++)
             await ctx.Key(Godot.Key.Escape); // the first Esc may only clear the typed text
         ctx.Check("agentview: Esc closes the # list", !game.Main.TextInput.IsOpen());
@@ -75,51 +92,77 @@ public static class AgentViewTest
         var port = new AgentPort(ctx.Tree, ctx, game, AgentPort.Device.Desktop, dir);
 
         var esc = await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "Esc" });
-        ctx.Check("agentport: press Esc answers a screen (Esc on the map opens the Hub)",
+        ctx.Check("agentview: port press Esc answers a screen (Esc on the map opens the Hub)",
             esc["ok"]?.GetValue<bool>() == true && esc["screen"]?.GetValue<string>().Contains("[hub") == true, esc.ToJsonString());
         await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "Esc" }); // closes it: the taps below are on the map
 
+        var buttonA = new Button { Text = "Button A", Size = new Vector2(120, 40), Position = new Vector2(400, 300) };
+        ctx.Root.AddChild(buttonA);
+        var withA = await port.Handle(new JsonObject { ["op"] = "screen" });
+        int? a = IdOf(withA, "Button A");
+        buttonA.Free();
+        var buttonB = new Button { Text = "Button B", Size = new Vector2(120, 40), Position = new Vector2(400, 300) };
+        ctx.Root.AddChild(buttonB);
+        var withB = await port.Handle(new JsonObject { ["op"] = "screen" });
+        int? b = IdOf(withB, "Button B");
+        ctx.Check("agentview: port a new button never takes a freed button's id", a != null && b != null && a != b, $"A #{a}, B #{b}");
+        var tapA = await port.Handle(new JsonObject { ["op"] = "tap", ["id"] = a ?? 0 });
+        ctx.Check("agentview: port tapping the freed button's id taps nothing",
+            tapA["ok"]?.GetValue<bool>() == false && tapA["error"]?.GetValue<string>().Contains("no longer on screen") == true, tapA.ToJsonString());
+        buttonB.QueueFree();
+
         var stale = await port.Handle(new JsonObject { ["op"] = "tap", ["id"] = 9999 });
-        ctx.Check("agentport: a stale id is refused", stale["ok"]?.GetValue<bool>() == false
+        ctx.Check("agentview: port a stale id is refused", stale["ok"]?.GetValue<bool>() == false
             && stale["error"]?.GetValue<string>().Contains("no longer on screen") == true && stale["screen"] != null, stale.ToJsonString());
 
         var hero = game.Snap.Hero;
         int dx = new[] { 1, -1 }.FirstOrDefault(d => Walkable(game.Snap, new TilePos(hero.X + d, hero.Y)));
         if (dx == 0)
-            ctx.Skip("agentport: tap_tile walks the Hero", "no open floor east or west of the Hero");
+            ctx.Skip("agentview: port tap_tile walks the Hero", "no open floor east or west of the Hero");
         else
         {
-            var tapAt = game.Main.Cam.UnprojectPosition(new Vector3(hero.X + dx, 0, hero.Y));
+            var tapAt = game.Main.Cam.UnprojectPosition(LevelView.TileCentre(hero.X + dx, hero.Y));
             var tileThere = game.Main.Level.TileAt(game.Main.Cam, tapAt);
             var walked = await port.Handle(new JsonObject { ["op"] = "tap_tile", ["dx"] = dx, ["dy"] = 0 });
-            ctx.Check("agentport: tap_tile walks the Hero", game.Snap.Hero.X == hero.X + dx,
+            ctx.Check("agentview: port tap_tile walks the Hero", game.Snap.Hero.X == hero.X + dx,
                 $"{hero} -> {game.Snap.Hero}; tapped {tapAt} = tile {tileThere}; hub {game.Main.Hub.IsOpen()} menu {game.Main.Menu.IsOpen()} ring {game.Main.Ring.IsOpen()} text {game.Main.TextInput.IsOpen()} items {game.Main.Items.IsOpen()}; prompt '{game.Snap.Prompt}'; said {string.Join(" / ", game.Said.TakeLast(3))}");
         }
 
         var far = FarFloor(game.Snap);
         if (far is not TilePos f)
-            ctx.Skip("agentport: press during travel answers within the limit", "no far floor seen");
+            ctx.Skip("agentview: port press during travel answers within the limit", "no far floor seen");
         else
         {
-            await ctx.Click(game.Main.Cam.UnprojectPosition(new Vector3(f.X, 0, f.Y)));
+            await ctx.Click(game.Main.Cam.UnprojectPosition(LevelView.TileCentre(f.X, f.Y)));
             ulong t0 = Time.GetTicksMsec();
             var during = await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "s" });
             double took = (Time.GetTicksMsec() - t0) / 1000.0;
-            ctx.Check("agentport: press during travel answers within the limit", took < 6 && during["screen"] != null, $"{took:F1} s");
+            ctx.Check("agentview: port press during travel answers within the limit", took < AgentPort.StableLimit + 1 && during["screen"] != null, $"{took:F1} s");
         }
 
-        port.Listen(47999);
-        using var tcp = new TcpClient();
-        await tcp.ConnectAsync("127.0.0.1", 47999);
-        var stream = tcp.GetStream();
-        await stream.WriteAsync(Encoding.UTF8.GetBytes("{\"op\":\"state\"}\n"));
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var read = reader.ReadLineAsync();
-        ulong until = Time.GetTicksMsec() + 10000;
-        while (!read.IsCompleted && Time.GetTicksMsec() < until) await ctx.WaitFrame();
-        string line = read.IsCompleted ? read.Result ?? "" : "(no answer in 10 s)";
-        ctx.Check("agentport: TCP round trip", line.Contains("\"ok\":true"), line);
-        port.Stop();
+        try
+        {
+            port.Listen(0);
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync("127.0.0.1", port.LocalPort);
+            var stream = tcp.GetStream();
+            await stream.WriteAsync(Encoding.UTF8.GetBytes("{\"op\":\"state\"}\n"));
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var read = reader.ReadLineAsync();
+            ulong until = Time.GetTicksMsec() + 10000;
+            while (!read.IsCompleted && Time.GetTicksMsec() < until) await ctx.WaitFrame();
+            string line = read.IsCompleted ? read.Result ?? "" : "(no answer in 10 s)";
+            ctx.Check("agentview: port TCP round trip", line.Contains("\"ok\":true"), line);
+        }
+        finally { port.Stop(); }
+    }
+
+    /// <summary>The #id the port's screen gives the button reading <paramref name="text"/>, or null.</summary>
+    private static int? IdOf(JsonObject answer, string text)
+    {
+        var screen = answer["screen"]?.GetValue<string>() ?? "";
+        var m = System.Text.RegularExpressions.Regex.Match(screen, $"#(\\d+) \"{text}\"");
+        return m.Success ? int.Parse(m.Groups[1].Value) : null;
     }
 
     private static bool Walkable(Snapshot s, TilePos p) =>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -30,6 +31,9 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
 
     /// <summary>A screenshot no wider than this (pixels).</summary>
     private const int ShotWidth = 1280;
+
+    /// <summary>How long the stick is pushed when a press names no hold (seconds), and the shortest and longest hold.</summary>
+    private const double StickHold = 0.3, StickHoldMin = 0.05, StickHoldMax = 3;
 
     private static readonly Dictionary<string, JoyButton> Buttons = new()
     {
@@ -62,8 +66,10 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
         if (_hooked) return;
         _hooked = true;
         _lastSnapMs = Time.GetTicksMsec();
-        game.Main.Bridge.SnapshotReceived += _ => _lastSnapMs = Time.GetTicksMsec();
+        game.Main.Bridge.SnapshotReceived += OnSnapshot;
     }
+
+    private void OnSnapshot(Snapshot s) => _lastSnapMs = Time.GetTicksMsec();
 
     /// <summary>Does one request and answers it; every answer carries <c>ended</c>.</summary>
     public async Task<JsonObject> Handle(JsonObject request)
@@ -92,6 +98,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                 return State();
             case "press":
             {
+                if (AgentKeys.PressKinds.Count(k => r[k] != null) > 1) return Refuse(AgentKeys.OnePress);
                 ulong at = Time.GetTicksMsec();
                 if (r["key"]?.GetValue<string>() is string key)
                 {
@@ -107,7 +114,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                 else if (r["stick"]?.GetValue<string>() is string stick)
                 {
                     if (AgentKeys.Stick(stick) is not var (x, y)) return Refuse($"The stick can't push \"{stick}\": use N, NE, E, SE, S, SW, W or NW.");
-                    await Stick(x, y, r["hold"]?.GetValue<double>() ?? 0.3);
+                    await Stick(x, y, r["hold"]?.GetValue<double>() ?? StickHold);
                 }
                 else return Refuse("press needs a key, a pad button or a stick direction.");
                 return await Screen(at);
@@ -122,6 +129,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             case "tap":
             {
                 int id = r["id"]?.GetValue<int>() ?? 0;
+                // Ids are the last screen's, and never reused: an old one taps nothing.
                 if (!_ids.TryGetValue(id, out var c) || !GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree())
                 {
                     var fresh = await Screen(Time.GetTicksMsec());
@@ -136,7 +144,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             case "tap_tile":
             {
                 var hero = game.Snap.Hero;
-                var w = new Vector3(hero.X + (r["dx"]?.GetValue<int>() ?? 0), 0, hero.Y + (r["dy"]?.GetValue<int>() ?? 0));
+                var w = LevelView.TileCentre(hero.X + (r["dx"]?.GetValue<int>() ?? 0), hero.Y + (r["dy"]?.GetValue<int>() ?? 0));
                 if (game.Main.Cam.IsPositionBehind(w)) return Refuse("That spot isn't on screen.");
                 var at2 = game.Main.Cam.UnprojectPosition(w);
                 if (!new Rect2(Vector2.Zero, ctx.Root.GetVisibleRect().Size).HasPoint(at2)) return Refuse("That spot isn't on screen.");
@@ -159,13 +167,9 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             ["ok"] = true,
             ["alive"] = Ended?.Invoke() == null,
             ["depth"] = s.Depth,
-            ["turn"] = Turn(s),
+            ["turn"] = StatusLine.Turn(s),
         };
     }
-
-    /// <summary>The game turn the status line shows.</summary>
-    public static int Turn(Snapshot s) =>
-        int.TryParse(StatusLine.Field(s, "time"), out int n) ? n : 0;
 
     /// <summary>Waits for the screen to settle (or <see cref="StableLimit"/>), then reads it.</summary>
     private async Task<JsonObject> Screen(ulong inputMs)
@@ -195,18 +199,10 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
         return false;
     }
 
-    private async Task Key(KeySpec k)
+    private Task Key(KeySpec k)
     {
         Key code = k.Named != null ? OS.FindKeycodeFromString(k.Named) : (Key)char.ToUpperInvariant(k.Char);
-        char uni = k.Ctrl || k.Meta ? '\0' : k.Char;
-        Input.ParseInputEvent(new InputEventKey
-        {
-            Keycode = code, PhysicalKeycode = code, Unicode = uni, Pressed = true,
-            CtrlPressed = k.Ctrl, ShiftPressed = k.Shift, MetaPressed = k.Meta,
-        });
-        await ctx.WaitFrame();
-        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = false, CtrlPressed = k.Ctrl, ShiftPressed = k.Shift, MetaPressed = k.Meta });
-        await ctx.WaitFrame();
+        return ctx.Key(code, k.Ctrl || k.Meta ? '\0' : k.Char, k.Ctrl, k.Shift, k.Meta);
     }
 
     private async Task Trigger(JoyAxis axis)
@@ -222,7 +218,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     {
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y });
-        await ctx.WaitSeconds(Math.Clamp(hold, 0.05, 3), realTime: true);
+        await ctx.WaitSeconds(Math.Clamp(hold, StickHoldMin, StickHoldMax), realTime: true);
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0 });
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0 });
         await ctx.WaitFrame();
@@ -251,22 +247,32 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
         if (img.GetWidth() > ShotWidth)
             img.Resize(ShotWidth, img.GetHeight() * ShotWidth / img.GetWidth(), Image.Interpolation.Bilinear);
         var path = Path.Combine(shots, $"{++_shots:000}.png");
-        img.SavePng(path);
-        return new JsonObject { ["ok"] = true, ["path"] = path };
+        var err = img.SavePng(path);
+        return err == Error.Ok ? new JsonObject { ["ok"] = true, ["path"] = path } : Refuse($"The screenshot didn't save ({err}).");
     }
 
-    /// <summary>Opens the port on 127.0.0.1; requests are read each frame and answered one at a time.</summary>
+    /// <summary>Opens the port on 127.0.0.1 (0: any free port, see <see cref="LocalPort"/>); requests are read each frame and answered one at a time.</summary>
     public void Listen(int port)
     {
         Hook();
         _server = new TcpServer();
         var err = _server.Listen((ushort)port, "127.0.0.1");
-        if (err != Error.Ok) throw new IOException($"agent port {port}: {err}");
+        if (err != Error.Ok)
+        {
+            _server = null;
+            throw new IOException($"agent port {port}: {err}");
+        }
         tree.ProcessFrame += Poll;
     }
 
+    /// <summary>The port <see cref="Listen"/> opened.</summary>
+    public int LocalPort => _server?.GetLocalPort() ?? 0;
+
+    /// <summary>Closes the port and lets go of the game's Snapshots.</summary>
     public void Stop()
     {
+        if (_hooked && GodotObject.IsInstanceValid(game.Main)) game.Main.Bridge.SnapshotReceived -= OnSnapshot;
+        _hooked = false;
         tree.ProcessFrame -= Poll;
         foreach (var (peer, _) in _peers) peer.DisconnectFromHost();
         _peers.Clear();

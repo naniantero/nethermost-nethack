@@ -9,11 +9,29 @@ namespace NetHack3D.Testers;
 /// <summary>
 /// Reads the HUD as the agent testers' text view (<see cref="ScreenText"/>): the visible Controls in tree order, grouped
 /// by the HUD part they belong to, each button with an id the tester taps by. No node paths, coordinates or Snapshot names.
+/// A Control keeps its id across walks, and an id is never given to another Control: a stale id taps nothing.
 /// </summary>
 public sealed class HudWalker
 {
     /// <summary>A Control fainter than this is fading out (or not yet in): not on screen for a player.</summary>
     private const float MinAlpha = 0.05f;
+
+    /// <summary>The id each Control was given (by instance id), kept while the Control lives.</summary>
+    private readonly Dictionary<ulong, int> _given = new();
+    private int _lastId;
+
+    private int IdOf(Control c)
+    {
+        ulong key = c.GetInstanceId();
+        if (!_given.TryGetValue(key, out int id)) _given[key] = id = ++_lastId;
+        return id;
+    }
+
+    /// <summary>Forgets the ids of freed Controls (instance ids aren't reused, so this only keeps the map small).</summary>
+    private void Prune()
+    {
+        foreach (var key in _given.Keys.Where(k => !GodotObject.IsInstanceIdValid(k)).ToList()) _given.Remove(key);
+    }
 
     private sealed class Section(string name, string? title)
     {
@@ -29,6 +47,7 @@ public sealed class HudWalker
         var byNode = new Dictionary<Node, Section>();
         var ids = new Dictionary<int, Control>();
         var view = new Rect2(Vector2.Zero, root.GetVisibleRect().Size);
+        Prune();
         Visit(root, null);
         var text = ScreenText.Format(
             sections.Select(s => new ScreenSection(s.Name, s.Title, s.Items.Where(i => !IsTitle(s, i)).ToList())),
@@ -51,12 +70,12 @@ public sealed class HudWalker
                     if (section?.Name != "minimap") AddButton(section ?? Loose("buttons"), b);
                     return; // a button is one item: its labels and keycap are read with it
                 }
-                if (Plain(c) is string t && !WizardTraces.Hides(t)) (section ??= Loose("other")).Items.Add(new ScreenItem(null, Seen(c, t)));
+                if (Plain(c) is string t) (section ??= Loose("other")).Items.Add(new ScreenItem(null, Seen(c, t)));
                 else if (c is not (Label or RichTextLabel) && !string.IsNullOrWhiteSpace(c.TooltipText) && !Labels(c).Any())
                     (section ??= Loose("other")).Items.Add(new ScreenItem(null, c.TooltipText.Trim(), ItemState.Icon)); // a status icon
                 if (c is LineEdit field)
                 {
-                    int id = ids.Count + 1;
+                    int id = IdOf(field);
                     ids[id] = field;
                     var shown = field.Text != "" ? field.Text : field.PlaceholderText;
                     (section ??= Loose("other")).Items.Add(new ScreenItem(id, "text field: " + shown,
@@ -77,7 +96,7 @@ public sealed class HudWalker
         void AddButton(Section section, BaseButton b)
         {
             var (text, state) = ButtonText(b);
-            if (text == "" || WizardTraces.Hides(text)) return;
+            if (text == "") return;
             if (b.Disabled) state |= ItemState.Disabled;
             if (b is Button btn)
             {
@@ -85,7 +104,7 @@ public sealed class HudWalker
                 if (HudButton.HasCursor(btn)) state |= ItemState.Focused;
             }
             if (b.HasFocus()) state |= ItemState.Focused;
-            int id = ids.Count + 1;
+            int id = IdOf(b);
             ids[id] = b;
             section.Items.Add(new ScreenItem(id, text, state, Key(b)));
         }
@@ -178,17 +197,33 @@ public sealed class HudWalker
         return string.IsNullOrWhiteSpace(b.TooltipText) ? ("", ItemState.None) : (b.TooltipText.Trim(), ItemState.Icon);
     }
 
-    /// <summary>The texts of the labels beneath a button, its keycap's left out.</summary>
+    /// <summary>The texts of the labels beneath a button (a keycap draws its key, with no label).</summary>
     private static IEnumerable<string> Labels(Node n)
     {
         foreach (var child in n.GetChildren())
         {
-            if (child is CanvasItem { Visible: false } || child.Name == "Keycap") continue;
+            if (child is CanvasItem { Visible: false }) continue;
             if (child is Control c && Plain(c) is string t) yield return t;
             foreach (var inner in Labels(child)) yield return inner;
         }
     }
 
-    private static string? Key(BaseButton b) =>
-        HudButton.KeysShown && b is Button btn && HudButton.KeyOf(btn) is { Length: > 0 } k ? k : null;
+    /// <summary>The key a button shows: its own (<see cref="HudButton.KeyOf"/>) or a keycap's inside it (a list row's item letter).</summary>
+    private static string? Key(BaseButton b)
+    {
+        if (!HudButton.KeysShown) return null;
+        if (b is Button btn && HudButton.KeyOf(btn) is { Length: > 0 } k) return k;
+        return CapKey(b);
+    }
+
+    private static string? CapKey(Node n)
+    {
+        foreach (var child in n.GetChildren())
+        {
+            if (child is CanvasItem { Visible: false }) continue;
+            if (HudButton.KeycapKeyOf(child) is { Length: > 0 } k) return k;
+            if (CapKey(child) is string inner) return inner;
+        }
+        return null;
+    }
 }

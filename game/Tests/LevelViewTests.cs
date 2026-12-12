@@ -21,14 +21,15 @@ public static class LevelViewTests
         await RunCardTally(ctx);
     }
 
-    /// <summary>The agent testers' missing-models tally: a glyph drawn as a letter Card is counted, with its letter.</summary>
+    /// <summary>The agent testers' missing-models tally: a glyph drawn as a letter Card is counted, with its letter and its own Snapshot's depth and turn.</summary>
     public static async Task RunCardTally(TestContext ctx)
     {
-        var v = new LevelView { CardTally = new NetHack3D.Core.Testers.LetterCardTally(), TallyDepth = 4, TallyTurn = 77 };
+        var v = new LevelView { CardTally = new NetHack3D.Core.Testers.LetterCardTally() };
         ctx.Root.AddChild(v);
         await ctx.WaitFrame();
 
-        var snap = TestContext.MakeSnap(hero: new Vector2I(8, 5));
+        var snap = TestContext.MakeSnap(hero: new Vector2I(8, 5), depth: 4);
+        snap["status"] = new Godot.Collections.Dictionary { ["time"] = "77" };
         var flags = snap["flags"].AsByteArray();
         var gclass = TestContext.FilledBytes((byte)GlyphClass.Terrain);
         var chars = TestContext.FilledInts('.');

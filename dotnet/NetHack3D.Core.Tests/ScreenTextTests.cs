@@ -60,14 +60,4 @@ public class ScreenTextTests
         var sections = new[] { new ScreenSection("tip", null, new[] { new ScreenItem(null, "Hold A\nto pick up") }) };
         Assert.Equal("[tip] \"Hold A to pick up\"", ScreenText.Format(sections, Array.Empty<string>()));
     }
-
-    [Fact]
-    public void WizardTraces_HidesWizCommands()
-    {
-        Assert.True(WizardTraces.Hides("wizwish"));
-        Assert.True(WizardTraces.Hides("#wizmap - map the level"));
-        Assert.True(WizardTraces.Hides("levelchange"));
-        Assert.False(WizardTraces.Hides("wipe"));
-        Assert.False(WizardTraces.Hides("#pray - pray to your god"));
-    }
 }
