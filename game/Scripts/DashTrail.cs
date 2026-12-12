@@ -4,14 +4,14 @@ namespace NetHack3D;
 
 /// <summary>
 /// Glowing tapered light-streak effect for creatures jumping across multiple
-/// tiles in a single turn. Builds a crossed double-ribbon mesh once and tweens
+/// tiles in a single turn. Builds a shared ribbon mesh once and tweens
 /// a light pulse from `from` to `to`, then frees itself.
 /// </summary>
 public static class DashTrail
 {
     public const float Duration = 0.32f;
     public const float TrailY = 0.42f;
-    private const float HalfWidth = 0.18f;
+    private const float HalfWidth = 0.36f;
     private static readonly StringName ColorParameter = "color";
     private static readonly StringName ProgressParameter = "progress";
     public static readonly Color DefaultColor = new(1.0f, 0.86f, 0.52f);
@@ -23,16 +23,22 @@ uniform vec3 color : source_color = vec3(1.0, 0.86, 0.52);
 uniform float progress = 0.0;
 
 void fragment() {
-	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float core = pow(clamp(across, 0.0, 1.0), 2.2);
-	float head = clamp(progress * 3.2, 0.0, 1.0);
-	float tail = smoothstep(0.12, 1.0, progress);
-	float along = smoothstep(tail, min(tail + 0.38, 1.0), UV.y)
-		* (1.0 - smoothstep(max(head - 0.06, 0.0), head + 0.02, UV.y));
-	float fade = 1.0 - smoothstep(0.55, 1.0, progress);
-	float intensity = clamp(along * core * fade, 0.0, 1.0);
-	ALBEDO = mix(color, vec3(1.0, 0.98, 0.9), core * 0.65) * 2.4;
-	ALPHA = intensity;
+	float x = UV.x * 2.0 - 1.0;
+	float y = UV.y;
+	float head = 1.0 - exp2(-10.0 * min(progress / 0.375, 1.0));
+	float tail = smoothstep(0.08, 1.0, progress);
+	float wake = smoothstep(tail, tail + 0.16, y)
+		* (1.0 - smoothstep(head - 0.055, head, y));
+	float spread = sin(PI * y) * (1.0 - smoothstep(head - 0.32, head, y));
+	float bend = spread * 0.17 * sin(7.0 * y - 2.0 * progress);
+	float offset = x - bend;
+	float core = exp2(-95.0 * offset * offset);
+	float halo = exp2(-9.0 * offset * offset);
+	float wisp_offset = offset - spread * (0.32 + 0.12 * sin(9.0 * y));
+	float wisp = exp2(-145.0 * wisp_offset * wisp_offset) * spread;
+	float fade = 1.0 - smoothstep(0.4, 1.0, progress);
+	ALBEDO = mix(color, vec3(1.0, 0.98, 0.9), core * 0.72) * 2.4;
+	ALPHA = wake * fade * (0.65 * core + 0.32 * halo + 0.4 * wisp);
 }
 """;
 
@@ -72,7 +78,7 @@ void fragment() {
     public static Shader GetShader() => _shader ??= new Shader { Code = StreakShader };
 
     /// <summary>
-    /// Unit-length (z in [0, 1]) crossed horizontal + vertical tapered ribbon.
+    /// Unit-length horizontal canvas for the shader's soft streaks.
     /// </summary>
     private static ArrayMesh GetMesh()
     {
@@ -81,24 +87,8 @@ void fragment() {
 
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        float[] zs = { 0.0f, 0.85f, 1.0f };
-        float[] ws = { HalfWidth * 0.25f, HalfWidth, HalfWidth * 0.1f };
-        Vector3[] axes = { Vector3.Right, Vector3.Up };
-        foreach (var axis in axes)
-        {
-            for (int i = 0; i < zs.Length - 1; i++)
-            {
-                float z0 = zs[i];
-                float z1 = zs[i + 1];
-                float w0 = ws[i];
-                float w1 = ws[i + 1];
-                var p00 = -axis * w0 + new Vector3(0, 0, z0);
-                var p10 = axis * w0 + new Vector3(0, 0, z0);
-                var p11 = axis * w1 + new Vector3(0, 0, z1);
-                var p01 = -axis * w1 + new Vector3(0, 0, z1);
-                Quad(st, p00, p10, p11, p01, z0, z1);
-            }
-        }
+        var side = Vector3.Right * HalfWidth;
+        Quad(st, -side, side, side + Vector3.Back, -side + Vector3.Back, 0, 1);
         _mesh = st.Commit();
         return _mesh;
     }
