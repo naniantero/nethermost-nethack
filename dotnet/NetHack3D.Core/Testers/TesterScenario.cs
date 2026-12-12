@@ -16,7 +16,7 @@ public static class TesterScenarios
     public static readonly string[] Personas = { "newcomer-pad", "veteran-keys", "phone-touch" };
 
     /// <summary>The branches the wizard-mode Level teleport reaches (the names <c>^V</c>'s menu uses).</summary>
-    public static readonly string[] Branches = { "Dungeons of Doom", "Gnomish Mines", "Sokoban", "Gehennom" };
+    public static IEnumerable<string> Branches => Bench.DungeonBranches.Numbers.Keys;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

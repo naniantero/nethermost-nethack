@@ -84,6 +84,8 @@ public static class SmokeTest
 
         var shown = main.Messages.Lines();
         ctx.Check("smoke: messages show in log", g.Said.Count > 0 && shown.Count == Math.Min(g.Said.Count, MessageLog.MAX_LINES));
+        main.Messages.Clear();
+        ctx.Check("smoke: Clear empties the log and its history", main.Messages.Lines().Count == 0 && main.Messages.History.Lines().Count == 0);
 
         main.SendKey('i');
         ctx.Check("smoke: i opens the Items view, no menu", main.Items.IsOpen() && !main.Menu.IsOpen());

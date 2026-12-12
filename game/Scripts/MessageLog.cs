@@ -31,6 +31,14 @@ public partial class MessageLog : CanvasLayer
 
     public void ClearHistory() => History = new MessageHistory();
 
+    /// <summary>Drops every shown line and the history: the log starts empty (a runner's setup leaves no trace).</summary>
+    public void Clear()
+    {
+        while (_entries.Count > 0)
+            Drop();
+        ClearHistory();
+    }
+
     /// <summary>The widest a line goes before it wraps, at most: a reading width.</summary>
     public const float MaxLineWidth = 720.0f;
     /// <summary>The narrowest the log wraps at, however little room the top-left corner leaves: words, not letters, per line.</summary>

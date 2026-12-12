@@ -115,7 +115,6 @@ public sealed class HudWalker
         MinimapView or Minimap => ("minimap", null),
         MapScreen => ("map", null),
         GetposView => ("pick a spot", null),
-        DeathStage => ("death", null),
         MainMenuView => ("main menu", null),
         SettingsView => ("settings", null),
         MessageHistoryWindow => ("message history", null),

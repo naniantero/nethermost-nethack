@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Godot;
+using NetHack3D.Bench;
+using NetHack3D.Core;
+using NetHack3D.Core.Bench;
+using NetHack3D.Core.Testers;
+using NetHack3D.Tests;
+
+namespace NetHack3D.Testers;
+
+/// <summary>
+/// One agent tester's game (spec docs/superpowers/specs/2026-12-11-agent-testers-design.md §1, §3): boots the scenario's
+/// seeded wizard-mode game at the persona's device size, sets it up out of sight (kit, Level), opens the agent port, and
+/// ends the scenario at its goal, on death or at its time limit.
+/// <code>godot-mono [--rendering-method mobile] --path game -s res://Testers/AgentRunner.cs -- agent --scenarios &lt;abs json&gt;
+///   --scenario &lt;id&gt; --device &lt;deck|desktop|phone&gt; --port &lt;n&gt; --dir &lt;abs scenario dir&gt;</code>
+/// </summary>
+public partial class AgentRunner : SceneTree
+{
+    private const string ModeName = "agent";
+
+    /// <summary>After the end, the runner waits for the tester's next call (it reads the end), then this long before quitting.</summary>
+    private const double QuitAfterAnswer = 30;
+
+    /// <summary>The longest the runner stays up once the scenario has ended.</summary>
+    private const double QuitAtMost = 120;
+
+    /// <summary>The messages kept with the end record.</summary>
+    private const int LastMessages = 8;
+
+    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+
+    private TesterScenario _scenario = null!;
+    private string _dir = "";
+    private StreamWriter? _log;
+    private GameSession _game = null!;
+    private Main _main = null!;
+    private readonly LetterCardTally _tally = new();
+    private int _startDepth, _startTurn;
+
+    /// <summary>Said lines from the setup (the wish, the teleport): never shown to the tester.</summary>
+    private int _setupSaid;
+    private ulong _startMs;
+    private JsonObject? _ended;
+    private bool _setupDone;
+    private bool _phone;
+
+    public override void _Initialize() => Callable.From(RunAsync).CallDeferred();
+
+    private async void RunAsync()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        string? Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        string? scenarios = Arg("--scenarios"), id = Arg("--scenario"), device = Arg("--device"), dir = Arg("--dir");
+        if (args.FirstOrDefault() != ModeName || scenarios == null || id == null || dir == null
+            || !int.TryParse(Arg("--port"), out int port) || ParseDevice(device) is not AgentPort.Device dev)
+        {
+            GD.PrintErr($"Usage: -- {ModeName} --scenarios <abs json> --scenario <id> --device <deck|desktop|phone> --port <n> --dir <abs dir>");
+            Quit(BenchRunner.ExitUsage);
+            return;
+        }
+        Quit(await Run(scenarios, id, dev, port, dir));
+    }
+
+    private static AgentPort.Device? ParseDevice(string? d) => d switch
+    {
+        "deck" => AgentPort.Device.Deck,
+        "desktop" => AgentPort.Device.Desktop,
+        "phone" => AgentPort.Device.Phone,
+        _ => null,
+    };
+
+    private async Task<int> Run(string scenariosPath, string id, AgentPort.Device device, int port, string dir)
+    {
+        _dir = dir;
+        Directory.CreateDirectory(dir);
+        _log = new StreamWriter(Path.Combine(dir, "setup.log"), append: true) { AutoFlush = true };
+        var found = TesterScenarios.Parse(File.ReadAllText(scenariosPath)).FirstOrDefault(s => s.Id == id);
+        if (found == null)
+        {
+            Log($"no scenario '{id}' in {scenariosPath}");
+            return BenchRunner.ExitUsage;
+        }
+        _scenario = found;
+        _phone = device == AgentPort.Device.Phone;
+
+        BenchRunner.QuietWindow();
+        var ctx = new TestContext(this);
+        var size = device switch
+        {
+            AgentPort.Device.Phone => TestContext.PhoneSize,
+            AgentPort.Device.Desktop => TestContext.WideSize,
+            _ => TestContext.DefaultSize,
+        };
+        DisplayServer.WindowSetSize(size);
+        if (_phone)
+        {
+            HudButton.KeysShown = false;
+            WindowFit.InsetsForTests = TestContext.PhoneInsets;
+        }
+        HudButton.NoteDevice(device == AgentPort.Device.Deck
+            ? new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }
+            : new InputEventKey { Keycode = Key.Shift, Pressed = true });
+
+        // A fresh hints file: hints on, as for a new player.
+        Main.HintsDefault = ctx.RunFile("agent_hints_" + id);
+        File.Delete(ProjectSettings.GlobalizePath(Main.HintsDefault));
+
+        try
+        {
+            _game = await ctx.Boot(ctx.Rt("agent/" + id), size, m =>
+            {
+                m.Seed = _scenario.Seed;
+                m.DebugMode = true; // for ^W, ^V and "Die?"; the walker hides its traces
+                m.Character = _scenario.Character;
+            }) ?? throw new PartEnded(BenchOutcome.Hang, BenchRunner.ExitHang, "the Core gave no first Snapshot");
+            _main = _game.Main;
+            var driver = new CoreDriver(this, _main, _game) { Who = "agent " + id };
+            await Setup(driver);
+            driver.Detach();
+        }
+        catch (PartEnded e)
+        {
+            Log($"setup: {e.Outcome}: {e.Message}");
+            End("error", e.Message);
+            return e.ExitCode;
+        }
+
+        _main.Messages.Clear(); // no setup messages, no "wish"
+        _startDepth = _game.Snap.Depth;
+        _startTurn = AgentPort.Turn(_game.Snap);
+        _main.Level.TallyDepth = _startDepth; // the cards drawn before the next Snapshot
+        _main.Level.TallyTurn = _startTurn;
+        _main.Level.CardTally = _tally;
+        _startMs = Time.GetTicksMsec();
+        _setupSaid = _game.Said.Count;
+        _main.Bridge.SnapshotReceived += OnSnapshot;
+        _main.Bridge.GameEnded += _ => Died();
+        _setupDone = true;
+        Log($"setup done: dnum {_game.Snap.Dnum} depth {_startDepth}, turn {_startTurn}, HP {_game.Snap.Hp}/{_game.Snap.HpMax}");
+
+        var agentPort = new AgentPort(this, ctx, _game, device, dir) { Ended = () => _ended };
+        ulong? answeredAfterEnd = null;
+        agentPort.Answered = () =>
+        {
+            if (_ended != null) answeredAfterEnd ??= Time.GetTicksMsec();
+        };
+        agentPort.Listen(port);
+        Log($"listening on 127.0.0.1:{port}");
+
+        ulong endedAt = 0;
+        while (true)
+        {
+            await ctx.WaitFrame();
+            if (_phone) WindowFit.KeyboardForTests = _main.TextInput.IsOpen() ? TestContext.PhoneKeyboard : null;
+            if (_ended == null && Time.GetTicksMsec() - _startMs > (ulong)_scenario.MaxMinutes * 60_000)
+                End("stopped", $"the {_scenario.MaxMinutes}-minute limit");
+            if (_ended == null) continue;
+            if (endedAt == 0) endedAt = Time.GetTicksMsec();
+            ulong now = Time.GetTicksMsec();
+            if (answeredAfterEnd is ulong a && now - a > QuitAfterAnswer * 1000) break;
+            if (now - endedAt > QuitAtMost * 1000) break;
+        }
+        agentPort.Stop();
+        Log("quitting");
+        return BenchRunner.ExitOk;
+    }
+
+    /// <summary>The kit by wish, then the Level by teleport, then a rest: all before the tester sees anything.</summary>
+    private async Task Setup(CoreDriver driver)
+    {
+        await driver.ClearQuestions();
+        foreach (var line in _scenario.Kit)
+        {
+            await driver.Send(KeyCodes.Ctrl('w'));
+            await driver.SendText(line, CoreDriver.LevelGraceMs);
+            await driver.ClearQuestions();
+            Log($"wished: {line}");
+        }
+        if (!DungeonBranches.Numbers.TryGetValue(_scenario.Branch, out int dnum))
+            throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitUsage, $"unknown branch {_scenario.Branch}");
+        await driver.Teleport(dnum, _scenario.Depth, _scenario.Level);
+        await driver.Rest();
+        Log($"arrived: dnum {_game.Snap.Dnum} depth {_game.Snap.Depth}");
+    }
+
+    private void OnSnapshot(Snapshot s)
+    {
+        if (!_setupDone) return;
+        int turn = AgentPort.Turn(s);
+        _main.Level.TallyDepth = s.Depth;
+        _main.Level.TallyTurn = turn;
+        if (s.Prompt.Contains(CoreQuestion.DiePrompt, StringComparison.Ordinal))
+        {
+            Log($"turn {turn}: answered '{s.Prompt}' with y");
+            _main.Bridge.SendKey('y');
+            Died();
+            return;
+        }
+        if (_ended == null && ScenarioGoal.Ended(_scenario.Goal, _startDepth, _startTurn, s.Depth, turn) is string goal)
+            End(goal, null);
+    }
+
+    private void Died()
+    {
+        if (_ended != null) return;
+        var said = PlayedSaid().ToList();
+        End("died", said.LastOrDefault(m => m.Contains("die", StringComparison.OrdinalIgnoreCase)) ?? said.LastOrDefault());
+    }
+
+    /// <summary>Records the end (once) and writes end.json and tally.json.</summary>
+    private void End(string outcome, string? cause)
+    {
+        if (_ended != null) return;
+        var s = _game?.Snap;
+        _ended = new JsonObject
+        {
+            ["outcome"] = outcome,
+            ["depth"] = s?.Depth,
+            ["turn"] = s == null ? null : AgentPort.Turn(s),
+            ["cause"] = cause,
+            ["lastMessages"] = new JsonArray(PlayedSaid().Select(m => (JsonNode)m!).ToArray()),
+        };
+        File.WriteAllText(Path.Combine(_dir, "end.json"), _ended.ToJsonString(Json));
+        var tally = new JsonArray(_tally.Cards.Select(c => (JsonNode)new JsonObject
+        {
+            ["glyph"] = c.Glyph, ["letter"] = c.Letter, ["name"] = NetHack3D.Bridge.NetHackBridgeClient.GlyphName(c.Glyph),
+            ["count"] = c.Count, ["firstDepth"] = c.FirstDepth, ["firstTurn"] = c.FirstTurn,
+        }).ToArray());
+        File.WriteAllText(Path.Combine(_dir, "tally.json"), tally.ToJsonString(Json));
+        Log($"ended: {_ended.ToJsonString()}");
+    }
+
+    /// <summary>The last <see cref="LastMessages"/> lines said since the setup; none before it is done.</summary>
+    private IEnumerable<string> PlayedSaid() =>
+        !_setupDone ? Enumerable.Empty<string>() : _game.Said.Skip(_setupSaid).TakeLast(LastMessages);
+
+    private void Log(string line)
+    {
+        GD.Print($"agent {_scenario?.Id}: {line}");
+        _log?.WriteLine($"{DateTime.Now:HH:mm:ss} {line}");
+    }
+}
