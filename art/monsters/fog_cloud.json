@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 1.25,
+  "note": "NetHack: fog cloud.",
+  "radius": 0.32,
+  "float": 0.035,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.773, 0.827, 0.835],
+    "rim": [0.573, 0.675, 0.741]
+  },
+  "whorls": 6
+}

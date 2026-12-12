@@ -1,0 +1,12 @@
+{
+  "plan": "eye",
+  "real": 0.52,
+  "note": "NetHack: yellow light.",
+  "radius": 0.18,
+  "float": 0.38,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [1.0, 0.875, 0.047]
+  }
+}

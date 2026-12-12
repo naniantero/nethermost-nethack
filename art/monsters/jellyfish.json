@@ -1,0 +1,14 @@
+{
+  "plan": "eye",
+  "real": 0.59,
+  "note": "NetHack: jellyfish.",
+  "radius": 0.18,
+  "float": 0.42,
+  "segs": 10,
+  "rings": 7,
+  "colors": {
+    "body": [0.812, 0.529, 0.847],
+    "tendril": [0.514, 0.235, 0.62]
+  },
+  "tendrils": 11
+}

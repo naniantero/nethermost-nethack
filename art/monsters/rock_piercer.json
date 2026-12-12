@@ -1,0 +1,11 @@
+{
+  "plan": "blob",
+  "real": 0.88,
+  "note": "NetHack: rock piercer.",
+  "dome": [0.15, 0.42],
+  "colors": {
+    "body": [0.314, 0.282, 0.275],
+    "tip": [0.549, 0.486, 0.447]
+  },
+  "spire": true
+}

@@ -39,6 +39,15 @@ public static class SmokeTest
             NetHackBridgeClient.CorpseSpecies(-1) == -1 && jc >= 0
             && NetHackBridgeClient.MonsterName(NetHackBridgeClient.CorpseSpecies(jc)) == "jackal");
 
+        foreach (string name in new[] { "werejackal", "wererat", "werewolf" })
+        {
+            var forms = new List<string>();
+            for (int mon = 0; NetHackBridgeClient.MonsterName(mon) is { Length: > 0 } species; mon++)
+                if (species == name)
+                    forms.Add(LevelView.ModelId(mon));
+            ctx.Check($"smoke: distinct {name} models", forms.SequenceEqual(new[] { name, name + "_human" }));
+        }
+
         bool moved = false;
         foreach (char ch in "hjklyubn")
         {

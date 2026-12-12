@@ -2088,8 +2088,23 @@ void fragment() {
         tw.TweenCallback(Callable.From(() => PlayAnim(anim, "idle")));
     }
 
+    // mons[] is constant. Were-creatures share a neutral name, animal first, human second.
+    private static readonly Lazy<string[]> ModelIds = new(() =>
+    {
+        var ids = new List<string>();
+        var seen = new HashSet<string>();
+        for (int mon = 0; ; mon++)
+        {
+            string name = NetHackBridgeClient.MonsterName(mon);
+            if (name.Length == 0)
+                return ids.ToArray();
+            string id = name.Replace(' ', '_');
+            ids.Add(seen.Add(id) ? id : id + "_human");
+        }
+    });
+
     /// <summary>A monster's key in <see cref="ModelScenes"/> and <see cref="Models"/>, and its model file's name.</summary>
-    public static string ModelId(int mon) => NetHackBridgeClient.MonsterName(mon).Replace(' ', '_');
+    public static string ModelId(int mon) => (uint)mon < ModelIds.Value.Length ? ModelIds.Value[mon] : "";
 
     /// <summary>The model file of the monster whose <see cref="ModelId"/> is <paramref name="id"/>.</summary>
     public static string ModelPath(string id) => $"res://models/monsters/{id}.glb";

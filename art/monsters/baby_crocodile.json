@@ -1,0 +1,29 @@
+{
+  "plan": "quadruped",
+  "real": 0.24,
+  "note": "NetHack: baby crocodile.",
+  "body": [0.36, 0.15, 0.115],
+  "leg": 0.0315,
+  "leg_width": 0.044,
+  "leg_splay": 0.03,
+  "head": 0.115,
+  "head_shape": [1.0, 1.15, 0.6],
+  "muzzle": 0.135,
+  "nose": false,
+  "eye": 1.0,
+  "ear": 0,
+  "tail": 0.45,
+  "tail_angle": -8,
+  "tail_width": 2.8,
+  "tail_curl": 102,
+  "colors": {
+    "fur": [0.192, 0.314, 0.224],
+    "belly": [0.765, 0.714, 0.49],
+    "paw": [0.45, 0.5, 0.3],
+    "eye": [1.0, 0.8, 0.208],
+    "muzzle": [0.271, 0.396, 0.196],
+    "spine": [0.098, 0.184, 0.133]
+  },
+  "muzzle_taper": [0.88, 0.8],
+  "spines": 7
+}

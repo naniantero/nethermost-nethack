@@ -1,0 +1,30 @@
+{
+  "plan": "humanoid",
+  "style": "kobold",
+  "eye_style": {
+    "iris": 1.1,
+    "pupil": "slit",
+    "pupil_size": 0.3
+  },
+  "real": 1.05,
+  "note": "NetHack: kobold shaman.",
+  "leg": 0.2229,
+  "leg_width": 0.0836,
+  "torso": [0.2451, 0.1449, 0.2786],
+  "head": 0.2229,
+  "arm": 0.2674,
+  "arm_width": 0.0669,
+  "muzzle": 0.078,
+  "ear": 0.0891,
+  "tail": 0.1671,
+  "helmet": 0.12,
+  "colors": {
+    "skin": [0.627, 0.435, 0.216],
+    "shirt": [0.224, 0.49, 0.835],
+    "pants": [0.3, 0.25, 0.2],
+    "boots": [0.55, 0.3, 0.45],
+    "belt": [1.0, 0.761, 0.267],
+    "eye": [0.9, 0.75, 0.1],
+    "ear": [0.627, 0.435, 0.216]
+  }
+}

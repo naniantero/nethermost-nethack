@@ -628,7 +628,11 @@ def blob(d):
     """A heap on the floor: lichens, molds, acid blobs; with `stalk`, a mushroom."""
     r, h = d["dome"]
     bones = {"body": ((0, 0, h * 0.4), (0, -r, h * 0.4), None)}
-    if d.get("stalk"):
+    if d.get("spire"):   # piercers: chipped stone tapering to a point
+        cone("base", "body", r, r * 0.75, h * 0.3, (0, 0, h * 0.15), "body", verts=7)
+        cone("tip", "body", r * 0.78, 0, h * 0.74, (0, 0, h * 0.63), "tip", verts=7)
+        top = h
+    elif d.get("stalk"):
         sr, sh, cr, ch = d["stalk"]
         cone("stem", "body", sr, sr * 0.8, sh, (0, 0, sh / 2), "stem", verts=7)
         _dome("cap", "body", cr, ch, (0, 0, sh - ch * 0.1), "body")
@@ -667,7 +671,15 @@ def eye(d):
     r, fz = d["radius"], d["float"]
     zc = fz + r
     bones = {"body": ((0, 0, zc), (0, -r, zc), None)}
-    _ball("ball", "body", r, (0, 0, zc), "body", segs=d.get("segs", 12), rings=d.get("rings", 8))
+    if d.get("whorls"):   # vortex: offset rings widen towards the top
+        n = d["whorls"]
+        for i in range(n):
+            t = (i + 0.5) / n
+            _egg("whorl", "body", (r * (0.32 + t * 0.7), r * t, r * 1.65 / n),
+                 (r * 0.12 * math.cos(i * 2), r * 0.12 * math.sin(i * 2), fz + r * 2 * t),
+                 "rim" if i % 2 else "body", 9, 4, rot=(0, 9, i * 55))
+    else:
+        _ball("ball", "body", r, (0, 0, zc), "body", segs=d.get("segs", 12), rings=d.get("rings", 8))
     if d.get("iris"):
         ir = r * d["iris"]
         cone("iris", "body", ir, ir * 0.9, r * 0.12, (0, -r * 0.94, zc), "iris", rot=(90, 0, 0), verts=12)
