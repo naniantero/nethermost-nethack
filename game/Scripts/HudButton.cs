@@ -343,9 +343,12 @@ public static class HudButton
             b.AddThemeStyleboxOverride(box, room);
         if (icon != null)
         {
+            var finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/hud_logo.gdshader") };
+            finish.SetShaderParameter("icon", true);
             var pic = new TextureRect
             {
                 Name = BareIconName,
+                Material = finish,
                 Texture = icon,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -373,7 +376,7 @@ public static class HudButton
         foreach (var s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
             b.AddThemeColorOverride(s, text);
         if (b.GetNodeOrNull<TextureRect>(BareIconName) is { } pic)
-            pic.SelfModulate = lit ? HudTheme.HoverGold : HudTheme.BronzeBright;
+            ((ShaderMaterial)pic.Material).SetShaderParameter("gold", lit ? HudTheme.HoverGold : HudTheme.BronzeBright);
     }
 
     /// <summary>A gold SVG icon in a slot frame, with hover sheen and press punch (the ★ Favourites button; the Hub button through Compass); no icon when `icon` is null.</summary>

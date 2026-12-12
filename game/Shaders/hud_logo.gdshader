@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform float top = 0.0;
 uniform float bottom = 112.0;
 uniform vec4 gold : source_color;
+uniform bool icon = false; // Hub SVGs encode relief in grayscale.
 varying vec2 pos;
 
 void vertex() {
@@ -11,7 +12,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = (pos - vec2(0.0, top)) / (bottom - top);
+	vec2 p = icon ? UV : (pos - vec2(0.0, top)) / (bottom - top);
 	float h = p.y + 0.026 * sin(3.2 * p.x);
 	vec3 ivory = vec3(1.0, 0.97, 0.82);
 	vec3 bronze = vec3(0.52, 0.29, 0.10);
@@ -25,5 +26,8 @@ void fragment() {
 	float below = texture(TEXTURE, UV + step_uv).a;
 	metal = mix(metal, ivory, 1.0 - above);
 	metal *= 0.62 + 0.38 * below;
+	if (icon) {
+		metal *= COLOR.r * (0.55 + 0.65 * gold.r);
+	}
 	COLOR = vec4(metal, COLOR.a);
 }

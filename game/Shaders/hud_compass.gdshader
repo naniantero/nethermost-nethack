@@ -1,8 +1,9 @@
 shader_type canvas_item;
+#include "res://Shaders/hud_common.gdshaderinc"
 
 // The Hub's compass rose, drawn from distance fields so it stays crisp at any size: a forged ring with
 // tick marks, four short diagonal points, four long cardinal points (each half lit, half in shade), a
-// hollow hub. `lit` (N, E, S, W, 0..1, tweened) lights a cardinal point and glows behind its label.
+// polished pivot. `lit` (N, E, S, W, 0..1, tweened) lights a cardinal point and glows behind its label.
 // Pixel space: the rect is `size` px, the rose centred in it, `rose_r` the cardinal tip's radius.
 
 uniform vec2 size = vec2(700.0, 500.0);
@@ -76,7 +77,9 @@ vec3 metal(vec2 dir, float side, vec2 p, float len, float glow) {
 	vec3 light = mix(bronze_bright.rgb, gold.rgb, 0.4 + 0.6 * along);
 	vec3 c = mix(shade, light, smoothstep(0.35, 0.65, t));
 	vec3 hot = mix(mix(bronze_mid.rgb, hover_gold.rgb, 0.45), mix(gold.rgb, vec3(1.0, 0.95, 0.8), 0.35 * along), smoothstep(0.35, 0.65, t));
-	return mix(c * 0.86, hot, glow); // the points at rest a shade darker than the lit one
+	// A band of reflected sky across the facets, like the title lettering.
+	float reflection = 1.0 - smoothstep(0.0, 0.24, abs(along - 0.44 + face * 0.16));
+	return mix(mix(c * 0.86, hot, glow), vec3(1.0, 0.97, 0.82), reflection * (0.12 + 0.34 * t));
 }
 
 void fragment() {
@@ -123,12 +126,31 @@ void fragment() {
 	float r_sh = length(sh);
 	over(acc, vec3(0.0), 0.45 * fill(abs(r_sh - ring_c) - ring_w - 1.0));
 
-	float ring_light = 0.5 + 0.5 * dot(normalize(p + 1e-4), -LIGHT_DIR);
-	vec3 ring_col = mix(bronze_dark.rgb * 1.2, bronze_bright.rgb, ring_light);
-	ring_col = mix(ring_col, bronze_dark.rgb * 0.6, smoothstep(-2.2, -0.6, d_ring)); // engraved edge
+	// The small HUD button keeps the open silhouette. The Hub gets a recessed,
+	// brushed dial with minute divisions and a rolled brass rim.
+	vec2 radial = p / max(r, 0.001);
+	float facing = dot(radial, LIGHT_DIR);
+	float grain = hash21(floor(p)) - 0.5;
+	vec3 ring_col = mix(bronze_dark.rgb, bronze_bright.rgb, 0.5 + 0.5 * facing);
+	if (pool > 0.0 && r < ring_c + ring_w + 2.0) {
+		float rho = r / R;
+		float brush = 0.025 * sin(r * 2.4) + 0.07 * grain;
+		vec3 dial = mix(obsidian.rgb, bronze_dark.rgb, 0.4 + 0.3 * facing);
+		dial *= 1.0 - 0.7 * smoothstep(0.46, 0.59, rho);
+		over(acc, dial + brush, fill(r - ring_c));
+		float ticks = R > 110.0 ? 128.0 : 64.0;
+		float tick = abs(fract(ang * ticks / TAU + 0.5) - 0.5) * TAU * r / ticks;
+		over(acc, bronze_bright.rgb, 0.62 * fill(max(tick - 0.4, abs(r - R * 0.569) - R * 0.012)));
+		float bevel = (r - ring_c) / ring_w;
+		float shine = 0.5 + 0.5 * facing * bevel;
+		ring_col = mix(bronze_dark.rgb, gold.rgb, shine) + brush;
+		ring_col += vec3(0.42, 0.37, 0.29) * pow(abs(facing), 8.0) * (1.0 - abs(bevel));
+		ring_col *= 1.0 - 0.72 * fill(abs(r - ring_c) - 0.55);
+		over(acc, obsidian.rgb, fill(d_ring - 1.0));
+	}
 	over(acc, ring_col, fill(d_ring));
 	over(acc, bronze_mid.rgb, 0.7 * fill(d_inner));
-	over(acc, bronze_mid.rgb, 0.8 * fill(d_ticks));
+	over(acc, gold.rgb, fill(d_ticks));
 	over(acc, bronze_bright.rgb, 0.85 * fill(d_diag));
 
 	// Diagonal points, under the cardinal ones.
@@ -169,19 +191,24 @@ void fragment() {
 			float side = s == 0 ? 1.0 : -1.0;
 			float d = half_point(p, dd, len, cb, side);
 			vec3 c = metal(dd, side, p, len, l);
-			c = mix(c, bronze_dark.rgb * 0.5, smoothstep(-1.6, -0.4, d));
+			if (pool > 0.0) {
+				c += 0.09 * grain;
+				c = mix(c, gold.rgb, 0.6 * fill(abs(d + 1.7) - 0.45));
+			}
+			c = mix(c, bronze_dark.rgb * 0.5, smoothstep(-1.35, -0.35, d));
 			over(acc, c, fill(d));
 		}
 	}
 
-	// The hub: a gold collar round an obsidian hole.
+	// The hub: a gold collar round a domed obsidian pivot.
 	float d_collar = r - 0.095 * R;
 	float d_hole = r - 0.055 * R;
 	over(acc, vec3(0.0), 0.5 * fill(r_sh - 0.095 * R - 1.0));
-	vec3 collar = mix(bronze_mid.rgb, gold.rgb, 0.5 + 0.5 * dot(normalize(p + 1e-4), -LIGHT_DIR));
+	vec3 collar = mix(bronze_mid.rgb, gold.rgb, 0.5 + 0.5 * facing);
 	collar = mix(collar, bronze_dark.rgb * 0.6, smoothstep(-1.6, -0.4, d_collar));
 	over(acc, collar, fill(d_collar));
-	over(acc, obsidian.rgb, fill(d_hole));
+	float gloss = 1.0 - smoothstep(0.0, 0.042 * R, length(p - LIGHT_DIR * 0.026 * R));
+	over(acc, mix(obsidian.rgb, bronze_bright.rgb, 0.62 * gloss), fill(d_hole));
 	over(acc, gold.rgb, 0.5 * fill(length(p - vec2(-0.018, -0.018) * R) - 0.012 * R)); // a glint
 
 	COLOR = vec4(acc.rgb / max(acc.a, 1e-4), acc.a);

@@ -37,10 +37,10 @@ public partial class HubView : CanvasLayer
 
     private static readonly System.Collections.Generic.Dictionary<HubTab, (string Icon, int Point)> Looks = new()
     {
-        [HubTab.Character] = ("cmd_attributes", 0),
-        [HubTab.Spells] = ("cmd_cast", 1),
-        [HubTab.Map] = ("cmd_overview", 2),
-        [HubTab.Items] = ("cmd_inventory", 3),
+        [HubTab.Character] = ("hub_character", 0),
+        [HubTab.Spells] = ("hub_spells", 1),
+        [HubTab.Map] = ("hub_map", 2),
+        [HubTab.Items] = ("hub_items", 3),
     };
 
     /// <summary>A view picked: Main opens it and closes the Hub.</summary>
