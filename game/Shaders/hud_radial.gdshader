@@ -9,6 +9,8 @@ uniform int hover_idx = -1;
 uniform float gap_rad = 0.032;
 uniform float dwell_ratio : hint_range(0.0, 1.0) = 0.0;
 uniform float center_active : hint_range(0.0, 1.0) = 0.0;
+uniform float split_half = 0.0; // > 0: the middle holds three bands (Up, Self, Down), split this far above and below centre
+uniform int centre_band = -1; // the band under the pointer: 0 Up, 1 Self, 2 Down
 
 uniform vec4 bg_outer : source_color = vec4(0.075, 0.058, 0.044, 0.91);
 uniform vec4 bg_inner : source_color = vec4(0.045, 0.035, 0.026, 0.94);
@@ -103,6 +105,13 @@ void fragment() {
 			float c_t = clamp(r / max(c_r, 1.0), 0.0, 1.0);
 			vec3 c_fill = mix(bg_outer.rgb * 1.15, bg_inner.rgb * 0.85, c_t);
 			c_fill += gold_accent.rgb * center_active * 0.08;
+			if (split_half > 0.0) {
+				int band = p.y < -split_half ? 0 : (p.y > split_half ? 2 : 1);
+				if (band == centre_band)
+					c_fill = mix(c_fill, hover_top.rgb, 0.85);
+				float line_d = abs(abs(p.y) - split_half);
+				c_fill = mix(c_fill, metal, (1.0 - smoothstep(0.6, 1.4, line_d)) * 0.8);
+			}
 			float c_rim = 1.0 - smoothstep(1.5, 2.5, c_d);
 			vec3 c_rim_col = mix(metal, gold_accent.rgb, center_active * 0.5);
 			vec3 c_rgb = mix(c_fill, c_rim_col, c_rim);

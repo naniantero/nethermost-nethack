@@ -58,8 +58,19 @@ public sealed class PendingReplies
     /// <summary>The Items view answered "list everything": its letter is picked from the full list that comes next.</summary>
     public void PickAgain(string letter) => _pick = letter;
 
-    /// <summary>A click on Tile t sent.</summary>
-    public void Clicked(TilePos t) => Aimed = t;
+    /// <summary>
+    /// A click on Tile t sent, with the Snapshot it answers. On the map (no window, question or getpos), a Tile beside
+    /// the Hero owes its direction: cmd.c `domouseaction` turns a click on a closed or locked door there into `doopen`
+    /// or `dokick`, which ask "In what direction?", and the click already named it.
+    /// </summary>
+    public void Clicked(Snapshot? s, TilePos t)
+    {
+        Aimed = t;
+        _answers.Clear();
+        if (s is { Menu: null, Getpos: null, TextInput: null, Prompt.Length: 0 }
+            && TileCommands.MoveKeys.FirstOrDefault(m => s.Hero + m.Step == t) is { Key: not '\0' } move)
+            _answers.Enqueue(new Answer(CoreText.DirectionAsk, move.Key));
+    }
 
     /// <summary>A key sent, with the Snapshot it answers: a move key with no window open (or a direction asked) aims.</summary>
     public void Sent(Snapshot? s, int key)

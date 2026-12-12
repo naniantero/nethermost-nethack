@@ -4,6 +4,7 @@ namespace NetHack3D.Core;
 public sealed record Answer(string Ask, int Key);
 
 /// <param name="Answers">After `Pick`, replies to the Core's next questions, each only to its own (Unlock: direction, "Unlock it?").</param>
+/// <param name="Offered">False for a prompt's answer its own list leaves out ("[hb>]"): shown dimmed, still picked.</param>
 public sealed record CommandEntry(
     string Label,
     int[]? Keys = null,
@@ -11,7 +12,8 @@ public sealed record CommandEntry(
     int[]? Then = null,
     IReadOnlyList<CommandEntry>? More = null,
     string? Pick = null,
-    IReadOnlyList<Answer>? Answers = null)
+    IReadOnlyList<Answer>? Answers = null,
+    bool Offered = true)
 {
     /// <summary>The keycap a list shows for it: its first key when that can stand on a keycap, else "".</summary>
     public string KeyCap => Keys is { Length: > 0 } k ? KeyCodes.Cap(k[0]) ?? "" : "";

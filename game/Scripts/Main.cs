@@ -513,8 +513,9 @@ public partial class Main : Node3D
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));
         else
             ShowQuestions(snap);
-        // Not in a fight: the ring would take the moves meant for the monster beside the Hero.
-        if (!heroDied && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null
+        // Not in a fight: the ring would take the moves meant for the monster beside the Hero. Not after a key's bump
+        // either: NetHack's "This door is locked." stands, and the keys typed next (a count) stay the game's (issue 40).
+        if (!heroDied && _pointer && lockedDoor is { } door && snap.Prompt.Length == 0 && snap.Menu == null && snap.TextInput == null
             && !Hostiles.Beside(snap, NetHackBridgeClient.GlyphName))
             OpenTileRing(door);
     }
@@ -525,13 +526,13 @@ public partial class Main : Node3D
         if (_snap == null)
             return;
         Tip.HideTip();
-        OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false);
+        OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false, byGame: true);
     }
 
     /// <summary>The Command ring of Tile `t`, drawn at `at` on screen; `held` while a button or touch keeps it open.</summary>
-    private void OpenRingAt(TilePos t, Vector2 at, bool held)
+    private void OpenRingAt(TilePos t, Vector2 at, bool held, bool byGame = false)
     {
-        Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held);
+        Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held, byGame: byGame);
     }
 
     /// <summary>What the Hero can do at Tile `t` now.</summary>
@@ -595,7 +596,9 @@ public partial class Main : Node3D
                 answers.Title,
                 false,
                 answers.Center,
-                purpose: RingPurpose.Prompt); // its answers keep their own keys (y, n, a direction)
+                RingPurpose.Prompt, // its answers keep their own keys (y, n, a direction)
+                answers.Up,
+                answers.Down);
             Messages.PromptBeside(Ring.RingRect()); // the question stays readable, not under the ring (until it closes)
         }
         else if (Ring.AsksPrompt())
@@ -1385,7 +1388,7 @@ public partial class Main : Node3D
             return;
         _pointer = true;
         _awaiting = true;
-        _replies.Clicked(t);
+        _replies.Clicked(_snap, t);
         Bridge.SendClick(t.X, t.Y);
     }
 

@@ -54,5 +54,21 @@ public class ItemVerbsAndPromptsTests
         Assert.Equal("kulnjbhy", string.Concat(dir.Entries.Select(e => (char)e.Keys![0])));
         Assert.Equal("Self", dir.Center!.Label);
         Assert.Equal(new[] { (int)'.' }, dir.Center.Keys);
+        Assert.Equal(new[] { (int)'<' }, dir.Up!.Keys);
+        Assert.Equal(new[] { (int)'>' }, dir.Down!.Keys);
+        Assert.True(dir.Entries.All(e => e.Offered) && dir.Center.Offered && dir.Up.Offered && dir.Down.Offered);
+    }
+
+    [Fact]
+    public void PromptAnswers_DigPromptsList_DimsTheDirectionsItLeavesOut()
+    {
+        // dig.c use_pick_axe: "[hb>]" lists the directions worth digging; the rest stay, dimmed (clockwise from N: SW, W).
+        var dig = PromptAnswers.ForPrompt("In what direction do you want to dig? [hb>]", "");
+        Assert.NotNull(dig);
+        Assert.Equal("bh", string.Concat(dig!.Entries.Where(e => e.Offered).Select(e => (char)e.Keys![0])));
+        Assert.Equal(8, dig.Entries.Count);
+        Assert.True(dig.Down!.Offered);
+        Assert.False(dig.Up!.Offered);
+        Assert.False(dig.Center!.Offered);
     }
 }

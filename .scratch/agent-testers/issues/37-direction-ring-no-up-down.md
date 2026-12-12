@@ -1,6 +1,6 @@
 # 37 — The direction ring has no Up or Down
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: high
 Seen in: 20261212-193558

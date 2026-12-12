@@ -1,6 +1,6 @@
 # 40 — The locked-door ring opens for keyboard players and takes their keys
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261212-193558

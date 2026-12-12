@@ -198,12 +198,32 @@ public class PendingRepliesTests
         Assert.Equal(new TilePos(11, 5), p.Aimed);
         p.Sent(Snap(), 's');
         Assert.Null(p.Aimed);
-        p.Clicked(new TilePos(3, 3));
+        p.Clicked(Snap(), new TilePos(3, 3));
         Assert.Equal(new TilePos(3, 3), p.Aimed);
         p.Sent(null, 'h'); // no Snapshot yet: the aim stays
         Assert.Equal(new TilePos(3, 3), p.Aimed);
         p.Travel(new TilePos(4, 4), null);
         Assert.Equal(new TilePos(4, 4), p.Aimed);
+    }
+
+    [Fact]
+    public void A_click_beside_the_Hero_answers_the_direction_its_Core_command_asks()
+    {
+        // cmd.c domouseaction: a click on a closed door beside the Hero queues doopen, which asks a direction.
+        var p = new PendingReplies();
+        p.Clicked(Snap(), Hero + new TilePos(1, 0));
+        Assert.Equal(new[] { (int)'l' }, Keys(p.Next(Snap("In what direction?"), HereRows)));
+        Assert.Null(p.Next(Snap("In what direction?"), HereRows));
+
+        p.Clicked(Snap(), Hero + new TilePos(-1, 1));
+        Assert.Null(p.Next(Snap(), HereRows)); // a plain step: nothing asked, the answer goes
+        Assert.Null(p.Next(Snap("In what direction?"), HereRows));
+
+        p.Clicked(Snap(), Hero + new TilePos(3, 0)); // a travel: no direction owed
+        Assert.Null(p.Next(Snap("In what direction?"), HereRows));
+
+        p.Clicked(Snap(getpos: Hero), Hero + new TilePos(0, 1)); // getpos picks the Tile: no direction owed
+        Assert.Null(p.Next(Snap("In what direction?"), HereRows));
     }
 
     [Fact]

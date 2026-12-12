@@ -68,6 +68,12 @@ public static class RingKeysTest
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '!', shift: true));
         ctx.Check("ring keys: Shift+1 is the game's !: closes, picks nothing", picked == "" && !ring.IsOpen(), picked);
 
+        picked = "";
+        ring.Open(new Vector2(640, 400), Entries("Kick", "Unlock"), "locked door", false, byGame: true);
+        ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key2, '2'));
+        ctx.Check("ring keys: on a ring the game opened, a digit is a count: closes, picks nothing (issue 40)",
+            picked == "" && !ring.IsOpen(), picked);
+
         ring.Open(new Vector2(640, 400), Entries("Yes", "No"), "Unlock it?", false, null, RingPurpose.Prompt);
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '1'));
         ctx.Check("ring keys: a prompt's ring takes no numbers: its answers keep their keys", picked == "" && !ring.IsOpen(), picked);
@@ -123,6 +129,38 @@ public static class RingKeysTest
         await ctx.Pad(JoyButton.DpadLeft);
         await ctx.Pad(JoyButton.A);
         ctx.Check("ring pad: in a direction ring D-pad Left aims W, not the last entry", picked == "W", picked);
+
+        // Up and Down (issue 37): LB and RB on the pad, the middle's top and bottom for a click or tap.
+        var dirRing = PromptAnswers.ForPrompt("In what direction do you want to dig? [hb>]", "")!;
+        void OpenDir() => ring.Open(new Vector2(640, 400), dirRing.Entries, dirRing.Title, false, dirRing.Center,
+            RingPurpose.Prompt, dirRing.Up, dirRing.Down);
+        picked = "";
+        OpenDir();
+        await ctx.Pad(JoyButton.RightShoulder);
+        ctx.Check("ring pad: RB on a direction ring picks Down", picked == "Down" && !ring.IsOpen(), picked);
+        picked = "";
+        OpenDir();
+        await ctx.Pad(JoyButton.LeftShoulder);
+        ctx.Check("ring pad: LB on a direction ring picks Up", picked == "Up" && !ring.IsOpen(), picked);
+        picked = "";
+        OpenDir();
+        await ctx.Pad(JoyButton.A);
+        ctx.Check("ring pad: A with nothing aimed is still Self", picked == "Self", picked);
+        TestContext.UseKeys();
+        foreach (var (dy, want) in new[] { (-40f, "Up"), (0f, "Self"), (40f, "Down") })
+        {
+            picked = "";
+            OpenDir();
+            ctx.Root.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = new Vector2(640, 400 + dy) });
+            ctx.Check($"ring click: {dy:+0;-0;0} px off the middle picks {want}", picked == want && !ring.IsOpen(), picked);
+        }
+        OpenDir();
+        ctx.Hover(new Vector2(640, 440));
+        await ctx.Shot("ring-direction-updown");
+        var shown = ring.Drawn().Entries;
+        ctx.Check("ring: a direction ring's text lists Up and Down",
+            shown.Any(e => e.Label == "Up") && shown.Any(e => e.Label == "Down"), string.Join(",", shown.Select(e => e.Label)));
+        ring.Close();
         picked = "";
         ring.Open(new Vector2(640, 400), Entries("Pick up", "Search", "Look here", "Inventory"), "you", false);
         await ctx.Pad(JoyButton.DpadRight);

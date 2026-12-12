@@ -26,8 +26,8 @@ public enum RingPurpose
 /// too. Esc in a sub-ring goes back one ring. A ring may have a `center`
 /// entry, picked in the middle instead of closing. Any other key closes the
 /// ring and goes on to the game: the keyboard always works. 1…9 (the top row, not the keypad's
-/// moves) pick the entries in order, each shown with its number (a Commands ring; a prompt's answers keep their
-/// own keys).
+/// moves) pick the entries in order, each shown with its number (a Commands ring the player opened; a prompt's answers
+/// keep their own keys, and on a ring the game opened a digit is the game's count).
 /// Entries are TileCommands' or PromptAnswers'.
 /// </summary>
 [GlobalClass]
@@ -37,6 +37,8 @@ public partial class RadialMenu : CanvasLayer
     public delegate void cancelledEventHandler();
 
     private const float INNER = 46.0f;
+    private const float SplitInner = 66.0f; // a direction ring's middle, wide enough for Up, Self and Down in three bands
+    private const float BandHalf = 20.0f; // Self's band reaches this far up and down from the centre; Up and Down beyond
     private const float OUTER = 150.0f;
     private const float MidRadius = (INNER + OUTER) / 2.0f; // where the labels sit and pads aim
     private const float GAP = 0.03f; // radians between segments
@@ -49,7 +51,7 @@ public partial class RadialMenu : CanvasLayer
     private const float BaselineDrop = 5.0f; // the words' baseline below a point (a segment's, or the centre's title)
     private const float BaselineUnderIcon = 15.0f; // the same, when an icon sits above the words
     private const float HoverPush = 3.0f; // a hovered segment's label moves out by this much
-    private const float CentrePad = 8.0f; // the centre title keeps this far inside INNER, each side
+    private const float CentrePad = 8.0f; // the centre title keeps this far inside the middle's edge, each side
     private const float PopFromScale = 0.86f; // the ring grows from this as it opens
     private static readonly Color LabelOutline = new(0.02f, 0.015f, 0.01f, 0.92f); // near HudTheme.OverViewOutlineColor, not it: ticket 52, decision 4
     private static Shader? _ringShader;
@@ -103,9 +105,14 @@ public partial class RadialMenu : CanvasLayer
     private float _dwell;
     private Vector2 _pressedAt = Vector2.Zero; // near the screen edge the ring opens away from it
     private CommandEntry? _centerEntry;
+    private CommandEntry? _up; // a direction ring's Up and Down, in the middle over and under Self
+    private CommandEntry? _down;
+    private float _inner = INNER; // the middle's radius: wider while Up and Down share it
+    private int _band = -1; // the middle's band the pointer is over: 0 Up, 1 Self, 2 Down
     private ColorRect _blur = null!;
     private Tween? _blurTween;
     private bool _stickFree = true; // false while a stick held since a game-opened ring is still out (the walk into a door)
+    private bool _byGame; // the game opened it (a locked door), not the player: digits stay the game's (a count)
 
     public override void _Ready()
     {
@@ -173,10 +180,18 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
     /// <param name="purpose">A Tile's Commands (1…9 pick them) or a prompt's answers (they keep their own keys).</param>
+    /// <param name="up">A direction ring's Up: the middle's top band (LB on the pad); `down` its bottom (RB).</param>
+    /// <param name="byGame">The game opened it, not the player: a top-row digit closes it and goes on as a count.</param>
     public void Open(Vector2 at, IReadOnlyList<CommandEntry> entries, string title = "", bool held = true, CommandEntry? center = null,
-        RingPurpose purpose = RingPurpose.Commands)
+        RingPurpose purpose = RingPurpose.Commands, CommandEntry? up = null, CommandEntry? down = null, bool byGame = false)
     {
         Purpose = purpose;
+        _byGame = byGame;
+        _up = up;
+        _down = down;
+        _inner = up != null || down != null ? SplitInner : INNER;
+        _ringMat.SetShaderParameter("inner_r", _inner);
+        _ringMat.SetShaderParameter("split_half", up != null || down != null ? BandHalf : 0.0f);
         Vector2 size = _canvas.GetViewportRect().Size;
         var disc = new Vector2(OUTER, OUTER);
         _center = HudTip.KeepInSafeArea(at - disc, 2 * disc, size) + disc; // clear of a phone's camera cutout
@@ -230,7 +245,20 @@ public partial class RadialMenu : CanvasLayer
     /// it is aimed.
     /// </summary>
     public (string Centre, IReadOnlyList<(string Label, string? Key, bool Aimed)> Entries) Drawn() =>
-        (CentreText(), Enumerable.Range(0, _entries.Count).Select(k => (LabelOf(k), CapOf(k), k == _hover)).ToList());
+        (CentreText(), Enumerable.Range(0, _entries.Count).Select(k => (LabelOf(k), CapOf(k), k == _hover))
+            .Concat(MiddleExtras().Select(m => (m.Entry.Label, CapOf(m.Entry), _band == m.Band)))
+            .ToList());
+
+    /// <summary>Up and Down, with their bands, while the root ring has them.</summary>
+    private IEnumerable<(CommandEntry Entry, int Band)> MiddleExtras()
+    {
+        if (_stack.Count > 0)
+            yield break;
+        if (_up != null)
+            yield return (_up, 0);
+        if (_down != null)
+            yield return (_down, 2);
+    }
 
     /// <summary>The words in the middle: the ring's title, with a back mark in a More… ring.</summary>
     private string CentreText() => _stack.Count == 0 ? _title : "‹ " + _title;
@@ -240,6 +268,7 @@ public partial class RadialMenu : CanvasLayer
         _entries = entries;
         _title = title;
         _hover = -1;
+        _band = -1;
         _dwell = 0.0f;
         SyncShader();
         _labelsLayer.QueueRedraw();
@@ -253,6 +282,7 @@ public partial class RadialMenu : CanvasLayer
         _ringMat.SetShaderParameter("dwell_ratio", Mathf.Clamp(_dwell / DWELL, 0.0f, 1.0f));
         bool centerActive = _stack.Count > 0 || _centerEntry != null;
         _ringMat.SetShaderParameter("center_active", centerActive ? 1.0f : 0.0f);
+        _ringMat.SetShaderParameter("centre_band", _band);
     }
 
     private void PlayPop()
@@ -278,7 +308,7 @@ public partial class RadialMenu : CanvasLayer
     private int IndexAt(Vector2 p)
     {
         Vector2 v = p - _center;
-        if (v.Length() < INNER || _entries.Count == 0)
+        if (v.Length() < _inner || _entries.Count == 0)
             return -1;
         float step = Mathf.Tau / _entries.Count;
         return Mathf.PosMod(Mathf.RoundToInt((v.Angle() + Mathf.Pi / 2.0f) / step), _entries.Count);
@@ -300,7 +330,7 @@ public partial class RadialMenu : CanvasLayer
             }
             var code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode; // AZERTY's top row too
             int n = (int)(code - Key.Key0); // the top row only: the keypad's digits are moves
-            if (Purpose == RingPurpose.Commands && n is >= 1 and <= 9 && !key.ShiftPressed && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
+            if (Purpose == RingPurpose.Commands && !_byGame && n is >= 1 and <= 9 && !key.ShiftPressed && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
             {
                 GetViewport().SetInputAsHandled();
                 if (n <= _entries.Count)
@@ -351,10 +381,14 @@ public partial class RadialMenu : CanvasLayer
             bool left = e is InputEventScreenTouch || (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left);
             Vector2 pos = e is InputEventMouseButton mb2 ? mb2.Position : ((InputEventScreenTouch)e).Position;
             int k = IndexAt(pos);
-            bool middle = (pos - _center).Length() < INNER;
+            bool middle = (pos - _center).Length() < _inner;
             if (left && k >= 0)
             {
                 Pick(k);
+            }
+            else if (left && middle && _stack.Count == 0 && BandEntry(BandAt(pos)) is { } extra)
+            {
+                PickCenter(extra);
             }
             else if (left && middle && _centerEntry is { } center && _stack.Count == 0)
             {
@@ -403,6 +437,12 @@ public partial class RadialMenu : CanvasLayer
                 case JoyButton.B:
                     BackOrDismiss();
                     break;
+                case JoyButton.LeftShoulder when _stack.Count == 0 && _up is { } up:
+                    PickCenter(up);
+                    break;
+                case JoyButton.RightShoulder when _stack.Count == 0 && _down is { } down:
+                    PickCenter(down);
+                    break;
                 case JoyButton.Y when Purpose == RingPurpose.Commands && FaceButtonEntry() is int y:
                     Pick(y); // the entry whose cap shows Ⓨ: one search, as the entry does (the map's Ⓨ holds on)
                     break;
@@ -428,7 +468,27 @@ public partial class RadialMenu : CanvasLayer
             Aim(_center + v.Normalized() * MidRadius);
     }
 
-    private void Aim(Vector2 p) => AimIndex(IndexAt(p));
+    private void Aim(Vector2 p)
+    {
+        AimIndex(IndexAt(p));
+        int band = (p - _center).Length() < _inner && _stack.Count == 0 && (_up ?? _down) != null ? BandAt(p) : -1;
+        if (band != _band)
+        {
+            _band = band;
+            SyncShader();
+            _labelsLayer.QueueRedraw();
+        }
+    }
+
+    /// <summary>The middle's band at a point: 0 over Self's (Up), 1 Self's, 2 under it (Down).</summary>
+    private int BandAt(Vector2 p)
+    {
+        float dy = p.Y - _center.Y;
+        return dy < -BandHalf ? 0 : dy > BandHalf ? 2 : 1;
+    }
+
+    /// <summary>Up or Down for its band, when the ring has it; null for Self's band.</summary>
+    private CommandEntry? BandEntry(int band) => band switch { 0 => _up, 2 => _down, _ => null };
 
     private void AimIndex(int h)
     {
@@ -450,7 +510,7 @@ public partial class RadialMenu : CanvasLayer
             Pick(_hover);
     }
 
-    /// <summary>The middle entry (Self in a direction ring) picked.</summary>
+    /// <summary>A middle entry (Self, Up or Down in a direction ring) picked.</summary>
     private void PickCenter(CommandEntry center)
     {
         Close();
@@ -533,43 +593,60 @@ public partial class RadialMenu : CanvasLayer
             string label = LabelOf(k);
             Vector2 dir = Vector2.FromAngle(AngleOf(k));
             Vector2 at = midPt + dir * (MidRadius + (hov ? HoverPush : 0.0f));
-            Color fg = hov ? HudTheme.GoldAccent : HudTheme.ParchmentText;
+            float alpha = _entries[k].Offered ? 1.0f : HudTheme.FadedAlpha;
 
             var icon = IconFor(label);
-            string? cap = CapOf(k);
-            float capRoom = cap == null ? 0 : HudButton.KeycapWidth(cap) + HudTheme.SpaceS;
-            var (shown, fontSize) = Fit(label, LabelWidth - capRoom);
-            float textW = HudButton.SerifFont.GetStringSize(shown, HorizontalAlignment.Left, -1, fontSize).X;
-            float left = at.X - (capRoom + textW) * 0.5f; // the cap and the words centred as one label
             if (icon != null)
             {
                 var iconRect = new Rect2(at.X - LabelIconSize * 0.5f, at.Y - LabelIconRise, LabelIconSize, LabelIconSize);
-                _labelsLayer.DrawTextureRect(icon, iconRect, false, hov ? HudTheme.GoldAccent : HudTheme.BronzeBright);
+                _labelsLayer.DrawTextureRect(icon, iconRect, false, (hov ? HudTheme.GoldAccent : HudTheme.BronzeBright) with { A = alpha });
             }
-            Vector2 textPos = new(left + capRoom, at.Y + (icon != null ? BaselineUnderIcon : BaselineDrop));
-            _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, LabelOutlineSize, LabelOutline);
-            _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, fg);
-            if (cap != null)
-            {
-                float top = HudButton.CapsMid(textPos.Y, fontSize) - HudButton.KeycapHeight * 0.5f;
-                HudButton.DrawKeycap(_labelsLayer, new Vector2(left, top), cap, hov ? HudTheme.GoldAccent : HudTheme.BronzeMid);
-            }
+            PaintLabel(at, icon != null ? BaselineUnderIcon : BaselineDrop, label, CapOf(k), hov, alpha, LabelWidth);
+        }
+
+        // A direction ring's middle: Up over Self, Down under it, each in its band.
+        float bandW = (_inner - CentrePad) * 2.0f;
+        foreach (var (entry, band) in MiddleExtras())
+        {
+            var at = midPt + new Vector2(0, (band - 1) * (BandHalf + (_inner - BandHalf) * 0.5f) - 2.0f);
+            PaintLabel(at, BaselineDrop, entry.Label, CapOf(entry), _band == band, entry.Offered ? 1.0f : HudTheme.FadedAlpha, bandW);
         }
 
         string mid = CentreText();
         if (!string.IsNullOrEmpty(mid))
         {
-            float cw = (INNER - CentrePad) * 2.0f;
+            float cw = (_inner - CentrePad) * 2.0f;
             Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + BaselineDrop);
-            Color cCol = _stack.Count > 0 ? HudTheme.GoldAccent : HudTheme.BronzeBright;
+            Color cCol = _stack.Count > 0 || (_band == 1 && (_up ?? _down) != null) ? HudTheme.GoldAccent : HudTheme.BronzeBright;
+            if (_stack.Count == 0 && _centerEntry is { Offered: false })
+                cCol.A = HudTheme.FadedAlpha;
             var (cText, cSize) = Fit(mid, cw);
-            _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, LabelOutlineSize, LabelOutline);
+            _labelsLayer.DrawStringOutline(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, LabelOutlineSize, LabelOutline with { A = LabelOutline.A * cCol.A });
             _labelsLayer.DrawString(HudButton.SerifFont, cPos, cText, HorizontalAlignment.Center, cw, cSize, cCol);
         }
     }
 
+    /// <summary>A label at `at`: its keycap and words centred as one, the words fit to `width`; dimmed by `alpha`.</summary>
+    private void PaintLabel(Vector2 at, float baselineDrop, string label, string? cap, bool hov, float alpha, float width)
+    {
+        Color fg = (hov ? HudTheme.GoldAccent : HudTheme.ParchmentText) with { A = alpha };
+        float capRoom = cap == null ? 0 : HudButton.KeycapWidth(cap) + HudTheme.SpaceS;
+        var (shown, fontSize) = Fit(label, width - capRoom);
+        float textW = HudButton.SerifFont.GetStringSize(shown, HorizontalAlignment.Left, -1, fontSize).X;
+        float left = at.X - (capRoom + textW) * 0.5f; // the cap and the words centred as one label
+        Vector2 textPos = new(left + capRoom, at.Y + baselineDrop);
+        _labelsLayer.DrawStringOutline(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, LabelOutlineSize,
+            LabelOutline with { A = LabelOutline.A * alpha });
+        _labelsLayer.DrawString(HudButton.SerifFont, textPos, shown, HorizontalAlignment.Left, -1, fontSize, fg);
+        if (cap != null)
+        {
+            float top = HudButton.CapsMid(textPos.Y, fontSize) - HudButton.KeycapHeight * 0.5f;
+            HudButton.DrawKeycap(_labelsLayer, new Vector2(left, top), cap, (hov ? HudTheme.GoldAccent : HudTheme.BronzeMid) with { A = alpha });
+        }
+    }
+
     /// <summary>
-    /// The key in entry `k`'s keycap: its number (1…9) on a Command ring; on a prompt's ring the answer's
+    /// The key in entry `k`'s keycap: its number (1…9) on a Command ring the player opened; on a prompt's ring the answer's
     /// own key (y, n, a direction). While the pad was used last (its buttons type neither) only a Command ring's entry
     /// that a face button sends by itself on the map has one: that button (Search's Ⓨ), to teach the shortcut.
     /// </summary>
@@ -580,8 +657,18 @@ public partial class RadialMenu : CanvasLayer
         if (HudButton.PadKeys())
             return Purpose == RingPurpose.Commands ? PadInput.FaceButtonOf(_entries[k]) : null;
         if (Purpose == RingPurpose.Commands)
-            return k < 9 ? (k + 1).ToString() : null;
+            return k < 9 && !_byGame ? (k + 1).ToString() : null;
         return _entries[k].Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
+    }
+
+    /// <summary>Up's or Down's keycap: its key (&lt;, &gt;), or LB / RB while the pad was used last.</summary>
+    private string? CapOf(CommandEntry extra)
+    {
+        if (!HudButton.KeysShown)
+            return null;
+        if (HudButton.PadKeys())
+            return extra == _up ? "LB" : "RB";
+        return extra.Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
     }
 
     /// <summary>`text` at TextBody if it fits `width`, else TextSmall, else TextSmall cut short with "…".</summary>

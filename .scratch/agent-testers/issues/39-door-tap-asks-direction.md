@@ -1,6 +1,6 @@
 # 39 — A tap on a closed door beside the Hero asks "In what direction?"
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261212-193558
