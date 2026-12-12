@@ -1,9 +1,9 @@
 # 07 — Corridors are too dark to follow in the 3D view
 
-Status: done
+Status: needs-triage
 Category: clunky
 Size: high
-Seen in: 20261212-141213, 20261212-193558
+Seen in: 20261212-141213, 20261212-193558, 20261212-231038
 
 ## What players met
 Four of five testers, on all three devices, couldn't see where corridors go: known corridors out of the Hero's light
@@ -56,3 +56,21 @@ did for corridors, judged on Deck (1280×800) and phone (852×393) renders. Then
 what the Core says is known, no new light. Developer's choice which first.
 
 2026-12-12: developer's choice 1c (from Deck and phone renders of current / 1a / 1b / both): remembered room and cave floor keeps a 0.45 glow (`LevelView.FloorGlowRemembered`), and the player zooms the camera (`FollowCamera.PlayerZoom` 0.8–1.8): mouse wheel, trackpad or two-finger pinch (Core `Pinch`), the right stick on the map. Not done: in-view lit floor far from any light stays dim (option 1d, not chosen).
+
+2026-12-12, run 20261212-231038 (at `87fd72c`, the 0.45 floor glow and the player zoom in): returned, smaller. Two of five
+testers again found the view dark or cramped; nobody named corridors, and the remembered floor now reads in the
+screenshots. What is left: unlit rooms, where NetHack itself shows only the Tiles beside the Hero (the terminal does the
+same), and a camera the veteran found cramped. The zoom exists (`FollowCamera.PlayerZoom` 0.8–1.8: mouse wheel, pinch,
+the right stick on the map), but nothing in the game names it, and no tester could try it: the testers' `press` tool
+has the left stick only, no wheel, no pinch (`dotnet/NetHack3D.Testers/TesterTools.cs`).
+- dlvl1-pad final report: "Rooms are dark, so I could rarely see an exit." Screenshots
+  `20261212-231038/dlvl1-pad/screens/010.png` (turn 129, Dlvl 2 arrival: one small lit room, black round it), `003.png`.
+- dlvl5-keys (turn 3, depth 5, odd): "Dark room: only a 3x3 patch is visible, and there is no 2D map on screen."
+  Screenshot `20261212-231038/dlvl5-keys/screens/001.png` (turn 3: the Hero's 3×3 in a black screen).
+- dlvl5-keys verdict (turn 279): "the 3D camera is cramped so I used the Map tab a lot."
+
+Next: teach the zoom where players look: the `start` card's texts in `dotnet/NetHack3D.Core/NewcomerHints.cs`
+("Pull the camera back: mouse wheel / pinch / right stick") and the design system's pad map; costs a veteran nothing
+(principle 2). Tester side: a `zoom` argument for `press` (right stick on pad, wheel on keys, pinch on touch) in
+`TesterTools.cs` and `game/Testers/AgentPort.cs`, so the next run can judge the zoom. The 3×3 in an unlit room is
+NetHack's (vision.c) and stays.

@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-193558
+Seen in: 20261212-193558, 20261212-231038
 
 ## What players met
 The veteran missed the terminal's autoopen: running or travelling into a closed door said "That door is closed." and
@@ -23,3 +23,10 @@ doesn't change it). It may also say "The door resists!" (lock.c, a `rnl` roll).
 None: NetHack's rules (ADR 0003). The HUD's part: the pad has no Open and its door card doesn't say a run stops (issue
 42); a tap on a door beside the Hero asks a direction (issue 39). Worth a check: a keys case that `l` into a closed door
 gives "The door opens." or "The door resists!", never "That door is closed.", to confirm the veteran's walks were runs.
+
+## Comments
+
+2026-12-12, run 20261212-231038: the pad newcomer's RT runs stopped beside the pet. hack.c `lookaround` stops a run when a
+visible monster stands in the way it runs (`infront && !context.travel`), a pet too. NetHack's rule.
+- dlvl1-pad (turn 175, depth 3, good): "Clunky: ... runs stop for the pet constantly."
+- dlvl1-pad final report: "Runs keep stopping next to the pet."
