@@ -1,6 +1,6 @@
 # 30 — Pad travel from the Map tab "did nothing useful"
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: low
 Seen in: 20261212-181310
@@ -20,3 +20,10 @@ the Oracle's peaceful centaurs (issue 13). Unconfirmed which.
 First a pad case in `game/Tests/GetposTest.cs`: open the Map tab, push the stick to a far explored Tile, Ⓐ, and the
 Hero travels. If it passes, `game/Scripts/MapScreen.cs` `Travel`: on the Hero's own Tile, return false and keep the map
 open, and have the legend (`ShowLegend`) say "move the cursor with the stick, Ⓐ: travel there".
+
+## Comments
+
+2026-12-12: pad travel to a far Tile works (new `PadTest` case: D-pad the cursor 3+ Tiles out, Ⓐ, the Hero gets
+there), so the likely cause was Ⓐ pressed at once on the Hero's own Tile, where the cursor opens: that closed the map
+and travelled nowhere. `MapScreen.Travel` now does nothing there (the map stays open), and the pad legend starts with
+"Stick: move the cursor".

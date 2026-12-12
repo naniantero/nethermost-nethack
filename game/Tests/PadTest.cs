@@ -147,6 +147,13 @@ public static class PadTest
         await ctx.Pad(JoyButton.A);
         ctx.Check("pad: Start, D-pad ↓, A opens the full map through the Hub", main.MapScreen.IsOpen() && main.MapScreen.PadCursor == at,
             $"{main.MapScreen.PadCursor}");
+        // A on the Hero's own Tile (the cursor's start) travels nowhere: the map stays open (agent-tester issue 30).
+        await ctx.Pad(JoyButton.A);
+        await g.Quiet();
+        ctx.Check("full map: A on the Hero's own Tile keeps the map open", main.MapScreen.IsOpen() && g.Snap.Hero == at,
+            $"open {main.MapScreen.IsOpen()} hero {g.Snap.Hero}");
+        ctx.Check("full map: the pad legend says the stick moves the cursor", main.MapScreen.LegendText().Contains("Stick"),
+            main.MapScreen.LegendText());
         // A travels to a free neighbouring floor tile.
         TilePos? step = null;
         foreach (var (dx, dy, b) in new[] { (-1, 0, JoyButton.DpadLeft), (1, 0, JoyButton.DpadRight), (0, -1, JoyButton.DpadUp), (0, 1, JoyButton.DpadDown) })
@@ -176,6 +183,35 @@ public static class PadTest
             await ctx.Pad(JoyButton.B);
         }
         ctx.Check("pad: the full map is closed", !main.MapScreen.IsOpen());
+
+        // A far Tile too (agent-tester issue 30: "travel from the map did nothing useful"): the D-pad walks the cursor
+        // three or more Tiles out to a seen floor Tile, and A travels there.
+        var home = g.Snap.Hero;
+        TilePos? far = null;
+        for (int i = 0; i < MapConstants.Cols * MapConstants.Rows && far == null; i++)
+        {
+            var t = new TilePos(i % MapConstants.Cols, i / MapConstants.Cols);
+            int d = Math.Max(Math.Abs(t.X - home.X), Math.Abs(t.Y - home.Y));
+            if (d >= 3 && d <= 6 && g.Snap.Terrain[i] == (byte)TerrainKind.Floor && g.Snap.GClass[i] == (byte)GlyphClass.Terrain
+                && (g.Snap.Flags[i] & (byte)TileFlags.Seen) != 0)
+                far = t;
+        }
+        if (far is TilePos goal)
+        {
+            await ctx.Pad(JoyButton.Start);
+            await ctx.Pad(JoyButton.DpadDown);
+            await ctx.Pad(JoyButton.A);
+            for (int n = 0; n < Math.Abs(goal.X - home.X); n++)
+                await ctx.Pad(goal.X > home.X ? JoyButton.DpadRight : JoyButton.DpadLeft);
+            for (int n = 0; n < Math.Abs(goal.Y - home.Y); n++)
+                await ctx.Pad(goal.Y > home.Y ? JoyButton.DpadDown : JoyButton.DpadUp);
+            ctx.Check("full map: the D-pad walks the cursor to a far Tile", main.MapScreen.PadCursor == goal, $"{main.MapScreen.PadCursor} vs {goal}");
+            await ctx.Pad(JoyButton.A);
+            await g.Until(() => g.Snap.Hero == goal, 8);
+            ctx.Check("full map: A travels to a far Tile", g.Snap.Hero == goal && !main.MapScreen.IsOpen(), $"{home} -> {g.Snap.Hero} vs {goal}");
+        }
+        else
+            ctx.Skip("full map: A travels to a far Tile", "no seen floor Tile 3–6 away");
 
         await g.End();
         await HeldIntoAFight(ctx);

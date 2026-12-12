@@ -65,10 +65,13 @@ public partial class MapScreen : CanvasLayer
     }
 
     private void ShowLegend() => HudText.SetKeyHint(_legend, HudButton.PadKeys()
-        ? HudText.JoinHints("{Ⓐ}: travel there", ViewTabs.HintTail(true))
+        ? HudText.JoinHints("{Stick}: move the cursor", "{Ⓐ}: travel there", ViewTabs.HintTail(true))
         : HudText.JoinHints("{Click} or {Arrows} and {Enter}: travel there", ViewTabs.HintTail(false, "Ctrl-M")));
 
     public bool IsOpen() => Visible;
+
+    /// <summary>The legend's words; for tests.</summary>
+    public string LegendText() => _legend.GetParsedText();
 
     /// <summary>The panel's rect on screen (for tests).</summary>
     public Rect2 PanelRect() => _panel.GetGlobalRect();
@@ -113,10 +116,11 @@ public partial class MapScreen : CanvasLayer
         Point(View.Frame.Clamp(at)); // the frame holds every explored Tile: past it is nothing to travel to
     }
 
-    /// <summary>The pad's A: a click on the cursor's tile (Main closes the map and travels).</summary>
+    /// <summary>The pad's A: a click on the cursor's tile (Main closes the map and travels). On the Hero's own Tile, where
+    /// the cursor opens, nothing: the map stays open for a push of the stick (agent-tester issue 30).</summary>
     public bool Travel()
     {
-        if (PadCursor is not TilePos t)
+        if (PadCursor is not TilePos t || t == _snap?.Hero)
             return false;
         View.Click(t);
         return true;
