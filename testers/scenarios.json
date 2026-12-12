@@ -1,0 +1,17 @@
+[
+  {"id": "smoke", "seed": 0, "branch": "Dungeons of Doom", "depth": 1, "level": null, "character": "role:Valkyrie",
+   "kit": [], "persona": "newcomer-pad", "goal": {"descend": null, "maxTurns": 50}},
+  {"id": "dlvl1-pad", "seed": 0, "branch": "Dungeons of Doom", "depth": 1, "level": null, "character": "role:Valkyrie",
+   "kit": [], "persona": "newcomer-pad", "goal": {"descend": 2, "maxTurns": 1500}},
+  {"id": "dlvl5-keys", "seed": 0, "branch": "Dungeons of Doom", "depth": 5, "level": null, "character": "role:Samurai",
+   "kit": ["2 uncursed potions of healing", "uncursed scroll of teleportation", "uncursed +1 splint mail"],
+   "persona": "veteran-keys", "goal": {"descend": 3, "maxTurns": 1500}},
+  {"id": "mines3-phone", "seed": 0, "branch": "Gnomish Mines", "depth": 3, "level": null, "character": "role:Valkyrie,race:dwarf",
+   "kit": ["2 uncursed potions of healing", "uncursed pick-axe"], "persona": "phone-touch", "goal": {"descend": 3, "maxTurns": 1500}},
+  {"id": "soko-keys", "seed": 0, "branch": "Sokoban", "depth": 6, "level": "soko4", "character": "role:Wizard",
+   "kit": ["2 uncursed potions of healing"], "persona": "veteran-keys", "goal": {"descend": null, "maxTurns": 1000}},
+  {"id": "dlvl9-pad", "seed": 0, "branch": "Dungeons of Doom", "depth": 9, "level": null, "character": "role:Valkyrie",
+   "kit": ["blessed +3 long sword", "blessed +2 dwarvish mithril coat", "3 blessed potions of full healing",
+           "blessed amulet of life saving"],
+   "persona": "newcomer-pad", "goal": {"descend": 3, "maxTurns": 2000}}
+]
