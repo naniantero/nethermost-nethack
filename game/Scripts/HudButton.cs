@@ -160,6 +160,7 @@ public static class HudButton
     private static Shader MarkShader => _markShader ??= GD.Load<Shader>("res://Shaders/hud_tab.gdshader");
     private const string MarkName = "SelectedMark";
     private const string CursorMeta = "hud_cursor";
+    private const string BareLitMeta = "hud_bare_lit";
     private const string KeepLineMeta = "hud_mark_keep_line";
 
     /// <summary>
@@ -240,6 +241,9 @@ public static class HudButton
         mat.SetShaderParameter("line_inset", cursor ? 6.5f : 3.5f);
         mat.SetShaderParameter("line_on", !cursor || keep ? 1.0f : 0.0f);
     }
+
+    /// <summary>Whether the Bare choice `b` is lit (SetBareLit: the Hub's or Main menu's highlighted choice): for the testers' text screen.</summary>
+    public static bool BareLit(Button b) => b.HasMeta(BareLitMeta) && b.GetMeta(BareLitMeta).AsBool();
 
     /// <summary>Whether `b` has the keys' cursor frame (SetCursor).</summary>
     public static bool HasCursor(Button b) => b.HasMeta(CursorMeta) && b.GetMeta(CursorMeta).AsBool();
@@ -364,6 +368,7 @@ public static class HudButton
     /// <summary>A Bare choice's colours: `HoverGold` when lit (highlighted), parchment name and bronze icon at rest.</summary>
     public static void SetBareLit(Button b, bool lit)
     {
+        b.SetMeta(BareLitMeta, lit);
         Color text = lit ? HudTheme.HoverGold : HudTheme.ParchmentText;
         foreach (var s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
             b.AddThemeColorOverride(s, text);

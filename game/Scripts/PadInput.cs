@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using NetHack3D.Core;
 
@@ -5,8 +6,8 @@ namespace NetHack3D;
 
 /// <summary>
 /// The first gamepad's sticks and D-pad read as directions (dead zone applied), for Main.PadStep and the Command ring;
-/// and what a key or D-pad button means in any view: an accept key, an arrow's or D-pad button's step.
-/// Buttons' other meanings are Main.PadButton's.
+/// and what a key or D-pad button means in any view: an accept key, an arrow's or D-pad button's step; which entry a
+/// face button stands for (<see cref="FaceButtonOf"/>). Buttons' other meanings are Main.PadButton's.
 /// </summary>
 public static class PadInput
 {
@@ -52,6 +53,22 @@ public static class PadInput
     }
 
     public static int DirKey(Vector2 v) => PadDirection.DirKey(v.X, v.Y);
+
+    /// <summary>
+    /// The face button that runs <paramref name="e"/>'s Command by itself on the map (Main.PadButton: Ⓨ Search), as its
+    /// keycap, or null.
+    /// </summary>
+    public static string? FaceButtonOf(CommandEntry e) =>
+        e.Travel == null && e.Keys != null && e.Keys.SequenceEqual(Commands.Search.Keys!) ? "Ⓨ" : null;
+
+    /// <summary>The run key the stick points (the move key in upper case, as Shift+arrow).</summary>
+    public static int RunKey(Vector2 v) => PadDirection.RunKey(v.X, v.Y);
+
+    /// <summary>Whether the first pad's <paramref name="b"/> is down now.</summary>
+    public static bool Held(JoyButton b) => Input.IsJoyButtonPressed(Device(), b);
+
+    /// <summary>Whether the first pad's right trigger is down past <see cref="TriggerHeldAt"/>.</summary>
+    public static bool RightTriggerHeld() => Input.GetJoyAxis(Device(), JoyAxis.TriggerRight) >= TriggerHeldAt;
 
     /// <summary>A list's step along the stick's stronger axis, a tie to the vertical (Main's views; <see cref="PadDirection.Step4"/>).</summary>
     public static (int Dx, int Dy) Step4(Vector2 v) => PadDirection.Step4(v.X, v.Y);

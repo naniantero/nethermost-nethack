@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -12,9 +13,12 @@ namespace NetHack3D.Tests;
 /// </summary>
 public static class PadTest
 {
+    /// <summary>A start with room to walk and run and no monster near: a search or a run the Core stops proves nothing.</summary>
+    private const ulong Seed = 1;
+
     public static async Task Run(TestContext ctx)
     {
-        var g = await ctx.StartGame("pad", ctx.Rt("test_runtime_pad"), TestContext.WideSize);
+        var g = await ctx.StartGame("pad", ctx.Rt("test_runtime_pad"), TestContext.WideSize, m => m.Seed = Seed); // no monster beside the start
         if (g == null)
             return;
         var main = g.Main;
@@ -55,6 +59,52 @@ public static class PadTest
             break;
         }
         ctx.Check("pad: the left stick walks", g.Snap.Hero != start, g.Snap.Hero.ToString());
+
+        // Ⓨ tapped searches once; held past SearchHoldMs it searches on (20s).
+        async Task Answered()
+        {
+            for (int n = 0; n < 10; n++)
+                if (!await g.NextSnap(0.5))
+                    break;
+        }
+        int turn = StatusLine.Turn(g.Snap);
+        await ctx.Pad(JoyButton.Y);
+        await Answered();
+        int tapped = StatusLine.Turn(g.Snap) - turn;
+        ctx.Check("pad: a tapped Ⓨ searches one turn", tapped == 1, $"{tapped} turns");
+        turn = StatusLine.Turn(g.Snap);
+        const double pastHold = 0.3; // held this much longer than the hold needs
+        await ctx.PadHold(PadDirection.SearchHoldSeconds + pastHold, JoyButton.Y);
+        await Answered();
+        int held = StatusLine.Turn(g.Snap) - turn;
+        ctx.Check("pad: a held Ⓨ searches on (once, then a count of 20)",
+            held > 2 && held <= 1 + PadDirection.HeldSearchCount && g.Said.Contains($"Count: {PadDirection.HeldSearchCount}"),
+            $"{held} turns; said {string.Join(" | ", g.Said.TakeLast(3))}");
+
+        // RT held with the stick runs: the keys' Shift+direction, over more than one Tile in one push.
+        var from = g.Snap.Hero;
+        bool tried = false;
+        foreach (var (way, _, _) in TileCommands.MoveKeys)
+        {
+            var (dx, dy) = (way.X, way.Y);
+            bool open = Enumerable.Range(1, 3).All(n =>
+            {
+                var t = new TilePos(from.X + dx * n, from.Y + dy * n);
+                return t.InBounds && g.Snap.Terrain[t.Index] == (byte)TerrainKind.Floor && g.Snap.GClass[t.Index] == (byte)GlyphClass.Terrain;
+            });
+            if (!open)
+                continue;
+            tried = true;
+            double onePush = PadDirection.RepeatSeconds * 2 * 0.5; // half the walk's first repeat: one step if it walked
+            await ctx.PadHold(onePush, trigger: JoyAxis.TriggerRight, x: dx, y: dy);
+            await Answered();
+            break;
+        }
+        int ran = Math.Max(Math.Abs(g.Snap.Hero.X - from.X), Math.Abs(g.Snap.Hero.Y - from.Y));
+        if (!tried)
+            ctx.Skip("pad: RT held with the stick runs more than one Tile", "no three free floor Tiles in a line from the Hero");
+        else
+            ctx.Check("pad: RT held with the stick runs more than one Tile", ran >= 2, $"{from} -> {g.Snap.Hero}");
 
         var at = g.Snap.Hero;
         await ctx.Pad(JoyButton.Start);

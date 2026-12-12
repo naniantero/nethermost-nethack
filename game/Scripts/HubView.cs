@@ -218,6 +218,15 @@ public partial class HubView : CanvasLayer
 
     public Button ChoiceButton(HubTab t) => _choices[t];
 
+    /// <summary>Where on the rose `b` stands ("north", "east", "south", "west"), or null when it isn't one of its choices: for the testers' text screen.</summary>
+    public string? PlaceOf(Button b)
+    {
+        foreach (var (t, choice) in _choices)
+            if (choice == b)
+                return Looks[t].Point switch { 0 => "north", 1 => "east", 2 => "south", _ => "west" };
+        return null;
+    }
+
     /// <summary>For tests: the Main menu button under the rose.</summary>
     public Button MenuButton() => _menu;
 

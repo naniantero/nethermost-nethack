@@ -1,6 +1,6 @@
 # 10 — A pad newcomer isn't told that dead ends need searching, or that Ⓨ searches
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-141213, 20261212-172124
@@ -40,3 +40,11 @@ replay seed 4201 to the dead end with hints on. If `AtDeadEnd` stays false there
 holds for the Hero's own Tile and its unseen neighbours (the test fixture fills everything with seen `Stone`). If it
 fires, the card's words are fine and the newcomer missed it. Then show Ⓨ on the ring's Search entry as well
 (issue 22), so the shortcut is taught where they look.
+
+2026-12-12, diagnosis: from screenshot 007, the start room's east corridor ends one step past a bend, so the Hero
+there had corridor on her west and north-west. `AtDeadEnd` wanted rock on 7 of 8 sides, so it never fired at that end.
+The south end (one open side) would have fired, unless a card was already up or hints were off: the hints file is gone,
+so that is unknown. Fixed: a dead end is one open neighbour, or two side by side round the Hero (a bend's corner has its
+two apart). Cases in `NewcomerHintsTests`. The runner now logs each hint card coming and going in `setup.log`, and starts
+the hints afresh after its setup (`Main.RestartHints`: the setup's own Snapshots met the welcome card before the
+teleport). The pad text names the hold (issue 22).

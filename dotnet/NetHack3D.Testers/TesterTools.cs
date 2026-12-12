@@ -113,13 +113,13 @@ public sealed class TesterTools(TesterSession session)
         };
     }
 
-    [McpServerTool(Name = "press"), Description("Press one key (\"s\", \"S\", \"ctrl+d\", \"Esc\", \"Enter\", \"Tab\", \"Up\"…), one pad button (A, B, X, Y, Start, Back, LB, RB, LT, RT, Up, Down, Left, Right), or push the stick (N, NE, E, SE, S, SW, W, NW) for a moment. Give only one of key, pad or stick.")]
+    [McpServerTool(Name = "press"), Description("Press one key (\"s\", \"S\", \"ctrl+d\", \"Esc\", \"Enter\", \"Tab\", \"Up\"…), one pad button (A, B, X, Y, Start, Back, LB, RB, LT, RT, Up, Down, Left, Right), or push the stick (N, NE, E, SE, S, SW, W, NW) for a moment. A key goes alone; a pad button given with the stick is held down while the stick is pushed. A short push is a flick; a held stick (hold 1 or more) keeps going that way.")]
     public Task<string> Press(
         [Description("Your tester id.")] string tester,
         [Description("A keyboard key.")] string? key = null,
         [Description("A controller button.")] string? pad = null,
         [Description("A stick direction.")] string? stick = null,
-        [Description("Seconds to hold the stick (default 0.3).")] double? hold = null)
+        [Description("Seconds to hold the stick, or the pad button when there is no stick (default: the stick 0.3, a button a tap).")] double? hold = null)
     {
         var req = new JsonObject { ["op"] = "press" };
         if (key != null) req["key"] = key;

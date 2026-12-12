@@ -1,6 +1,6 @@
 # 11 — Vitals: bars and diamond carry no words; no Str/Dex/alignment at a glance
 
-Status: ready-for-agent
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -28,3 +28,5 @@ Labels only: "HP" / "Pw" in the bar figures and "Lvl" on the diamond. No Str/Dex
 2026-12-12: the bars read "HP 16 / 16" and "Pw 2 / 2"; the diamond has a "Lvl" caption over its number (serif, Caption
 role; the number down to TextLarge to make room; spaced capitals overran the diamond's edges). Case in
 `AgentViewTest`. No Str/Dex row (the developer's decision).
+
+2026-12-12: closed: the fix above shipped (labels in `AgentViewTest`).

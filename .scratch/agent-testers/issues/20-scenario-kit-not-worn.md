@@ -1,6 +1,6 @@
 # 20 — Scenario setup leaves the wished kit unworn
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: medium
 Seen in: 20261212-172124
@@ -26,3 +26,10 @@ weapon `w`. Then `driver.ClearQuestions()`, all before `EndDebug` and the tester
 Log it in `setup.log` ("worn: …"). Potions and tools stay in the pack. No player-facing hint is needed: a real start
 wears its kit. Every later run's dlvl9-pad and dlvl5-keys (its helmet) starts dressed. Say so in the commit, since it
 changes what runs compare against.
+
+## Comments
+
+2026-12-12: `AgentRunner.Setup` puts each wished item on as it comes (the new letter in the pack): armour `W`,
+amulet or ring `P` (a ring on the right hand), weapon `w`; potions, scrolls and tools stay in the pack. `setup.log`
+says "worn: … (slot)" or "not worn: …". dlvl9-pad and dlvl5-keys start dressed from now on: runs before this compare
+against a weaker character. The wear turns also move the Core's random numbers, so seed 4201's Dlvl 9 is a new Level.

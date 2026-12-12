@@ -47,6 +47,7 @@ public sealed class HudWalker
         var byNode = new Dictionary<Node, Section>();
         var ids = new Dictionary<int, Control>();
         var view = new Rect2(Vector2.Zero, root.GetVisibleRect().Size);
+        HubView? hub = null; // the open Hub, whose choices are read with their place on the rose
         Prune();
         Visit(root, null);
         var text = ScreenText.Format(
@@ -58,6 +59,7 @@ public sealed class HudWalker
         {
             if (node is CanvasLayer { Visible: false }) return;
             if (node is CanvasItem ci && !ci.Visible) return;
+            if (node is HubView h) hub = h;
             if (SectionFor(node) is var (name, title))
             {
                 section = new Section(name, title);
@@ -111,7 +113,8 @@ public sealed class HudWalker
             if (b is Button btn)
             {
                 if (HudButton.Marked(btn) || btn.ButtonPressed && btn.ToggleMode) state |= ItemState.Selected;
-                if (HudButton.HasCursor(btn)) state |= ItemState.Focused;
+                if (HudButton.HasCursor(btn) || HudButton.BareLit(btn)) state |= ItemState.Focused;
+                if (hub?.PlaceOf(btn) is string place) text += $" ({place})";
             }
             if (b.HasFocus()) state |= ItemState.Focused;
             int id = IdOf(b);

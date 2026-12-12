@@ -53,6 +53,9 @@ public partial class AgentRunner : SceneTree
     private bool _setupDone;
     private bool _phone;
 
+    /// <summary>The hint card last logged ("" for none): which cards the tester was shown, and how each went.</summary>
+    private string _hintLogged = "";
+
     /// <summary>When the last answer after the end went out; 0 before the end or with no answer since.</summary>
     private ulong _answeredAfterEnd;
 
@@ -150,6 +153,7 @@ public partial class AgentRunner : SceneTree
         // From here an ordinary game: no "Die?", no wizard questions, commands or end-of-game "debug mode" lines.
         _main.Bridge.EndDebug();
         _main.Messages.Clear(); // no setup messages, no "wish"
+        _main.RestartHints(); // the setup's own Snapshots met the welcome card at the start, before the teleport
         _startDepth = _game.Snap.Depth;
         _startTurn = StatusLine.Turn(_game.Snap);
         _main.Level.CardTally = _tally;
@@ -159,6 +163,7 @@ public partial class AgentRunner : SceneTree
         _main.Bridge.SnapshotReceived += OnSnapshot;
         _main.Bridge.GameEnded += OnGameEnded;
         _setupDone = true;
+        LogHint();
         Log($"setup done, wizard mode off: dnum {_game.Snap.Dnum} depth {_startDepth}, turn {_startTurn}, HP {_game.Snap.Hp}/{_game.Snap.HpMax}");
 
         var agentPort = new AgentPort(this, ctx, _game, device, dir) { Ended = () => _ended, Answered = OnAnswered };
@@ -218,10 +223,15 @@ public partial class AgentRunner : SceneTree
         await driver.ClearQuestions();
         foreach (var line in _scenario.Kit)
         {
+            var before = driver.Snap.Invent.Select(i => i.Letter).ToHashSet();
             await driver.Send(KeyCodes.Ctrl('w'));
             await driver.SendText(line, CoreDriver.LevelGraceMs);
             await driver.ClearQuestions();
             Log($"wished: {line}");
+            if (driver.Snap.Invent.FirstOrDefault(i => !before.Contains(i.Letter)) is { } got)
+                await PutOn(driver, got);
+            else
+                Log("not worn: no new item (merged into a stack?)");
         }
         if (!DungeonBranches.Numbers.TryGetValue(_scenario.Branch, out int dnum))
             throw new PartEnded(BenchOutcome.Error, BenchRunner.ExitUsage, $"unknown branch {_scenario.Branch}");
@@ -230,8 +240,25 @@ public partial class AgentRunner : SceneTree
         Log($"arrived: dnum {_game!.Snap.Dnum} depth {_game.Snap.Depth}");
     }
 
+    /// <summary>
+    /// A wished item lands in the pack; a real start wears its kit: armour is worn, an amulet put on, a weapon wielded,
+    /// as the Items view's verb does (the Core's item question answered by Main). A ring isn't: the finger question is
+    /// cancelled. Anything else stays in the pack.
+    /// </summary>
+    private async Task PutOn(CoreDriver driver, InventoryItem it)
+    {
+        if (ItemVerbs.ForItem(it).FirstOrDefault(e => e.Label is "Wear" or "Put on" or "Wield") is not { } verb) return;
+        await driver.Command(() => _main.Run(verb));
+        while (_main.Awaiting()) // Main's answer to the item question
+            if (!await _game!.NextSnap(CoreDriver.CommandTimeout)) break;
+        await driver.ClearQuestions();
+        var now = driver.Snap.Invent.FirstOrDefault(i => i.Letter == it.Letter);
+        Log(now != null && !string.IsNullOrEmpty(now.Slot) ? $"worn: {it.Name} ({now.Slot})" : $"not worn: {it.Name}{CoreDriver.SaidHead}{driver.LastSaid()}");
+    }
+
     private void OnSnapshot(Snapshot s)
     {
+        LogHint();
         if (s.HeroDied)
         {
             Died();
@@ -287,6 +314,15 @@ public partial class AgentRunner : SceneTree
     /// <summary>The last <see cref="LastMessages"/> lines said since the setup; none before it is done.</summary>
     private IEnumerable<string> PlayedSaid() =>
         !_setupDone ? Enumerable.Empty<string>() : _game!.Said.Skip(_setupSaid).TakeLast(LastMessages);
+
+    /// <summary>Logs a hint card coming or going (the hints file is deleted at teardown, so this is its only record).</summary>
+    private void LogHint()
+    {
+        string now = _main.Hints.NoteOpen() ? "(hints turned off)" : _main.Hints.ShownId();
+        if (now == _hintLogged) return;
+        Log(now == "" ? $"hint gone: {_hintLogged}" : $"hint: {now}");
+        _hintLogged = now;
+    }
 
     private void Log(string line)
     {

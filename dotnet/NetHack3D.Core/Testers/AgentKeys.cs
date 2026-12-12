@@ -9,11 +9,14 @@ public sealed record KeySpec(string? Named, char Char, bool Ctrl = false, bool S
 /// <summary>Reads the agent port's key and stick words: "s", "S", "ctrl+d", "Esc", "shift+Tab"; "N".."NW".</summary>
 public static class AgentKeys
 {
-    /// <summary>What a press may name: a key, a pad button or a stick direction, only one at a time.</summary>
-    public static readonly string[] PressKinds = { "key", "pad", "stick" };
+    /// <summary>The refusal of a press that <see cref="TooMany"/> finds.</summary>
+    public const string OnePress = "Press a key, a pad button or the stick; only a pad button can go with the stick (held while it is pushed).";
 
-    /// <summary>The refusal of a press naming more than one of <see cref="PressKinds"/>.</summary>
-    public const string OnePress = "Press only one thing at a time: a key, a pad button or the stick.";
+    /// <summary>
+    /// Whether a press (its arguments "key", "pad", "stick") names more than it can: a key with anything else. A pad
+    /// button with the stick is held while the stick is pushed (the right trigger's run).
+    /// </summary>
+    public static bool TooMany(Func<string, bool> names) => names("key") && (names("pad") || names("stick"));
 
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {

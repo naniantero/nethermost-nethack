@@ -22,6 +22,7 @@ then Android. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`.
 | Command ring on the right button: hold-drag-release or click; Tile Commands first, "More…" for the rest | done, verified by smoke test + `TileCommandsTests` |
 | Touch: tap moves, long press opens the Command ring; prompts after a pointer Command get a ring of answers (compass, Yes/No) | done, verified by smoke test (emulated touches) |
 | Gamepad: stick moves, B Esc, X the Here panel's first action (else pick up), Y search; Start opens the Hub, A the Here panel, D-pad ↑ Favourites (ADR 0008) | done, verified by `TestRunner -- pad` |
+| Pad search and run (2026-12-12, agent-tester issues 22, 23): Ⓨ held ~0.5 s searches 20 turns (the Core stops it); the Hero's ring shows Ⓨ on Search; right trigger held + a stick push runs (Shift+direction) | done, verified by `TestRunner -- pad` + `-- ring` |
 | Item Menus as a grid (Glyph, letter, name; grouped by kind; mouse, touch, keys, 2D gamepad cursor) | replaced by the Hub's Items view (ADR 0008), verified by `TestRunner -- hub` |
 | Tile names: mouse tooltip and ring middle, from the Glyph (spec 2026-12-07) | done, verified by smoke test |
 | Tile textures: masonry base look in the block shader (spec 2026-12-07) | done, verified by smoke test + developer look; more variety later |

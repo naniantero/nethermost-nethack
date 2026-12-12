@@ -130,6 +130,18 @@ public static class RingKeysTest
         ctx.Check("ring pad: with nothing aimed, D-pad Right aims the right-hand entry", picked == "Search", picked);
         ring.Close();
 
+        HudButton.NoteDevice(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }); // as Main notes a pad press
+        ring.Open(new Vector2(640, 400), new[] { Commands.PickUp, Commands.Search, Commands.Quaff }, "you", false);
+        var drawn = ring.Drawn().Entries;
+        ctx.Check("ring pad: Search carries Ⓨ, the button that searches on the map; the others no cap",
+            drawn.Single(e => e.Label == "Search").Key == "Ⓨ" && drawn.Where(e => e.Label != "Search").All(e => e.Key == null),
+            string.Join(", ", drawn.Select(e => $"{e.Label}:{e.Key}")));
+        picked = "";
+        await ctx.Pad(JoyButton.Y);
+        ctx.Check("ring pad: Ⓨ picks the entry its cap is on, Search", picked == "Search" && !ring.IsOpen(), picked);
+        ring.Close();
+        TestContext.UseKeys();
+
         ring.QueueFree();
         await ctx.WaitFrame();
     }

@@ -87,6 +87,40 @@ public class NewcomerHintsTests : IDisposable
         Assert.Contains(" s ", card.KeysText);
     }
 
+    /// <summary>
+    /// Rock all round, a corridor coming from the west along the row above the Hero, turning down at the Hero's column:
+    /// the Hero stands one step past the bend, the bend's corridor on her north-west as well as her north.
+    /// (Seed 4201, Dlvl 9, the start room's east corridor.)
+    /// </summary>
+    private static Snapshot PastABend(bool southOpen)
+    {
+        var s = Fixtures.Map(fill: TerrainKind.Stone, hero: Hero, glyphFill: 0, flags: (byte)(TileFlags.CanSee | TileFlags.Seen));
+        for (int x = Hero.X - 4; x <= Hero.X; x++)
+            s.Terrain[new TilePos(x, Hero.Y - 1).Index] = (byte)TerrainKind.Corridor;
+        s.Terrain[Hero.Index] = (byte)TerrainKind.Corridor;
+        if (southOpen)
+            s.Terrain[(Hero + new TilePos(0, 1)).Index] = (byte)TerrainKind.Corridor;
+        return s;
+    }
+
+    [Fact]
+    public void ACorridorThatEndsJustPastABend_HintsToSearch()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(PastABend(southOpen: true), Name));
+        Assert.Equal("dead_end", h.Next(PastABend(southOpen: false), Name)?.Id);
+    }
+
+    [Fact]
+    public void TheCornerOfABend_IsNoDeadEnd()
+    {
+        var h = PastStart();
+        var s = Fixtures.Map(fill: TerrainKind.Stone, hero: Hero, glyphFill: 0, flags: (byte)(TileFlags.CanSee | TileFlags.Seen));
+        foreach (var d in new[] { new TilePos(-1, 0), new TilePos(0, 0), new TilePos(0, 1) }) // in from the west, on to the south
+            s.Terrain[(Hero + d).Index] = (byte)TerrainKind.Corridor;
+        Assert.Null(h.Next(s, Name));
+    }
+
     [Fact]
     public void AHostileMonsterInView_PointsAtIt_ButAPetDoesNot()
     {
@@ -327,5 +361,15 @@ public class NewcomerHintsTests : IDisposable
         var card = h.Next(Room(hunger: "Hungry"), Name)!;
         Assert.Equal("hungry", card.Id);
         Assert.Equal(card, h.Follow(card, Room(), Name));
+    }
+
+    [Fact]
+    public void TheWelcomeCard_GoesOnceTheHeroHasMoved()
+    {
+        var h = new NewcomerHints(TempPath());
+        var card = h.Next(Room(), Name)!;
+        Assert.Equal("start", card.Id);
+        Assert.Equal(card, h.Follow(card, Room(), Name)); // a turn spent on the spot: still there
+        Assert.Null(h.Follow(card, Room(hero: Hero + new TilePos(1, 0)), Name));
     }
 }

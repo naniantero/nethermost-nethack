@@ -1,6 +1,6 @@
 # 21 — Tester text screen: the Hub's lit point and its compass places are missing
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: low
 Seen in: 20261212-172124
@@ -28,3 +28,9 @@ so nothing reads it. Make `SetBareLit` set a meta flag the way `SetCursor` sets 
 read it as `ItemState.Focused`. Then give each Hub choice its compass place in the text ("Items (west)"), from
 `HubView`'s `Looks` point (a read-only `PlaceOf(HubTab)`). Add a case to `game/Tests/AgentViewTest.cs`: open the Hub,
 D-pad Down, and the text shows Map (south) as focused.
+
+## Comments
+
+2026-12-12: `HudButton.SetBareLit` sets a meta flag (`HudButton.BareLit`), and `HudWalker` reads a lit Bare choice
+as focused. Each Hub choice carries its place on the rose (`HubView.PlaceOf`): `"Map (south)" (focused)`. Case in
+`AgentViewTest` (Hub open, D-pad Down).

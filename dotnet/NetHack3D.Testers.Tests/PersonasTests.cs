@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using NetHack3D.Core.Testers;
 using Xunit;
 
 namespace NetHack3D.Testers.Tests;
@@ -20,6 +21,7 @@ public class PersonasTests
     {
         Assert.Null(Personas.Allows("pad", "press", Args("""{"pad":"A"}""")));
         Assert.Null(Personas.Allows("pad", "press", Args("""{"stick":"NE"}""")));
+        Assert.Null(Personas.Allows("pad", "press", Args("""{"pad":"RT","stick":"E","hold":1}"""))); // RT held while the stick runs
         Assert.NotNull(Personas.Allows("pad", "tap", Args("""{"id":3}""")));
         Assert.NotNull(Personas.Allows("pad", "type", Args("""{"text":"x"}""")));
     }
@@ -46,11 +48,10 @@ public class PersonasTests
 
     [Theory]
     [InlineData("pad", """{"pad":"A","key":"s"}""")]
-    [InlineData("pad", """{"pad":"A","stick":"N"}""")]
     [InlineData("keys", """{"key":"s","pad":"A"}""")]
     [InlineData("keys", """{"key":"s","stick":"N"}""")]
-    public void Allows_PressTakesOneOfKeyPadStick(string input, string args) =>
-        Assert.Contains("only one", Personas.Allows(input, "press", Args(args)));
+    public void Allows_PressTakesAKeyAlone(string input, string args) =>
+        Assert.Equal(AgentKeys.OnePress, Personas.Allows(input, "press", Args(args)));
 
     [Theory]
     [InlineData("pad")]

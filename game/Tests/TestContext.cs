@@ -141,6 +141,25 @@ public sealed class TestContext
         }
     }
 
+    /// <summary>
+    /// The player holds pad button <paramref name="button"/> (or the right or left trigger, <paramref name="trigger"/>)
+    /// down while the left stick is pushed to (<paramref name="x"/>, <paramref name="y"/>), or still, for
+    /// <paramref name="seconds"/> of real time; then lets go of the stick and the button.
+    /// </summary>
+    public async Task PadHold(double seconds, JoyButton? button = null, JoyAxis? trigger = null, float x = 0, float y = 0)
+    {
+        if (button is JoyButton b) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+        if (trigger is JoyAxis t) Input.ParseInputEvent(new InputEventJoypadMotion { Axis = t, AxisValue = 1 });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y });
+        await WaitSeconds(seconds, realTime: true);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0 });
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0 });
+        if (trigger is JoyAxis t2) Input.ParseInputEvent(new InputEventJoypadMotion { Axis = t2, AxisValue = 0 });
+        if (button is JoyButton b2) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b2, Pressed = false });
+        await WaitFrame();
+    }
+
     /// <summary>The pointer moves to <paramref name="at"/>.</summary>
     public void Hover(Vector2 at) => Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
 

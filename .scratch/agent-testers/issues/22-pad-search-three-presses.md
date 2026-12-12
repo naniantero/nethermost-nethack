@@ -1,6 +1,6 @@
 # 22 — Searching on the pad: the ring doesn't show Ⓨ, and there is no repeat or count
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-172124
@@ -27,3 +27,14 @@ several turns at once: the ring's More… and Actions offer no count, while a ke
   in issue 15), so a held button doesn't search on through a fight. A tap stays one `s`. Name it in the `dead_end` hint's pad text in
   `dotnet/NetHack3D.Core/NewcomerHints.cs` ("press Ⓨ, or hold it to search for a while").
 - Tests: a `RingKeysTest` case that a pad ring's Search entry carries Ⓨ; a pad case that a held Ⓨ sends `20s`.
+
+## Decision (developer, 2026-12-12)
+Ⓨ label on the ring's Search, and a held Ⓨ searches 20 turns (1a).
+
+## Comments
+
+2026-12-12: Pad Ⓨ held `Main.SearchHoldMs` (0.5 s) on the map sends `20s` after its first `s` (a tap stays one `s`);
+not while a card, list or view is up. A Command ring drawn for the pad shows Ⓨ on Search (`PadInput.FaceButtonOf`), the
+other entries no cap, and Ⓨ on the open ring picks it; the Here panel's Other… list shows the same Ⓨ cap, and Ⓨ there
+closes the list and searches (its hold too). A hint card on screen doesn't stop the hold. The `dead_end` hint's pad text: "Press Ⓨ to search here, or hold it to search for a while".
+Cases in `PadTest` (seeded: tap one turn, held "Count: 20") and `RingKeysTest`.

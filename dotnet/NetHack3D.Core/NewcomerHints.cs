@@ -14,8 +14,13 @@ public sealed record NewcomerHint(string Id, string Title, string PadText, strin
 /// </summary>
 public sealed class NewcomerHints
 {
+    private const string StartId = "start";
+
     private readonly string _path;
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+    /// <summary>Where the Hero stood when the welcome card came: it goes once she has moved (she has done what it teaches).</summary>
+    private TilePos _startAt;
 
     /// <summary>On by default; "No more hints" turns them off for good (saved).</summary>
     public bool On { get; private set; } = true;
@@ -37,6 +42,8 @@ public sealed class NewcomerHints
         {
             if (_seen.Add(card.Id))
             {
+                if (card.Id == StartId)
+                    _startAt = s.Hero;
                 Save();
                 return card;
             }
@@ -46,9 +53,12 @@ public sealed class NewcomerHints
 
     /// <summary>The shown card against a new Snapshot: a card about a Tile points at its thing where
     /// it is now, or is null once the thing is gone (the door opened, the monster left) or the Hero
-    /// stands on its Tile (the Here panel takes over there); a card about no Tile stays until Got it.</summary>
+    /// stands on its Tile (the Here panel takes over there); the welcome card goes once the Hero has moved; any other card
+    /// about no Tile stays until Got it.</summary>
     public NewcomerHint? Follow(NewcomerHint shown, Snapshot s, Func<int, string> glyphName)
     {
+        if (shown.Id == StartId)
+            return s.Hero == _startAt ? shown : null;
         if (shown.Target == null)
             return shown;
         if (shown.Target == s.Hero)
@@ -70,7 +80,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { "start", "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
+        { StartId, "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -121,8 +131,8 @@ public sealed class NewcomerHints
 
     private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName, bool canEnhance)
     {
-        yield return new NewcomerHint("start", "Welcome to the dungeon",
-            "Move with the left stick. Ⓐ shows your own Tile's commands; Start opens the Hub (your items, spells and the map).",
+        yield return new NewcomerHint(StartId, "Welcome to the dungeon",
+            "Ⓐ shows your own Tile's commands; Start opens the Hub (your items, spells and the map). Hold RT as you push the left stick to run along a corridor. Move with the left stick.",
             "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring.",
             "Tap a tile to walk there. Touch and hold a tile for its Command ring.",
             null);
@@ -205,29 +215,33 @@ public sealed class NewcomerHints
         if (AtDeadEnd(s))
         {
             yield return new NewcomerHint("dead_end", "A dead end?",
-                "Dead ends often hide a passage. Press Ⓨ a few times to search here: hidden doors and corridors show up.",
-                "Dead ends often hide a passage. Press s a few times (or 10s) to search here: hidden doors and corridors show up.",
+                "Dead ends often hide a passage. Press Ⓨ to search here, or hold it to search for a while: hidden doors and corridors show up.",
+                "Dead ends often hide a passage. Press s a few times (or " + PadDirection.HeldSearchCount + "s) to search here: hidden doors and corridors show up.",
                 "Dead ends often hide a passage. Touch and hold yourself and pick Search, a few times: hidden doors and corridors show up.",
                 null);
         }
     }
 
-    /// <summary>The Hero in a corridor with solid rock or wall on every side but one (the way in).</summary>
+    /// <summary>
+    /// The Hero in a corridor with solid rock or wall all round but the way in: one open neighbour, or two side by side
+    /// (one step past a bend, the bend's corner is open too). The corner of a bend itself has its two open sides apart.
+    /// </summary>
     private static bool AtDeadEnd(Snapshot s)
     {
         if ((TerrainKind)s.Terrain[s.Hero.Index] != TerrainKind.Corridor)
             return false;
-        int solid = 0;
-        for (int dy = -1; dy <= 1; dy++)
-        for (int dx = -1; dx <= 1; dx++)
+        var open = TileCommands.MoveKeys.Select(m => // round the Hero, clockwise: ring neighbours side by side
         {
-            if ((dx, dy) == (0, 0))
-                continue;
-            var t = s.Hero + new TilePos(dx, dy);
-            if (!t.InBounds || (TerrainKind)s.Terrain[t.Index] is TerrainKind.Stone or TerrainKind.Wall)
-                solid++;
-        }
-        return solid >= 7;
+            var t = s.Hero + m.Step;
+            return t.InBounds && (TerrainKind)s.Terrain[t.Index] is not (TerrainKind.Stone or TerrainKind.Wall);
+        }).ToArray();
+        int count = open.Count(o => o);
+        if (count == 1)
+            return true;
+        if (count != 2)
+            return false;
+        int first = Array.IndexOf(open, true);
+        return open[(first + 1) % 8] || (first == 0 && open[7]);
     }
 
     private static bool FeatureIs(Snapshot s, int i, Func<int, string> glyphName, string name) =>

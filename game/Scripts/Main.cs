@@ -116,6 +116,15 @@ public partial class Main : Node3D
     private TouchState _touch;
     private Vector2? _hoverAt;
     private ulong _padNext;
+
+    /// <summary>
+    /// When pad Ⓨ went down on the map (it searched once); 0 when it is up or its hold has searched on. Its release is
+    /// read from the pad each frame, not from the release event: a view or card that opens meanwhile takes the event.
+    /// </summary>
+    private ulong _searchHeldSince;
+
+    /// <summary>The stick ran (right trigger held): no more steps until it is back at the centre.</summary>
+    private bool _ranUntilCentre;
     private readonly TriggerPulls _triggers = new();
     private float _stackTop = HudTheme.BottomEdge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
     private readonly PendingReplies _replies = new(); // what we owe the Core's next questions, and where the last move aimed
@@ -641,6 +650,8 @@ public partial class Main : Node3D
         _replies.Clear();
         Here.Reset();
         Vitals.SetCanEnhance(false);
+        _searchHeldSince = 0;
+        _ranUntilCentre = false;
     }
 
     public override void _Notification(int what)
@@ -1010,6 +1021,19 @@ public partial class Main : Node3D
 
     private void ShowHintSettings() => Settings.ShowHints(_hints.On, _hints.SeenCount, NewcomerHints.Total);
 
+    /// <summary>
+    /// Hints as for a game that starts here: the card on show goes, every hint can come again, and the welcome card is
+    /// offered now. For a runner whose setup (a wish, a level teleport) played before the player looks.
+    /// </summary>
+    public void RestartHints()
+    {
+        Hints.Close();
+        _hints.ForgetSeen();
+        ShowHintSettings();
+        if (_snap != null)
+            OfferHint(_snap);
+    }
+
     /// <summary>A Newcomer hint, when one is due and nothing else asks for the player.</summary>
     private void OfferHint(Snapshot snap)
     {
@@ -1121,11 +1145,13 @@ public partial class Main : Node3D
         if (Here.OtherOpen())
         {
             // The list's buttons have the D-pad; A takes the focused line (ui_accept has no pad button), B closes.
+            // Ⓨ searches, as its Search line's cap says: the list closes and Ⓨ goes on below, its hold too.
             if (b == JoyButton.A && Here.PressFocused())
                 return;
-            if (b is JoyButton.B or JoyButton.A)
+            if (b is JoyButton.B or JoyButton.A or JoyButton.Y)
                 Here.CloseOther();
-            return;
+            if (b != JoyButton.Y)
+                return;
         }
         if (Hints.IsOpen() && b is JoyButton.A or JoyButton.X)
         {
@@ -1148,7 +1174,10 @@ public partial class Main : Node3D
                 else
                     SendKey(',');
                 break;
-            case JoyButton.Y: SendKey('s'); break;
+            case JoyButton.Y:
+                Run(Commands.Search);
+                _searchHeldSince = Time.GetTicksMsec();
+                break;
             case JoyButton.Start: ToggleHub(); break;
         }
     }
@@ -1179,8 +1208,35 @@ public partial class Main : Node3D
         OpenRingAt(_snap.Hero, Cam.UnprojectPosition(Level.HeroPosition()), false);
     }
 
+    /// <summary>Ⓨ held past <see cref="PadDirection.SearchHoldSeconds"/> on the map searches on, <see cref="PadDirection.HeldSearchCount"/> turns.</summary>
+    private void HeldSearch()
+    {
+        if (_searchHeldSince == 0)
+            return;
+        if (!PadInput.Held(JoyButton.Y))
+        {
+            _searchHeldSince = 0;
+            return;
+        }
+        if (Time.GetTicksMsec() - _searchHeldSince < PadDirection.SearchHoldSeconds * 1000)
+            return;
+        _searchHeldSince = 0;
+        if (!OnMap() || Hub.IsOpen() || Settings.IsOpen() || MainMenu.IsOpen() || Here.OtherOpen() || TextInput.IsOpen() || Hints.NoteOpen())
+            return; // a hint card stays up (the dead-end card teaches this hold); its Off note doesn't
+        foreach (char c in PadDirection.HeldSearchCount.ToString())
+            SendKey(c);
+        Run(Commands.Search);
+    }
+
+    /// <summary>No view, list or prompt over the map that takes the pad's directions (PadStep has left out the Hub's and
+    /// menus' own before it asks).</summary>
+    private bool OnMap() =>
+        !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen()
+        && !Items.IsOpen() && !Spells.IsOpen() && !Favs.IsOpen();
+
     private void PadStep()
     {
+        HeldSearch();
         if (Settings.IsOpen())
         {
             _padNext = 0;
@@ -1205,14 +1261,16 @@ public partial class Main : Node3D
             return; // the Other… list's buttons have the D-pad
         }
         // On the map only the left stick walks: the D-pad's ↑ opens Favourites (PadButton).
-        bool onMap = !Menu.IsOpen() && !Getpos.IsOpen() && !Ring.IsOpen() && !Sheet.IsOpen() && !MapScreen.IsOpen()
-            && !Items.IsOpen() && !Spells.IsOpen() && !Favs.IsOpen();
+        bool onMap = OnMap();
         var v = onMap ? PadInput.Stick(true) : PadInput.Move();
         if (v == Vector2.Zero || Ring.IsOpen())
         {
             _padNext = 0;
+            _ranUntilCentre = false;
             return;
         }
+        if (_ranUntilCentre)
+            return;
         ulong now = Time.GetTicksMsec();
         if (_padNext != 0 && now < _padNext)
             return;
@@ -1257,6 +1315,13 @@ public partial class Main : Node3D
         else if (_awaiting)
         {
             return;
+        }
+        else if (onMap && PadInput.RightTriggerHeld())
+        {
+            // Right trigger held: run that way (the keys' Shift+direction), along the corridor round its bends.
+            _pointer = true;
+            SendKey(PadInput.RunKey(v));
+            _ranUntilCentre = true;
         }
         else
         {

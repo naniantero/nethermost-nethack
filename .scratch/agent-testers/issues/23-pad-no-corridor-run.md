@@ -1,6 +1,6 @@
 # 23 — Pad walking: one step per push, and no run along a corridor
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-172124
@@ -28,3 +28,14 @@ end isn't followed by extra steps. The held stick's plain walk stays as it is (t
 run in the `start` hint's pad text (`dotnet/NetHack3D.Core/NewcomerHints.cs`) and on `docs/design-system.md`'s pad
 map. Tester side: say in the `press` tool's `hold` description (`dotnet/NetHack3D.Testers/TesterTools.cs`) that a
 held stick keeps walking, so testers can tell the walk from the tool's default flick.
+
+## Decision (developer, 2026-12-12)
+Right trigger held + stick push runs (2a).
+
+## Comments
+
+2026-12-12: In `Main.PadStep`, a stick push on the map with the right trigger held sends the run key once (the upper-case
+direction, as Shift+arrow) and then waits for the stick to come back to the centre. The plain held-stick walk is as it
+was. The `start` hint's pad text names it. The testers' `press` tool can now hold a pad button while it pushes the stick
+(`{"pad":"RT","stick":"E"}`), or hold a button alone (`hold`); its description says a held stick keeps walking. Case in
+`PadTest`.

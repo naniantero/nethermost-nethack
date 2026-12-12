@@ -35,6 +35,9 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     /// <summary>How long the stick is pushed when a press names no hold (seconds), and the shortest and longest hold.</summary>
     private const double StickHold = 0.3, StickHoldMin = 0.05, StickHoldMax = 3;
 
+    /// <summary>How long a trigger pressed with no hold and no stick stays down (seconds): two frames, as a button's tap.</summary>
+    private const double TriggerTap = 2.0 / 60;
+
     private static readonly Dictionary<string, JoyButton> Buttons = new()
     {
         ["A"] = JoyButton.A, ["B"] = JoyButton.B, ["X"] = JoyButton.X, ["Y"] = JoyButton.Y,
@@ -98,23 +101,30 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                 return State();
             case "press":
             {
-                if (AgentKeys.PressKinds.Count(k => r[k] != null) > 1) return Refuse(AgentKeys.OnePress);
+                if (AgentKeys.TooMany(k => r[k] != null)) return Refuse(AgentKeys.OnePress);
                 ulong at = Time.GetTicksMsec();
                 if (r["key"]?.GetValue<string>() is string key)
                 {
                     if (AgentKeys.Parse(key) is not KeySpec k) return Refuse($"There is no key called \"{key}\".");
                     await Key(k);
                 }
-                else if (r["pad"]?.GetValue<string>() is string pad)
+                else if (r["pad"] != null || r["stick"] != null)
                 {
-                    if (Buttons.TryGetValue(pad, out var b)) await ctx.Pad(b);
-                    else if (Triggers.TryGetValue(pad, out var axis)) await Trigger(axis);
-                    else return Refuse($"There is no button called \"{pad}\".");
-                }
-                else if (r["stick"]?.GetValue<string>() is string stick)
-                {
-                    if (AgentKeys.Stick(stick) is not var (x, y)) return Refuse($"The stick can't push \"{stick}\": use N, NE, E, SE, S, SW, W or NW.");
-                    await Stick(x, y, r["hold"]?.GetValue<double>() ?? StickHold);
+                    string? pad = r["pad"]?.GetValue<string>(), stick = r["stick"]?.GetValue<string>();
+                    double? hold = r["hold"]?.GetValue<double>();
+                    JoyButton? button = pad != null && Buttons.TryGetValue(pad, out var b) ? b : null;
+                    JoyAxis? trigger = pad != null && Triggers.TryGetValue(pad, out var t) ? t : null;
+                    if (pad != null && button == null && trigger == null) return Refuse($"There is no button called \"{pad}\".");
+                    (float X, float Y) push = (0, 0);
+                    if (stick != null)
+                    {
+                        if (AgentKeys.Stick(stick) is not var (x, y)) return Refuse($"The stick can't push \"{stick}\": use N, NE, E, SE, S, SW, W or NW.");
+                        push = (x, y);
+                    }
+                    if (button is JoyButton tap && stick == null && hold == null) await ctx.Pad(tap);
+                    else
+                        await ctx.PadHold(Math.Clamp(hold ?? (stick != null ? StickHold : TriggerTap), StickHoldMin, StickHoldMax),
+                            button, trigger, push.X, push.Y);
                 }
                 else return Refuse("press needs a key, a pad button or a stick direction.");
                 return await Screen(at);
@@ -203,25 +213,6 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     {
         Key code = k.Named != null ? OS.FindKeycodeFromString(k.Named) : (Key)char.ToUpperInvariant(k.Char);
         return ctx.Key(code, k.Ctrl || k.Meta ? '\0' : k.Char, k.Ctrl, k.Shift, k.Meta);
-    }
-
-    private async Task Trigger(JoyAxis axis)
-    {
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 1 });
-        await ctx.WaitFrame();
-        await ctx.WaitFrame();
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = 0 });
-        await ctx.WaitFrame();
-    }
-
-    private async Task Stick(float x, float y, double hold)
-    {
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = x });
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y });
-        await ctx.WaitSeconds(Math.Clamp(hold, StickHoldMin, StickHoldMax), realTime: true);
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0 });
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0 });
-        await ctx.WaitFrame();
     }
 
     /// <summary>A click on desktop and deck, a finger's tap (touch, emulated to a click by Godot) on the phone.</summary>

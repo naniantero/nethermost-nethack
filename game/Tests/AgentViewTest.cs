@@ -74,6 +74,12 @@ public static class AgentViewTest
         var (hub, ids) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: the Hub lists its choices with ids",
             hub.Contains("[hub") && hub.Contains('#') && ids.Count > 0 && ids.Values.All(c => c.IsVisibleInTree()), hub);
+        await ctx.Pad(JoyButton.DpadDown);
+        await ctx.Settle();
+        var (hubDown, _) = walker.Walk(ctx.Root, game.Snap);
+        var mapLine = hubDown.Split('\n').FirstOrDefault(l => l.Contains("\"Map (south)\"")) ?? "";
+        ctx.Check("agentview: the Hub names each choice's place, and D-pad Down lights Map (south)",
+            mapLine.Contains("focused") && hubDown.Contains("\"Items (west)\"") && !hubDown.Contains("\"Items (west)\" (focused)"), hubDown);
         await ctx.Pad(JoyButton.B);
         await ctx.Settle();
 

@@ -45,12 +45,12 @@ public static class Personas
     /// <summary>
     /// Null when the persona's <paramref name="input"/> can make this call, otherwise a refusal in the player's terms.
     /// pad: press with pad or stick; keys: press with key, type, tap and tap_tile (the mouse); touch: tap, tap_tile, and
-    /// type only while <paramref name="lastScreen"/> shows a text prompt. A press names only one of key, pad and stick.
+    /// type only while <paramref name="lastScreen"/> shows a text prompt. A press names a key alone, or a pad button, the stick or both.
     /// </summary>
     public static string? Allows(string input, string tool, JsonObject args, string? lastScreen = null)
     {
         if (tool is not ("press" or "type" or "tap" or "tap_tile")) return null; // reading the screen isn't input
-        if (tool == "press" && AgentKeys.PressKinds.Count(k => args[k] != null) > 1) return AgentKeys.OnePress;
+        if (tool == "press" && AgentKeys.TooMany(k => args[k] != null)) return AgentKeys.OnePress;
         switch (input)
         {
             case "pad":

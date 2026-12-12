@@ -144,6 +144,8 @@ public partial class HerePanel : PanelContainer
             b.Alignment = HorizontalAlignment.Left;
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.Pressed += () => PickOther(idx);
+            if (HudButton.PadKeys() && PadInput.FaceButtonOf(_otherEntries[i]) is string cap)
+                HudButton.SetKey(b, cap); // Search's Ⓨ, as on the ring
             _other.AddChild(b);
         }
         _otherPad.Show();

@@ -8,6 +8,12 @@ public static class PadDirection
     public const float DeadZone = 0.5f;
     public const double RepeatSeconds = 0.18;
 
+    /// <summary>A held Ⓨ searches on after this long (seconds), <see cref="HeldSearchCount"/> turns.</summary>
+    public const double SearchHoldSeconds = 0.5;
+
+    /// <summary>The turns a held Ⓨ searches, as a keyboard player's count (<c>20s</c>); the Core stops it for a monster.</summary>
+    public const int HeldSearchCount = 20;
+
     public static (float X, float Y) ApplyDeadZone(float x, float y) =>
         MathF.Sqrt(x * x + y * y) >= DeadZone ? (x, y) : (0f, 0f);
 
@@ -42,6 +48,9 @@ public static class PadDirection
         (MathF.Abs(x) > AxisTilt ? MathF.Sign(x) : 0, MathF.Abs(y) > AxisTilt ? MathF.Sign(y) : 0);
 
     /// <summary>The NetHack direction key for a screen direction (up is north), or 0.</summary>
+    /// <summary>The run key that way: the move key in upper case, as Shift+arrow sends (KeyMap.Command); 0 for no tilt.</summary>
+    public static int RunKey(float x, float y) => DirKey(x, y) is var k and not 0 ? char.ToUpperInvariant((char)k) : 0;
+
     public static int DirKey(float x, float y)
     {
         if (x == 0f && y == 0f)

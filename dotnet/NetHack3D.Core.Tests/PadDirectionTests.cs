@@ -56,4 +56,12 @@ public class PadDirectionTests
     [InlineData(0f, -1f, true)]
     public void Aims_only_near_full_tilt(float x, float y, bool aims) =>
         Assert.Equal(aims, PadDirection.Aims(x, y));
+
+    [Fact]
+    public void RunKey_IsTheMoveKeyInUpperCase()
+    {
+        Assert.Equal('L', PadDirection.RunKey(1f, 0f));
+        Assert.Equal('Y', PadDirection.RunKey(-0.7f, -0.7f));
+        Assert.Equal(0, PadDirection.RunKey(0f, 0f));
+    }
 }

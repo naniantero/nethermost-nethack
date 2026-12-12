@@ -48,4 +48,14 @@ public class AgentKeysTests
         Assert.InRange(se.Y, 0.707f, 0.708f);
         Assert.Null(AgentKeys.Stick("up"));
     }
+
+    [Theory]
+    [InlineData("key", false)]
+    [InlineData("pad", false)]
+    [InlineData("stick", false)]
+    [InlineData("pad,stick", false)] // a button or trigger held while the stick is pushed
+    [InlineData("key,pad", true)]
+    [InlineData("key,stick", true)]
+    public void TooMany_AKeyGoesAlone(string named, bool tooMany) =>
+        Assert.Equal(tooMany, AgentKeys.TooMany(k => named.Split(',').Contains(k)));
 }

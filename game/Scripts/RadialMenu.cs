@@ -375,8 +375,17 @@ public partial class RadialMenu : CanvasLayer
     /// Gamepad: a stick tilted far aims (the entry stays aimed as it falls back and is let go); the D-pad aims its way,
     /// and on a Command ring with an entry aimed Left and Right step to the previous and next entry (six entries leave
     /// some between the D-pad's four ways). A direction ring's D-pad keeps its compass. A picks (or the middle entry),
-    /// B goes back or closes.
+    /// B goes back or closes, Ⓨ picks the entry whose keycap shows it (Search).
     /// </summary>
+    /// <summary>The entry a face button runs by itself (<see cref="PadInput.FaceButtonOf"/>: Search's Ⓨ), or null.</summary>
+    private int? FaceButtonEntry()
+    {
+        for (int k = 0; k < _entries.Count; k++)
+            if (PadInput.FaceButtonOf(_entries[k]) != null)
+                return k;
+        return null;
+    }
+
     private void HandlePad(InputEvent e)
     {
         if (e is InputEventJoypadButton jb)
@@ -393,6 +402,9 @@ public partial class RadialMenu : CanvasLayer
                     break;
                 case JoyButton.B:
                     BackOrDismiss();
+                    break;
+                case JoyButton.Y when Purpose == RingPurpose.Commands && FaceButtonEntry() is int y:
+                    Pick(y); // the entry whose cap shows Ⓨ: one search, as the entry does (the map's Ⓨ holds on)
                     break;
                 case JoyButton.DpadLeft or JoyButton.DpadRight when Purpose == RingPurpose.Commands && _hover >= 0:
                     AimIndex(Mathf.PosMod(_hover + PadInput.Dir(jb.ButtonIndex).X, _entries.Count));
@@ -558,12 +570,15 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>
     /// The key in entry `k`'s keycap: its number (1…9) on a Command ring; on a prompt's ring the answer's
-    /// own key (y, n, a direction); none while the pad was used last (its buttons type neither).
+    /// own key (y, n, a direction). While the pad was used last (its buttons type neither) only a Command ring's entry
+    /// that a face button sends by itself on the map has one: that button (Search's Ⓨ), to teach the shortcut.
     /// </summary>
     private string? CapOf(int k)
     {
-        if (HudButton.PadKeys() || !HudButton.KeysShown)
+        if (!HudButton.KeysShown)
             return null;
+        if (HudButton.PadKeys())
+            return Purpose == RingPurpose.Commands ? PadInput.FaceButtonOf(_entries[k]) : null;
         if (Purpose == RingPurpose.Commands)
             return k < 9 ? (k + 1).ToString() : null;
         return _entries[k].Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
