@@ -1,6 +1,6 @@
 # 26 — The "You are badly hurt" hint comes only with the death
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: medium
 Seen in: 20261212-181310
@@ -32,3 +32,9 @@ Two causes in our code:
 - Developer's choice: come earlier. Half of max HP (`s.Hp * 2 <= s.HpMax`) would have shown at turn 266. Hints are a
   newcomer's and can be turned off, so this costs a veteran nothing (principle 2).
 - Cases in `NewcomerHintsTests`: no `low_hp` at HP ≤ 0. A `HintsTest` case: a death Snapshot opens no card.
+
+## Comments
+
+2026-12-12: `NewcomerHints` gives `low_hp` only while `Hp > 0` (the dying Snapshot's HP is at or under 0), and
+`Main.ApplySnapshot` offers no card on a `HeroDied` Snapshot and closes the one on show. The threshold stays a third of
+max HP (developer, 1a).

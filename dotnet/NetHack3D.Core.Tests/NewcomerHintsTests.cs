@@ -160,6 +160,15 @@ public class NewcomerHintsTests : IDisposable
     }
 
     [Fact]
+    public void ADeadHero_GetsNoLowHpHint()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(Room(hp: 0, hpMax: 38), Name));
+        Assert.Null(h.Next(Room(hp: -3, hpMax: 38), Name));
+        Assert.Equal("low_hp", h.Next(Room(hp: 12, hpMax: 38), Name)?.Id);
+    }
+
+    [Fact]
     public void ASkillThatCanRise_GivesTheEnhanceHint_Once()
     {
         var h = PastStart();

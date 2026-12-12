@@ -496,17 +496,12 @@ public partial class Main : Node3D
             Messages.Apply(snap);
             return;
         }
-        OfferHint(snap);
-
-        bool heroDied = false;
-        foreach (var ev in snap.Events)
-        {
-            if (ev.Kind == CombatEvent.HeroDie)
-            {
-                heroDied = true;
-                break;
-            }
-        }
+        bool heroDied = snap.HeroDied;
+        // A death's Snapshot is the end questions' screen: no card beside them, and the one on show goes.
+        if (heroDied)
+            Hints.Close();
+        else
+            OfferHint(snap);
         var lockedDoor = _doors.Note(snap, _replies.Aimed);
         if (heroDied)
             Death.Start(Cam, Fade, Callable.From(() => ShowQuestions(snap)));

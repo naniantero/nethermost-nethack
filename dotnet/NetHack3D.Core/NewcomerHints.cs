@@ -137,7 +137,7 @@ public sealed class NewcomerHints
             "Tap a tile to walk there. Touch and hold a tile for its Command ring.",
             null);
 
-        if (s.HpMax > 0 && s.Hp * 3 < s.HpMax)
+        if (s.Hp > 0 && s.HpMax > 0 && s.Hp * 3 < s.HpMax)
         {
             yield return new NewcomerHint("low_hp", "You are badly hurt",
                 "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray can save you, but not often.",
