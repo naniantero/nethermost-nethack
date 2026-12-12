@@ -187,7 +187,7 @@ public static class TileCommands
         return list;
     }
 
-    /// <summary>The "More…" ring: every other Command by kind.</summary>
+    /// <summary>The "More…" ring: every other Command by kind, and the `#` list for the rest.</summary>
     public static IReadOnlyList<CommandEntry> More() => new CommandEntry[]
     {
         new("Items", More: new[]
@@ -219,7 +219,7 @@ public static class TileCommands
             Commands.Loot,
             Commands.Offer,
             Commands.Sit,
-            Commands.Enhance,
+            KeysEntry("Engrave", "E"),
         }),
         new("Info", More: new[]
         {
@@ -228,8 +228,10 @@ public static class TileCommands
             KeysEntry("Messages", KeyCodes.Ctrl('p')),
             KeysEntry("Attributes", KeyCodes.Ctrl('x')),
             KeysEntry("Overview", KeyCodes.Ctrl('o')),
+            Commands.Enhance,
             KeysEntry("Help", "?"),
         }),
+        KeysEntry("# Command", "#"), // the `#` list: with no keyboard, the way to every other Command
     };
 
     /// <summary>

@@ -351,7 +351,7 @@ vec3 surf_wall(bool top, vec3 wp, vec2 stone_uv, vec4 vc, out float crack, out f
 }
 
 // Corridor ground: continuous packed earth with exposed stone (shade, height, stone mask).
-vec3 surf_corridor(vec2 wp_xz, float wall_d, float pixel_size) {
+vec3 surf_corridor(vec2 wp_xz, float wall_d, float pixel_size, bool damp_ground, out float damp) {
 	float broad = noise(wp_xz * 1.4 + vec2(2.3, 5.1));
 	float mid = noise(wp_xz * 4.5 + vec2(7.7, 1.9));
 	float grain = noise(wp_xz * 14.0 + vec2(3.1, 8.4));
@@ -362,6 +362,12 @@ vec3 surf_corridor(vec2 wp_xz, float wall_d, float pixel_size) {
 	f *= mix(1.0, 0.74 + 0.12 * mid, edge);
 	float exposure = mix(mid, broad, 0.30) + 0.19 * edge;
 	float stone = smoothstep(0.57, 0.72, exposure);
+	damp = 0.0;
+	if (damp_ground) {
+		// Broad noise leaves dry stretches. The rock margin and exposed stone favor damp pockets.
+		float pocket = mix(broad, mid, 0.28) + 0.06 * edge;
+		damp = smoothstep(0.71, 0.86, pocket) * mix(0.35, 1.0, stone);
+	}
 	vec2 g = wp_xz * 20.0;
 	float footprint = pixel_size * 20.0;
 	vec2 cell = floor(g);
@@ -807,6 +813,11 @@ void fragment() {
 		float mold = 0.0;
 		float cell_h = 0.5;
 		float water_fine = 0.5;
+		float damp = 0.0;
+		vec2 fuv = clamp((wpos.xz + 0.5) / MAP_SIZE, vec2(0.001), vec2(0.999));
+		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
+		float in_view = smoothstep(0.15, 0.85, fog.r);
+		float lit = fog.g;
 		if (bank) {
 			vec2 stone_uv;
 			float face, id;
@@ -814,13 +825,21 @@ void fragment() {
 			vec4 slab = vec4(face, mix(0.55, 1.0, face), 0.96, id);
 			fhg = surf_floor(wpos, stone_uv, slab, crack, mold, cell_h);
 			if (corridor_weight > 0.0) {
-				vec3 corridor = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
+				float unused_damp;
+				vec3 corridor = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size, false, unused_damp);
 				fhg = mix(fhg, corridor, corridor_weight);
 			}
 		} else if (surface == SURF_FLOOR) fhg = surf_floor(wpos, UV, COLOR, crack, mold, cell_h);
 		else if (surface == SURF_WALL) fhg = surf_wall(top, wpos, UV, COLOR, crack, mold, cell_h);
-		else if (surface == SURF_CORRIDOR) fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size);
-		else if (surface == SURF_DOOR) {
+		else if (surface == SURF_CORRIDOR) {
+			fhg = surf_corridor(wpos.xz, rock_wall_dist(wpos.xz), pixel_size, true, damp);
+			// Smooth the underlying grit. Keep the patch fixed and vary its normal over six seconds.
+			float detail = 1.0 - smoothstep(0.035, 0.11, pixel_size);
+			float phase = dot(wpos.xz, vec2(5.3, 5.9)) + TAU * TIME / 6.0;
+			// Carried lights can reach corridors with no permanent light in the fog mask.
+			float motion = detail * smoothstep(0.18, 0.85, in_view) * mix(0.35, 1.0, lit);
+			fhg.y = mix(fhg.y, 0.0, 0.65 * damp) + 0.0065 * damp * motion * sin(phase);
+		} else if (surface == SURF_DOOR) {
 			fhg = surf_door(uv, wpos, COLOR, mold);
 			iron = COLOR.b;
 		}
@@ -837,10 +856,6 @@ void fragment() {
 				NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2));
 			}
 		}
-		vec2 fuv = clamp((wpos.xz + 0.5) / MAP_SIZE, vec2(0.001), vec2(0.999));
-		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
-		float in_view = smoothstep(0.15, 0.85, fog.r);
-		float lit = fog.g;
 		if (surface == SURF_WATER) {
 			float ripple = fhg.x;
 			float caustic = fhg.z;
@@ -878,6 +893,7 @@ void fragment() {
 			vec3 c = tint * fhg.x;
 			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
 			c = grime(c, wpos, top);
+			c *= 1.0 - 0.20 * damp;
 			if (bank) {
 				float wet = smoothstep(0.10, 0.95, bank_depth);
 				c *= mix(1.0, 0.63 + 0.2 * fhg.z, wet);
@@ -889,7 +905,9 @@ void fragment() {
 				float stone_r = mix(0.58, 0.82, fhg.z);
 				ROUGHNESS = mix(0.96, mix(stone_r, 0.94, max(crack, mold * 0.6)), COLOR.r);
 				SPECULAR = mix(0.15, 0.45 * (1.0 - 0.5 * crack), COLOR.r);
-			} else if (surface == SURF_CORRIDOR || surface == SURF_ROCK) {
+			} else if (surface == SURF_CORRIDOR) {
+				ROUGHNESS = mix(0.9, 0.4, damp);
+			} else if (surface == SURF_ROCK) {
 				ROUGHNESS = 0.9;
 			} else if (surface == SURF_DOOR) {
 				METALLIC = 0.65 * iron;
@@ -1301,7 +1319,7 @@ void fragment() {
     {
         _poolMist = new PoolMist(this);
         _unseenMist = new UnseenMist(this);
-        Fx = new CombatFx { Name = "CombatFx" };
+        Fx =new CombatFx { Name = "CombatFx" };
         AddChild(Fx);
 
         AddBlock("wall", WallMesh.Build(WallH, WallCourses), WallColor, WallH / 2.0f, SurfWall);

@@ -111,8 +111,18 @@ public class TileCommandsTests
         Assert.Equal(new[] { "Step", "Step, pick up" }, TileCommands.Hint(s, new TilePos(10, 6)));
 
         var more = far[^1].More!;
-        Assert.Equal(new[] { "Items", "Wear", "Actions", "Info" }, Fixtures.Labels(more));
-        Assert.All(more, g => Assert.True(g.More!.Count <= 8));
+        Assert.Equal(new[] { "Items", "Wear", "Actions", "Info", "# Command" }, Fixtures.Labels(more));
+        Assert.All(more, g => Assert.True(g.More == null || g.More.Count <= 8));
+    }
+
+    [Fact]
+    public void More_reaches_a_text_prompt_by_touch_the_hash_list_and_Engrave()
+    {
+        var more = TileCommands.More();
+        Assert.Equal("#", KeysOf(more, "# Command"));
+        var actions = more.First(g => g.Label == "Actions").More!;
+        Assert.Equal("E", KeysOf(actions, "Engrave"));
+        Assert.Contains("Enhance", Fixtures.Labels(more.First(g => g.Label == "Info").More!)); // Engrave took its place
     }
 
     [Fact]

@@ -72,6 +72,7 @@ public partial class RadialMenu : CanvasLayer
         ["Quiver"] = "cmd_fire", ["Swap weapons"] = "cmd_swap",
         ["Discoveries"] = "cmd_discoveries", ["Messages"] = "cmd_messages",
         ["Attributes"] = "cmd_attributes", ["Overview"] = "cmd_overview", ["Help"] = "cmd_help",
+        ["Engrave"] = "cmd_engrave", ["# Command"] = "cmd_hash",
     };
 
     private static readonly Dictionary<string, string> ExtraIcons = new()
@@ -317,6 +318,8 @@ public partial class RadialMenu : CanvasLayer
         }
 
         GetViewport().SetInputAsHandled();
+        if (OS.IsDebugBuild() && WindowFit.Mobile && e is InputEventScreenTouch or InputEventMouseButton) // TEMP device check
+            GD.Print($"ring input {e.GetType().Name} dev={e.Device} {e.AsText()} held={_held} center={_center} idx={(e is InputEventScreenTouch t0 ? IndexAt(t0.Position) : -9)}");
         if (e is InputEventJoypadMotion || e is InputEventJoypadButton)
         {
             HandlePad(e);
@@ -474,6 +477,8 @@ public partial class RadialMenu : CanvasLayer
     private void Pick(int k)
     {
         var entry = _entries[k];
+        if (OS.IsDebugBuild() && WindowFit.Mobile) // TEMP device check
+            GD.Print($"ring pick {k} {entry.Label} more={entry.More != null}");
         if (entry.More is { } more)
         {
             _stack.Push((_entries, _title));

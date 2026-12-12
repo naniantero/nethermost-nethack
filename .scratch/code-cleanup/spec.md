@@ -109,7 +109,7 @@ Baseline, 2026-12-10, commit 358f2ac:
 | 41 | Core: LevelMemory, TerrainShapes | core | resolved |
 | 42 | Core: PendingReplies, routing, Run(CommandEntry) | core | resolved |
 | 43 | Bridge constants | dup (native) | resolved |
-| 44 | Main: Modal Top() | split | ready-for-agent |
+| 44 | Main: Modal Top() | split | claimed |
 | 45 | Main: extractions | split | ready-for-agent |
 | 46 | World shaders to files | split | ready-for-agent |
 | 47 | LevelView modules | split | ready-for-agent |

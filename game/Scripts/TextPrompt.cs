@@ -470,7 +470,7 @@ public partial class TextPrompt : CanvasLayer
         float was = _keyboard;
         _keyboard = WindowFit.KeyboardHeight();
         if (OS.IsDebugBuild() && WindowFit.Mobile && !Mathf.IsEqualApprox(was, _keyboard))
-            GD.Print($"text prompt: on-screen keyboard {_keyboard:0} pt");
+            GD.Print($"text prompt: on-screen keyboard {_keyboard:0} pt at {Time.GetTicksMsec()} ms");
         var host = KeyboardUp ? _row : _footer;
         if (_answers.GetParent() != host)
             _answers.Reparent(host, keepGlobalTransform: false);
