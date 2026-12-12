@@ -10,7 +10,7 @@
    "kit": ["2 uncursed potions of healing", "uncursed pick-axe"], "persona": "phone-touch", "goal": {"descend": 3, "maxTurns": 1500}},
   {"id": "soko-keys", "seed": 4203, "branch": "Sokoban", "depth": 7, "level": "soko4", "character": "role:Wizard",
    "kit": ["2 uncursed potions of healing"], "persona": "veteran-keys", "goal": {"descend": null, "maxTurns": 1000}},
-  {"id": "dlvl9-pad", "seed": 4201, "branch": "Dungeons of Doom", "depth": 9, "level": null, "character": "role:Valkyrie",
+  {"id": "dlvl9-pad", "seed": 4205, "branch": "Dungeons of Doom", "depth": 9, "level": null, "character": "role:Valkyrie",
    "kit": ["blessed +3 long sword", "blessed +2 dwarvish mithril coat", "3 blessed potions of full healing",
            "blessed amulet of life saving"],
    "persona": "newcomer-pad", "goal": {"descend": 3, "maxTurns": 2000}}
