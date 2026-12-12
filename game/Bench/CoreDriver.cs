@@ -30,6 +30,9 @@ internal sealed class CoreDriver
     /// <summary>Message lines quoted when a part fails.</summary>
     public const int SaidLines = 4;
 
+    /// <summary>Where a failure's text turns to the last lines said (<see cref="LastSaid"/>), which vary from run to run.</summary>
+    public const string SaidHead = "; last said: ";
+
     /// <summary>Frames the camera must hold still to count as at rest.</summary>
     private const int RestFrames = 2;
 
@@ -86,7 +89,7 @@ internal sealed class CoreDriver
     public Task SendText(string text, ulong graceMs = CoreGraceMs) => Command(() => _main.Bridge.SendText(text), graceMs);
 
     /// <summary>
-    /// Sends, then holds the main thread <paramref name="graceMs"/> (no frame passes) so the Core has published its whole
+    /// Waits out the death sequence (Main drops keys while it plays, as it does a player's), sends, then holds the main thread <paramref name="graceMs"/> (no frame passes) so the Core has published its whole
     /// answer before the Bridge's next poll; then waits for the settled Snapshot, Main's playback of it included. None in
     /// <see cref="CommandTimeout"/> is a hang.
     /// <para>
@@ -98,6 +101,8 @@ internal sealed class CoreDriver
     /// </summary>
     public async Task Command(Action send, ulong graceMs = CoreGraceMs)
     {
+        for (int f = 0; f < MaxRestFrames && _main.Staging(); f++)
+            await NextFrame();
         BeforeSend?.Invoke();
         _sentFrame = Engine.GetProcessFrames();
         _answerFrame = 0;
@@ -105,7 +110,7 @@ internal sealed class CoreDriver
         OS.DelayMsec((int)graceMs);
         if (!await _game.NextSnap(CommandTimeout))
             throw new PartEnded(BenchOutcome.Hang, BenchRunner.ExitHang,
-                $"no settled Snapshot in {CommandTimeout} s; last said: {LastSaid()}");
+                $"no settled Snapshot in {CommandTimeout} s{SaidHead}{LastSaid()}");
         if (_answerFrame - _sentFrame > AnswerFrames)
         {
             LateAnswers++;
@@ -174,5 +179,5 @@ internal sealed class CoreDriver
     public SignalAwaiter NextFrame() => _tree.ToSignal(_tree, SceneTree.SignalName.ProcessFrame);
 
     private PartEnded Unreachable(string why) =>
-        new(BenchOutcome.Unreachable, BenchRunner.ExitUnreachable, $"{why}; last said: {LastSaid()}");
+        new(BenchOutcome.Unreachable, BenchRunner.ExitUnreachable, $"{why}{SaidHead}{LastSaid()}");
 }

@@ -12,8 +12,10 @@ using NetHack3D.Tests;
 namespace NetHack3D.Bench;
 
 /// <summary>
-/// The bench's one part per process (docs/superpowers/specs/2026-12-11-bench-design.md, "The runner"). Run windowed:
-/// <c>godot-mono --rendering-method mobile --fixed-fps 60 --path game -s res://Bench/BenchRunner.cs -- perf --stop &lt;id&gt; [--out &lt;abs json&gt;]</c>.
+/// The bench's one part per process (docs/superpowers/specs/2026-12-11-bench-design.md, "The runner"). Run windowed, both
+/// modes alike:
+/// <c>godot-mono --rendering-method mobile --fixed-fps 60 --path game -s res://Bench/BenchRunner.cs -- perf --stop &lt;id&gt; [--out &lt;abs json&gt;]</c>
+/// or <c>... -- soak --seed &lt;s&gt; [--turns &lt;n&gt;] [--probe] [--out &lt;abs json&gt;]</c> (<see cref="SoakPart"/>).
 /// Writes a <see cref="BenchRun"/> with the part's result, then exits with its code: 0 ok (<see cref="ExitOk"/>), 1 bad
 /// arguments (<see cref="ExitUsage"/>, nothing written), 2 unreachable (<see cref="ExitUnreachable"/>), 3 hang
 /// (<see cref="ExitHang"/>), 4 stuck (<see cref="ExitStuck"/>), 5 error (<see cref="ExitError"/>: no valid result).
@@ -42,9 +44,25 @@ public partial class BenchRunner : SceneTree
     public const int ExitError = 5;
 
     /// <summary>The perf mode's name on the command line and in RunInfo.Mode.</summary>
-    internal const string PerfModeName = "perf";
+    internal const string PerfModeName = BenchParts.PerfMode;
+
+    /// <summary>The soak mode's name on the command line and in RunInfo.Mode.</summary>
+    internal const string SoakModeName = BenchParts.SoakMode;
+
+    /// <summary>The spec's lawful Valkyrie, who survives random play longest.</summary>
+    internal const string Valkyrie = "role:Valkyrie,race:human,gender:female,align:lawful";
+
+    /// <summary>A soak's turn budget when no --turns is given (the spec's default).</summary>
+    private const int DefaultTurns = 2000;
+
+    /// <summary>The highest soak seed: its games' Core seeds (seed * 1000 + game) stay far from wrapping.</summary>
+    private const ulong MaxSeed = 1_000_000_000;
+
     private const string StopArg = "--stop";
     private const string OutArg = "--out";
+    private const string SeedArg = "--seed";
+    private const string TurnsArg = "--turns";
+    private const string ProbeArg = "--probe";
 
     /// <summary>Starts the part once the tree is up.</summary>
     public override void _Initialize()
@@ -57,11 +75,25 @@ public partial class BenchRunner : SceneTree
         var args = OS.GetCmdlineUserArgs();
         string mode = args.Length > 0 ? args[0] : "";
         int code;
+        string usage = $"Usage: -- {PerfModeName} {StopArg} <id> [{OutArg} <abs json>]"
+            + $" | -- {SoakModeName} {SeedArg} <1..{MaxSeed}> [{TurnsArg} <n ≥ 1, default {DefaultTurns}>] [{ProbeArg}] [{OutArg} <abs json>]";
         if (mode == PerfModeName)
             code = await new PerfPart(this).Run(Arg(args, StopArg), Arg(args, OutArg));
+        else if (mode == SoakModeName)
+        {
+            string? turnsText = Arg(args, TurnsArg);
+            int turns = turnsText == null ? DefaultTurns : int.TryParse(turnsText, out int t) ? t : 0;
+            if (ulong.TryParse(Arg(args, SeedArg), out ulong seed) && seed is > 0 and <= MaxSeed && turns > 0)
+                code = await new SoakPart(this).Run(seed, turns, args.Contains(ProbeArg), Arg(args, OutArg));
+            else
+            {
+                GD.PrintErr($"Soak needs {SeedArg} (a whole number from 1 to {MaxSeed}) and, if given, a positive {TurnsArg}. {usage}");
+                code = ExitUsage;
+            }
+        }
         else
         {
-            GD.PrintErr($"Unknown mode '{mode}'. Usage: -- {PerfModeName} {StopArg} <id> [{OutArg} <abs json>]");
+            GD.PrintErr($"Unknown mode '{mode}'. {usage}");
             code = ExitUsage;
         }
         Quit(code);
@@ -81,6 +113,21 @@ public partial class BenchRunner : SceneTree
         DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true);
         DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.MousePassthrough, true);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+    }
+
+    /// <summary>
+    /// A part's shared start: <paramref name="logger"/> catches Godot's log, the window goes quiet, the Newcomer hint cards
+    /// are off and <paramref name="guard"/> joins the Root (it must be moved last once Main is in; see <see cref="BenchSampler"/>).
+    /// </summary>
+    internal static TestContext Prepare(SceneTree tree, BenchLogger logger, BenchSampler guard)
+    {
+        OS.AddLogger(logger);
+        QuietWindow();
+        var ctx = new TestContext(tree);
+        Main.HintsDefault = ctx.RunFile("bench_hints_off");
+        new NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
+        tree.Root.AddChild(guard);
+        return ctx;
     }
 
     /// <summary>The run's description; Commit is left for the CLI to fill.</summary>
@@ -114,8 +161,8 @@ internal sealed class PerfPart(BenchRunner tree)
 {
     private const string StopsPath = "res://Bench/perf-stops.json";
 
-    /// <summary>The spec's lawful Valkyrie, who survives random play longest; with pettype:none (not in the spec) so nothing else walks the route.</summary>
-    private const string Valkyrie = "role:Valkyrie,race:human,gender:female,align:lawful,pettype:none";
+    /// <summary>The spec's Valkyrie with pettype:none (not in the spec), so nothing else walks the route.</summary>
+    private const string RouteValkyrie = BenchRunner.Valkyrie + ",pettype:none";
 
     /// <summary>The renderer the numbers stand for: the phone's.</summary>
     private const string MobileRenderer = "mobile";
@@ -168,12 +215,7 @@ internal sealed class PerfPart(BenchRunner tree)
         _stop = stop;
         outPath ??= BenchRunner.DefaultOut(BenchRunner.PerfModeName, stop.Id);
 
-        OS.AddLogger(_logger);
-        BenchRunner.QuietWindow();
-        var ctx = new TestContext(tree);
-        Main.HintsDefault = ctx.RunFile("bench_hints_off"); // no Newcomer hint cards on the walk
-        new NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
-        tree.Root.AddChild(_sampler);
+        var ctx = BenchRunner.Prepare(tree, _logger, _sampler);
         GD.Seed(stop.Seed); // Godot's own random (particles' scatter, hence their bounds and culling) repeats too
 
         string hash = "";
@@ -186,7 +228,7 @@ internal sealed class PerfPart(BenchRunner tree)
             {
                 m.Seed = stop.Seed;
                 m.DebugMode = true;
-                m.Character = Valkyrie;
+                m.Character = RouteValkyrie;
                 m.Ready += OnMainReady;
                 _main = m;
             }) ?? throw new PartEnded(BenchOutcome.Hang, BenchRunner.ExitHang, "the Core gave no first Snapshot");
@@ -345,7 +387,7 @@ internal sealed class PerfPart(BenchRunner tree)
                 await Driver.Rest();
             }
             string missed = Snap.Hero == t ? ""
-                : (declined.Length > 0 ? $"; declined '{declined}'" : "") + "; last said: " + Driver.LastSaid();
+                : (declined.Length > 0 ? $"; declined '{declined}'" : "") + CoreDriver.SaidHead + Driver.LastSaid();
             GD.Print($"bench perf {_stop.Id}: target {i + 1}/{targets.Count} ({t.X},{t.Y}): Hero at ({Snap.Hero.X},{Snap.Hero.Y}) after {n} Snapshots, {_sampler.Tris.Count} frames{missed}");
         }
         _sampler.Sampling = false;

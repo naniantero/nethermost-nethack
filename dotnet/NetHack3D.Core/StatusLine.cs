@@ -30,6 +30,12 @@ public static class StatusLine
         return m.Success && int.TryParse(m.Value, out int v) ? v : 0;
     }
 
+    /// <summary>The key of the Core's turn count ("T:123"), shown with the time option.</summary>
+    public const string TurnKey = "time";
+
+    /// <summary>The Core's turn count now; 0 when the status has none.</summary>
+    public static int Turn(Snapshot s) => Number(s, TurnKey);
+
     /// <summary>The Hero's Pw now.</summary>
     public static int Pw(Snapshot s) => Number(s, "ene");
 }

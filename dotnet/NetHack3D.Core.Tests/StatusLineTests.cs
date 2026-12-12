@@ -43,4 +43,12 @@ public class StatusLineTests
     [Fact]
     public void Pw_without_a_status_is_zero() =>
         Assert.Equal(0, StatusLine.Pw(new Snapshot()));
+
+    [Fact]
+    public void Turn_is_the_time_field() =>
+        Assert.Equal(1234, StatusLine.Turn(With(("time", "T:1234"))));
+
+    [Fact]
+    public void Turn_without_a_time_field_is_zero() =>
+        Assert.Equal(0, StatusLine.Turn(new Snapshot()));
 }

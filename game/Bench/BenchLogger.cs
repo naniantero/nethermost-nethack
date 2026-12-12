@@ -38,7 +38,7 @@ public partial class BenchLogger : Logger
         }
     }
 
-    /// <summary>The text of every error seen so far, in order: its message line, then where it was raised.</summary>
+    /// <summary>The text of every error seen so far, in order: its message line (no "ERROR:" head), then where it was raised.</summary>
     public IReadOnlyList<string> Errors()
     {
         lock (_lock)
@@ -62,14 +62,14 @@ public partial class BenchLogger : Logger
         bool editorNotify, int errorType, Godot.Collections.Array<ScriptBacktrace> scriptBacktraces)
     {
         bool warning = errorType == (int)ErrorType.Warning;
-        string text = $"{(warning ? "WARNING" : "ERROR")}: {(rationale.Length > 0 ? rationale : code)}\n   at: {function} ({file}:{line})";
+        string text = $"{(rationale.Length > 0 ? rationale : code)}\n   at: {function} ({file}:{line})";
         lock (_lock)
         {
             if (warning)
                 _warnings++;
             else
                 _errors.Add(text);
-            AddTail(text);
+            AddTail($"{(warning ? "WARNING" : "ERROR")}: {text}");
         }
     }
 
