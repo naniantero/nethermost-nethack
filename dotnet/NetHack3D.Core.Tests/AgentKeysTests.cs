@@ -12,6 +12,10 @@ public class AgentKeysTests
     public void Parse_UpperLetterIsShift() => Assert.Equal(new KeySpec(null, 'S', Shift: true), AgentKeys.Parse("S"));
 
     [Fact]
+    public void Parse_ShiftLetterTypesTheCapital() =>
+        Assert.Equal(new KeySpec(null, 'L', Shift: true), AgentKeys.Parse("shift+l"));
+
+    [Fact]
     public void Parse_Ctrl() => Assert.Equal(new KeySpec(null, 'd', Ctrl: true), AgentKeys.Parse("ctrl+d"));
 
     [Fact]

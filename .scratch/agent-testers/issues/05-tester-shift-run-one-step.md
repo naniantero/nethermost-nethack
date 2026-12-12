@@ -1,6 +1,6 @@
 # 05 — Shift+direction moved one step (likely the tester tool)
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: low
 Seen in: 20261212-141213
@@ -18,3 +18,8 @@ Likely the tester tool, not the game. `dotnet/NetHack3D.Core/Testers/AgentKeys.c
 `dotnet/NetHack3D.Core/KeyMap.cs` `Command` returns the unicode `'l'` (one step). A real keyboard types `'L'`.
 In `AgentKeys.Parse`, upper-case a letter when `shift` is set. If the tester typed `L` itself, the stop is NetHack's
 run rule instead: rerun after the fix to tell which.
+
+## Comments
+
+2026-12-12: `AgentKeys.Parse` upper-cases a letter under Shift (not under Ctrl), so `shift+l` types `L` as a
+keyboard does. The next dlvl5-keys run tells whether a remaining one-step stop is NetHack's own run rule.

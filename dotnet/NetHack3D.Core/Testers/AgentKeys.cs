@@ -45,6 +45,7 @@ public static class AgentKeys
         {
             char c = key[0];
             if (c < ' ' || c > '~') return null;
+            if (shift && !ctrl) c = char.ToUpperInvariant(c); // a keyboard types L for Shift+l; Ctrl+Shift+d is still ^D
             return new KeySpec(null, c, ctrl, shift || char.IsUpper(c), meta);
         }
         if (Names.TryGetValue(key, out var named)) return new KeySpec(named, named == "Space" ? ' ' : '\0', ctrl, shift, meta);
