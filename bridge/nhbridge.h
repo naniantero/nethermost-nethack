@@ -41,7 +41,7 @@ typedef struct { int iv[NHB_SHIM_ARGS]; void *pv[NHB_SHIM_ARGS]; } nhb_shim_args
 void nhb_decode_shim_args(const char *name, const char *fmt, va_list ap,
                         nhb_shim_args *out);
 
-/* The map constants below (size, tile flags, NHB_T_*, NHB_G_*) are mirrored in
+/* The map constants below (size, tile flags, NHB_TRAP_*, NHB_T_*, NHB_G_*) are mirrored in
  * dotnet/NetHack3D.Core/MapConstants.cs, NHB_PICK_* (above) in Snapshot.cs'
  * MenuHow; gdext binds them and -- parser checks they match. */
 enum { NHB_COLS = 80, NHB_ROWS = 21 };
@@ -51,8 +51,13 @@ enum {
     NHB_CANSEE   = 1 << 0, /* hero sees this tile right now */
     NHB_COULDSEE = 1 << 1, /* clear line of sight (may be dark) */
     NHB_LIT      = 1 << 2, /* tile is lit (lit room etc.) */
-    NHB_SEEN     = 1 << 3  /* hero has seen it before (remembered) */
+    NHB_SEEN     = 1 << 3, /* hero has seen it before (remembered) */
+    NHB_IN_PIT   = 1 << 4  /* the hero or a monster here is down in a pit */
 };
+
+/* trap types (include/trap.h) the 3D view draws as a block; nhb_trap_type
+ * gives every trap its trap.h number. A pit is terrain (NHB_T_PIT). */
+enum { NHB_TRAP_ROLLING_BOULDER = 7 };
 
 /* light source kinds, mirrors LS_OBJECT / LS_MONSTER in light.c */
 enum { NHB_LS_OBJECT = 0, NHB_LS_MONSTER = 1 };
@@ -115,7 +120,8 @@ const char *nhb_glyph_name(int glyph, char *buf, int len);
 /* Decode the glyph_info pointer the window port passes to print_glyph. */
 void nhb_decode_glyph(const void *glyphinfo, nhb_glyph *out);
 /* Terrain under a monster, object or effect at (x, y): the real ground where the
- * Hero sees the Tile, else the ground the Hero remembers; NHB_T_NONE if neither. */
+ * Hero sees the Tile (a pit the Hero knows of included), else the ground the
+ * Hero remembers; NHB_T_NONE if neither. Core thread only. */
 int nhb_terrain_under(int x, int y);
 
 /* Menus. An add_menu identifier is an opaque `anything` of nhb_any_size()
@@ -126,7 +132,7 @@ int nhb_any_size(void);
 void *nhb_menu_alloc(int n);
 void nhb_menu_set(void *list, int i, const void *identifier, long count);
 
-/* Fill out[NHB_ROWS][NHB_COLS] with NHB_* flags. */
+/* Fill out[NHB_ROWS][NHB_COLS] with NHB_* flags. Core thread only. */
 void nhb_fill_tiles(unsigned char *out);
 /* Copy up to max active light sources; returns the total count. */
 int nhb_get_lights(nhb_light *out, int max);

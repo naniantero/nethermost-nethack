@@ -35,13 +35,6 @@ public partial class TrapShowcase : SceneTree
             await Frame();
         main.GetNode("Bridge").ProcessMode = Node.ProcessModeEnum.Disabled; // no more real Snapshots
 
-        int rat = -1;
-        for (int m = 0; m < 400 && rat < 0; m++)
-        {
-            if (NetHackBridgeClient.MonsterName(m) == "sewer rat")
-                rat = m;
-        }
-        int statueBase = StatueOfSewerRat - rat;
         int Mon(string name)
         {
             for (int m = 0; m < 400; m++)
@@ -51,6 +44,7 @@ public partial class TrapShowcase : SceneTree
             }
             return -1;
         }
+        int statueBase = StatueOfSewerRat - Mon("sewer rat");
 
         const int C = MapConstants.Cols;
         var (terrain, flags) = TestContext.Room(30, 5, 44, 13);
@@ -74,7 +68,8 @@ public partial class TrapShowcase : SceneTree
         Put(38, 8, GlyphClass.Object, 'd', statueBase + Mon("jackal"));
         Put(40, 8, GlyphClass.Object, 'G', statueBase + Mon("gnomish wizard"));
         // a pit, as the Bridge sends it: its own terrain, a trap glyph
-        terrain[10 * C + 35] = (byte)TerrainKind.Pit;
+        int pitAt = new TilePos(35, 10).Index;
+        terrain[pitAt] = (byte)TerrainKind.Pit;
         Put(35, 10, GlyphClass.Terrain, '^', PitGlyph);
         Put(39, 10, GlyphClass.Terrain, '^', RollingBoulderGlyph);
 
@@ -104,6 +99,8 @@ public partial class TrapShowcase : SceneTree
 
         // the Hero falls into the pit
         s["hero"] = new Vector2I(35, 10);
+        flags[pitAt] |= (byte)TileFlags.InPit;
+        s["flags"] = flags;
         main.Level.Apply(s, 0.0f);
         await Shot("hero_in_pit", new Vector3(35, 0, 9.6f), 0.3f);
 

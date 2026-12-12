@@ -83,4 +83,31 @@ public class LevelMemoryTests
         m.Note(With(At, TerrainKind.None, depth: 1));
         Assert.Equal(FeatureKind.Fountain, m.FeatureAt(At)); // back: remembered
     }
+
+    [Fact]
+    public void A_trap_is_kept_under_a_creature_forgotten_when_its_Tile_shows_other_terrain_and_kept_per_Level()
+    {
+        const int plate = 4032;
+        var m = new LevelMemory();
+        var s = With(At, TerrainKind.Floor);
+        s.Chars[At] = TerrainShapes.TrapChar;
+        s.GClass[At] = (byte)GlyphClass.Terrain;
+        s.Glyphs[At] = plate;
+        m.Note(s);
+        Assert.Equal(plate, m.Traps[At]);
+        var covered = With(At, TerrainKind.Floor);
+        covered.Chars[At] = 'd';
+        covered.GClass[At] = (byte)GlyphClass.Monster; // a jackal stands on it
+        m.Note(covered);
+        Assert.Equal(plate, m.Traps[At]);
+        m.Note(With(At, TerrainKind.None, depth: 2));
+        Assert.Empty(m.Traps); // another Level: its own traps
+        m.Note(covered);
+        Assert.Equal(plate, m.Traps[At]); // back, the jackal still on it: remembered
+        var gone = With(At, TerrainKind.Floor);
+        gone.Chars[At] = '.';
+        gone.GClass[At] = (byte)GlyphClass.Terrain; // disarmed: plain floor shows
+        m.Note(gone);
+        Assert.False(m.Traps.ContainsKey(At));
+    }
 }

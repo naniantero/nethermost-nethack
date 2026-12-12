@@ -24,21 +24,41 @@ public static class EnvMesh
         st.Begin(Mesh.PrimitiveType.Triangles);
 
         st.SetUV(Vector2.Zero);
-        const float bedY0 = -0.05f;
-        const float bedY1 = 0.032f;
-        var mortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
-        MeshKit.Box(st, -0.5f, 0.5f, bedY0, bedY1, -0.5f, 0.5f, mortar, false);
+        MeshKit.Box(st, -0.5f, 0.5f, FloorBedY0, FloorBedY1, -0.5f, 0.5f, MortarColor, false);
 
         float[] xs = { -0.5f, FloorSplit.X, 0.5f };
         float[] zs = { -0.5f, FloorSplit.Y, 0.5f };
         for (int iz = 0; iz < 2; iz++)
         {
             for (int ix = 0; ix < 2; ix++)
-                AddFlagstone(st, xs[ix], xs[ix + 1], zs[iz], zs[iz + 1], bedY1,
-                    0.02f, 0.032f, 0.016f, 0.026f, ix * 2 + iz + 1);
+                AddFlagstone(st, xs[ix], xs[ix + 1], zs[iz], zs[iz + 1], ix * 2 + iz + 1);
         }
 
         return st.Commit();
+    }
+
+    // The floor's mortar bed and the flagstones on it (Floor, and PitRim round a pit).
+    private const float FloorBedY0 = -0.05f;
+    private const float FloorBedY1 = 0.032f;
+    private static readonly Color MortarColor = new(0.0f, 0.32f, 0.5f, 1.0f); // the floor shader's mortar mask
+    private const float FlagstoneGap = 0.02f; // mortar between flagstones
+    private const float FlagstoneBevel = 0.032f;
+    private const float FlagstoneLiftMin = 0.016f;
+    private const float FlagstoneLiftMax = 0.026f;
+
+    /// <summary>A flagstone's height over the bed and its vertex colours (the floor shader's face/side mask, its shade and id), by seed.</summary>
+    private readonly record struct Flagstone(float Hash, float Id)
+    {
+        public static Flagstone Of(int seed) => new(MeshKit.Hash3(seed, 17, 3), MeshKit.Hash3(seed, 151, 71));
+
+        public float Lift => Mathf.Lerp(FlagstoneLiftMin, FlagstoneLiftMax, Hash);
+        private float Shade => 0.82f + 0.36f * Hash;
+        public Color Face => new(1.0f, 1.0f, Shade, Id);
+        public Color Side => new(1.0f, 0.55f, Shade, Id);
+        /// <summary>A chipped corner, on the floor's flagstones.</summary>
+        public Color Chipped => new(1.0f, 0.72f, Shade * 0.9f, Id);
+        /// <summary>The edge broken off round a pit: rougher and darker than a chip.</summary>
+        public Color Broken => new(1.0f, 0.62f, Shade * 0.85f, Id);
     }
 
     public static ArrayMesh FloorFragment(int variant, bool slab)
@@ -293,7 +313,7 @@ public static class EnvMesh
     }
 
     /// <summary>Depth of <see cref="Pit"/>'s bottom below the floor.</summary>
-    public const float PitDepth = 0.75f;
+    private const float PitDepth = 0.75f;
 
     private const int PitSpokes = 16; // every 22.5 degrees: the quadrants' edges fall on spokes
 
@@ -314,10 +334,6 @@ public static class EnvMesh
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const float bedY0 = -0.05f;
-        const float bedY1 = 0.032f;
-        const float mortar = 0.016f;
-        var cMortar = new Color(0.0f, 0.32f, 0.5f, 1.0f);
         for (int q = 0; q < 4; q++)
         {
             // the quadrant's outline seen from its outer corner: one axis edge, the arc, the other axis edge
@@ -337,38 +353,35 @@ public static class EnvMesh
                 return o;
             }
             var bed = Outline(0.0f);
-            var stone = Outline(mortar);
+            var stone = Outline(FlagstoneGap);
             var corner = new Vector2(0.5f, 0.5f) * sign;
-            var stoneCorner = corner - sign * mortar;
+            var stoneCorner = corner - sign * FlagstoneGap;
 
             st.SetUV(Vector2.Zero);
             for (int k = 0; k + 1 < bed.Length; k++)
-                MeshKit.Tri(st, V(corner, bedY1), V(bed[k], bedY1), V(bed[k + 1], bedY1), Vector3.Up, cMortar);
+                MeshKit.Tri(st, V(corner, FloorBedY1), V(bed[k], FloorBedY1), V(bed[k + 1], FloorBedY1), Vector3.Up, MortarColor);
             for (int k = 1; k + 2 < bed.Length; k++) // the bed's cut face, down into the pit
-                MeshKit.Quad(st, V(bed[k], bedY1), V(bed[k + 1], bedY1), V(bed[k + 1], bedY0), V(bed[k], bedY0),
-                    -V(bed[k] + bed[k + 1], 0), cMortar);
+                MeshKit.Quad(st, V(bed[k], FloorBedY1), V(bed[k + 1], FloorBedY1), V(bed[k + 1], FloorBedY0), V(bed[k], FloorBedY0),
+                    -V(bed[k] + bed[k + 1], 0), MortarColor);
 
-            int seed = 40 + q;
-            float lift = Mathf.Lerp(0.016f, 0.026f, MeshKit.Hash3(seed, 17, 3));
-            float shade = 0.82f + 0.36f * MeshKit.Hash3(seed, 17, 3);
-            float id = MeshKit.Hash3(seed, 151, 71);
-            var cFace = new Color(1.0f, 1.0f, shade, id);
-            var cSide = new Color(1.0f, 0.55f, shade, id);
-            var cBroken = new Color(1.0f, 0.62f, shade * 0.85f, id);
-            float top = bedY1 + lift;
+            var look = Flagstone.Of(40 + q);
+            var cFace = look.Face;
+            var cSide = look.Side;
+            var cBroken = look.Broken;
+            float top = FloorBedY1 + look.Lift;
             st.SetUV(corner * 0.5f);
             for (int k = 0; k + 1 < stone.Length; k++)
                 MeshKit.Tri(st, V(stoneCorner, top), V(stone[k], top), V(stone[k + 1], top), Vector3.Up, cFace);
-            // sides: the two outer edges stand in the mortar; the broken edge drops into the pit
+            // sides: the four edges along the Tile's sides and axes stand in the mortar; the broken arc drops into the pit
             var middle = corner * 0.5f;
             void Side(Vector2 a, Vector2 b, float y0, Color c) =>
                 MeshKit.Quad(st, V(a, top), V(b, top), V(b, y0), V(a, y0), V((a + b) * 0.5f - middle, 0), c);
-            Side(stoneCorner, stone[0], bedY1, cSide);
-            Side(stone[0], stone[1], bedY1, cSide);
-            Side(stone[^2], stone[^1], bedY1, cSide);
-            Side(stone[^1], stoneCorner, bedY1, cSide);
+            Side(stoneCorner, stone[0], FloorBedY1, cSide);
+            Side(stone[0], stone[1], FloorBedY1, cSide);
+            Side(stone[^2], stone[^1], FloorBedY1, cSide);
+            Side(stone[^1], stoneCorner, FloorBedY1, cSide);
             for (int k = 1; k + 2 < stone.Length; k++)
-                Side(stone[k], stone[k + 1], bedY0, cBroken);
+                Side(stone[k], stone[k + 1], FloorBedY0, cBroken);
         }
         return st.Commit();
     }
@@ -1047,41 +1060,40 @@ public static class EnvMesh
         if ((d - a).Cross(c - a).LengthSquared() > 1e-14f) { V(a, na, ca); V(c, nc, cc); V(d, nd, cd); }
     }
 
-    private static void AddFlagstone(SurfaceTool st, float x0, float x1, float z0, float z1,
-        float baseY, float mortar, float bevel, float minH, float maxH, int seed)
+    private static void AddFlagstone(SurfaceTool st, float x0, float x1, float z0, float z1, int seed)
     {
         st.SetUV(new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f));
-        float h0 = MeshKit.Hash3(seed, 17, 3);
+        var look = Flagstone.Of(seed);
         float h1 = MeshKit.Hash3(seed, 43, 19);
         float h2 = MeshKit.Hash3(seed, 79, 29);
         float hChip = MeshKit.Hash3(seed, 113, 59);
 
-        float bx0 = x0 + mortar;
-        float bx1 = x1 - mortar;
-        float bz0 = z0 + mortar;
-        float bz1 = z1 - mortar;
+        float bx0 = x0 + FlagstoneGap;
+        float bx1 = x1 - FlagstoneGap;
+        float bz0 = z0 + FlagstoneGap;
+        float bz1 = z1 - FlagstoneGap;
         if (bx1 - bx0 < 0.08f || bz1 - bz0 < 0.08f)
             return;
 
-        float bv = Mathf.Min(bevel, Mathf.Min(bx1 - bx0, bz1 - bz0) * 0.28f);
+        float bv = Mathf.Min(FlagstoneBevel, Mathf.Min(bx1 - bx0, bz1 - bz0) * 0.28f);
         float fx0 = bx0 + bv;
         float fx1 = bx1 - bv;
         float fz0 = bz0 + bv;
         float fz1 = bz1 - bv;
 
-        float lift = Mathf.Lerp(minH, maxH, h0);
+        float lift = look.Lift;
         float tx = Mathf.Lerp(-0.005f, 0.005f, h1);
         float tz = Mathf.Lerp(-0.005f, 0.005f, h2);
 
-        var b00 = new Vector3(bx0, baseY, bz0);
-        var b10 = new Vector3(bx1, baseY, bz0);
-        var b11 = new Vector3(bx1, baseY, bz1);
-        var b01 = new Vector3(bx0, baseY, bz1);
+        var b00 = new Vector3(bx0, FloorBedY1, bz0);
+        var b10 = new Vector3(bx1, FloorBedY1, bz0);
+        var b11 = new Vector3(bx1, FloorBedY1, bz1);
+        var b01 = new Vector3(bx0, FloorBedY1, bz1);
 
-        float cx00 = fx0, cz00 = fz0, y00 = baseY + lift - tx - tz;
-        float cx10 = fx1, cz10 = fz0, y10 = baseY + lift + tx - tz;
-        float cx11 = fx1, cz11 = fz1, y11 = baseY + lift + tx + tz;
-        float cx01 = fx0, cz01 = fz1, y01 = baseY + lift - tx + tz;
+        float cx00 = fx0, cz00 = fz0, y00 = FloorBedY1 + lift - tx - tz;
+        float cx10 = fx1, cz10 = fz0, y10 = FloorBedY1 + lift + tx - tz;
+        float cx11 = fx1, cz11 = fz1, y11 = FloorBedY1 + lift + tx + tz;
+        float cx01 = fx0, cz01 = fz1, y01 = FloorBedY1 + lift - tx + tz;
 
         int chip = -1;
         if (hChip < 0.35f)
@@ -1091,10 +1103,10 @@ public static class EnvMesh
             float dz = (fz1 - fz0) * 0.22f;
             switch (chip)
             {
-                case 0: cx00 += dx; cz00 += dz; y00 = baseY + lift * 0.45f; break;
-                case 1: cx10 -= dx; cz10 += dz; y10 = baseY + lift * 0.45f; break;
-                case 2: cx11 -= dx; cz11 -= dz; y11 = baseY + lift * 0.45f; break;
-                case 3: cx01 += dx; cz01 -= dz; y01 = baseY + lift * 0.45f; break;
+                case 0: cx00 += dx; cz00 += dz; y00 = FloorBedY1 + lift * 0.45f; break;
+                case 1: cx10 -= dx; cz10 += dz; y10 = FloorBedY1 + lift * 0.45f; break;
+                case 2: cx11 -= dx; cz11 -= dz; y11 = FloorBedY1 + lift * 0.45f; break;
+                case 3: cx01 += dx; cz01 -= dz; y01 = FloorBedY1 + lift * 0.45f; break;
             }
         }
 
@@ -1105,14 +1117,12 @@ public static class EnvMesh
 
         float ax = Mathf.Lerp(fx0, fx1, Mathf.Lerp(0.35f, 0.65f, h1));
         float az = Mathf.Lerp(fz0, fz1, Mathf.Lerp(0.35f, 0.65f, h2));
-        float ay = baseY + lift + Mathf.Lerp(0.003f, 0.009f, h0);
+        float ay = FloorBedY1 + lift + Mathf.Lerp(0.003f, 0.009f, look.Hash);
         var apex = new Vector3(ax, ay, az);
 
-        float shade = 0.82f + 0.36f * h0;
-        float id = MeshKit.Hash3(seed, 151, 71);
-        var cBase = new Color(1.0f, 0.55f, shade, id);
-        var cFace = new Color(1.0f, 1.0f, shade, id);
-        var cChip = new Color(1.0f, 0.72f, shade * 0.9f, id);
+        var cBase = look.Side;
+        var cFace = look.Face;
+        var cChip = look.Chipped;
         var cf00 = chip == 0 ? cChip : cFace;
         var cf10 = chip == 1 ? cChip : cFace;
         var cf11 = chip == 2 ? cChip : cFace;

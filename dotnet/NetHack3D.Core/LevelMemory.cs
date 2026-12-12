@@ -2,16 +2,18 @@ namespace NetHack3D.Core;
 
 /// <summary>
 /// What the Hero remembers of each Level (dungeon, depth): the terrain seen so far (a Tile the Core no longer
-/// shows keeps what it last showed) and the feature at each feature Tile (from when its terrain last showed, so an
-/// object dropped on an altar keeps it an altar). Pure: LevelView builds the world from it.
+/// shows keeps what it last showed), the feature at each feature Tile (from when its terrain last showed, so an
+/// object dropped on an altar keeps it an altar) and the trap at each trap Tile (likewise kept under a creature or an
+/// object). Pure: LevelView builds the world from it.
 /// </summary>
 public sealed class LevelMemory
 {
-    /// <summary>One Level's memory: its terrain and its feature Tiles' map symbols (Tile index → symbol).</summary>
+    /// <summary>One Level's memory: its terrain, its feature Tiles' map symbols and its trap Tiles' Glyphs (Tile index → each).</summary>
     private sealed class Memory
     {
         public byte[] Known = Array.Empty<byte>();
         public readonly Dictionary<int, int> Features = new();
+        public readonly Dictionary<int, int> Traps = new();
     }
 
     private static readonly (int Dnum, int Depth) NoLevel = (-1, -1);
@@ -23,7 +25,7 @@ public sealed class LevelMemory
     /// <summary>This Level's terrain as remembered (TerrainKind per Tile); empty before the first Snapshot.</summary>
     public byte[] Known => _current.Known;
 
-    /// <summary>The Snapshot's terrain and features merged into its Level's memory; true when the Level changed.</summary>
+    /// <summary>The Snapshot's terrain, features and traps merged into its Level's memory; true when the Level changed.</summary>
     public bool Note(Snapshot s)
     {
         var key = (s.Dnum, s.Depth);
@@ -44,6 +46,7 @@ public sealed class LevelMemory
             known[hero] = (byte)TerrainKind.None; // the Hero stands on it: not rock
         _current.Known = known;
         RememberFeatures(s);
+        RememberTraps(s);
         return changed;
     }
 
@@ -57,6 +60,12 @@ public sealed class LevelMemory
 
     /// <summary>The feature remembered at Tile index i; an altar until its symbol is known.</summary>
     public FeatureKind FeatureAt(int i) => _current.Features.TryGetValue(i, out int ch) ? FeatureKinds.Of(ch) : FeatureKind.Altar;
+
+    /// <summary>
+    /// This Level's trap Tiles: Tile index → the trap's Glyph, from when the Tile last showed its terrain. Read only; a
+    /// Dictionary so a loop over it each Snapshot allocates nothing.
+    /// </summary>
+    public Dictionary<int, int> Traps => _current.Traps;
 
     /// <summary>The new terrain, with what is known kept where it shows None; another size: the new terrain alone.</summary>
     public static byte[] Merge(byte[] known, byte[] terrain)
@@ -81,6 +90,22 @@ public sealed class LevelMemory
         {
             if ((TerrainKind)terrain[i] == TerrainKind.Feature && (GlyphClass)gclass[i] == GlyphClass.Terrain)
                 _current.Features[i] = chars[i];
+        }
+    }
+
+    /// <summary>A Tile showing a trap remembers its Glyph; one showing other terrain has none (disarmed, or never one).</summary>
+    private void RememberTraps(Snapshot s)
+    {
+        var gclass = s.GClass;
+        var chars = s.Chars;
+        var glyphs = s.Glyphs;
+        for (int i = 0; i < gclass.Length && i < chars.Length && i < glyphs.Length; i++)
+        {
+            var g = (GlyphClass)gclass[i];
+            if (TerrainShapes.IsTrap(g, chars[i]))
+                _current.Traps[i] = glyphs[i];
+            else if (g == GlyphClass.Terrain)
+                _current.Traps.Remove(i);
         }
     }
 }

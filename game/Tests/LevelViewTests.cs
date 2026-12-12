@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
+using NetHack3D.Bridge;
 using NetHack3D.Core;
 
 namespace NetHack3D.Tests;
@@ -16,6 +18,7 @@ public static class LevelViewTests
         await RunPoolMist(ctx);
         await RunPoolBanks(ctx);
         await RunPit(ctx);
+        await RunStatueAndPlate(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
@@ -449,7 +452,10 @@ public static class LevelViewTests
         view.QueueFree();
     }
 
-    /// <summary>A pit opens the floor, stays when a creature stands on it, and whoever stands on it stands down in it.</summary>
+    /// <summary>
+    /// A pit opens the floor, stays when a creature stands on it, shows no trap Card, and whoever the Core has down in
+    /// it stands down in it.
+    /// </summary>
     private static async Task RunPit(TestContext ctx)
     {
         var view = new LevelView();
@@ -458,27 +464,79 @@ public static class LevelViewTests
         string id = TestContext.UseJackal(view);
         var (terrain, flags) = TestContext.Room(8, 8, 12, 12);
         var pit = new Vector2I(10, 10);
-        terrain[new TilePos(pit.X, pit.Y).Index] = (byte)TerrainKind.Pit;
+        int at = new TilePos(pit.X, pit.Y).Index;
+        terrain[at] = (byte)TerrainKind.Pit;
+        var down = LevelView.TileCentre(pit) + Vector3.Down * LevelView.PitSink;
 
-        view.Apply(TestContext.MakeSnap(terrain, flags, new Vector2I(9, 9)));
+        view.Apply(WithTrap(TestContext.MakeSnap(terrain, flags, new Vector2I(9, 9)), pit, glyph: -1));
         int floors = view.Blocks["floor"].InstanceCount;
         ctx.Check("pit: its own floor, no flagstones under it", view.Blocks["pit"].InstanceCount == 1
-            && view.Blocks["pit_rim"].InstanceCount == 1 && floors == 3 * 3 - 1);
+            && view.Blocks["pit_rim"].InstanceCount == 1 && floors == 3 * 3 - 1,
+            $"pit {view.Blocks["pit"].InstanceCount}, rim {view.Blocks["pit_rim"].InstanceCount}, floors {floors}");
+        ctx.Check("pit: no trap Card", VisibleCards(view) == 0, $"{VisibleCards(view)} Cards");
 
-        // a jackal on the pit: the Bridge sends no terrain under it, the memory keeps the pit
-        var covered = (byte[])terrain.Clone();
-        covered[new TilePos(pit.X, pit.Y).Index] = (byte)TerrainKind.None;
-        view.Apply(TestContext.WithJackals(TestContext.MakeSnap(covered, flags, new Vector2I(9, 9)), pit));
-        ctx.Check("pit: kept under a creature", view.Blocks["pit"].InstanceCount == 1);
-        ctx.Check("pit: the creature stands down in it",
-            view.Models[id][0].Position.IsEqualApprox(LevelView.TileCentre(pit) + Vector3.Down * LevelView.PitSink));
+        // a jackal on the pit, not in it (flying, or climbed out); the Bridge sends the pit under it (nhb_terrain_under)
+        view.Apply(TestContext.WithJackals(TestContext.MakeSnap(terrain, flags, new Vector2I(9, 9)), pit));
+        var jackal = view.Models[id][0].Position;
+        ctx.Check("pit: kept under a creature", view.Blocks["pit"].InstanceCount == 1, $"{view.Blocks["pit"].InstanceCount} pits");
+        ctx.Check("pit: a creature not in it stands at the rim", jackal.IsEqualApprox(LevelView.TileCentre(pit)), $"{jackal}");
+
+        view.Apply(TestContext.MakeSnap(terrain, flags, new Vector2I(9, 9))); // out of sight: it shows up again in place
+        var inPit = (byte[])flags.Clone();
+        inPit[at] |= (byte)TileFlags.InPit;
+        view.Apply(TestContext.WithJackals(TestContext.MakeSnap(terrain, inPit, new Vector2I(9, 9)), pit));
+        jackal = view.Models[id][0].Position;
+        ctx.Check("pit: a creature in it stands down in it", jackal.IsEqualApprox(down), $"{jackal}");
 
         view.AnimateMovement = false;
-        view.Apply(TestContext.MakeSnap(terrain, flags, pit));
-        ctx.Check("pit: the Hero stands down in it",
-            view.HeroDrawnPosition().IsEqualApprox(LevelView.TileCentre(pit) + Vector3.Down * LevelView.PitSink));
+        view.Apply(TestContext.MakeSnap(terrain, inPit, pit));
+        ctx.Check("pit: the Hero in it stands down in it", view.HeroDrawnPosition().IsEqualApprox(down), $"{view.HeroDrawnPosition()}");
         view.QueueFree();
     }
+
+    /// <summary>
+    /// A statue draws its monster's model (a Card without one); a rolling boulder trap draws its plate and no Card,
+    /// and the plate stays while a creature stands on it.
+    /// </summary>
+    private static async Task RunStatueAndPlate(TestContext ctx)
+    {
+        var view = new LevelView();
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        string id = TestContext.UseJackal(view);
+        var (terrain, flags) = TestContext.Room(8, 8, 12, 12);
+        var hero = new Vector2I(9, 9);
+        var tile = new Vector2I(10, 10);
+        int statue = TestContext.FirstGlyph(g => NetHackBridgeClient.StatueSpecies(g) == TestContext.Jackal);
+        int plate = TestContext.FirstGlyph(g => NetHackBridgeClient.TrapType(g) == TrapKind.RollingBoulder);
+
+        var withStatue = TestContext.MakeSnap(terrain, flags, hero);
+        TestContext.WithGlyph(withStatue, tile, GlyphClass.Object, 'd', statue);
+        view.Apply(withStatue);
+        var drawn = view.Statues[id];
+        ctx.Check("statue: its monster's model, no Card", drawn.Count == 1 && drawn[0].Visible && VisibleCards(view) == 0,
+            $"glyph {statue}, {drawn.Count} statues, {VisibleCards(view)} Cards");
+
+        var scene = view.ModelScenes[id];
+        view.ModelScenes[id] = null;
+        view.Apply(withStatue);
+        ctx.Check("statue: a Card without a model", !drawn[0].Visible && VisibleCards(view) == 1, $"{VisibleCards(view)} Cards");
+        view.ModelScenes[id] = scene;
+
+        view.Apply(WithTrap(TestContext.MakeSnap(terrain, flags, hero), tile, plate));
+        ctx.Check("plate: its block, no Card", view.Blocks["trap_plate"].InstanceCount == 1 && VisibleCards(view) == 0,
+            $"glyph {plate}, {view.Blocks["trap_plate"].InstanceCount} plates, {VisibleCards(view)} Cards");
+        view.Apply(TestContext.WithJackals(TestContext.MakeSnap(terrain, flags, hero), tile));
+        ctx.Check("plate: kept under a creature", view.Blocks["trap_plate"].InstanceCount == 1,
+            $"{view.Blocks["trap_plate"].InstanceCount} plates");
+        view.QueueFree();
+    }
+
+    private static int VisibleCards(LevelView view) => view.Cards.Count(c => c.Visible);
+
+    /// <summary>A trap (its char, '^', and <paramref name="glyph"/>) shown on <paramref name="tile"/> of <paramref name="snap"/>.</summary>
+    private static Dictionary WithTrap(Dictionary snap, Vector2I tile, int glyph) =>
+        TestContext.WithGlyph(snap, tile, GlyphClass.Terrain, TerrainShapes.TrapChar, glyph);
 
     public static async Task RunLevelDash(TestContext ctx)
     {

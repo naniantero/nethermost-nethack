@@ -17,15 +17,7 @@ public static class SmokeTest
         Pressed = pressed,
     };
 
-    private static int GlyphNamed(string name)
-    {
-        for (int g = 0; g < 20000; g++)
-        {
-            if (NetHackBridgeClient.GlyphName(g) == name)
-                return g;
-        }
-        return -1;
-    }
+    private static int GlyphNamed(string name) => TestContext.FirstGlyph(g => NetHackBridgeClient.GlyphName(g) == name);
 
     public static async Task Run(TestContext ctx)
     {

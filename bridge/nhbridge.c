@@ -9,6 +9,29 @@
 extern unsigned long libnh_fixed_seed;
 extern time_t libnh_fixed_now;
 
+/* A pit at (x, y); with seen, only one the Hero knows of. */
+static boolean pit_at(int x, int y, boolean seen)
+{
+    struct trap *t = t_at(x, y);
+
+    return t && is_pit(t->ttyp) && (!seen || t->tseen);
+}
+
+/* NHB_IN_PIT where the Hero or a monster the Hero can spot is down in a pit
+   (not one flying or levitating over it, nor one that has climbed out). */
+static void in_pit_flags(unsigned char *out)
+{
+    struct monst *mtmp;
+
+    if (u.utrap && u.utraptype == TT_PIT && isok(u.ux, u.uy))
+        out[u.uy * NHB_COLS + u.ux] |= NHB_IN_PIT;
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
+        if (!DEADMONSTER(mtmp) && mtmp->mtrapped && canspotmon(mtmp)
+            && isok(mtmp->mx, mtmp->my) && pit_at(mtmp->mx, mtmp->my, FALSE))
+            out[mtmp->my * NHB_COLS + mtmp->mx] |= NHB_IN_PIT;
+    }
+}
+
 void nhb_fill_tiles(unsigned char *out)
 {
     int x, y;
@@ -25,6 +48,7 @@ void nhb_fill_tiles(unsigned char *out)
             out[y * NHB_COLS + x] = f;
         }
     }
+    in_pit_flags(out);
 }
 
 int nhb_get_lights(nhb_light *out, int max)
@@ -83,7 +107,7 @@ static int cmap_terrain(int idx)
     case S_lava: case S_lavawall: return NHB_T_LAVA;
     case S_vcdbridge: case S_hcdbridge: return NHB_T_WALL; /* raised drawbridge */
     case S_pit: case S_spiked_pit: return NHB_T_PIT;
-    default: return NHB_T_FLOOR; /* room, ice, air, cloud, lowered bridge, traps */
+    default: return NHB_T_FLOOR; /* room, ice, air, cloud, lowered bridge, other traps */
     }
 }
 
@@ -102,8 +126,16 @@ int nhb_terrain_under(int x, int y)
 {
     if (!isok(x, y))
         return NHB_T_NONE;
-    return glyph_terrain(cansee(x, y) ? back_to_glyph(x, y) : levl[x][y].glyph);
+    if (!cansee(x, y))
+        return glyph_terrain(levl[x][y].glyph);
+    /* back_to_glyph knows no traps: a pit the Hero has seen stays a pit */
+    if (pit_at(x, y, TRUE))
+        return NHB_T_PIT;
+    return glyph_terrain(back_to_glyph(x, y));
 }
+
+_Static_assert(NHB_TRAP_ROLLING_BOULDER == ROLLING_BOULDER_TRAP,
+               "nhb trap numbers mirror include/trap.h");
 
 _Static_assert(NHB_COLS == COLNO && NHB_ROWS == ROWNO,
                "nhb map size mirrors the fork's");

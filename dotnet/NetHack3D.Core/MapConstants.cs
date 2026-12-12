@@ -37,34 +37,13 @@ public enum TerrainKind : byte
 }
 
 /// <summary>
-/// NetHack's trap types (include/trap.h), as <c>NetHackBridgeClient.TrapType</c> gives them for a trap Glyph.
+/// The NetHack trap types (include/trap.h) the 3D view draws as a block, as <c>NetHackBridgeClient.TrapType</c> gives
+/// them for a trap Glyph; NHB_TRAP_* in bridge/nhbridge.h. Any other trap comes as its trap.h number, unnamed here.
 /// </summary>
 public enum TrapKind
 {
     None = 0,
-    Arrow = 1,
-    Dart = 2,
-    FallingRock = 3,
-    SqueakyBoard = 4,
-    BearTrap = 5,
-    LandMine = 6,
     RollingBoulder = 7,
-    SleepingGas = 8,
-    Rust = 9,
-    Fire = 10,
-    Pit = 11,
-    SpikedPit = 12,
-    Hole = 13,
-    TrapDoor = 14,
-    Teleport = 15,
-    LevelTeleport = 16,
-    MagicPortal = 17,
-    Web = 18,
-    Statue = 19,
-    Magic = 20,
-    AntiMagic = 21,
-    Polymorph = 22,
-    VibratingSquare = 23,
 }
 
 /// <summary>What a <see cref="TerrainKind.Feature"/> Tile holds, by its map symbol.</summary>
@@ -112,6 +91,7 @@ public enum TileFlags : byte
     CouldSee = 2, // the Hero's line of sight, in view or Dark; read by nothing yet, here so the enum mirrors NHB_* whole
     Lit = 4,
     Seen = 8,
+    InPit = 16, // the Hero or a monster on this Tile is down in a pit (not flying over it)
 }
 
 public static class MapConstants
@@ -181,6 +161,9 @@ public static class MapConstants
 
     /// <summary>The Tile is In view.</summary>
     public static bool CanSee(ReadOnlySpan<byte> flags, int i) => (flags[i] & (byte)TileFlags.CanSee) != 0;
+
+    /// <summary>The Hero or a monster on the Tile is down in a pit.</summary>
+    public static bool InPit(ReadOnlySpan<byte> flags, int i) => (flags[i] & (byte)TileFlags.InPit) != 0;
 
     /// <summary>The Tile is In view or Remembered.</summary>
     public static bool Known(ReadOnlySpan<byte> flags, int i) =>

@@ -85,16 +85,43 @@ public sealed class NetHackBridgeClient
     public static string GlyphName(int glyph) =>
         ClassDB.ClassCallStatic(ClassName, MethodGlyphName, glyph).AsString();
 
-    public static int CorpseSpecies(int glyph) =>
-        ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsInt32();
+    // A Glyph's meaning is fixed for the build: each is asked of the Bridge once.
+    private static readonly System.Collections.Generic.Dictionary<int, int> CorpseSpeciesOf = new();
+    private static readonly System.Collections.Generic.Dictionary<int, int> StatueSpeciesOf = new();
+
+    /// <summary>The species a corpse Glyph shows; -1 for any other Glyph.</summary>
+    public static int CorpseSpecies(int glyph)
+    {
+        if (!CorpseSpeciesOf.TryGetValue(glyph, out int mon))
+        {
+            mon = ClassDB.ClassCallStatic(ClassName, MethodCorpseSpecies, glyph).AsInt32();
+            CorpseSpeciesOf[glyph] = mon;
+        }
+        return mon;
+    }
+    private static readonly System.Collections.Generic.Dictionary<int, TrapKind> TrapTypeOf = new();
 
     /// <summary>The species a statue Glyph shows; -1 for any other Glyph.</summary>
-    public static int StatueSpecies(int glyph) =>
-        ClassDB.ClassCallStatic(ClassName, MethodStatueSpecies, glyph).AsInt32();
+    public static int StatueSpecies(int glyph)
+    {
+        if (!StatueSpeciesOf.TryGetValue(glyph, out int mon))
+        {
+            mon = ClassDB.ClassCallStatic(ClassName, MethodStatueSpecies, glyph).AsInt32();
+            StatueSpeciesOf[glyph] = mon;
+        }
+        return mon;
+    }
 
     /// <summary>The trap a trap Glyph shows; <see cref="TrapKind.None"/> for any other Glyph.</summary>
-    public static TrapKind TrapType(int glyph) =>
-        (TrapKind)Mathf.Max(0, ClassDB.ClassCallStatic(ClassName, MethodTrapType, glyph).AsInt32());
+    public static TrapKind TrapType(int glyph)
+    {
+        if (!TrapTypeOf.TryGetValue(glyph, out var kind))
+        {
+            kind = (TrapKind)Mathf.Max(0, ClassDB.ClassCallStatic(ClassName, MethodTrapType, glyph).AsInt32());
+            TrapTypeOf[glyph] = kind;
+        }
+        return kind;
+    }
 
     private void OnSnapshot(Dictionary raw) => SnapshotReceived?.Invoke(SnapshotParser.Parse(raw));
 

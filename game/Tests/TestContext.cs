@@ -286,8 +286,37 @@ public sealed class TestContext
     {
         string id = LevelView.ModelId(Jackal);
         view.ModelScenes[id] = GD.Load<PackedScene>(LevelView.ModelPath("jackal"));
-        view.Models[id] = new System.Collections.Generic.List<Node3D>();
         return id;
+    }
+
+    /// <summary>Past the last Glyph number of the build (sewer rat statue: 7314).</summary>
+    private const int GlyphBound = 20000;
+
+    /// <summary>The first Glyph that <paramref name="test"/> holds for; -1 if none.</summary>
+    public static int FirstGlyph(Func<int, bool> test)
+    {
+        for (int g = 0; g < GlyphBound; g++)
+        {
+            if (test(g))
+                return g;
+        }
+        return -1;
+    }
+
+    /// <summary>Shows <paramref name="glyph"/> (its class and char) on <paramref name="tile"/> of <paramref name="snap"/>.</summary>
+    public static Dictionary WithGlyph(Dictionary snap, Vector2I tile, GlyphClass g, int ch, int glyph)
+    {
+        int i = new TilePos(tile.X, tile.Y).Index;
+        var gclass = snap["gclass"].AsByteArray();
+        var chars = snap["chars"].AsInt32Array();
+        var glyphs = snap["glyphs"].AsInt32Array();
+        gclass[i] = (byte)g;
+        chars[i] = ch;
+        glyphs[i] = glyph;
+        snap["gclass"] = gclass; // Variant copies arrays: fill first, then store
+        snap["chars"] = chars;
+        snap["glyphs"] = glyphs;
+        return snap;
     }
 
     /// <summary>Puts a seen jackal (<see cref="Jackal"/>, 'd') on each of <paramref name="tiles"/> in <paramref name="snap"/>.</summary>
