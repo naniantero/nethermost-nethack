@@ -9,6 +9,9 @@ public static class ViewSummary
     /// <summary>Doors, water and lava farther than this aren't worth a line.</summary>
     public const int NearTiles = 8;
 
+    /// <summary>The boulder's symbol: the game draws every object shown with it as a boulder (ItemMesh "rock").</summary>
+    public const char BoulderChar = '`';
+
     private readonly record struct Entry(string What, int Dx, int Dy, bool Stairs)
     {
         public int Reach => Math.Max(Math.Abs(Dx), Math.Abs(Dy));
@@ -32,7 +35,8 @@ public static class ViewSummary
             bool near = Math.Max(Math.Abs(dx), Math.Abs(dy)) <= NearTiles;
 
             if (i != heroIdx && inView && s.Monsters[i] >= 0) found.Add(new("a creature", dx, dy, false));
-            if (i != heroIdx && inView && cls == GlyphClass.Object) found.Add(new("an item", dx, dy, false));
+            if (i != heroIdx && inView && cls == GlyphClass.Object)
+                found.Add(new(s.Chars[i] == BoulderChar ? "a boulder" : "an item", dx, dy, false));
             if (!seen) continue;
             if (terrain == TerrainKind.StairsUp) found.Add(new("stairs up", dx, dy, true));
             else if (terrain == TerrainKind.StairsDown) found.Add(new("stairs down", dx, dy, true));

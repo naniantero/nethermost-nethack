@@ -44,6 +44,15 @@ public class ViewSummaryTests
     }
 
     [Fact]
+    public void Lines_BoulderReadsAsBoulder()
+    {
+        // The game draws every ` object as a boulder (ItemMesh "rock"), so the text says what the player sees.
+        var s = Room();
+        Item(s, 11, 10, ch: '`');
+        Assert.Equal(new[] { "a boulder 1 E" }, ViewSummary.Lines(s));
+    }
+
+    [Fact]
     public void Lines_HeroTileIsNotACreature()
     {
         var s = Room();
