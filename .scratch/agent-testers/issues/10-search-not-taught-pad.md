@@ -1,6 +1,6 @@
 # 10 — A pad newcomer isn't told that dead ends need searching, or that Ⓨ searches
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -21,3 +21,8 @@ is the low-HP one ("rest (Ⓨ)"); the start hint names the stick, Ⓐ and Start 
 walkable neighbour and no door or stairs in view: "Dead end? Search here a few times (Ⓨ / s / touch and hold
 yourself, Search): hidden doors and corridors show up." Add its id to `Ids`. Hints are off for veterans who turn
 them off, so no keypress is added (principle 2).
+
+## Comments
+
+2026-12-12: a `dead_end` newcomer hint: the Hero on a corridor with rock or wall on 7 of 8 sides. Pad: "Press Ⓨ a
+few times to search here"; keys: s (or 10s); touch: the Hero's ring, Search. Cases in `NewcomerHintsTests`.

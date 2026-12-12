@@ -70,7 +70,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { "start", "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door" };
+        { "start", "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -201,6 +201,33 @@ public sealed class NewcomerHints
                 "Walk into it to open it. Locked? Stand next to it, touch and hold it and pick Kick, or find another way.",
                 door);
         }
+
+        if (AtDeadEnd(s))
+        {
+            yield return new NewcomerHint("dead_end", "A dead end?",
+                "Dead ends often hide a passage. Press Ⓨ a few times to search here: hidden doors and corridors show up.",
+                "Dead ends often hide a passage. Press s a few times (or 10s) to search here: hidden doors and corridors show up.",
+                "Dead ends often hide a passage. Touch and hold yourself and pick Search, a few times: hidden doors and corridors show up.",
+                null);
+        }
+    }
+
+    /// <summary>The Hero in a corridor with solid rock or wall on every side but one (the way in).</summary>
+    private static bool AtDeadEnd(Snapshot s)
+    {
+        if ((TerrainKind)s.Terrain[s.Hero.Index] != TerrainKind.Corridor)
+            return false;
+        int solid = 0;
+        for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            if ((dx, dy) == (0, 0))
+                continue;
+            var t = s.Hero + new TilePos(dx, dy);
+            if (!t.InBounds || (TerrainKind)s.Terrain[t.Index] is TerrainKind.Stone or TerrainKind.Wall)
+                solid++;
+        }
+        return solid >= 7;
     }
 
     private static bool FeatureIs(Snapshot s, int i, Func<int, string> glyphName, string name) =>

@@ -67,6 +67,26 @@ public class NewcomerHintsTests : IDisposable
         Assert.Null(h.Next(Room(), Name));
     }
 
+    /// <summary>Rock all round, a corridor running west from the Hero to <paramref name="westTo"/>, more corridor east if <paramref name="eastOpen"/>.</summary>
+    private static Snapshot Corridor(int westTo, bool eastOpen)
+    {
+        var s = Fixtures.Map(fill: TerrainKind.Stone, hero: Hero, glyphFill: 0, flags: (byte)(TileFlags.CanSee | TileFlags.Seen));
+        for (int x = westTo; x <= Hero.X + (eastOpen ? 1 : 0); x++)
+            s.Terrain[new TilePos(x, Hero.Y).Index] = (byte)TerrainKind.Corridor;
+        return s;
+    }
+
+    [Fact]
+    public void ACorridorThatEndsAtTheHero_HintsToSearch()
+    {
+        var h = PastStart();
+        Assert.Null(h.Next(Corridor(westTo: 5, eastOpen: true), Name));
+        var card = h.Next(Corridor(westTo: 5, eastOpen: false), Name);
+        Assert.Equal("dead_end", card?.Id);
+        Assert.Contains("Ⓨ", card!.PadText);
+        Assert.Contains(" s ", card.KeysText);
+    }
+
     [Fact]
     public void AHostileMonsterInView_PointsAtIt_ButAPetDoesNot()
     {
@@ -193,7 +213,7 @@ public class NewcomerHintsTests : IDisposable
         var h = PastStart(path);
         Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
         Assert.Equal(2, h.SeenCount);
-        Assert.Equal(9, NewcomerHints.Total);
+        Assert.Equal(10, NewcomerHints.Total);
 
         h.ForgetSeen();
         Assert.Equal(0, h.SeenCount);
@@ -227,6 +247,13 @@ public class NewcomerHintsTests : IDisposable
         Put(s, new TilePos(22, 8), GlyphClass.Terrain, 3, TerrainKind.Feature);
         Put(s, new TilePos(24, 8), GlyphClass.Terrain, 4, TerrainKind.Feature);
         Put(s, new TilePos(26, 8), GlyphClass.Terrain, 6, TerrainKind.DoorClosed);
+        for (int dy = -1; dy <= 1; dy++) // the Hero at a corridor's dead end, its way in to the west
+        for (int dx = -1; dx <= 1; dx++)
+            s.Terrain[(Hero + new TilePos(dx, dy)).Index] = (byte)((dx, dy) switch
+            {
+                (0, 0) or (-1, 0) => TerrainKind.Corridor,
+                _ => TerrainKind.Stone,
+            });
         var cards = new List<NewcomerHint>();
         while (h.Next(s, Name, canEnhance: true) is { } card)
             cards.Add(card);
