@@ -30,6 +30,14 @@ public static class HubTest
             main.Hub.Open();
             await ctx.Settle();
             await ctx.Shot("hub_phone");
+            foreach (var tab in System.Enum.GetValues<HubTab>())
+            {
+                var icon = main.Hub.ChoiceButton(tab).GetNode<TextureRect>("BareIcon");
+                var pixels = icon.Texture.GetSize();
+                ctx.Check($"hub: {tab} covers a 3× phone display",
+                    pixels.X >= HudTheme.IconHub * 3 && pixels.Y >= HudTheme.IconHub * 3,
+                    $"texture {pixels}");
+            }
             Rect2 north = main.Hub.ChoiceButton(HubTab.Character).GetGlobalRect();
             Rect2 menu = main.Hub.MenuButton().GetGlobalRect();
             ctx.Check("hub: on a phone, Character to Main menu fits the window, Edge in",

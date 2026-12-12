@@ -528,28 +528,6 @@ public static class HudTheme
         return tex;
     }
 
-    /// <summary>
-    /// An SVG icon rasterized at `px` from its source, crisp at sizes over the imported 24 px (the Hub's
-    /// names); the imported texture where the source isn't shipped. Cached.
-    /// </summary>
-    public static Texture2D? LoadIcon(string name, int px)
-    {
-        string key = $"{name}@{px}";
-        if (IconCache.TryGetValue(key, out var cached))
-            return cached;
-        Texture2D? tex = null;
-        string path = IconPath(name);
-        if (Godot.FileAccess.FileExists(path))
-        {
-            var img = new Image();
-            if (img.LoadSvgFromString(Godot.FileAccess.GetFileAsString(path), px / 24f) == Error.Ok)
-                tex = ImageTexture.CreateFromImage(img);
-        }
-        tex ??= LoadIcon(name);
-        IconCache[key] = tex;
-        return tex;
-    }
-
     /// <summary>Creates a tinted TextureRect for an SVG icon, or null if the icon doesn't exist.</summary>
     public static TextureRect? MakeIconRect(string name, Vector2 size, Color tint)
     {

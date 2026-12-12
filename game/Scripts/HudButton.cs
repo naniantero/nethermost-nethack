@@ -348,6 +348,7 @@ public static class HudButton
             var pic = new TextureRect
             {
                 Name = BareIconName,
+                TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
                 Material = finish,
                 Texture = icon,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,

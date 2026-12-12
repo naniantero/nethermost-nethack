@@ -201,7 +201,7 @@ public partial class HubView : CanvasLayer
 
     private Button Choice(HubTab t)
     {
-        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon, HudTheme.IconHub), HudTheme.IconHub, iconGap: NameLift);
+        var b = HudButton.Bare(ViewTabs.Names[t], HudTheme.LoadIcon(Looks[t].Icon), HudTheme.IconHub, iconGap: NameLift);
         b.FocusMode = Control.FocusModeEnum.None; // the stick and arrows move the highlight
         b.Name = ViewTabs.Names[t];
         HudButton.OnPoint(b, () => Point(t), () => Pick(t));
