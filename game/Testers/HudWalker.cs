@@ -154,7 +154,7 @@ public sealed class HudWalker
         ContextList => ("actions", null),
         HintView => ("tip", null),
         HoverTip or TileTip => ("tip popup", null),
-        MinimapView or Minimap => ("minimap", null),
+        MinimapView => ("minimap", null),
         MapScreen => ("map", null),
         GetposView => ("pick a spot", null),
         MainMenuView => ("main menu", null),

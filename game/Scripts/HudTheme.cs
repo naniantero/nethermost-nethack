@@ -83,7 +83,7 @@ public static class HudTheme
     public const int SpaceXxl = 24;
 
     public const int Edge = SpaceL;        // screen edge to a docked panel
-    public const int PanelPad = SpaceL;    // docked panel's frame to its content (Minimap, Here panel, getpos bar)
+    public const int PanelPad = SpaceL;    // docked panel's frame to its content (Here panel, getpos bar)
     public const int PopoverPad = SpaceM;  // tips, context lists
     public const int TilePad = 6;          // slot/tile frame to its content (the frame itself is ~2 px)
     public const int TileGap = 6;          // between tiles and slots
@@ -254,7 +254,7 @@ public static class HudTheme
         ApplyPanelShader(target, ObsidianDeep, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.7f,
             margin: hasButtons ? PanelPad : PopoverPad);
 
-    /// <summary>A docked panel's frame: Minimap, LevelInfo, Here panel. `margin` 0 for hand-placed content.</summary>
+    /// <summary>A docked panel's frame: LevelInfo, Here panel. `margin` 0 for hand-placed content.</summary>
     public static ShaderMaterial ApplyDockedFrame(Control target, int margin = PanelPad) =>
         ApplyPanelShader(target, ObsidianBg, borderPx: 2.0f, cornerRadius: 3.0f, cornerAccent: 0.85f, margin: margin);
 

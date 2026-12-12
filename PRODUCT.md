@@ -19,7 +19,7 @@ Real NetHack (not a roguelike inspired by it) running in-process, with light in 
 Judged first on a handheld with a pad at arm's length (Steam Deck, 1280x800); desktop (mouse + keys, 1600+ wide) and phone touch follow. One input model across devices: every action reachable by pad, touch and keys; no hover-only affordances. Long sessions, turn-based, mostly in dark scenes lit by torches.
 
 ## Capabilities and Constraints
-- HUD surfaces: game menu button, LevelInfo (turn, gold, armor), message log, minimap and full map, pack (inventory column), Hotbar (12 slots, tabs Common / Items / Spells), vitals (HP/Pw bars, Lvl diamond, XP, status icons), Here panel / strip, Command ring, NetHack menus, Character sheet, settings, text prompts, tips, hints.
+- HUD surfaces: game menu button, LevelInfo (Dlvl, turn, gold, armor), message log, full map, pack (inventory column), Hotbar (12 slots, tabs Common / Items / Spells), vitals (HP/Pw bars, Lvl diamond, XP, status icons), Here panel / strip, Command ring, NetHack menus, Character sheet, settings, text prompts, tips, hints.
 - Vocabulary in GLOSSARY.md (Core, Hero, Level, Tile, Glyph, Snapshot, Command, ...).
 - All visual decisions are open for the 2026-12 restyle: layout, type, palette may all change (developer, 2026-12-09).
 - License: NetHack General Public License; release ships its source link (ADR 0005).

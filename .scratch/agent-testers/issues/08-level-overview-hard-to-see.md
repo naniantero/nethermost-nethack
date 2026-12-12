@@ -1,6 +1,6 @@
 # 08 — No overview on screen, and the full map is drawn at whole-Level scale
 
-Status: ready-for-agent
+Status: resolved
 Category: clunky
 Size: medium
 Seen in: 20261212-141213
@@ -27,3 +27,11 @@ the bottom-right corner of a mostly empty panel. Players lost the layout of the 
 ## Decision (developer, 2026-12-12)
 Remove the minimap from the HUD; the Map tab is the overview. Amend ADR 0008 (it keeps the minimap bottom left) in the
 same change. The Map tab's framing fix above (explored bounding box, capped cell size) is now required, not optional.
+
+## Comments
+
+2026-12-12: the HUD minimap is gone (Main, the `Minimap` panel, its test suite and layout checks, `Vitals.LeftReach`,
+`MinimapModel.TileAt`); ADR 0008 amended, design-system and PRODUCT updated. The Map view frames what is explored:
+Core `MapFrame.Fit` (explored Tiles and the Hero, a 2-Tile margin, square cells up to 40 px, widened to fill the
+room); `MinimapView` draws, points and hit-tests through its `Frame`; the pad cursor stays in the frame. Cases in
+`MapFrameTests` and `GetposTest` (a first room frames at 40 px, the Hero in it).

@@ -6,7 +6,7 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// getpos and the minimap, end to end with the real Core through the Bridge.
+/// getpos and the full map, end to end with the real Core through the Bridge.
 /// </summary>
 public static class GetposTest
 {
@@ -50,13 +50,18 @@ public static class GetposTest
         ctx.Check("getpos: ESC cancels", g.Snap.Getpos == null && g.Snap.Prompt.Length == 0, $"{g.Snap.Getpos} '{g.Snap.Prompt}'");
 
         // ---- UI ----
-        ctx.Check("getpos: the minimap shows the Hero",
-            main.Minimap.Model?.Markers.Any(m => m.Kind == MinimapMarkerKind.Hero && m.At == g.Snap.Hero) == true);
-
         // Ctrl-M opens the full-screen map; Esc closes it.
         ctx.Root.PushInput(TestContext.KeyEvent(Key.M, ctrl: true));
         await ctx.WaitFrame();
         ctx.Check("getpos: Ctrl-M opens the full-screen map", main.MapScreen.IsOpen());
+        // Early in a Level the map frames the explored part large, the Hero in it, not all 80 × 21 small.
+        await ctx.Settle();
+        var frame = main.MapScreen.View.Frame;
+        var mapRect = main.MapScreen.View.GetGlobalRect();
+        float wholeCell = System.Math.Min(mapRect.Size.X / MapConstants.Cols, mapRect.Size.Y / MapConstants.Rows);
+        ctx.Check("getpos: the full map frames the explored part, larger than the whole Level would draw, the Hero in it",
+            frame.Cols < MapConstants.Cols && frame.Cell > wholeCell && frame.Contains(g.Snap.Hero)
+                && mapRect.HasPoint(main.MapScreen.View.PointOf(g.Snap.Hero)), $"{frame} in {mapRect}");
         ctx.Root.PushInput(TestContext.KeyEvent(Key.Escape));
         await ctx.WaitFrame();
         ctx.Check("getpos: Esc closes the full-screen map", !main.MapScreen.IsOpen());

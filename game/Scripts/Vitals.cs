@@ -114,8 +114,6 @@ public partial class Vitals : Control
     public Vector2 DiamondCenter() => _diamond.GetGlobalTransform() * (_diamond.Size / 2.0f);
 
     private const float IconRowWidth = 6 * ICON + 5 * HudTheme.TileGap; // room for six icons, right-aligned
-    /// <summary>How far the vitals reach left of the screen's centre: half the bars and the six status icons' room.</summary>
-    public const float LeftReach = WIDTH / 2.0f - IconRowRight + IconRowWidth;
     private const float IconRowRight = -3.0f - HudTheme.TileGap; // the icons end TileGap (and 3) before the HP bar
     private const float IconY = BarsY + BarHeight / 2.0f - ICON / 2.0f; // centred on the bars
 

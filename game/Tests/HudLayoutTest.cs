@@ -6,7 +6,7 @@ namespace NetHack3D.Tests;
 
 /// <summary>
 /// The HUD on a Steam Deck-sized screen (1280×800), a small one and a wide one: the corners (the Hub button and ★ top left,
-/// the messages top right, the minimap bottom left where it fits); one bottom-centre layout at every
+/// the messages top right; no minimap, ADR 0008); one bottom-centre layout at every
 /// width (the vitals on the bottom line, always shown, the Here panel PanelGap above them); on a phone the Here panel
 /// folds to its title row on a new Tile; a long pack scrolls in the Items view.
 /// </summary>
@@ -113,8 +113,7 @@ public static class HudLayoutTest
 
     /// <summary>
     /// The corners, and one bottom-centre layout at every width: the vitals on the bottom line whatever is
-    /// here; with things here the Here panel centred PanelGap above them, as wide; the minimap bottom left,
-    /// clear of the vitals' status icons, only where it fits. Up to seven Other… Rows go in columns, so the
+    /// here; with things here the Here panel centred PanelGap above them, as wide. Up to seven Other… Rows go in columns, so the
     /// panel stays below the screen's middle (the Hero).
     /// </summary>
     private static async Task Bottom(TestContext ctx, Main main, Vector2I size)
@@ -152,12 +151,6 @@ public static class HudLayoutTest
                 $"log {log} levelinfo {info} len {longLine.Length}");
             await ctx.Shot($"long_message_{at}");
         }
-        bool fits = size.X >= Minimap.FITS;
-        Rect2 map = main.Minimap.GetGlobalRect();
-        ctx.Check($"layout {at}: the minimap {(fits ? "sits bottom left, clear of the vitals' status icons" : "hides: no room")}",
-            fits ? main.Minimap.IsVisibleInTree() && Mathf.Abs(map.Position.X - HudTheme.Edge) < 1 && Mathf.Abs(map.End.Y - bottom) < 1
-                    && size.X / 2.0f - Vitals.LeftReach - map.End.X >= HudTheme.PanelGap - 1
-                 : !main.Minimap.IsVisibleInTree(), $"map {map}");
         await ctx.Shot($"bottom_none_{at}");
 
         var scroll = new NetHack3D.Core.InventoryItem("", "?", 0, "?", 0, 1, NetHack3D.Core.Buc.Unknown, "", "a scroll labeled HAPAX LEGOMENON");
@@ -169,9 +162,6 @@ public static class HudLayoutTest
             Mathf.Abs(here.GetCenter().X - size.X / 2.0f) < 1 && Mathf.Abs(vit.Position.Y - here.End.Y - HudTheme.PanelGap) < 1
                 && Mathf.Abs(here.Size.X - Vitals.WIDTH) < 1, $"here {here} vitals {vit}");
         ctx.Check($"layout {at}: the vitals stay on the bottom line", Mathf.Abs(vit.End.Y - bottom) < 1, $"vitals {vit}");
-        ctx.Check($"layout {at}: the minimap keeps PanelGap from the Here panel",
-            !main.Minimap.IsVisibleInTree() || here.Position.X - main.Minimap.GetGlobalRect().End.X >= HudTheme.PanelGap - 1,
-            $"minimap {main.Minimap.GetGlobalRect()} here {here}");
         await ctx.Shot($"bottom_one_{at}");
 
         var dagger = scroll with { Name = "2 uncursed daggers" };

@@ -46,3 +46,11 @@ row-and-column lists, not vanilla Skyrim's, and no art is taken from either.
 After step 5 the developer kept the vitals always shown (no fade) and moved the corners: the star
 button under the game menu (top left), the minimap to the bottom left, the Hub button and the
 message log to the top right. The bottom centre keeps only the Here panel and the vitals.
+
+## Amended 2026-12-12
+
+The minimap leaves the HUD. At its fixed 342 px it fit beside the vitals only on screens 1748 px wide or more, so no
+agent tester (Deck 1280, desktop 1600, phone) ever saw it (agent-tester issue 08). The Hub's Map view is the Level's
+overview instead, and it frames what is explored rather than drawing all 80 × 21 Tiles small: early in a Level the
+explored part fills the view at up to 40 px a Tile, with a 2-Tile margin; the whole Level once explored end to end.
+The bottom left of the HUD stays empty.

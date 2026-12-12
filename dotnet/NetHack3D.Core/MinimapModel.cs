@@ -75,18 +75,6 @@ public sealed class MinimapModel
     public bool InSight(int x, int y) =>
         new TilePos(x, y).InBounds && _inSight[y * MapConstants.Cols + x];
 
-    /// <summary>
-    /// The tile under a point on a map drawn <paramref name="width"/>×<paramref name="height"/>
-    /// from its top-left corner; null off the map.
-    /// </summary>
-    public static TilePos? TileAt(float px, float py, float width, float height)
-    {
-        if (px < 0 || py < 0 || px >= width || py >= height)
-            return null;
-        var t = new TilePos((int)(px * MapConstants.Cols / width), (int)(py * MapConstants.Rows / height));
-        return t.InBounds ? t : null;
-    }
-
     private static MinimapMarkerKind? TerrainMarker(Snapshot s, int i)
     {
         return (TerrainKind)s.Terrain[i] switch

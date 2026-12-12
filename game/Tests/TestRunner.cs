@@ -28,7 +28,6 @@ public partial class TestRunner : SceneTree
         ("favs", FavouritesTest.Run),
         ("hints", HintsTest.Run),
         ("skill", SkillTest.Run),
-        ("minimap", MinimapTest.Run),
         ("layout", HudLayoutTest.Run),
         ("restart", RestartTest.Run),
         ("seed", SeedTest.Run),

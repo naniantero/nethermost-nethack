@@ -5,8 +5,8 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// Draws a MinimapModel: the whole 80×21 level, explored tiles only, the ones out of the
-/// Hero's sight dimmer, markers for the Hero, stairs, altars, fountains and seen monsters.
+/// Draws a MinimapModel in its <see cref="Frame"/> (the part of the Level shown, at its cell size): explored tiles
+/// only, the ones out of the Hero's sight dimmer, markers for the Hero, stairs, altars, fountains and seen monsters.
 /// On the full map (Interactive) clicking a tile, or pointing at it, is reported; Main decides what it means.
 /// </summary>
 public partial class MinimapView : Control
@@ -27,6 +27,9 @@ public partial class MinimapView : Control
     private static readonly Color FeatureShade = new(0, 0, 0, 0.6f); // under a feature's glyph on the large map
 
     public MinimapModel? Model { get; private set; }
+
+    /// <summary>The Tiles shown and their cell size; the owner sets it with the view's size (MapScreen.Refit).</summary>
+    public MapFrame Frame { get; set; } = new(0, 0, MapConstants.Cols, MapConstants.Rows, 1f);
     public TilePos? Cursor { get; set; }
     /// <summary>Draw the cursor as the pad's gold glow (the full map's pad cursor), not a thin frame.</summary>
     public bool CursorGlow { get; set; }
@@ -60,11 +63,14 @@ public partial class MinimapView : Control
         QueueRedraw();
     }
 
-    private TilePos? TileAtLocal(Vector2 local) => MinimapModel.TileAt(local.X, local.Y, Size.X, Size.Y);
+    private TilePos? TileAtLocal(Vector2 local) => Frame.TileAt(local.X, local.Y);
 
     /// <summary>The tile's centre in screen (canvas) coordinates.</summary>
-    public Vector2 PointOf(TilePos t) =>
-        GlobalPosition + new Vector2((t.X + 0.5f) * Size.X / MapConstants.Cols, (t.Y + 0.5f) * Size.Y / MapConstants.Rows);
+    public Vector2 PointOf(TilePos t)
+    {
+        var (x, y) = Frame.CentreOf(t);
+        return GlobalPosition + new Vector2(x, y);
+    }
 
     public void Hover(TilePos t) => TileHovered?.Invoke(t);
     public void Click(TilePos t) => TileClicked?.Invoke(t);
@@ -91,10 +97,12 @@ public partial class MinimapView : Control
     {
         if (Model == null)
             return;
-        float px = Size.X / MapConstants.Cols, py = Size.Y / MapConstants.Rows;
-        for (int y = 0; y < MapConstants.Rows; y++)
+        var f = Frame;
+        float px = f.Cell, py = f.Cell;
+        Vector2 Corner(int x, int y) => new((x - f.X) * px, (y - f.Y) * py);
+        for (int y = f.Y; y < f.Y + f.Rows; y++)
         {
-            for (int x = 0; x < MapConstants.Cols; x++)
+            for (int x = f.X; x < f.X + f.Cols; x++)
             {
                 var cell = Model.CellAt(x, y);
                 if (cell == MinimapCell.Unexplored)
@@ -111,7 +119,7 @@ public partial class MinimapView : Control
                 };
                 if (!Model.InSight(x, y))
                     c = c.Darkened(0.35f);
-                DrawRect(new Rect2(x * px, y * py, px + 0.2f, py + 0.2f), c);
+                DrawRect(new Rect2(Corner(x, y), new Vector2(px + 0.2f, py + 0.2f)), c);
             }
         }
         bool large = px >= 8; // the full-screen map: markers fit in their tile
@@ -119,7 +127,9 @@ public partial class MinimapView : Control
         var font = HudButton.SerifFont;
         foreach (var mk in Model.Markers)
         {
-            var ctr = new Vector2((mk.At.X + 0.5f) * px, (mk.At.Y + 0.5f) * py);
+            if (!f.Contains(mk.At))
+                continue;
+            var ctr = Corner(mk.At.X, mk.At.Y) + new Vector2(px, py) / 2;
             switch (mk.Kind)
             {
                 case MinimapMarkerKind.Hero:
@@ -154,59 +164,9 @@ public partial class MinimapView : Control
                     break;
             }
         }
-        if (Cursor is TilePos cg && CursorGlow)
-            HudTheme.DrawGlow(this, new Rect2(cg.X * px, cg.Y * py, px, py));
-        else if (Cursor is TilePos cur)
-            DrawRect(new Rect2(cur.X * px - 2, cur.Y * py - 2, px + 4, py + 4), HudTheme.CursorGold, false, 2);
+        if (Cursor is TilePos cg && CursorGlow && f.Contains(cg))
+            HudTheme.DrawGlow(this, new Rect2(Corner(cg.X, cg.Y), new Vector2(px, py)));
+        else if (Cursor is TilePos cur && f.Contains(cur))
+            DrawRect(new Rect2(Corner(cur.X, cur.Y) - new Vector2(2, 2), new Vector2(px + 4, py + 4)), HudTheme.CursorGold, false, 2);
     }
-}
-
-/// <summary>
-/// The HUD's bottom-left corner: the whole level in its own frame, a view only (the full map, Ctrl-M or the
-/// Hub, is where the map is used). Hidden on a screen too narrow for it beside the vitals' status icons (FITS).
-/// </summary>
-public partial class Minimap : PanelContainer
-{
-    public const float WIDTH = 342.0f; // two 156 px columns, TileGap between, PanelPad each side (the width of the removed pack column, ADR 0008)
-    /// <summary>The least screen width that shows the map: it fits PanelGap left of the vitals' status icons' room.</summary>
-    public const float FITS = 2 * (HudTheme.Edge + WIDTH + HudTheme.PanelGap + Vitals.LeftReach);
-    public const float MAP_W = WIDTH - 2 * HudTheme.PanelPad;
-    public const float MAP_H = MAP_W * MapConstants.Rows / MapConstants.Cols;
-
-    public MinimapView View { get; }
-    public MinimapModel? Model => View.Model;
-
-    public Minimap()
-    {
-        MouseFilter = MouseFilterEnum.Ignore;
-        HudTheme.ApplyDockedFrame(this);
-        View = new MinimapView { Interactive = false, CustomMinimumSize = new Vector2(MAP_W, MAP_H), TooltipText = "Minimap\nCtrl-M: full map" };
-        AddChild(View);
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        GrowVertical = GrowDirection.Begin;
-    }
-
-    public override void _EnterTree() => GetViewport().SizeChanged += Fit;
-
-    public override void _Ready() => Fit(); // after the children are in, for their size
-
-    public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
-
-    /// <summary>
-    /// Shown only where the screen leaves FITS beside the safe area's left inset; Edge in from the safe area's
-    /// bottom-left corner (a phone's camera cutout and home indicator).
-    /// </summary>
-    private void Fit()
-    {
-        var vp = GetViewportRect().Size;
-        var s = HudTheme.ScreenRect(vp);
-        Visible = vp.X - 2 * WindowFit.Insets().Left >= FITS; // the vitals are centred on the window
-        ResetSize();
-        OffsetLeft = s.Position.X;
-        OffsetRight = s.Position.X + Size.X;
-        OffsetBottom = -HudTheme.BottomEdge;
-        OffsetTop = -HudTheme.BottomEdge - Size.Y;
-    }
-
-    public void Apply(Snapshot s) => View.Apply(MinimapModel.Build(s));
 }

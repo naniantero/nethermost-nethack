@@ -61,7 +61,6 @@ public partial class Main : Node3D
     public DeathStage Death { get; private set; } = null!;
     public MessageHistoryWindow History { get; private set; } = null!;
     public TextPrompt TextInput { get; private set; } = null!;
-    public Minimap Minimap { get; private set; } = null!;
     public MapScreen MapScreen { get; private set; } = null!;
     public GetposView Getpos { get; private set; } = null!;
     public CharacterSheetView Sheet { get; private set; } = null!;
@@ -146,12 +145,10 @@ public partial class Main : Node3D
         AddChild(History);
         TextInput = new TextPrompt { Name = "TextInput" };
         AddChild(TextInput);
-        Minimap = new Minimap { Name = "Minimap" };
         // The corners' buttons are as tall as LevelInfo beside the Hub button.
         LevelInfo.Resized += PlaceCorners;
         GetViewport().SizeChanged += PlaceCorners;
         Callable.From(PlaceCorners).CallDeferred(); // the first size comes before the signal is joined
-        GetNode("Hud").AddChild(Minimap);
         HubButton = HudButton.Compass("Hub: items, spells, character, map\nEsc · Start", HudTheme.IconButtonSize);
         HubButton.Name = "HubButton";
         HubButton.Pressed += () => ToggleHub();
@@ -282,8 +279,6 @@ public partial class Main : Node3D
         MapScreen.Doors = _doors;
         Getpos.Moved += t =>
         {
-            Minimap.View.Cursor = t;
-            Minimap.View.QueueRedraw();
             MapScreen.View.Cursor = t;
             MapScreen.View.QueueRedraw();
             PlaceLogBottom(); // the bar opened, closed, moved or changed its size
@@ -475,7 +470,6 @@ public partial class Main : Node3D
         Vitals.Apply(snap);
         Spells.SetPw(StatusLine.Pw(snap));
         LevelInfo.Apply(snap);
-        Minimap.Apply(snap);
         if (MapScreen.IsOpen())
             MapScreen.Apply(snap);
         if (Sheet.IsOpen())

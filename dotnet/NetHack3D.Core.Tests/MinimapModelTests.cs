@@ -33,24 +33,6 @@ public class MinimapModelTests
         Assert.Equal(MinimapCell.Floor, m.CellAt(12, 5));
     }
 
-    [Theory]
-    [InlineData(0f, 0f, 0, 0)]
-    [InlineData(399.9f, 104.9f, 79, 20)]
-    [InlineData(27f, 12f, 5, 2)] // 400×105 map: 5 px a tile
-    public void A_point_on_the_drawn_map_names_its_tile(float px, float py, int x, int y)
-    {
-        Assert.Equal(new TilePos(x, y), MinimapModel.TileAt(px, py, 400f, 105f));
-    }
-
-    [Theory]
-    [InlineData(-1f, 10f)]
-    [InlineData(400f, 10f)]
-    [InlineData(10f, 105f)]
-    public void A_point_off_the_drawn_map_names_no_tile(float px, float py)
-    {
-        Assert.Null(MinimapModel.TileAt(px, py, 400f, 105f));
-    }
-
     [Fact]
     public void Tiles_in_the_Heros_sight_are_told_from_remembered_ones()
     {

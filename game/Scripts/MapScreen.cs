@@ -5,8 +5,9 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The full-screen map (Ctrl-M, or the Hub's ↓ view): the minimap's drawing, large, over the blurred
-/// world under the views' tabs, with a legend. A click travels there (or picks it in getpos).
+/// The full-screen map (Ctrl-M, or the Hub's ↓ view): the Level's overview (there is no minimap on the HUD, ADR 0008),
+/// framed on what is explored (<see cref="MapFrame"/>), over the blurred world under the views' tabs, with a legend.
+/// A click travels there (or picks it in getpos).
 /// </summary>
 public partial class MapScreen : CanvasLayer
 {
@@ -107,10 +108,8 @@ public partial class MapScreen : CanvasLayer
     {
         var at = PadCursor ?? start;
         if (PadCursor != null)
-            at = new TilePos(
-                Mathf.Clamp(at.X + dx, 0, MapConstants.Cols - 1),
-                Mathf.Clamp(at.Y + dy, 0, MapConstants.Rows - 1));
-        Point(at);
+            at = new TilePos(at.X + dx, at.Y + dy);
+        Point(View.Frame.Clamp(at)); // the frame holds every explored Tile: past it is nothing to travel to
     }
 
     /// <summary>The pad's A: a click on the cursor's tile (Main closes the map and travels).</summary>
@@ -139,6 +138,7 @@ public partial class MapScreen : CanvasLayer
     {
         _snap = s;
         View.Apply(MinimapModel.Build(s));
+        Refit();
         _title.Text = "Dlvl " + s.Depth;
         if (_tip != null && PadCursor is TilePos t && TileTipText(s, t, Doors) != _tipText)
         {
@@ -152,6 +152,8 @@ public partial class MapScreen : CanvasLayer
     private const float TipPastGlow = 4; // the tip clears the pad cursor's glow by this much
     private const float MinMapWidth = 60; // the map's least size, on the smallest window
     private const float MinMapHeight = 40;
+    private const float MaxCell = 40; // a Tile's most size: a first room shows large, still with room round it
+    private Vector2 _room = new(MinMapWidth, MinMapHeight); // the map's room in the panel (Layout)
 
     /// <summary>Doors the Hero found locked: their tips say so.</summary>
     public LockedDoors? Doors { get; set; }
@@ -192,7 +194,7 @@ public partial class MapScreen : CanvasLayer
         if (_tip == null)
             return;
         var c = View.PointOf(t);
-        float half = View.Size.Y / MapConstants.Rows / 2 + TipPastGlow;
+        float half = View.Frame.Cell / 2 + TipPastGlow;
         HudTip.Place(_tip, new Rect2(c, Vector2.Zero).Grow(half), _root.GetViewportRect().Size);
     }
 
@@ -212,16 +214,20 @@ public partial class MapScreen : CanvasLayer
         // Room for the map: the frame's padding, the title, the divider and the legend take the rest.
         float pad = 2 * HudTheme.DialogPad;
         float chrome = _title.GetCombinedMinimumSize().Y + _legend.GetCombinedMinimumSize().Y + 3 * HudTheme.SectionGap + 1;
-        float w = Mathf.Max(r.Size.X - pad, MinMapWidth);
-        float h = w * MapConstants.Rows / MapConstants.Cols;
-        float room = Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight);
-        if (h > room)
-        {
-            h = room;
-            w = h * MapConstants.Cols / MapConstants.Rows;
-        }
-        View.CustomMinimumSize = new Vector2(w, h);
+        _room = new Vector2(Mathf.Max(r.Size.X - pad, MinMapWidth), Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight));
         View.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         View.SizeFlagsVertical = Control.SizeFlags.ExpandFill | Control.SizeFlags.ShrinkCenter;
+        Refit();
+    }
+
+    /// <summary>The frame for what is explored now, in the room Layout left; the view as large as the frame.</summary>
+    private void Refit()
+    {
+        if (View.Model is not { } m)
+            return;
+        View.Frame = MapFrame.Fit(m, _room.X, _room.Y, MaxCell);
+        var (w, h) = View.Frame.Size;
+        View.CustomMinimumSize = new Vector2(w, h);
+        View.QueueRedraw();
     }
 }
