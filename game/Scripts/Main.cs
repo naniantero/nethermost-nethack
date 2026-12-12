@@ -846,6 +846,13 @@ public partial class Main : Node3D
             else
                 _UnhandledInput(e);
         }
+        else if (e is InputEventKey keyPromptEsc && keyPromptEsc.Pressed && !keyPromptEsc.Echo && keyPromptEsc.Keycode == Key.Escape
+                 && _snap is { Prompt.Length: > 0 })
+        {
+            // The Core asks ("In what direction?") with no view of its own: Esc cancels it, as in the terminal.
+            SendKey(KeyCodes.Esc);
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
         {
             // Nothing else waits for this Esc (NetHack ignores it on the map): the Hub, as pad Start

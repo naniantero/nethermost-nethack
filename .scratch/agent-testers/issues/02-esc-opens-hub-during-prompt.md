@@ -1,6 +1,6 @@
 # 02 — Esc opens the Hub instead of cancelling the Core's direction prompt
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: high
 Seen in: 20261212-141213
@@ -20,3 +20,8 @@ something does wait. When the Core is asking (`_snap is { Prompt.Length: > 0 }`,
 view of its own), send `KeyCodes.Esc` to the Core with `SendKey` instead of `ToggleHub()`. Keep Esc → Hub only when
 the Core waits on a plain command. Add a case to the keys tests: Ctrl-D, Esc → no prompt left, Hub closed.
 Principle 2 (a veteran loses no speed).
+
+## Comments
+
+2026-12-12: fixed in `Main._UnhandledInput`: Esc while `Snapshot.Prompt` is set goes to the Core as Esc; the Hub
+opens only when the Core waits on a plain command. Case in `HubTest` (Ctrl-D, Esc → no prompt, Hub shut).

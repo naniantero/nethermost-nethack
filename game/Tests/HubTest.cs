@@ -53,6 +53,14 @@ public static class HubTest
             return;
         var main = g.Main;
 
+        // Esc while the Core asks a question cancels it, as in the terminal; the Hub stays shut.
+        await ctx.Key(Godot.Key.D, '\x04', ctrl: true);
+        await g.Until(() => g.Snap.Prompt.Contains("direction"));
+        await ctx.Key(Godot.Key.Escape);
+        await g.Until(() => g.Snap.Prompt == "");
+        ctx.Check("hub: Esc at the Core's \"In what direction?\" cancels it, no Hub",
+            g.Snap.Prompt == "" && !main.Hub.IsOpen(), $"prompt \"{g.Snap.Prompt}\" hub {main.Hub.IsOpen()}");
+
         // ── the Hub ──
         int sent = g.Count;
         await ctx.Key(Godot.Key.Escape);
