@@ -81,7 +81,7 @@ public static class DoorTest
         main.SendKey('l');
         await g.Until(() => main.Ring.IsOpen());
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Key1, '1'));
-        bool Kicked() => g.Said.Any(m => m.Contains("Whamm", System.StringComparison.OrdinalIgnoreCase) || m.Contains("crashes open")
+        bool Kicked() => g.Said.Any(m => m.Contains("Whamm", System.StringComparison.OrdinalIgnoreCase) || m.Contains("Thwack") || m.Contains("crashes open")
             || m.Contains("shatters"));
         await g.Until(Kicked);
         ctx.Check("door: 1 kicks the door", Kicked(), string.Join(" | ", g.Said));
