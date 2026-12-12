@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Install: cp to ~/Library/LaunchAgents/fi.matkala.nethermost-bench-nightly.plist, then
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/fi.matkala.nethermost-bench-nightly.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>fi.matkala.nethermost-bench-nightly</string>
+  <key>ProgramArguments</key>
+  <array><string>/Users/janimatkala/dev/nethack/scripts/bench-nightly.sh</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>0</integer></dict>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/share/dotnet:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>StandardOutPath</key><string>/Users/janimatkala/dev/nethack/tmp/bench/nightly/launchd.log</string>
+  <key>StandardErrorPath</key><string>/Users/janimatkala/dev/nethack/tmp/bench/nightly/launchd.log</string>
+</dict>
+</plist>

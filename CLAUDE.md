@@ -29,7 +29,8 @@ A deterministic bot plays the real game on fixed seeds (spec `docs/superpowers/s
 `perf` walks each stop of `game/Bench/perf-stops.json` and records tris and draws per Level; `soak` plays seeds 1–5 for
 2000 turns each and records hangs, crashes, Godot errors and the Core's `impossible()`.
 
-It runs at most once a day, on a schedule; a session starts it only when the developer asks. Changes to Level meshes,
+It runs at most once a day, on a schedule: `scripts/bench-nightly.sh` at 03:00 (launchd, `scripts/bench-nightly.plist`)
+writes `tmp/bench/nightly/latest.md`. A session starts a run only when the developer asks. Changes to Level meshes,
 lighting, fog, items, monsters, shaders or Snapshot parsing are judged by the next scheduled run:
 - `scripts/bench.sh perf [--stops d01-s1,d05-s1]`, `scripts/bench.sh soak [--seeds 1,2] [--turns N]`: each prints the
   path of its run file (`tmp/bench/<mode>-<time>.json`, parts and logs beside it).
