@@ -55,16 +55,20 @@ public static class TileCommands
         return null;
     }
 
-    /// <summary>The move key for a step to a neighbouring Tile.</summary>
-    private static string DirKey(TilePos d)
+    /// <summary>The move key for a step to a neighbouring Tile; null for any other offset.</summary>
+    public static char? KeyOf(TilePos step)
     {
         foreach (var m in MoveKeys)
         {
-            if (m.Step == d)
-                return m.Key.ToString();
+            if (m.Step == step)
+                return m.Key;
         }
-        throw new ArgumentOutOfRangeException(nameof(d), d, "not a step to a neighbouring Tile");
+        return null;
     }
+
+    /// <summary>The move key for a step to a neighbouring Tile.</summary>
+    private static string DirKey(TilePos d) =>
+        KeyOf(d)?.ToString() ?? throw new ArgumentOutOfRangeException(nameof(d), d, "not a step to a neighbouring Tile");
 
     public static CommandEntry KeysEntry(string label, string keys)
     {

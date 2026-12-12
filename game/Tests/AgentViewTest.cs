@@ -51,6 +51,15 @@ public static class AgentViewTest
         ctx.Check("agentview: an icon with a tip reads as its tip", withIcon.Contains("icon \"Hungry\""), withIcon);
         tipped.QueueFree();
 
+        var faded = new Button { Text = "A faded row", Size = new Vector2(160, 40), Position = new Vector2(400, 300),
+            Modulate = new Color(1, 1, 1, HudTheme.FadedAlpha) };
+        ctx.Root.AddChild(faded);
+        await ctx.Settle();
+        var (withFaded, _) = walker.Walk(ctx.Root, game.Snap);
+        ctx.Check("agentview: a button drawn faded (a row the Core didn't offer) reads (dimmed)",
+            System.Text.RegularExpressions.Regex.IsMatch(withFaded, "\"A faded row\" \\(dimmed\\)"), withFaded);
+        faded.QueueFree();
+
         var (row, _) = ListRow.Make("q", 40, HudTheme.TextBody);
         row.Size = new Vector2(300, 40);
         row.AddChild(new Label { Text = "a test row" });

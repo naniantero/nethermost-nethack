@@ -39,6 +39,7 @@ public partial class RadialMenu : CanvasLayer
     private const float INNER = 46.0f;
     private const float SplitInner = 66.0f; // a direction ring's middle, wide enough for Up, Self and Down in three bands
     private const float BandHalf = 20.0f; // Self's band reaches this far up and down from the centre; Up and Down beyond
+    private const float BandLabelLift = 2.0f; // Up's and Down's words sit this much over their band's middle, by eye
     private const float OUTER = 150.0f;
     private const float MidRadius = (INNER + OUTER) / 2.0f; // where the labels sit and pads aim
     private const float GAP = 0.03f; // radians between segments
@@ -192,9 +193,9 @@ public partial class RadialMenu : CanvasLayer
         _holdSearch = -1;
         _up = up;
         _down = down;
-        _inner = up != null || down != null ? SplitInner : INNER;
+        _inner = Split ? SplitInner : INNER;
         _ringMat.SetShaderParameter("inner_r", _inner);
-        _ringMat.SetShaderParameter("split_half", up != null || down != null ? BandHalf : 0.0f);
+        _ringMat.SetShaderParameter("split_half", Split ? BandHalf : 0.0f);
         Vector2 size = _canvas.GetViewportRect().Size;
         var disc = new Vector2(OUTER, OUTER);
         _center = HudTip.KeepInSafeArea(at - disc, 2 * disc, size) + disc; // clear of a phone's camera cutout
@@ -247,7 +248,10 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>One entry as drawn: its words, keycap, whether it is aimed or dimmed, and its middle on screen.</summary>
     public readonly record struct DrawnEntry(string Label, string? Key, bool Aimed, bool Offered, Vector2 Point);
 
-    /// <summary>Counts every ring shown (a More… ring too): an entry's place holds only while its ring's count does.</summary>
+    /// <summary>
+    /// Counts every ring shown (a More… ring too): an entry's place holds only while its ring's count does. For the
+    /// agent testers.
+    /// </summary>
     public static int Shown { get; private set; }
 
     /// <summary>
@@ -267,6 +271,12 @@ public partial class RadialMenu : CanvasLayer
 
     /// <summary>How far below the centre a middle band's words sit (Up's above: negative).</summary>
     private float BandOffset(int band) => (band - 1) * (BandHalf + (_inner - BandHalf) * 0.5f);
+
+    /// <summary>A direction ring's middle is split in three bands: Up, Self, Down.</summary>
+    private bool Split => _up != null || _down != null;
+
+    /// <summary>An entry's alpha: dimmed when its prompt left it out.</summary>
+    private static float AlphaOf(CommandEntry e) => e.Offered ? 1.0f : HudTheme.FadedAlpha;
 
     /// <summary>Up and Down, with their bands, while the root ring has them.</summary>
     private IEnumerable<(CommandEntry Entry, int Band)> MiddleExtras()
@@ -302,7 +312,7 @@ public partial class RadialMenu : CanvasLayer
         _ringMat.SetShaderParameter("dwell_ratio", Mathf.Clamp(_dwell / DWELL, 0.0f, 1.0f));
         bool centerActive = _stack.Count > 0 || _centerEntry != null;
         _ringMat.SetShaderParameter("center_active", centerActive ? 1.0f : 0.0f);
-        _ringMat.SetShaderParameter("centre_band", _band);
+        _ringMat.SetShaderParameter("center_band", _band);
     }
 
     private void PlayPop()
@@ -503,7 +513,7 @@ public partial class RadialMenu : CanvasLayer
     private void Aim(Vector2 p)
     {
         AimIndex(IndexAt(p));
-        int band = (p - _center).Length() < _inner && _stack.Count == 0 && (_up ?? _down) != null ? BandAt(p) : -1;
+        int band = (p - _center).Length() < _inner && _stack.Count == 0 && Split ? BandAt(p) : -1;
         if (band != _band)
         {
             _band = band;
@@ -635,7 +645,7 @@ public partial class RadialMenu : CanvasLayer
             string label = LabelOf(k);
             Vector2 dir = Vector2.FromAngle(AngleOf(k));
             Vector2 at = midPt + dir * (MidRadius + (hov ? HoverPush : 0.0f));
-            float alpha = _entries[k].Offered ? 1.0f : HudTheme.FadedAlpha;
+            float alpha = AlphaOf(_entries[k]);
 
             var icon = IconFor(label);
             if (icon != null)
@@ -656,19 +666,18 @@ public partial class RadialMenu : CanvasLayer
         }
 
         // A direction ring's middle: Up over Self, Down under it, each in its band.
-        float bandW = (_inner - CentrePad) * 2.0f;
+        float cw = (_inner - CentrePad) * 2.0f; // the middle's words' room
         foreach (var (entry, band) in MiddleExtras())
         {
-            var at = midPt + new Vector2(0, BandOffset(band) - 2.0f);
-            PaintLabel(at, BaselineDrop, entry.Label, CapOf(entry), _band == band, entry.Offered ? 1.0f : HudTheme.FadedAlpha, bandW);
+            var at = midPt + new Vector2(0, BandOffset(band) - BandLabelLift);
+            PaintLabel(at, BaselineDrop, entry.Label, CapOf(entry), _band == band, AlphaOf(entry), cw);
         }
 
         string mid = CentreText();
         if (!string.IsNullOrEmpty(mid))
         {
-            float cw = (_inner - CentrePad) * 2.0f;
             Vector2 cPos = new(midPt.X - cw * 0.5f, midPt.Y + BaselineDrop);
-            Color cCol = _stack.Count > 0 || (_band == 1 && (_up ?? _down) != null) ? HudTheme.GoldAccent : HudTheme.BronzeBright;
+            Color cCol = _stack.Count > 0 || (_band == 1 && Split) ? HudTheme.GoldAccent : HudTheme.BronzeBright;
             if (_stack.Count == 0 && _centerEntry is { Offered: false })
                 cCol.A = HudTheme.FadedAlpha;
             var (cText, cSize) = Fit(mid, cw);
@@ -718,7 +727,7 @@ public partial class RadialMenu : CanvasLayer
         if (!HudButton.KeysShown)
             return null;
         if (HudButton.PadKeys())
-            return extra == _up ? "LB" : "RB";
+            return extra == _up ? HudButton.PadPrevKey : HudButton.PadNextKey;
         return extra.Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
     }
 

@@ -10,7 +10,7 @@ public static class Hostiles
         name != "" && !IsPetName(name);
 
     /// <summary>Whether a glyph named <paramref name="name"/> is the Hero's pet: the Core's map names it "tame …".</summary>
-    public static bool IsPetName(string name) => name.StartsWith("tame ", StringComparison.Ordinal);
+    public static bool IsPetName(string name) => name.StartsWith(CoreText.Tame, StringComparison.Ordinal);
 
     /// <summary>Whether the Hero sees a hostile on a Tile next to the Hero's: a fight is on.</summary>
     public static bool Beside(Snapshot s, Func<int, string> glyphName)

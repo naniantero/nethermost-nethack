@@ -615,6 +615,10 @@ public static class HudButton
     /// <summary>The keycap of Confirm for the device last used: Ⓐ or Enter.</summary>
     public static string ConfirmKey() => _padKeys ? "Ⓐ" : "Enter";
 
+    /// <summary>The pad's shoulder buttons' keycaps: previous (a tab, Up in a direction ring) and next (Down).</summary>
+    public const string PadPrevKey = "LB";
+    public const string PadNextKey = "RB";
+
     /// <summary>The keycap of Star for the device last used: Ⓨ or *.</summary>
     public static string StarKey() => _padKeys ? "Ⓨ" : "*";
 

@@ -20,7 +20,7 @@ public static class ViewSummary
 
     /// <summary>The entries nearest first, at most <paramref name="max"/>, stairs always kept.</summary>
     /// <param name="glyphName">The Core's Glyph names, only to tell the pet (marked in the 3D view) from other creatures.</param>
-    public static IReadOnlyList<string> Lines(Snapshot s, Func<int, string>? glyphName = null, int max = 15)
+    public static IReadOnlyList<string> Lines(Snapshot s, Func<int, string> glyphName, int max = 15)
     {
         var found = new List<Entry>();
         Entry? water = null, lava = null;
@@ -36,7 +36,7 @@ public static class ViewSummary
             bool near = Math.Max(Math.Abs(dx), Math.Abs(dy)) <= NearTiles;
 
             if (i != heroIdx && inView && s.Monsters[i] >= 0)
-                found.Add(new(glyphName != null && Hostiles.IsPetName(glyphName(s.Glyphs[i])) ? "your pet" : "a creature", dx, dy, false));
+                found.Add(new(Hostiles.IsPetName(glyphName(s.Glyphs[i])) ? "your pet" : "a creature", dx, dy, false));
             if (i != heroIdx && inView && cls == GlyphClass.Object)
                 found.Add(new(s.Chars[i] == MapConstants.BoulderChar ? "a boulder" : "an item", dx, dy, false));
             if (!seen) continue;
@@ -67,22 +67,24 @@ public static class ViewSummary
     }
 
     /// <summary>
-    /// A seen corridor Tile with one known way on (a corridor, a door, floor): it leads on out of what is known, or
-    /// ends. Where a corridor is seen end to end each Tile has two.
+    /// A seen corridor Tile with one known way on (a corridor, a door, floor) among its four straight neighbours: it
+    /// leads on out of what is known, or ends. Where a corridor is seen end to end each Tile has two (NetHack digs
+    /// corridors in straight steps, so a diagonal neighbour is no way on).
     /// </summary>
     private static bool OpenEnd(Snapshot s, TilePos p)
     {
         int ways = 0;
-        for (int dy = -1; dy <= 1; dy++)
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                var n = new TilePos(p.X + dx, p.Y + dy);
-                if ((dx != 0 || dy != 0) && n.InBounds && MapConstants.Known(s.Flags, n.Index)
-                    && (TerrainKind)s.Terrain[n.Index] is not (TerrainKind.Stone or TerrainKind.Wall or TerrainKind.None))
-                    ways++;
-            }
+        foreach (var d in Straight)
+        {
+            var n = p + d;
+            if (n.InBounds && MapConstants.Known(s.Flags, n.Index)
+                && (TerrainKind)s.Terrain[n.Index] is not (TerrainKind.Stone or TerrainKind.Wall or TerrainKind.None))
+                ways++;
+        }
         return ways == 1;
     }
+
+    private static readonly TilePos[] Straight = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
 
     private static Entry Nearer(Entry? a, Entry b) => a is Entry x && x.Dist2 <= b.Dist2 ? x : b;
 

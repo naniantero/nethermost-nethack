@@ -148,8 +148,8 @@ public partial class ViewTabs : CanvasLayer
     private void ShowKeys()
     {
         bool pad = HudButton.PadKeys();
-        HudButton.SetKeycapKey(_prev, pad ? "LB" : "⇧Tab");
-        HudButton.SetKeycapKey(_next, pad ? "RB" : "Tab");
+        HudButton.SetKeycapKey(_prev, pad ? HudButton.PadPrevKey : "⇧Tab");
+        HudButton.SetKeycapKey(_next, pad ? HudButton.PadNextKey : "Tab");
         HudButton.SetKey(_close, HudButton.BackKey());
     }
 

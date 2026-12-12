@@ -2063,10 +2063,14 @@ void fragment() {
     }
 
     private static readonly StringName PetMarkName = "PetMark";
+    private static readonly NodePath PetMarkPath = "PetMark";
     private const float PetMarkRadius = 0.36f; // the ring's outer edge, in Tiles: round the feet, inside the Tile
     private const float PetMarkWidth = 0.05f;
     private const float PetMarkLift = 0.02f; // over the floor, clear of its bumps
     private const float PetMarkAlpha = 0.85f;
+    private const int PetMarkRings = 48; // round enough at the closest zoom
+    private const int PetMarkSegments = 4; // across the band: it is flattened anyway
+    private const float PetMarkFlatten = 0.25f; // the torus's height, of its width
     private static Mesh? _petMarkMesh;
 
     /// <summary>
@@ -2075,7 +2079,7 @@ void fragment() {
     /// </summary>
     private static void MarkPet(Node3D model, bool pet)
     {
-        var mark = model.GetNodeOrNull<MeshInstance3D>(new NodePath(PetMarkName));
+        var mark = model.GetNodeOrNull<MeshInstance3D>(PetMarkPath);
         if (mark == null)
         {
             if (!pet)
@@ -2087,8 +2091,8 @@ void fragment() {
                 {
                     InnerRadius = PetMarkRadius - PetMarkWidth,
                     OuterRadius = PetMarkRadius,
-                    Rings = 48,
-                    RingSegments = 4,
+                    Rings = PetMarkRings,
+                    RingSegments = PetMarkSegments,
                     Material = new StandardMaterial3D
                     {
                         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -2102,13 +2106,13 @@ void fragment() {
         }
         mark.Visible = pet;
         var s = model.Scale;
-        mark.Scale = new Vector3(1 / s.X, 0.25f / s.Y, 1 / s.Z); // a Tile's size, flat, whatever the model's scale
+        mark.Scale = new Vector3(1 / s.X, PetMarkFlatten / s.Y, 1 / s.Z); // a Tile's size, flat, whatever the model's scale
         mark.Position = new Vector3(0, PetMarkLift / s.Y, 0);
     }
 
     /// <summary>Whether the monster model on `tile` stands on the pet ring; null when no model stands there. For tests.</summary>
     public bool? PetMarked(Vector2I tile) =>
-        _tileModels.TryGetValue(tile, out var m) ? m.GetNodeOrNull<MeshInstance3D>(new NodePath(PetMarkName))?.Visible == true : null;
+        _tileModels.TryGetValue(tile, out var m) ? m.GetNodeOrNull<MeshInstance3D>(PetMarkPath)?.Visible == true : null;
 
     private Node3D NewModel(PackedScene scene, Vector3 at)
     {

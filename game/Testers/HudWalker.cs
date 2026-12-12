@@ -29,8 +29,11 @@ public sealed class HudWalker
     /// <summary>A Control fainter than this is fading out (or not yet in): not on screen for a player.</summary>
     private const float MinAlpha = 0.05f;
 
-    /// <summary>A button fainter than this reads "(dimmed)": drawn faded, as a row the Core didn't offer.</summary>
-    private const float DimAlpha = 0.5f;
+    /// <summary>
+    /// A button this faint or fainter reads "(dimmed)": drawn at <see cref="HudTheme.FadedAlpha"/>, as a row the Core
+    /// didn't offer (a little over it, for the alpha's float error). A fade-in passing through reads so for a frame.
+    /// </summary>
+    private const float DimAlpha = HudTheme.FadedAlpha + 0.05f;
 
     /// <summary>The id each ring entry was given, by the ring's showing and the entry's words.</summary>
     private readonly Dictionary<(int Shown, string Label), int> _ringGiven = new();
@@ -136,7 +139,7 @@ public sealed class HudWalker
             var (text, state) = ButtonText(b);
             if (text == "") return;
             if (b.Disabled) state |= ItemState.Disabled;
-            if (Alpha(b) < DimAlpha) state |= ItemState.Dimmed;
+            if (Alpha(b) <= DimAlpha) state |= ItemState.Dimmed;
             if (b is Button btn)
             {
                 if (HudButton.Marked(btn) || btn.ButtonPressed && btn.ToggleMode) state |= ItemState.Selected;

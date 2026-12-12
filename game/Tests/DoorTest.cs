@@ -77,7 +77,16 @@ public static class DoorTest
             main.Ring.IsOpen() && main.Ring.Labels().Select(v => v.AsString()).SequenceEqual(new[] { "Kick", "Check for traps", "More…" }),
             string.Join(",", main.Ring.Labels()));
 
-        // ── with a key, Unlock: its number key unlocks the door ──
+        // ── a count typed while that ring shows is the game's: 20s searches 20 turns (issue 40) ──
+        int turn0 = StatusLine.Turn(g.Snap);
+        await ctx.Key(Godot.Key.Key2, '2');
+        await ctx.Key(Godot.Key.Key0, '0');
+        await ctx.Key(Godot.Key.S);
+        await g.Until(() => StatusLine.Turn(g.Snap) >= turn0 + 20, 15);
+        ctx.Check("door: 2 0 s typed over the door's ring closes it and searches 20 turns",
+            !main.Ring.IsOpen() && StatusLine.Turn(g.Snap) >= turn0 + 20, $"turn {turn0} -> {StatusLine.Turn(g.Snap)}");
+
+        // ── with a key, Unlock ──
         main.Ring.Close();
         main.SendKey(KeyCodes.Ctrl('w'));
         await g.Until(() => g.Snap.TextInput != null);

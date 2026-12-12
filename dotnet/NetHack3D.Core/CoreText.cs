@@ -9,6 +9,9 @@ public static class CoreText
     /// <summary>The word in every Core question that asks for a direction ("In what direction?").</summary>
     public const string DirectionAsk = "direction";
 
+    /// <summary>How the Core's map names the Hero's pet: "tame kitten".</summary>
+    public const string Tame = "tame ";
+
     /// <summary>The menu letter of getobj's "* (list everything)" line.</summary>
     public const string ListEverything = "*";
 

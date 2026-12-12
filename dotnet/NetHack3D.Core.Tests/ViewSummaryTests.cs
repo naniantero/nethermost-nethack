@@ -6,6 +6,7 @@ namespace NetHack3D.Core.Tests;
 public class ViewSummaryTests
 {
     private static readonly TilePos Hero = new(10, 10);
+    private static string NoNames(int glyph) => "";
 
     /// <summary>A lit room of seen Floor around the Hero, in view, no monsters.</summary>
     private static Snapshot Room() =>
@@ -51,7 +52,7 @@ public class ViewSummaryTests
     {
         var s = Room();
         Monster(s, 12, 9);
-        Assert.Equal(new[] { "a creature 2 E 1 N" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "a creature 2 E 1 N" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public class ViewSummaryTests
         // The game draws every ` object as a boulder (ItemMesh "rock"), so the text says what the player sees.
         var s = Room();
         Item(s, 11, 10, ch: '`');
-        Assert.Equal(new[] { "a boulder 1 E" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "a boulder 1 E" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public class ViewSummaryTests
     {
         var s = Room();
         Monster(s, Hero.X, Hero.Y);
-        Assert.Empty(ViewSummary.Lines(s));
+        Assert.Empty(ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public class ViewSummaryTests
             "an item 3 W",
             "a fountain 3 E 3 S",
             "stairs down 4 S",
-        }, ViewSummary.Lines(s));
+        }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public class ViewSummaryTests
             Glyphs = s.Glyphs, Hero = Hero, HereTotal = 2,
         };
         Item(under, Hero.X, Hero.Y);
-        Assert.Equal(new[] { "an item under you" }, ViewSummary.Lines(under));
+        Assert.Equal(new[] { "an item under you" }, ViewSummary.Lines(under, NoNames));
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public class ViewSummaryTests
     {
         var s = Room();
         Terrain(s, Hero.X, Hero.Y, TerrainKind.StairsUp, '<');
-        Assert.Equal(new[] { "stairs up here" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "stairs up here" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public class ViewSummaryTests
         var s = Room();
         for (int k = 0; k < 20; k++) Monster(s, 11 + k % 10, 11 + k / 10);
         Terrain(s, 40, 10, TerrainKind.StairsDown, '>');
-        var lines = ViewSummary.Lines(s, max: 15);
+        var lines = ViewSummary.Lines(s, NoNames, max: 15);
         Assert.Equal(15, lines.Count);
         Assert.Equal("stairs down 30 E", lines[^1]);
     }
@@ -131,7 +132,7 @@ public class ViewSummaryTests
         var s = Room();
         Monster(s, 12, 9);
         s.Flags[new TilePos(12, 9).Index] = (byte)TileFlags.Seen;
-        Assert.Empty(ViewSummary.Lines(s));
+        Assert.Empty(ViewSummary.Lines(s, NoNames));
     }
 
     /// <summary>Unknown stone round the Hero, with seen Tiles of `kind` along a row.</summary>
@@ -151,7 +152,17 @@ public class ViewSummaryTests
     {
         // The Hero on a corridor running east: its far end goes on out of view; the Hero's own end isn't listed.
         var s = Dark(TerrainKind.Corridor, 10, 10, 11, 12, 13);
-        Assert.Equal(new[] { "a corridor 3 E" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "a corridor 3 E" }, ViewSummary.Lines(s, NoNames));
+    }
+
+    [Fact]
+    public void Lines_CorridorsEndPastABendListed()
+    {
+        // East, then a bend south: the end past the bend is listed, not the bend.
+        var s = Dark(TerrainKind.Corridor, 10, 10, 11, 12, 13);
+        Terrain(s, 13, 11, TerrainKind.Corridor, '#');
+        s.Flags[new TilePos(13, 11).Index] = (byte)TileFlags.Seen;
+        Assert.Equal(new[] { "a corridor 3 E 1 S" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -169,7 +180,7 @@ public class ViewSummaryTests
             Terrain(s, x, 10, k, '#');
             s.Flags[new TilePos(x, 10).Index] = (byte)TileFlags.Seen;
         }
-        Assert.Equal(new[] { "a door 3 E", "a corridor 4 E" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "a door 3 E", "a corridor 4 E" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -181,7 +192,7 @@ public class ViewSummaryTests
         Terrain(s, 14, 10, TerrainKind.DoorOpen, '|');
         s.Flags[new TilePos(9, 10).Index] = (byte)TileFlags.Seen;
         s.Flags[new TilePos(14, 10).Index] = (byte)TileFlags.Seen;
-        Assert.Equal(new[] { "a door 1 W", "a door 4 E" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "a door 1 W", "a door 4 E" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -189,7 +200,7 @@ public class ViewSummaryTests
     {
         var s = Room();
         Terrain(s, 19, 10, TerrainKind.DoorClosed, '+');
-        Assert.Empty(ViewSummary.Lines(s));
+        Assert.Empty(ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -198,7 +209,7 @@ public class ViewSummaryTests
         var s = Room();
         Terrain(s, 12, 10, TerrainKind.Water, '}');
         Terrain(s, 13, 10, TerrainKind.Water, '}');
-        Assert.Equal(new[] { "water 2 E" }, ViewSummary.Lines(s));
+        Assert.Equal(new[] { "water 2 E" }, ViewSummary.Lines(s, NoNames));
     }
 
     [Fact]
@@ -207,6 +218,6 @@ public class ViewSummaryTests
         var s = Room();
         Terrain(s, 20, 10, TerrainKind.StairsDown, '>');
         s.Flags[new TilePos(20, 10).Index] = 0;
-        Assert.Empty(ViewSummary.Lines(s));
+        Assert.Empty(ViewSummary.Lines(s, NoNames));
     }
 }
