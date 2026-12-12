@@ -63,6 +63,16 @@ public sealed class HudWalker
                 section = new Section(name, title);
                 sections.Add(section);
             }
+            if (node is RadialMenu ring && ring.IsOpen())
+            {
+                // The ring draws its entries itself: no Label nodes to find.
+                var (centre, entries) = ring.Drawn();
+                var s = new Section("ring", Titled(centre));
+                sections.Add(s);
+                foreach (var (label, key, aimed) in entries)
+                    s.Items.Add(new ScreenItem(null, label, aimed ? ItemState.Selected : ItemState.None, key));
+                return;
+            }
             if (node is Control c && Shown(c, view))
             {
                 if (c is BaseButton b)
@@ -135,7 +145,6 @@ public sealed class HudWalker
         HerePanel => ("here", null),
         MenuOverlay m => ("menu", Titled(m.PromptText())),
         TextPrompt p => ("text prompt", Titled(p.PromptText())),
-        RadialMenu => ("ring", null),
         HubView => ("hub", null),
         ViewTabs => ("view tabs", null),
         ItemsView => ("items", null),

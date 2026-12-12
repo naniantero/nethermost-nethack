@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using NetHack3D.Core;
 
@@ -223,6 +224,16 @@ public partial class RadialMenu : CanvasLayer
             result.Add(LabelOf(i));
         return result;
     }
+
+    /// <summary>
+    /// The ring as drawn, for the agent testers' text view: its centre text and each entry's label, keycap and whether
+    /// it is aimed.
+    /// </summary>
+    public (string Centre, IReadOnlyList<(string Label, string? Key, bool Aimed)> Entries) Drawn() =>
+        (CentreText(), Enumerable.Range(0, _entries.Count).Select(k => (LabelOf(k), CapOf(k), k == _hover)).ToList());
+
+    /// <summary>The words in the middle: the ring's title, with a back mark in a More… ring.</summary>
+    private string CentreText() => _stack.Count == 0 ? _title : "‹ " + _title;
 
     private void ShowRing(IReadOnlyList<CommandEntry> entries, string title)
     {
@@ -530,7 +541,7 @@ public partial class RadialMenu : CanvasLayer
             }
         }
 
-        string mid = _stack.Count == 0 ? _title : "‹ " + _title;
+        string mid = CentreText();
         if (!string.IsNullOrEmpty(mid))
         {
             float cw = (INNER - CentrePad) * 2.0f;
