@@ -1,0 +1,58 @@
+{
+  "info": {
+    "commit": "0d26a02",
+    "godot": "4.7.2-stable (official)",
+    "renderer": "mobile",
+    "width": 1280,
+    "height": 800,
+    "mode": "soak"
+  },
+  "stops": [],
+  "seeds": [
+    {
+      "seed": 1,
+      "outcome": "ok",
+      "turns": 2001,
+      "games": 2,
+      "deaths": 1,
+      "warnings": 3,
+      "errors": []
+    },
+    {
+      "seed": 2,
+      "outcome": "ok",
+      "turns": 2021,
+      "games": 1,
+      "deaths": 0,
+      "warnings": 3,
+      "errors": []
+    },
+    {
+      "seed": 3,
+      "outcome": "ok",
+      "turns": 2004,
+      "games": 1,
+      "deaths": 0,
+      "warnings": 3,
+      "errors": []
+    },
+    {
+      "seed": 4,
+      "outcome": "ok",
+      "turns": 2021,
+      "games": 1,
+      "deaths": 0,
+      "warnings": 3,
+      "errors": []
+    },
+    {
+      "seed": 5,
+      "outcome": "ok",
+      "turns": 2015,
+      "games": 1,
+      "deaths": 0,
+      "warnings": 3,
+      "errors": []
+    }
+  ]
+}

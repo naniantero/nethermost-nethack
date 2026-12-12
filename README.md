@@ -78,6 +78,7 @@ godot-mono --path game           # play: arrows/hjklyubn move (Shift runs), left
 (cd game && dotnet build)        # after C# changes, before running Godot from the command line
 godot-mono --headless --path game -s res://Tests/TestRunner.cs -- all   # or one suite: names in TestRunner.Suites (game/Tests/TestRunner.cs)
 dotnet test dotnet/NetHack3D.Core.Tests   # pure logic: ring Commands, item verbs, favourites, history, # matching, minimap, getpos cursor, character sheet
+scripts/bench.sh perf | soak            # deterministic tris/draws per Level and a seeded soak (hangs, errors); compare with reports/bench/ (AGENTS.md "Bench")
 OUT=/abs/dir godot-mono --path game -s res://Tests/ItemShowcase.cs   # renders every floor item, both stairs and an altar to PNGs
 ```
 The app copies `nethack_data/*` and `nethackrc` (options, mouse binding) into `user://nethack`
