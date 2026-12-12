@@ -626,6 +626,9 @@ public partial class MenuOverlay : CanvasLayer
     /// <summary>The title's rect on screen (for tests).</summary>
     public Rect2 TitleRect() => _title.GetGlobalRect();
 
+    /// <summary>The open menu's prompt, as its title shows it; "" when closed.</summary>
+    public string PromptText() => Visible ? _title.Text : "";
+
     /// <summary>The OK/Close button's rect on screen (for tests).</summary>
     public Rect2 FooterRect() => _okButton.GetGlobalRect();
 

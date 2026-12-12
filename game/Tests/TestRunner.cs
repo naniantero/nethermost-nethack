@@ -40,6 +40,7 @@ public partial class TestRunner : SceneTree
         ("door", DoorTest.Run),
         ("pickup", PickupTest.Run),
         ("phone", PhoneMenusTest.Run),
+        ("agentview", AgentViewTest.Run),
     };
 
     public override void _Initialize()
