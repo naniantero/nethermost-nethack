@@ -474,6 +474,9 @@ public partial class Main : Node3D
             _awaiting = false;
         if (_padNext != 0 && _snap != null && snap.Hp < _snap.Hp)
             _ranUntilCentre = true; // a held stick stops once the Hero is hurt: the next push is the player's call
+        if (_padNext != 0 && _snap != null && snap.Hero != _snap.Hero
+            && (TerrainKind)snap.Terrain[snap.Hero.Index] is TerrainKind.StairsUp or TerrainKind.StairsDown)
+            _ranUntilCentre = true; // and on stairs, where a held walk would walk past them (issue 48)
         _snap = snap;
 
         Level.Apply(snap, travelling ? TravelStep : LevelView.HeroStep);

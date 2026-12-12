@@ -1,6 +1,6 @@
 # 48 — A held stick walks past the stairs
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558

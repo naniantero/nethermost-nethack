@@ -247,8 +247,38 @@ public static class PadTest
         else
             ctx.Skip("pad: a stick held into a wall says \"It's a wall.\" once", "no wall in a straight line of floor from the Hero");
 
+        await HeldOntoStairs(ctx, g);
         await g.End();
         await HeldIntoAFight(ctx);
+    }
+
+    /// <summary>A stick held across the stairs stops on them (agent-tester issue 48: the held walk overshot).</summary>
+    private static async Task HeldOntoStairs(TestContext ctx, GameSession g)
+    {
+        const string name = "pad: a stick held across the stairs stops on them";
+        var snap = g.Snap;
+        bool Floor(TilePos t) => t.InBounds && snap.Terrain[t.Index] == (byte)TerrainKind.Floor
+            && snap.Monsters[t.Index] < 0 && MapConstants.Known(snap.Flags, t.Index);
+        var stairs = Enumerable.Range(0, snap.Terrain.Length).Select(TilePos.FromIndex)
+            .FirstOrDefault(t => snap.Terrain[t.Index] is (byte)TerrainKind.StairsUp or (byte)TerrainKind.StairsDown);
+        var way = TileCommands.MoveKeys.Select(m => m.Step).FirstOrDefault(d => d.X * d.Y == 0
+            && Floor(stairs - d) && Floor(stairs + d) && Floor(stairs + d + d));
+        if (stairs == default || way == default)
+        {
+            ctx.Skip(name, "no stairs with open floor on both sides in a line");
+            return;
+        }
+        var from = stairs - way;
+        g.Main.Bridge.SendClick(from.X, from.Y);
+        if (!await g.Until(() => g.Snap.Hero == from && !g.Main.Awaiting(), 10))
+        {
+            ctx.Skip(name, $"the travel to {from} ended at {g.Snap.Hero}");
+            return;
+        }
+        await g.Quiet(0.5);
+        await ctx.PadHold(2.0, x: way.X, y: way.Y);
+        await g.Quiet(0.5);
+        ctx.Check(name, g.Snap.Hero == stairs, $"from {from} toward {way}: stairs {stairs}, Hero at {g.Snap.Hero}");
     }
 
     /// <summary>
