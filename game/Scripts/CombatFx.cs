@@ -319,6 +319,9 @@ void fragment() {
         return ghost;
     }
 
+    private ColorRect? _bloodMist;
+    private Tween? _bloodMistFade;
+
     private int _gen;
     private int _hitStopId;
 
@@ -356,12 +359,39 @@ void fragment() {
         }
     }
 
+    public void FlashBloodMist()
+    {
+        if (_bloodMist == null)
+        {
+            _bloodMist = new ColorRect
+            {
+                Name = "BloodMist",
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/blood_mist.gdshader") },
+            };
+            AddChild(_bloodMist);
+            _bloodMist.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
+
+        _bloodMistFade?.Kill();
+        _bloodMist.Show();
+        _bloodMist.Modulate = Colors.White;
+        _bloodMistFade = _bloodMist.CreateTween().SetIgnoreTimeScale(true);
+        _bloodMistFade.TweenProperty(_bloodMist, "modulate:a", 0f, 0.48)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        _bloodMistFade.TweenCallback(Callable.From(_bloodMist.Hide));
+    }
+
     /// <summary>
     /// Frees every effect (words, dust, blood) and drops scheduled events: the
     /// Level changed or the game restarts.
     /// </summary>
     public void Clear()
     {
+        _bloodMistFade?.Kill();
+        _bloodMistFade = null;
+        _bloodMist?.Hide();
+        _bloodMist = null;
         _gen++;
         _hitStopId++;
         Engine.TimeScale = 1.0;
