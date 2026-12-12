@@ -1,6 +1,6 @@
 # 03 — The dungeon level is shown nowhere on the main screen
 
-Status: needs-triage
+Status: resolved
 Category: bug
 Size: medium
 Seen in: 20261212-141213
@@ -21,3 +21,8 @@ says "The depth shows over the bottom HUD (Vitals), not here"; `game/Scripts/Vit
 design system (`docs/design-system.md`, TextBody row) lists Dlvl among the info rows. Either add a first "Dlvl" tile
 to LevelInfo (`AddTile(row, "Dlvl", "Dungeon level", …)`, text from `leveldesc` so Mines/Sokoban read right) or draw
 it over the Vitals as the comment says, and fix the comment to match. Principle 4: the Core's status line says it.
+
+## Comments
+
+2026-12-12: LevelInfo has a first tile, DLVL, its figure the status line's `leveldesc` without its prefix ("1";
+"Home 1" stays whole). The doc comment says so. Case in `AgentViewTest`.

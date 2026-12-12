@@ -28,6 +28,8 @@ public static class AgentViewTest
         var (text, _) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: the plain HUD lists vitals and level sections",
             text.Contains("[vitals]") && text.Contains("[level]"), text);
+        var level = text.Split('\n').FirstOrDefault(l => l.StartsWith("[level]")) ?? "";
+        ctx.Check("agentview: the level panel shows the depth first: DLVL 1", level.StartsWith("[level] \"DLVL\"  \"1\""), level);
         ctx.Check("agentview: vitals read as seen: red bar, blue bar, diamond",
             text.Contains("\"red bar ") && text.Contains("\"blue bar ") && text.Contains("\"diamond "), text);
         ctx.Check("agentview: the corner buttons read as [buttons]", text.Contains("[buttons] #") && !text.Contains("[other]"), text);

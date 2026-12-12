@@ -5,9 +5,10 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// How the Hero stands, a panel of three tiles in the top-left corner beside the Hub button:
-/// Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
-/// in the heading face's capitals over a large number, both centred (developer's choice 2026-12-10). The depth shows over the bottom HUD (Vitals), not here.
+/// How the Hero stands, a panel of four tiles in the top-left corner beside the Hub button:
+/// Dlvl, Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
+/// in the heading face's capitals over a large number, both centred (developer's choice 2026-12-10). The depth reads
+/// as the status line's: the number on a plain Dlvl, the Core's words elsewhere ("Home 1").
 /// </summary>
 [GlobalClass]
 public partial class LevelInfo : PanelContainer
@@ -45,6 +46,8 @@ public partial class LevelInfo : PanelContainer
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
 
+        _labels["dlvl"] = AddTile(row, "Dlvl", "Dungeon level: how deep you are", null, HudTheme.ParchmentText);
+        AddDivider(row);
         _labels["turn"] = AddTile(row, "Turn", "Game turns so far", null, HudTheme.ParchmentText);
         AddDivider(row);
         _labels["gold"] = AddTile(row, "Gold", "Gold carried",
@@ -111,6 +114,7 @@ public partial class LevelInfo : PanelContainer
             ["turn"] = turn,
             ["ac"] = ac,
         };
+        _labels["dlvl"].Text = StatusLine.Field(s, "leveldesc");
         _labels["gold"].Text = gold;
         _labels["turn"].Text = turn;
         _labels["ac"].Text = ac;
