@@ -8,7 +8,7 @@ namespace NetHack3D;
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
 /// arrow on that Tile, or a banner in the bottom centre's stack (Main.LayoutBottom: over the Here panel, under
 /// the vitals) when it is about nothing on the map. It names
-/// the pad's buttons, the keys, or touch (tap, touch and hold), as NewcomerHint.TextFor picks. "Got it" closes it; "No more hints"
+/// the pad's buttons, the keys, or touch (tap, touch and hold), as NewcomerHint.TextFor picks. "Got it" (Ⓐ, or Space) closes it; "No more hints"
 /// turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
@@ -109,6 +109,9 @@ public partial class HintView : CanvasLayer
     /// <summary>The card on show, or null.</summary>
     public NewcomerHint? Shown() => _card;
 
+    /// <summary>Got it's key as its keycap shows it ("" for none); for tests.</summary>
+    public string GotItKey() => HudButton.KeyOf(_gotIt);
+
     public Rect2 CardRect() => _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
 
     public void Show(NewcomerHint card)
@@ -176,7 +179,7 @@ public partial class HintView : CanvasLayer
         _body.Text = _card.TextFor(Pad, HudButton.KeysShown);
         _gotIt.Text = "Got it";
         _noMore.Text = "No more hints";
-        HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "");
+        HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "Space"); // Main: Space while the Core asks nothing
         HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
     }
 

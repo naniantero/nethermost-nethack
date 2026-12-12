@@ -86,6 +86,18 @@ public static class HintsTest
             $"note {main.Hints.NoteOpen()} menu {main.MainMenu.IsOpen()}");
         main.MainMenu.Close();
 
+        // On the keyboard Space is Got it (no command at NetHack's prompt: rest_on_space is off).
+        await ctx.Key(Godot.Key.Shift);
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", null));
+        await ctx.WaitFrame();
+        ctx.Check("hints: with keys, Got it shows a Space keycap", main.Hints.GotItKey() == "Space", main.Hints.GotItKey());
+        int turn = StatusLine.Turn(main.CurrentSnapshot!);
+        await ctx.Key(Godot.Key.Space, ' ');
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("hints: Space closes the card and costs no turn",
+            !main.Hints.IsOpen() && StatusLine.Turn(main.CurrentSnapshot!) == turn && main.CurrentSnapshot.Prompt.Length == 0,
+            $"open {main.Hints.IsOpen()} turn {turn} -> {StatusLine.Turn(main.CurrentSnapshot!)} prompt '{main.CurrentSnapshot.Prompt}'");
+
         // The Hero starts on the up staircase: the Here panel names it, bottom centre.
         var here = main.Here;
         ctx.Check("here: the panel shows on the start staircase", here.Visible, string.Join("|", here.ButtonTexts()));

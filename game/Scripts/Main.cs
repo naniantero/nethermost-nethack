@@ -848,6 +848,14 @@ public partial class Main : Node3D
             else
                 _UnhandledInput(e);
         }
+        else if (e is InputEventKey keyHint && keyHint.Pressed && !keyHint.Echo && keyHint.Keycode == Key.Space
+                 && Hints.Shown() != null && _snap is { Prompt.Length: 0 })
+        {
+            // A hint card is up and the Core asks nothing: Space is Got it (no command at NetHack's prompt, as
+            // rest_on_space is off), as Ⓐ on a pad.
+            Hints.PressGotIt();
+            GetViewport().SetInputAsHandled();
+        }
         else if (e is InputEventKey keyPromptEsc && keyPromptEsc.Pressed && !keyPromptEsc.Echo && keyPromptEsc.Keycode == Key.Escape
                  && _snap is { Prompt.Length: > 0 })
         {

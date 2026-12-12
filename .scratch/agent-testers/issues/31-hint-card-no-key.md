@@ -1,6 +1,6 @@
 # 31 — On the keyboard no key closes a hint card
 
-Status: needs-triage
+Status: resolved
 Category: clunky
 Size: low
 Seen in: 20261212-181310
@@ -22,3 +22,9 @@ turn-1 and turn-2 notes). Other cards (low HP, hungry, enhance) still wait for a
 the button shows a "Space" keycap. Space is no command at NetHack's command prompt (`rest_on_space` is off, and
 `game/nethackrc` doesn't set it), so no key is lost (principle 2). Check that `KeyMap.Command` gives Space no meaning.
 Case in `HintsTest`.
+
+## Comments
+
+2026-12-12: Space is Got it while a card is up and the Core asks nothing (`Main._UnhandledInput`), and Got it shows a
+Space keycap with keys. Space still walks the Here panel's buttons after Tab and picks in Menus, which come first.
+`HintsTest` checks it closes the card and costs no turn.
