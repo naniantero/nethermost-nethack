@@ -94,6 +94,8 @@ public static class TileCommands
                 list.Add(Commands.GoDown);
             else if (terrain == TerrainKind.StairsUp)
                 list.Add(Commands.GoUp);
+            DoorsBeside(s, TerrainKind.DoorClosed, "Open", "o", list);
+            DoorsBeside(s, TerrainKind.DoorOpen, "Close", "c", list);
             list.Add(Commands.PickUp);
             list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
@@ -137,6 +139,20 @@ public static class TileCommands
 
         list.Add(new CommandEntry("More…", More: More()));
         return list;
+    }
+
+    /// <summary>
+    /// `label` (`key`) when a door of `kind` is beside the Hero, so the pad's Ⓐ ring reaches it (issue 42); with one
+    /// such door its direction is answered, with more the Core's direction ring asks which.
+    /// </summary>
+    private static void DoorsBeside(Snapshot s, TerrainKind kind, string label, string key, List<CommandEntry> list)
+    {
+        var dirs = MoveKeys.Where(m => (s.Hero + m.Step) is { InBounds: true } t && (TerrainKind)s.Terrain[t.Index] == kind)
+            .Select(m => m.Key).ToList();
+        if (dirs.Count == 0)
+            return;
+        var entry = KeysEntry(label, key);
+        list.Add(dirs.Count == 1 ? entry with { Answers = new[] { new Answer(CoreText.DirectionAsk, dirs[0]) } } : entry);
     }
 
     /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>

@@ -206,7 +206,7 @@ public sealed class NewcomerHints
         if (Nearest(s, i => (TerrainKind)s.Terrain[i] == TerrainKind.DoorClosed) is TilePos door)
         {
             yield return new NewcomerHint("door", "A closed door",
-                "Walk into it to open it. Locked? Kick it from the Command ring next to it, or find another way.",
+                "Push the stick into it, or press Ⓐ and pick Open. A run (RT) stops in front of it. Locked? Kick it from the ring that opens, or find another way.",
                 "Walk into it or press o to open it. Locked? Kick it (Ctrl-D), or find another way.",
                 "Walk into it to open it. Locked? Stand next to it, touch and hold it and pick Kick, or find another way.",
                 door);

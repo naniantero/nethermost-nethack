@@ -1,6 +1,6 @@
 # 42 — On the pad, nothing offers Open for a closed door
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558

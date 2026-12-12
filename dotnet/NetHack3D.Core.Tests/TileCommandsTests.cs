@@ -28,6 +28,28 @@ public class TileCommandsTests
     }
 
     [Fact]
+    public void OwnTile_OpenAndClose_ForTheDoorsBeside()
+    {
+        // The pad's Ⓐ ring is the Hero's: it offers Open beside a closed door (issue 42), its direction answered.
+        var s = FloorRoom();
+        Assert.DoesNotContain("Open", Fixtures.Labels(TileCommands.ForTile(s, s.Hero)));
+        s.Terrain[new TilePos(11, 4).Index] = (byte)TerrainKind.DoorClosed;
+        var me = TileCommands.ForTile(s, s.Hero);
+        var open = me.Single(e => e.Label == "Open");
+        Assert.Equal("o", Fixtures.Keys(open));
+        Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, 'u') }, open.Answers);
+        Assert.True(Fixtures.Labels(me).ToList().IndexOf("Open") < Fixtures.Labels(me).ToList().IndexOf("Pick up"));
+
+        s.Terrain[new TilePos(9, 5).Index] = (byte)TerrainKind.DoorClosed; // two: the Core's direction ring asks which
+        Assert.Null(TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Open").Answers);
+
+        s.Terrain[new TilePos(9, 5).Index] = (byte)TerrainKind.DoorOpen;
+        var close = TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Close");
+        Assert.Equal("c", Fixtures.Keys(close));
+        Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, 'h') }, close.Answers);
+    }
+
+    [Fact]
     public void OwnTile_EnhanceFirst_OnlyWhileASkillCanRise()
     {
         var s = FloorRoom();
