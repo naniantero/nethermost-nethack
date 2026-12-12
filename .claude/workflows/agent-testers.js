@@ -84,7 +84,7 @@ if (smoke) {
 
 // The workflow can't read files: the skill passes `scenarios` from run.json. Without it, testers/scenarios.json's
 // starter set, smoke left out (keep in step with that file).
-const STARTER = ['dlvl1-pad', 'dlvl5-keys', 'mines3-phone', 'soko-keys', 'dlvl9-pad']
+const STARTER = ['dlvl1-pad', 'dlvl5-keys', 'minetown-phone', 'soko-keys', 'dlvl9-pad']
 const ids = scenarios ?? STARTER
 
 phase('Test')

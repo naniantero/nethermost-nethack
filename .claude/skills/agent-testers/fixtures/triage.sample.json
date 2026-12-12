@@ -13,7 +13,7 @@
       "verdict": { "kind": "clunky", "text": "I'd keep going, but I died to something I never saw coming." }
     },
     {
-      "scenario": "mines3-phone", "persona": "phone-touch", "name": "Jonna, 34", "who": "Casual phone gamer, touch only",
+      "scenario": "minetown-phone", "persona": "phone-touch", "name": "Jonna, 34", "who": "Casual phone gamer, touch only",
       "outcome": "goal", "turns": 1500, "depth": 6,
       "notes": { "odd": 1, "confused": 1, "clunky": 5, "broken": 1, "good": 3 }, "screenshots": 3,
       "verdict": { "kind": "good", "text": "Pretty, and easier than I feared." }
@@ -33,7 +33,7 @@
     },
     {
       "id": "F2", "title": "A gnome lord's death message names it only after it hits", "category": "nethack", "severity": "low",
-      "testers": ["mines3-phone"], "what": "The log named the attacker only when it hit.", "triage": "NetHack's own messages.",
+      "testers": ["minetown-phone"], "what": "The log named the attacker only when it hit.", "triage": "NetHack's own messages.",
       "fix": null, "issue": null, "change": "new", "evidence": []
     }
   ],
