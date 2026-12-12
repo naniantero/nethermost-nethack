@@ -1,0 +1,20 @@
+# 05 — Shift+direction moved one step (likely the tester tool)
+
+Status: needs-triage
+Category: bug
+Size: low
+Seen in: 20261212-141213
+
+## What players met
+The veteran's Shift+direction moved one step instead of running, so they used counts (`20l`) instead.
+
+## Evidence
+- dlvl5-keys (turn 19, depth 5): "Also Shift+direction runs only one step, so I used counts (20l) instead."
+- dlvl5-keys (turn 638, depth 6): "Shift+direction runs only one step. Counts like \"20l\" work."
+
+## Fix proposal
+Likely the tester tool, not the game. `dotnet/NetHack3D.Core/Testers/AgentKeys.cs` `Parse("shift+l")` keeps
+`Char = 'l'` with `Shift = true`; `AgentPort.Key` sends that as the event's unicode, and
+`dotnet/NetHack3D.Core/KeyMap.cs` `Command` returns the unicode `'l'` (one step). A real keyboard types `'L'`.
+In `AgentKeys.Parse`, upper-case a letter when `shift` is set. If the tester typed `L` itself, the stop is NetHack's
+run rule instead: rerun after the fix to tell which.
