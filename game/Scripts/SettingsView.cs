@@ -9,10 +9,11 @@ namespace NetHack3D;
 /// <summary>
 /// Settings, a choice in the Main menu: a panel over the blurred world, in pages (developer's choice 2026-12-13).
 /// It opens on its list of pages, Tips, Display and Credits (Credits stays last), each a Row with a › that opens it in
-/// the panel's place. Tips: Newcomer hints On/Off and Show seen hints again. Display: the Brightness slider
-/// (agent-tester issue 07: a dark Level is the player's to lift, not relit) and "Turn, gold and armor" On/Off (LevelInfo
+/// the panel's place. Tips: Newcomer hints On/Off and Show seen hints again. Display: the Brightness and Camera distance
+/// sliders (agent-tester issue 07: a dark Level is the player's to lift, not relit; a cramped view the player's to pull
+/// back, as the wheel, pinch and right stick do) and "Turn, gold and armor" On/Off (LevelInfo
 /// folded to its Dlvl tile when Off, as a tap on it does), the panel at the bottom over the clear
-/// view so the change shows as it is made; ←/→, the D-pad and the stick move it. Credits: who made what the game is built
+/// view so the change shows as it is made (a phone's rows closer, the Hero clear above it); ←/→, the D-pad and the stick move the slider under the cursor. Credits: who made what the game is built
 /// from, then the licenses' full texts, scrolled. Back (Esc, B, a click beside) goes from a page to the list, on that
 /// page, and from the list to the Main menu; pad Start closes it from any page. While open it has the keys and the
 /// pad: Tab, the arrows and the D-pad walk the buttons (the keys' cursor), Enter/Space/A press; on a scrolled page
@@ -33,7 +34,7 @@ public partial class SettingsView : CanvasLayer
     private const float CreditsWidest = 600, CreditsWidestShare = 0.8f; // px, and of the window's width
     private const float CreditsTallest = 0.62f; // of the window's height: the scrolled texts' room
     private const float RowButtonWidth = 96; // the Toggle and Reset at the rows' right, one width
-    private const float SliderWidth = 200;  // Brightness's slider
+    private const float SliderWidth = 200;  // Display's sliders
     private const double HoldDelay = 0.3;     // s a held ↑↓ (key, D-pad, stick) waits before it scrolls on
     private const float HoldScrollRate = 900; // px/s a held ↑↓ scrolls at, full stick
 
@@ -48,9 +49,12 @@ public partial class SettingsView : CanvasLayer
     private readonly Button _brightnessRow; // the slider's Button, for the keys' cursor
     private readonly Button _levelInfo = HudButton.Make(ButtonKind.Toggle, "");
     private readonly HudSlider _brightness;
+    private readonly Button _cameraRow; // the slider's Button, for the keys' cursor
+    private readonly HudSlider _camera;
+    private readonly VBoxContainer _display = new();
     private Tween? _blurTween;
     private bool _clear; // Display's clear view is on
-    private bool _wasOnSlider;
+    private HudSlider? _wasOnSlider; // the slider the cursor was on last frame
     private readonly ScrollContainer _creditsScroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly VBoxContainer _credits = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly RichTextLabel _scrollHint = HudText.KeyHint();
@@ -66,8 +70,10 @@ public partial class SettingsView : CanvasLayer
     public event Action? ForgetHints;
     /// <summary>The Brightness slider moved: Main sets the gamma.</summary>
     public event Action<float>? BrightnessChanged;
-    /// <summary>The player let Brightness go (a drag ended, or Display closed): Main saves it.</summary>
-    public event Action? BrightnessLetGo;
+    /// <summary>The Camera distance slider moved: Main moves the camera.</summary>
+    public event Action<float>? CameraChanged;
+    /// <summary>The player let a Display slider go (a drag ended, or Display closed): Main saves them.</summary>
+    public event Action? DisplayLetGo;
     /// <summary>Display's clear view on (true) or off: Main hides the HUD under Settings meanwhile, so only the 3D view shows.</summary>
     public event Action<bool>? ClearView;
     /// <summary>"Turn, gold and armor" pressed: Main folds or unfolds LevelInfo.</summary>
@@ -89,17 +95,17 @@ public partial class SettingsView : CanvasLayer
         tips.AddChild(Row("Newcomer hints", _hints));
         tips.AddChild(Row("Show seen hints again", _forget));
         tips.AddChild(_seen);
-        var display = new VBoxContainer();
-        display.AddThemeConstantOverride("separation", HudTheme.SectionGap);
-        (_brightnessRow, _brightness) = HudSlider.Make(Brightness.Min, Brightness.Max);
-        display.AddChild(Row("Brightness", _brightnessRow, SliderWidth));
-        display.AddChild(Row("Turn, gold and armor", _levelInfo));
+        (_brightnessRow, _brightness) = HudSlider.Make(DisplaySettings.GammaMin, DisplaySettings.GammaMax);
+        _display.AddChild(Row("Brightness", _brightnessRow, SliderWidth));
+        (_cameraRow, _camera) = HudSlider.Make(DisplaySettings.CameraMin, DisplaySettings.CameraMax, DisplaySettings.CameraNormal);
+        _display.AddChild(Row("Camera distance", _cameraRow, SliderWidth));
+        _display.AddChild(Row("Turn, gold and armor", _levelInfo));
         _credits.AddThemeConstantOverride("separation", HudTheme.GroupGap);
         _creditsScroll.AddChild(_credits);
         _pages = new PageDef[]
         {
             new(Page.Tips, "Tips", tips, new[] { _hints, _forget }),
-            new(Page.Display, "Display", display, new[] { _brightnessRow, _levelInfo }),
+            new(Page.Display, "Display", _display, new[] { _brightnessRow, _cameraRow, _levelInfo }),
             new(Page.Credits, "Credits", _creditsScroll, Array.Empty<Button>(), _creditsScroll, FillCredits),
         };
 
@@ -128,7 +134,9 @@ public partial class SettingsView : CanvasLayer
         _hints.Pressed += () => ToggleHints?.Invoke();
         _forget.Pressed += () => ForgetHints?.Invoke();
         _brightness.Changed += g => BrightnessChanged?.Invoke(g);
-        _brightness.Released += () => BrightnessLetGo?.Invoke();
+        _brightness.Released += () => DisplayLetGo?.Invoke();
+        _camera.Changed += z => CameraChanged?.Invoke(z);
+        _camera.Released += () => DisplayLetGo?.Invoke();
         _levelInfo.Pressed += () => ToggleLevelInfo?.Invoke();
         _back.Pressed += Back;
         ShowPage(null);
@@ -226,6 +234,9 @@ public partial class SettingsView : CanvasLayer
     /// <summary>Shows the saved gamma on the Brightness slider.</summary>
     public void ShowBrightness(float gamma) => _brightness.Show(gamma);
 
+    /// <summary>Shows the camera's distance on its slider (the saved one, or the wheel's, pinch's or stick's).</summary>
+    public void ShowCamera(float zoom) => _camera.Show(zoom);
+
     /// <summary>Shows whether LevelInfo shows every tile (On) or only Dlvl (Off).</summary>
     public void ShowLevelInfo(bool on)
     {
@@ -239,7 +250,7 @@ public partial class SettingsView : CanvasLayer
     /// <summary>Presses "Turn, gold and armor" as the player does, for tests.</summary>
     public void PressLevelInfo() => _levelInfo.EmitSignal(BaseButton.SignalName.Pressed);
 
-    /// <summary>Display's clear view: the blur fades out (or back in), Main hides (or shows) the HUD; leaving it lets Brightness go.</summary>
+    /// <summary>Display's clear view: the blur fades out (or back in), Main hides (or shows) the HUD; leaving it lets the sliders go.</summary>
     private void SetClear(bool clear)
     {
         if (clear == _clear)
@@ -250,7 +261,7 @@ public partial class SettingsView : CanvasLayer
         HudTheme.FadeBlur(_backdrop, _blurTween, HudTheme.BlurAmount(_backdrop), clear ? 0 : 1);
         ClearView?.Invoke(clear);
         if (!clear)
-            BrightnessLetGo?.Invoke();
+            DisplayLetGo?.Invoke();
     }
 
     /// <summary>The Brightness slider's value, for tests.</summary>
@@ -259,6 +270,12 @@ public partial class SettingsView : CanvasLayer
     public bool CursorOnBrightness() => _cursor.At == _brightnessRow;
     /// <summary>Moves Brightness as the player does, for tests and previews.</summary>
     public void SetBrightness(float gamma) => _brightness.Set(gamma);
+    /// <summary>The Camera distance slider's value, for tests.</summary>
+    public float CameraValue() => _camera.Value;
+    /// <summary>The keys' cursor is on the Camera distance slider, for tests.</summary>
+    public bool CursorOnCamera() => _cursor.At == _cameraRow;
+    /// <summary>Moves Camera distance as the player does, for tests and previews.</summary>
+    public void SetCamera(float zoom) => _camera.Set(zoom);
     /// <summary>The backdrop's blur, 0 (the clear view) to 1, for tests.</summary>
     public float BlurAmount() => HudTheme.BlurAmount(_backdrop);
 
@@ -279,8 +296,8 @@ public partial class SettingsView : CanvasLayer
     {
         if (k.Keycode == Key.Escape)
             Back();
-        else if (OnSlider() && k.Keycode is Key.Left or Key.Right)
-            _brightness.Nudge(k.Keycode == Key.Left ? -1 : 1);
+        else if (CursorSlider() is { } slider && k.Keycode is Key.Left or Key.Right)
+            slider.Nudge(k.Keycode == Key.Left ? -1 : 1);
         else if (_page?.Scroll is not { } scroll || !HudTheme.ScrollKey(scroll, k.Keycode))
             _cursor.Key(k);
     }
@@ -297,36 +314,37 @@ public partial class SettingsView : CanvasLayer
             case JoyButton.DpadDown when scroll != null: HudTheme.ScrollKey(scroll, Key.Down); break;
             case JoyButton.LeftShoulder when scroll != null: HudTheme.ScrollKey(scroll, Key.Pageup); break;
             case JoyButton.RightShoulder when scroll != null: HudTheme.ScrollKey(scroll, Key.Pagedown); break;
-            case JoyButton.DpadLeft when OnSlider(): _brightness.Nudge(-1); break;
-            case JoyButton.DpadRight when OnSlider(): _brightness.Nudge(1); break;
+            case JoyButton.DpadLeft when CursorSlider() is { } slider: slider.Nudge(-1); break;
+            case JoyButton.DpadRight when CursorSlider() is { } slider: slider.Nudge(1); break;
             case JoyButton.DpadUp or JoyButton.DpadLeft: _cursor.Step(-1); break;
             case JoyButton.DpadDown or JoyButton.DpadRight: _cursor.Step(1); break;
             case JoyButton.A: _cursor.Press(); break;
         }
     }
 
-    /// <summary>The keys' cursor is on Brightness: ←/→ move the slider, not the cursor.</summary>
-    private bool OnSlider() => _page?.Id == Page.Display && _cursor.At == _brightnessRow;
+    /// <summary>The slider under the keys' cursor, or null: ←/→ move it, not the cursor.</summary>
+    private HudSlider? CursorSlider() =>
+        _page?.Id != Page.Display ? null : _cursor.At == _brightnessRow ? _brightness : _cursor.At == _cameraRow ? _camera : null;
 
     /// <summary>
-    /// A held ↑↓ on a scrolled page, or ←/→ on the slider: the arrow keys, the D-pad or the stick, after `HoldDelay`
+    /// A held ↑↓ on a scrolled page, or ←/→ on the slider under the cursor: the arrow keys, the D-pad or the stick, after `HoldDelay`
     /// (a press has stepped once), scroll or slide on (Main hands Settings key presses, not their echoes).
     /// </summary>
     public override void _Process(double delta)
     {
         if (!Visible)
             return;
-        bool onSlider = OnSlider();
+        var onSlider = CursorSlider();
         if (onSlider != _wasOnSlider)
-            _held = 0; // an arrow held onto the slider waits again before it slides
+            _held = 0; // an arrow held onto a slider waits again before it slides
         _wasOnSlider = onSlider;
-        if (onSlider)
+        if (onSlider != null)
         {
             float stick = PadInput.Stick(true).X;
             if (stick != 0)
-                _brightness.Slide(stick, delta);
+                onSlider.Slide(stick, delta);
             else if (Held(HeldAxis(Key.Left, Key.Right, JoyButton.DpadLeft, JoyButton.DpadRight), delta) is int x and not 0)
-                _brightness.Slide(x, delta);
+                onSlider.Slide(x, delta);
             return;
         }
         if (_page?.Scroll is not { } scroll)
@@ -363,7 +381,9 @@ public partial class SettingsView : CanvasLayer
             return;
         var view = _panel.GetViewport().GetVisibleRect().Size;
         _creditsScroll.CustomMinimumSize = new Vector2(Mathf.Min(CreditsWidest, view.X * CreditsWidestShare), Mathf.Round(view.Y * CreditsTallest));
-        _title.Visible = _page?.Id != Page.Display || !HudTheme.Compact(view); // a phone keeps more of the view clear
+        bool compact = HudTheme.Compact(view);
+        _title.Visible = _page?.Id != Page.Display || !compact; // a phone keeps more of the view clear
+        _display.AddThemeConstantOverride("separation", compact ? HudTheme.RowGap : HudTheme.SectionGap); // and the Hero above the panel
         var size = _panel.GetCombinedMinimumSize();
         _panel.Size = size;
         _panel.Position = _page?.Id == Page.Display // at the bottom, the view clear above it

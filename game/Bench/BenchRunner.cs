@@ -128,8 +128,8 @@ public partial class BenchRunner : SceneTree
         new NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
         Main.LevelInfoDefault = ctx.RunFile("bench_level_info"); // every tile: the player's fold doesn't change the draws
         File.Delete(ProjectSettings.GlobalizePath(Main.LevelInfoDefault));
-        Main.BrightnessDefault = ctx.RunFile("bench_display"); // Normal: the player's brightness stays theirs
-        File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
+        Main.DisplayDefault = ctx.RunFile("bench_display"); // Normal, the camera at the screen's own: the player's display stays theirs
+        File.Delete(ProjectSettings.GlobalizePath(Main.DisplayDefault));
         tree.Root.AddChild(guard);
         return ctx;
     }

@@ -130,8 +130,8 @@ public partial class AgentRunner : SceneTree
         // A fresh hints file: hints on, as for a new player.
         Main.HintsDefault = ctx.RunFile("agent_hints_" + id);
         File.Delete(ProjectSettings.GlobalizePath(Main.HintsDefault));
-        Main.BrightnessDefault = ctx.RunFile("agent_display_" + id); // Normal, as for a new player
-        File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
+        Main.DisplayDefault = ctx.RunFile("agent_display_" + id); // Normal, as for a new player
+        File.Delete(ProjectSettings.GlobalizePath(Main.DisplayDefault));
         Main.LevelInfoDefault = ctx.RunFile("agent_level_info_" + id); // every tile, as for a new player
         File.Delete(ProjectSettings.GlobalizePath(Main.LevelInfoDefault));
 

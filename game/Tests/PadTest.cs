@@ -368,7 +368,7 @@ public static class PadTest
     {
         var main = g.Main;
         var cam = main.Cam;
-        cam.ResetPlayerZoom();
+        main.Settings.SetCamera(DisplaySettings.CameraNormal);
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = 1 });
         await ctx.WaitSeconds(0.3, realTime: true);
         Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = 0 });
@@ -388,7 +388,7 @@ public static class PadTest
         ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Pressed = false, Position = mid - new Vector2(50, 0) });
         ctx.Check("pad: fingers pinched together on the map pull it back, and lifted, tap nothing",
             cam.PlayerZoom > back + 0.05f && !main.Ring.IsOpen(), $"{back} -> {cam.PlayerZoom}");
-        cam.ResetPlayerZoom();
+        main.Settings.SetCamera(DisplaySettings.CameraNormal); // as the player would, so a later save keeps Normal for the suites after
         await ctx.WaitFrame();
     }
 }

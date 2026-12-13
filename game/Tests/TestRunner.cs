@@ -67,8 +67,8 @@ public partial class TestRunner : SceneTree
         // Other suites run without Newcomer hint cards (they take A on the map), and never touch the player's file.
         Main.HintsDefault = ctx.RunFile("test_hints_off");
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
-        Main.BrightnessDefault = ctx.RunFile("test_display"); // Normal: the player's brightness stays theirs
-        System.IO.File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
+        Main.DisplayDefault = ctx.RunFile("test_display"); // Normal, the camera at the screen's own: the player's display stays theirs
+        System.IO.File.Delete(ProjectSettings.GlobalizePath(Main.DisplayDefault));
         Main.LevelInfoDefault = ctx.RunFile("test_level_info"); // every tile: the player's fold stays theirs
         System.IO.File.Delete(ProjectSettings.GlobalizePath(Main.LevelInfoDefault));
         foreach (var (name, run) in chosen)

@@ -11,7 +11,8 @@ namespace NetHack3D.Tests;
 /// in it, opening on its pages (Tips, Display, Credits); a page's Back goes to the pages,
 /// the pages' Back (Esc, B) to it. An Esc that something else is waiting for (the
 /// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
-/// again, and Display's Brightness slider sets the 3D view's gamma, both saved across a restart.
+/// again, Display's Brightness slider sets the 3D view's gamma and its Camera distance the camera's (the wheel on the
+/// map moving the same value), all saved across a restart.
 /// </summary>
 public static class SettingsTest
 {
@@ -24,7 +25,7 @@ public static class SettingsTest
         void Files(Main m)
         {
             m.HintsPath = hints;
-            m.BrightnessPath = display; // its +1 stays out of the suites after it
+            m.DisplayPath = display; // its +1 stays out of the suites after it
         }
         var g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, Files);
         if (g == null)
@@ -78,14 +79,22 @@ public static class SettingsTest
         await ctx.Shot("settings_display_1280");
         await ctx.Key(Godot.Key.Right);
         ctx.Check("settings: → on Brightness turns it up, the 3D view's gamma with it",
-            main.Settings.BrightnessValue() > Brightness.Min && main.BrightnessGamma() > Brightness.Min && main.BrightnessApplied(),
+            main.Settings.BrightnessValue() > DisplaySettings.GammaMin && main.BrightnessGamma() > DisplaySettings.GammaMin && main.BrightnessApplied(),
             $"{main.Settings.BrightnessValue()} {main.BrightnessGamma()}");
         float up = main.BrightnessGamma();
         await ctx.Key(Godot.Key.Left);
-        ctx.Check("settings: ← turns it down again, to Normal", main.BrightnessGamma() == Brightness.Min && !main.BrightnessApplied(),
+        ctx.Check("settings: ← turns it down again, to Normal", main.BrightnessGamma() == DisplaySettings.GammaMin && !main.BrightnessApplied(),
             main.BrightnessGamma().ToString());
         main.Settings.SetBrightness(up);
         await ctx.WaitFrame();
+        await ctx.Key(Godot.Key.Down);
+        ctx.Check("settings: ↓ walks to Camera distance, at the screen's own",
+            main.Settings.CursorOnCamera() && main.Settings.CameraValue() == DisplaySettings.CameraNormal && main.Cam.PlayerZoom == DisplaySettings.CameraNormal,
+            $"{main.Settings.CursorText()} {main.Settings.CameraValue()} {main.Cam.PlayerZoom}");
+        await ctx.Key(Godot.Key.Right);
+        ctx.Check("settings: → on Camera distance pulls the camera back",
+            main.Settings.CameraValue() > DisplaySettings.CameraNormal && main.Cam.PlayerZoom == main.Settings.CameraValue(),
+            $"{main.Settings.CameraValue()} {main.Cam.PlayerZoom}");
         await ctx.Key(Godot.Key.Escape);
         ctx.Check("settings: Esc on Display goes back to the pages, on Display", main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Display", main.Settings.CursorText());
         await ctx.WaitSeconds(0.3);
@@ -174,6 +183,16 @@ public static class SettingsTest
         ctx.Check("settings: pressing Newcomer hints turns them On", main.Settings.HintsText() == "On", main.Settings.HintsText());
         main.Settings.Close();
         main.MainMenu.Close();
+        float slid = main.Settings.CameraValue();
+        var mid = (Vector2)ctx.Root.Size * new Vector2(0.5f, 0.3f);
+        ctx.Root.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true, Position = mid, GlobalPosition = mid, Factor = 1 });
+        ctx.Check("settings: the wheel on the map moves Camera distance with the camera",
+            main.Settings.CameraValue() > slid && Mathf.Abs(main.Settings.CameraValue() - main.Cam.PlayerZoom) < 0.01f,
+            $"{slid} -> {main.Settings.CameraValue()} {main.Cam.PlayerZoom}");
+        float zoomed = main.Settings.CameraValue();
+        string displayFile = ProjectSettings.GlobalizePath(display);
+        for (int i = 0; i < 300 && Mathf.Abs(new DisplaySettings(displayFile).Camera - zoomed) >= 0.01f; i++)
+            await ctx.WaitFrame(); // the zoom settles and is saved
         await g.End();
 
         g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, Files, fresh: false);
@@ -188,8 +207,11 @@ public static class SettingsTest
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
         ctx.Check("settings: Brightness is read back after a restart, on the slider and the 3D view",
-            main.BrightnessGamma() > Brightness.Min && main.Settings.BrightnessValue() == main.BrightnessGamma() && main.BrightnessApplied(),
+            main.BrightnessGamma() > DisplaySettings.GammaMin && main.Settings.BrightnessValue() == main.BrightnessGamma() && main.BrightnessApplied(),
             $"{main.BrightnessGamma()} {main.Settings.BrightnessValue()}");
+        ctx.Check("settings: the wheel's Camera distance is read back after a restart, on the slider and the camera",
+            Mathf.Abs(main.Settings.CameraValue() - zoomed) < 0.01f && main.Cam.PlayerZoom == main.Settings.CameraValue(),
+            $"{zoomed} -> {main.Settings.CameraValue()} {main.Cam.PlayerZoom}");
         await ctx.Key(Godot.Key.Enter); // Tips
         await ctx.Key(Godot.Key.Down); // from Newcomer hints down to Reset
         await ctx.Key(Godot.Key.Enter);

@@ -1,4 +1,5 @@
 using Godot;
+using NetHack3D.Core;
 
 namespace NetHack3D;
 
@@ -26,18 +27,15 @@ public partial class FollowCamera : Camera3D
     /// </summary>
     public float Zoom { get; set; } = 1.0f;
 
-    /// <summary>The player's own zoom (wheel, pinch, the right stick) on top of the screen's distance: over 1 pulls back
-    /// to see more of the Level (agent-tester issue 07, developer's choice 2026-12-12).</summary>
-    public float PlayerZoom { get; private set; } = 1.0f;
+    /// <summary>The player's own zoom (wheel, pinch, the right stick, Settings' Camera distance) on top of the screen's
+    /// distance: over 1 pulls back to see more of the Level (agent-tester issue 07, developer's choices 2026-12-12 and -13).</summary>
+    public float PlayerZoom { get; private set; } = DisplaySettings.CameraNormal;
 
-    private const float MinPlayerZoom = 0.8f;
-    private const float MaxPlayerZoom = 1.8f;
-
-    /// <summary>Back to the screen's own distance (for tests).</summary>
-    public void ResetPlayerZoom() => PlayerZoom = 1.0f;
+    /// <summary>Sets <see cref="PlayerZoom"/> (the saved distance, Settings' slider), within its bounds.</summary>
+    public void SetPlayerZoom(float zoom) => PlayerZoom = DisplaySettings.ClampCamera(zoom);
 
     /// <summary>Scales <see cref="PlayerZoom"/> by <paramref name="factor"/> (over 1 pulls back), within its bounds.</summary>
-    public void ZoomBy(float factor) => PlayerZoom = Mathf.Clamp(PlayerZoom * factor, MinPlayerZoom, MaxPlayerZoom);
+    public void ZoomBy(float factor) => SetPlayerZoom(PlayerZoom * factor);
 
     /// <summary>Current shake trauma in [0, 1]; shake amplitude scales with trauma^2.</summary>
     public float Trauma { get; private set; }

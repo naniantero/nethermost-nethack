@@ -23,8 +23,8 @@ public partial class BrightnessShowcase : SceneTree
         TestContext.WipeDir(main.RuntimeDir);
         main.HintsPath = ctx.RunFile("preview_hints_brightness");
         new NewcomerHints(ProjectSettings.GlobalizePath(main.HintsPath)).TurnOff();
-        main.BrightnessPath = ctx.RunFile("preview_display_brightness");
-        System.IO.File.Delete(ProjectSettings.GlobalizePath(main.BrightnessPath));
+        main.DisplayPath = ctx.RunFile("preview_display_brightness");
+        System.IO.File.Delete(ProjectSettings.GlobalizePath(main.DisplayPath));
         Root.AddChild(main);
         for (int i = 0; i < 240 && main.Level.HeroTile.X < 0; i++)
             await Frame();

@@ -4,7 +4,7 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// A stepless slider (Settings' Brightness, developer's choice 2026-12-13): a mid-bronze track, its bright fill up to the value
+/// A stepless slider (Settings' Brightness and Camera distance, developer's choices 2026-12-13): a mid-bronze track, its bright fill up to the value
 /// and a round gold knob. A press or a drag on it sets the value (mouse; a touch comes as the mouse); the surface hands
 /// it ←/→, the D-pad and the stick (<see cref="Nudge"/>, <see cref="Slide"/>). It sits in a Row-kind Button
 /// (<see cref="Make"/>), so the keys' cursor frames it like any other button.
@@ -16,8 +16,10 @@ public partial class HudSlider : Control
     private const float KnobRim = 2; // the knob's dark edge
     private const float NudgeShare = 0.05f; // of the range, a ←/→ press
     private const float SlideRate = 0.6f;   // of the range per second, held or full stick
+    private const float TickWidth = 2, TickHeight = 14; // the mark at the normal value
 
     private readonly float _min, _max;
+    private readonly float? _normal; // a value marked on the track, the player's way back to it
     private bool _dragging;
 
     /// <summary>The value, min..max.</summary>
@@ -28,20 +30,22 @@ public partial class HudSlider : Control
     /// <summary>The player let it go: a drag ended (keys and the pad end with their page).</summary>
     public event Action? Released;
 
-    private HudSlider(float min, float max)
+    private HudSlider(float min, float max, float? normal)
     {
         _min = min;
         _max = max;
-        Value = min;
+        _normal = normal;
+        Value = normal ?? min;
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
     }
 
-    /// <summary>A slider in its Row-kind Button, which the keys' cursor walks to (the surface sizes it); returns both.</summary>
-    public static (Button Row, HudSlider Slider) Make(float min, float max)
+    /// <summary>A slider in its Row-kind Button, which the keys' cursor walks to (the surface sizes it); returns both.
+    /// A `normal` inside the range is marked on the track (a default that isn't an end).</summary>
+    public static (Button Row, HudSlider Slider) Make(float min, float max, float? normal = null)
     {
         var row = HudButton.Make(ButtonKind.Row, "");
-        var slider = new HudSlider(min, max);
+        var slider = new HudSlider(min, max, normal);
         slider.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         slider.OffsetLeft = HudButton.RowInset;
         slider.OffsetRight = -HudButton.RowInset;
@@ -98,6 +102,11 @@ public partial class HudSlider : Control
         float x = Mathf.Lerp(x0, x1, (Value - _min) / (_max - _min));
         DrawRect(new Rect2(x0, y - TrackHeight / 2, x1 - x0, TrackHeight), HudTheme.BronzeMid); // the range left, seen on the dialog
         DrawRect(new Rect2(x0, y - TrackHeight / 2, x - x0, TrackHeight), HudTheme.BronzeBright);
+        if (_normal is float n)
+        {
+            float nx = Mathf.Lerp(x0, x1, (n - _min) / (_max - _min));
+            DrawRect(new Rect2(nx - TickWidth / 2, y - TickHeight / 2, TickWidth, TickHeight), HudTheme.BronzeBright);
+        }
         DrawCircle(new Vector2(x, y), KnobRadius, HudTheme.BronzeDark);
         DrawCircle(new Vector2(x, y), KnobRadius - KnobRim, HudTheme.GoldAccent);
     }

@@ -89,10 +89,10 @@ public partial class Main : Node3D
     public string HintsPath { get; set; } = HintsDefault;
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
     public static string HintsDefault { get; set; } = "user://hints.cfg";
-    /// <summary>Where Settings' Display page keeps the brightness.</summary>
-    public string BrightnessPath { get; set; } = BrightnessDefault;
-    /// <summary>BrightnessPath for a new Main: the runners point it at a run file, so a test never brightens the player's game.</summary>
-    public static string BrightnessDefault { get; set; } = "user://display.cfg";
+    /// <summary>Where Settings' Display page keeps the brightness and the camera's distance.</summary>
+    public string DisplayPath { get; set; } = DisplayDefault;
+    /// <summary>DisplayPath for a new Main: the runners point it at a run file, so a test never brightens or zooms the player's game.</summary>
+    public static string DisplayDefault { get; set; } = "user://display.cfg";
     /// <summary>Where LevelInfo's fold to its Dlvl tile is kept.</summary>
     public string LevelInfoPath { get; set; } = LevelInfoDefault;
     /// <summary>LevelInfoPath for a new Main: the runners point it at a run file, so a test never folds the player's panel.</summary>
@@ -102,7 +102,9 @@ public partial class Main : Node3D
     public SettingsView Settings { get; private set; } = null!;
     public MainMenuView MainMenu { get; private set; } = null!;
     private NewcomerHints _hints = null!;
-    private Brightness _brightness = null!;
+    private DisplaySettings _display = null!; // Brightness and the camera's distance, saved
+    private double _zoomSaveIn; // s until a settled zoom (wheel, pinch, stick) is saved; 0: nothing waits
+    private const double ZoomSaveDelay = 1.0; // s
     private LevelInfoFold _infoFold = null!;
     private Godot.Environment _env = null!;
     private const int BrightnessLutSize = 256; // the gamma curve's steps
@@ -283,15 +285,22 @@ public partial class Main : Node3D
             _hints.ForgetSeen();
             ShowHintSettings();
         };
-        _brightness = new Brightness(ProjectSettings.GlobalizePath(BrightnessPath));
+        _display = new DisplaySettings(ProjectSettings.GlobalizePath(DisplayPath));
         ApplyBrightness();
-        Settings.ShowBrightness(_brightness.Gamma);
+        Settings.ShowBrightness(_display.Gamma);
         Settings.BrightnessChanged += g =>
         {
-            if (_brightness.Set(g)) // the slider keeps its own value: written back rounded, a slow slide would stall
+            if (_display.SetGamma(g)) // the slider keeps its own value: written back rounded, a slow slide would stall
                 ApplyBrightness();
         };
-        Settings.BrightnessLetGo += _brightness.Save;
+        Cam.SetPlayerZoom(_display.Camera);
+        Settings.ShowCamera(_display.Camera);
+        Settings.CameraChanged += z =>
+        {
+            Cam.SetPlayerZoom(z); // the slider's unrounded value: a slow slide never stalls on the kept places
+            _display.SetCamera(z);
+        };
+        Settings.DisplayLetGo += _display.Save;
         Settings.ClearView += HideHudUnderSettings;
         Settings.ToggleLevelInfo += ToggleLevelInfo;
         Settings.ShowLevelInfo(!_infoFold.Folded);
@@ -730,6 +739,8 @@ public partial class Main : Node3D
             _hoverAt = null;
             Tip.HideTip();
         }
+        else if (what is (int)NotificationWMCloseRequest or (int)NotificationApplicationPaused && _display != null)
+            _display.Save(); // a nudge or a zoom not yet saved (a slider not let go, a zoom not settled)
     }
 
     /// <summary>Every input says which device the player is on; keycaps and hints follow it.</summary>
@@ -981,12 +992,12 @@ public partial class Main : Node3D
         {
             // The wheel pulls the camera back (down) or in (up); a trackpad's scroll comes in smaller steps (Factor).
             float step = Mathf.Pow(WheelZoomStep, wheel.Factor > 0 ? wheel.Factor : 1f);
-            Cam.ZoomBy(wheel.ButtonIndex == MouseButton.WheelDown ? step : 1f / step);
+            ZoomBy(wheel.ButtonIndex == MouseButton.WheelDown ? step : 1f / step);
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventMagnifyGesture magnify && magnify.Factor > 0)
         {
-            Cam.ZoomBy(1f / magnify.Factor); // a trackpad's pinch
+            ZoomBy(1f / magnify.Factor); // a trackpad's pinch
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventMouseButton mb)
@@ -1030,7 +1041,7 @@ public partial class Main : Node3D
         {
             float zoom = _pinch.Drag(sd.Index, sd.Position.X, sd.Position.Y);
             if (zoom != 1f)
-                Cam.ZoomBy(zoom);
+                ZoomBy(zoom);
             if (sd.Index == 0 && _touch.Active && sd.Position.DistanceTo(_touch.At) > TapSlop)
                 _touch.Moved = true;
         }
@@ -1148,14 +1159,14 @@ public partial class Main : Node3D
     /// </summary>
     private void ApplyBrightness()
     {
-        if (_brightness.IsNormal)
+        if (_display.IsNormalGamma)
         {
             _env.AdjustmentColorCorrection = null;
             return;
         }
         for (int i = 0; i < BrightnessLutSize; i++)
         {
-            float v = Brightness.Curve(i / (BrightnessLutSize - 1.0f), _brightness.Gamma);
+            float v = DisplaySettings.Curve(i / (BrightnessLutSize - 1.0f), _display.Gamma);
             _lutImage.SetPixel(i, 0, new Color(v, v, v));
         }
         if (_lut == null)
@@ -1166,7 +1177,7 @@ public partial class Main : Node3D
     }
 
     /// <summary>The 3D view's gamma now, for tests: 1 at Normal.</summary>
-    public float BrightnessGamma() => _brightness.Gamma;
+    public float BrightnessGamma() => _display.Gamma;
 
     private readonly List<CanvasLayer> _hiddenForClearView = new();
 
@@ -1417,7 +1428,30 @@ public partial class Main : Node3D
             return;
         float y = PadInput.Stick(false).Y;
         if (y != 0)
-            Cam.ZoomBy(Mathf.Exp(y * StickZoomRate * (float)delta));
+            ZoomBy(Mathf.Exp(y * StickZoomRate * (float)delta));
+    }
+
+    /// <summary>
+    /// The player's zoom on the map (wheel, pinch, the right stick): the camera moves, Settings' Camera distance slider
+    /// follows, and the distance is saved once the zoom has settled for <see cref="ZoomSaveDelay"/>.
+    /// </summary>
+    private void ZoomBy(float factor)
+    {
+        Cam.ZoomBy(factor);
+        if (!_display.SetCamera(Cam.PlayerZoom))
+            return;
+        Settings.ShowCamera(_display.Camera);
+        _zoomSaveIn = ZoomSaveDelay;
+    }
+
+    /// <summary>Saves a settled zoom (<see cref="ZoomBy"/>).</summary>
+    private void SaveSettledZoom(double delta)
+    {
+        if (_zoomSaveIn <= 0)
+            return;
+        _zoomSaveIn -= delta;
+        if (_zoomSaveIn <= 0)
+            _display.Save();
     }
 
     /// <summary>The map has the pad to itself: no view, list, menu, prompt or hint card's Off note over it.</summary>
@@ -1541,6 +1575,7 @@ public partial class Main : Node3D
         }
         PadStep();
         PadZoom(delta);
+        SaveSettledZoom(delta);
         if (HudHp.Visible)
             HudHp.Place(Cam.UnprojectPosition(Level.HeroDrawnPosition() + new Vector3(0, HpBarHeight, 0)));
         if (_hoverAt.HasValue)
