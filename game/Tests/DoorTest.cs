@@ -118,6 +118,17 @@ public static class DoorTest
         await g.Until(Kicked);
         ctx.Check("door: Kick kicks the door", Kicked(), string.Join(" | ", g.Said));
 
+        // ── on the pad the game's ring opens with Kick aimed: a push and Ⓐ kick (issue 83) ──
+        door = await BuildRoom();
+        g.Said.Clear();
+        await StickEast();
+        await g.Until(() => main.Ring.IsOpen());
+        var aimed = main.Ring.Drawn().Entries.Where(e => e.Aimed).Select(e => e.Label).ToList();
+        ctx.Check("door: on the pad the game's ring opens with Kick aimed", aimed.Count == 1 && aimed[0].Contains("Kick"), string.Join(",", aimed));
+        await ctx.Pad(JoyButton.A);
+        await g.Until(Kicked);
+        ctx.Check("door: then Ⓐ kicks: two presses a kick", Kicked() && !main.Ring.IsOpen(), string.Join(" | ", g.Said));
+
         // ── a click on a closed door beside the Hero opens it: the click named its direction (issue 39) ──
         door = await BuildRoom("closed");
         g.Said.Clear();

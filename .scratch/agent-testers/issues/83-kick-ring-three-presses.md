@@ -1,6 +1,6 @@
 # 83 — Each kick at a locked door costs three presses on the pad
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-231038
@@ -20,3 +20,9 @@ was a push into the door (the ring opens), the stick to Kick, then Ⓐ. The game
 `game/Scripts/Main.cs` `OpenTileRing` / `game/Scripts/RadialMenu.cs` `Open(..., byGame)`: a game-opened locked-door ring
 opens with the entry picked last on a locked door aimed (Kick the first time), so a push and Ⓐ kick again: two presses.
 Keys are unchanged (the game's ring takes no digits, issue 40; Ctrl-D stays one key). A `RingKeysTest` pad case.
+
+## Comments
+
+2026-12-13: done. On the pad, the ring a locked door opens has its last pick aimed (`Main._doorPick`, Kick at first;
+`RadialMenu.Open(..., aim)`), so a push and Ⓐ kick again: two presses. Keys and touch unchanged (no aim drawn for them).
+Case in `DoorTest` (the real Core: push, Kick aimed, Ⓐ, "Whammm!!").

@@ -186,7 +186,8 @@ public partial class RadialMenu : CanvasLayer
     /// <param name="up">A direction ring's Up: the middle's top band (LB on the pad); `down` its bottom (RB).</param>
     /// <param name="byGame">The game opened it, not the player: a top-row digit closes it and goes on as a count.</param>
     public void Open(Vector2 at, IReadOnlyList<CommandEntry> entries, string title = "", bool held = true, CommandEntry? center = null,
-        RingPurpose purpose = RingPurpose.Commands, CommandEntry? up = null, CommandEntry? down = null, bool byGame = false)
+        RingPurpose purpose = RingPurpose.Commands, CommandEntry? up = null, CommandEntry? down = null, bool byGame = false,
+        string? aim = null)
     {
         Purpose = purpose;
         _byGame = byGame;
@@ -215,6 +216,8 @@ public partial class RadialMenu : CanvasLayer
             HudTheme.FadeBlur(_blur, _blurTween, 0f);
         }
         ShowRing(entries, title);
+        if (aim != null) // aimed from the start: Ⓐ picks it at once (the locked door's last pick, agent-tester issue 83)
+            AimIndex(Enumerable.Range(0, entries.Count).FirstOrDefault(k => entries[k].Label == aim, -1));
         SetProcess(_held);
     }
 

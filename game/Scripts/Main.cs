@@ -289,10 +289,12 @@ public partial class Main : Node3D
         Ring.Chosen += Run;
         Ring.cancelled += OnRingCancelled;
         Ring.Closed += PromptOverStack;
-        Ring.Chosen += _ =>
+        Ring.Chosen += e =>
         {
             if (Ring.Purpose == RingPurpose.Prompt)
                 Messages.EndPrompt(); // answered: not back over the stack until the Core's next Snapshot
+            if (RadialMenu.Shown == _doorRingShown)
+                _doorPick = e.Label; // the locked door's ring aims it next time
         };
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
@@ -541,19 +543,29 @@ public partial class Main : Node3D
             OpenTileRing(door);
     }
 
-    /// <summary>The Command ring on a Tile beside the Hero, opened by the game (a locked door said so).</summary>
+    /// <summary>The entry last picked on the ring a locked door opened: aimed when it opens again (Kick at first).</summary>
+    private string _doorPick = Commands.Kick.Label;
+
+    /// <summary><see cref="RadialMenu.Shown"/> of the ring a locked door opened, or -1.</summary>
+    private int _doorRingShown = -1;
+
+    /// <summary>
+    /// The Command ring on a Tile beside the Hero, opened by the game (a locked door said so). On the pad its last pick
+    /// is aimed, so a push and Ⓐ kick again (agent-tester issue 83); keys and touch pick as before.
+    /// </summary>
     private void OpenTileRing(TilePos t)
     {
         if (_snap == null)
             return;
         Tip.HideTip();
-        OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false, byGame: true);
+        OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false, byGame: true, aim: HudButton.PadKeys() ? _doorPick : null);
+        _doorRingShown = RadialMenu.Shown;
     }
 
     /// <summary>The Command ring of Tile `t`, drawn at `at` on screen; `held` while a button or touch keeps it open.</summary>
-    private void OpenRingAt(TilePos t, Vector2 at, bool held, bool byGame = false)
+    private void OpenRingAt(TilePos t, Vector2 at, bool held, bool byGame = false, string? aim = null)
     {
-        Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held, byGame: byGame);
+        Ring.Open(at, CommandsAt(t), TileCommands.Describe(_snap!, t, NetHackBridgeClient.GlyphName, _doors), held, byGame: byGame, aim: aim);
     }
 
     /// <summary>What the Hero can do at Tile `t` now.</summary>
