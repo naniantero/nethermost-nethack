@@ -1,6 +1,6 @@
 # 98 — The Hub reopens with the last view lit
 
-Status: ready-for-agent
+Status: done
 Category: taste
 Size: low
 Seen in: 20261213-140731
@@ -20,3 +20,7 @@ either way, with no principle behind it.
 
 ## Decision (2026-12-13)
 Developer: change it. `HubView.Open` lights Items every time. Cost: a repeat visit to another view takes a press more.
+
+## Comments
+
+2026-12-13: done. `HubView.Open` lights Items every time. Case in `HubTest` ("it opens with Items lit every time, not the last pick"); design-system.md (the Hub) follows.

@@ -128,6 +128,11 @@ public static class HubTest
 
         await ctx.Key(Godot.Key.Down);
         ctx.Check("hub: a direction only highlights", main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Map && !main.MapScreen.IsOpen());
+        await ctx.Key(Godot.Key.Escape);
+        await ctx.Key(Godot.Key.Escape);
+        ctx.Check("hub: it opens with Items lit every time, not the last pick (agent-tester issue 98)",
+            main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Items, $"{main.Hub.Highlighted()}");
+        await ctx.Key(Godot.Key.Down);
         await ctx.Key(Godot.Key.Right);
         await ctx.Shot("hub_spells_1600");
         await ctx.Key(Godot.Key.Left);

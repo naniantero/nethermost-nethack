@@ -252,7 +252,7 @@ public partial class HubView : CanvasLayer
         _lit = Vector4.Zero;
         _stick = Vector2I.Zero;
         _moved = false;
-        Highlight(_hi);
+        Highlight(HubTab.Items); // Items every time, not the last pick (agent-tester issue 98, developer's choice 2026-12-13)
         // The world blurs in, the rose turns into place.
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
