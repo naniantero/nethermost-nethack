@@ -1,9 +1,9 @@
 # 43 — Typing on the pad's on-screen keyboard is very slow
 
-Status: done
+Status: needs-triage
 Category: clunky
-Size: medium
-Seen in: 20261212-193558
+Size: low
+Seen in: 20261212-193558, 20261213-140731
 
 ## What players met
 The pad newcomer typed a wish ("wand of digging", about 55 presses) and two engravings ("Elbereth", about 40 presses
@@ -27,3 +27,14 @@ second from the row).
 ## Comments
 
 2026-12-12: Fixed: `RecentAnswers` (Core) keeps up to three getlin answers per prompt text this game; `PadKeyboard` shows them as a row over the keys and starts its cursor there; Ⓐ puts one in the field. Keys and touch unchanged; no stick repeat. `TextInputTest` engraves twice, the second from the row.
+
+2026-12-13, run 20261213-140731 (at `16531d1`, dirty): returned for a first answer. The Dlvl 9 newcomer zapped an
+unknown wand, which was a wand of wishing, and typed "wand of digging" on the pad keyboard. That was her first answer to
+"For what do you wish?", so the recent-answers row had nothing to offer: about 60 presses. She praised that the keyboard
+works with the D-pad.
+- dlvl9-pad (turn 259, depth 12, good): "Wand wish via on-screen keyboard works with the d-pad but a 15-letter wish took about 60 presses. Offer a quick-pick list or shortcuts."
+- screenshot `20261213-140731/dlvl9-pad/screens/021.png` (turn 257: the wish keyboard, empty field, cursor on q, no row of answers)
+
+Next, the option not taken last time: in `game/Scripts/TextPrompt.cs` (Core `PadKeyboard`), a stick held on the keys
+repeats the cursor's step (`PadDirection.RepeatSeconds`), as on the Map. The D-pad stays one key a press. A wish is
+rare, so a word list of object names isn't worth its weight. A `PadTest` case: the held stick crosses a row.

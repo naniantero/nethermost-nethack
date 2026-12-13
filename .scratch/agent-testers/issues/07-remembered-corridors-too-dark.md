@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Category: clunky
 Size: high
-Seen in: 20261212-141213, 20261212-193558, 20261212-231038
+Seen in: 20261212-141213, 20261212-193558, 20261212-231038, 20261213-140731
 
 ## What players met
 Four of five testers, on all three devices, couldn't see where corridors go: known corridors out of the Hero's light
@@ -90,3 +90,20 @@ and the wheel, pinch and right stick keep working and move the same saved value 
 and phone: `game/Tests/CameraShowcase.cs`. Then (developer, 2026-12-13): the phone keeps 1.0 (2a); the `start` card names the zoom per device: right stick / mouse
 wheel / pinch, or Camera distance in Settings (3a). The testers' `press` takes `zoom: "out"/"in"` (3a098da), so the next run can
 judge the camera.
+
+## Comments
+
+2026-12-13, run 20261213-140731 (at `16531d1`, dirty; Brightness and Camera distance in): four of five testers again
+found the view dark or cramped. No note or final report names Brightness, Camera distance or Settings.
+The keyboard veteran read the start card's zoom line and tried the testers' `press zoom`. The tool refused it on every
+device (issue 92: `Personas.Allows` lets no `press` through with only `zoom`). So the camera still hasn't been judged.
+What they met:
+- Unlit rooms: the Hero's 3×3 in black (NetHack's vision, as in the terminal). dlvl1-pad final report: "Dark rooms show very little, so finding stairs took a lot of wandering." Verdict (turn 199): "dark rooms show little so finding stairs took a lot of wandering". dlvl5-keys (turn 5, depth 5, odd): "the view is a tiny 2x3 tile patch in the dark; no terminal-style full map visible." Screenshots `20261213-140731/dlvl5-keys/screens/001.png`, `002.png` (turns 3–5), `dlvl9-pad/screens/014.png` (turn 178, Dlvl 10 arrival).
+- The tilted camera centred on the Hero: in Sokoban the room below is cut off while the top third of the screen is void.
+  soko-keys (turn 7, depth 7, clunky): "Camera is tilted and centred on me, so the room below and to the sides gets cropped and I can't see the whole Sokoban layout."; expected: "A fixed top-down view of the whole puzzle, like the terminal." Screenshots `20261213-140731/soko-keys/screens/001.png`, `006.png`. The Map, the veteran's fallback, drew no boulders or holes (issue 90).
+- Minetown on the phone: minetown-phone (turn 48, depth 5, clunky): "The 3D view is very dark and tilted, hard to tell shops from houses; I only found the temple, no shop yet."; expected: "shops labelled on the map." Verdict: "town is hard to read in the dark." Screenshots `20261213-140731/minetown-phone/screens/001.png`, `003.png`–`005.png`. The terminal marks no shop either; a shop shows by its keeper and its goods, which a dark 3D room hides.
+
+Next: fix issue 92 and judge the camera in the next run (zoom out, and Camera distance). Teach Brightness and Camera
+distance where the darkness is met: the `start` card already names Camera distance, but no card names Brightness. One
+line in the `start` card's texts (`NewcomerHints.cs`: "Too dark? Brightness in Settings") costs nobody a press. For
+Sokoban, issue 90 (boulders and traps on the Map) is the better fix than a top-down camera.

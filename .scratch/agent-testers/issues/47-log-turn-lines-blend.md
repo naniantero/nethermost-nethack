@@ -1,9 +1,9 @@
 # 47 — The message log doesn't set this press's lines apart
 
-Status: done
+Status: needs-triage
 Category: clunky
 Size: low
-Seen in: 20261212-193558
+Seen in: 20261212-193558, 20261213-140731
 
 ## What players met
 In fights the pad newcomer saw five or six lines in the log after each press and couldn't tell which were new.
@@ -23,3 +23,16 @@ No line is dropped (principle 4), and the history window is unchanged. A case in
 ## Comments
 
 2026-12-12: Fixed: `MessageLog.Apply`: a Snapshot with new lines drops the lines before it to `HudTheme.FadedAlpha` at once; the time fade goes on. Check in `HudLayoutTest`.
+
+2026-12-13, run 20261213-140731 (at `16531d1`, dirty): returned, for a move that says nothing. In Sokoban the veteran
+pushed a boulder ("With great effort you move the boulder."), then stepped on without pushing. The line stayed at full
+strength, as if the step had pushed again. `MessageLog.Apply` calls `MarkEarlier` only when the Snapshot brings lines
+(`if (s.Messages.Count > 0)`). A silent step brings none, so the last line keeps its 6 s hold (`HOLD`) at full
+strength. The testers' text view lists a faded line like a fresh one (`HudWalker` reads no alpha on a log line).
+- soko-keys (turn 7, depth 7, clunky): "Also, the \"With great effort you move the boulder\" message stayed after I moved without pushing."
+- soko-keys final report: "The \"With great effort you move the boulder\" message stayed on screen after I moved without pushing a boulder."
+
+Next: `game/Scripts/MessageLog.cs` `Apply`: also `MarkEarlier()` when the Snapshot's turn moved on (`StatusLine.Turn`)
+with no new lines. Then every line from an earlier turn reads as earlier, whether this turn spoke or not.
+`game/Testers/HudWalker.cs`: a log line drawn at `FadedAlpha` reads "(dimmed)", as faded buttons do. Cases in
+`HudLayoutTest` (a silent step dims the line) and `AgentViewTest`.

@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-231038
+Seen in: 20261212-231038, 20261213-140731
 
 ## What players met
 The pad newcomer (XL 5 by then) went down to Dlvl 11 into a dark room with about a dozen hostiles: Grey-elves with bows,
@@ -19,3 +19,14 @@ they stopped rather than die, one Level short of the goal. Level and monster gen
 None for the rule (ADR 0003). The HUD's part, telling the creatures apart from afar, is issue 84. A card saying the
 stairs are a safe retreat would be wrong: an adjacent monster follows the Hero up. Seed 4205's Dlvl 11 may block every
 run's dlvl9-pad the same way; whether the scenario keeps it is a scenario change (`testers/README.md`).
+
+## Comments
+
+2026-12-13, run 20261213-140731: Dlvl 11 again a crowd, this time a swarm. A trap door dropped the newcomer into a
+room of about fourteen creatures (the Map's red dots), small winged ones the screenshot shows round the Hero. She went
+blind ("It stings!", "Its sting was poisoned!"), got to 5 HP, and escaped by zapping an unknown wand. It was a wand of
+wishing: she wished for a wand of digging and dug down to Dlvl 12, which met the goal. She wanted a clearer warning
+that she was in a swarm. Level generation, the trap door and the stings are NetHack's.
+- dlvl9-pad (turn 259, depth 12, good): "Blind plus a bee swarm was scary ... I wanted a clearer 'you are in a swarm' warning"
+- screenshots `20261213-140731/dlvl9-pad/screens/019.png` (turn 247, "A trap door opens up under you!", the creatures in the room), `020.png` (the Map of Dlvl 11: 14 red dots), `021.png` (turn 257, the Blind icon, HP 27/54, the wish keyboard)
+- `dlvl9-pad/end.json` lastMessages: "Its sting was poisoned!" "It stings!" "It bites!" … "You dig a hole through the floor." "You fall through..."

@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-193558, 20261212-231038
+Seen in: 20261212-193558, 20261212-231038, 20261213-140731
 
 ## What players met
 The veteran missed the terminal's autoopen: running or travelling into a closed door said "That door is closed." and
@@ -30,3 +30,10 @@ gives "The door opens." or "The door resists!", never "That door is closed.", to
 visible monster stands in the way it runs (`infront && !context.travel`), a pet too. NetHack's rule.
 - dlvl1-pad (turn 175, depth 3, good): "Clunky: ... runs stop for the pet constantly."
 - dlvl1-pad final report: "Runs keep stopping next to the pet."
+
+2026-12-13, run 20261213-140731: again, on the pad and the phone. The newcomer's RT runs stopped beside the kitten
+(`lookaround`, as above). The phone player's tap-walks stopped at each closed door: a tap is the Core's travel, which
+doesn't auto-open ("That door is closed."). A second tap on the door opened it ("The door opens."; issue 39's fix
+works).
+- dlvl1-pad (turn 199, depth 3, good): "the run often stopped next to the kitten". Final report: "RT-run kept stopping next to the kitten." `end.json`: "You swap places with your kitten." ×2.
+- minetown-phone (turn 48, depth 5, clunky): "Walking to a far tile stops at every closed door (\"That door is closed\"), needing extra taps."; expected: "Doors open automatically while walking". Log: "That door is closed." "The door opens." Screenshot `20261213-140731/minetown-phone/screens/004.png` (turn 24, the same two lines).

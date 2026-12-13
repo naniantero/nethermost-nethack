@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: low
-Seen in: 20261212-231038
+Seen in: 20261212-231038, 20261213-140731
 
 ## What players met
 The veteran couldn't move diagonally between two corners: "You are carrying too much to get through." They dropped the
@@ -15,3 +15,8 @@ encumbrance; it isn't Burdened, so no status (terminal or ours) shows it.
 
 ## Fix proposal
 None (ADR 0003). The terminal shows no weight either.
+
+## Comments
+
+2026-12-13, run 20261213-140731: again, the same scenario. The veteran dropped the wakizashi to pass.
+- dlvl5-keys final report: "\"You are carrying too much to get through\" appeared when squeezing diagonally. I had to drop the wakizashi to continue."
