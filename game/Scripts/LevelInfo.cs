@@ -8,7 +8,8 @@ namespace NetHack3D;
 /// How the Hero stands, a panel of four tiles in the top-left corner beside the Hub button:
 /// Dlvl, Turn, Gold and Armor (AC) from the Core's status fields. Each tile names its value
 /// in the heading face's capitals over a large number, both centred (developer's choice 2026-12-10). The depth reads
-/// as the status line's: the number on a plain Dlvl, the Core's words elsewhere ("Home 1").
+/// as the status line's: the number on a plain Dlvl, the Core's words elsewhere ("Home 1"). A click or tap on it
+/// folds it to the Dlvl tile and back (<see cref="Tapped"/>; Main keeps the choice, developer's choice 2026-12-13).
 /// </summary>
 [GlobalClass]
 public partial class LevelInfo : PanelContainer
@@ -22,6 +23,15 @@ public partial class LevelInfo : PanelContainer
     };
 
     private readonly System.Collections.Generic.Dictionary<string, Label> _labels = new();
+    private readonly HBoxContainer _row;
+    // At the row's right end: left to fold, right to unfold; lit while pressed, as the Here panel's.
+    private readonly TextureRect _chevron = HudTheme.MakeIconRect("ui_chevron_left", new Vector2(HudTheme.IconCommand, HudTheme.IconCommand), HudTheme.BronzeBright)!;
+    private bool _pressing;
+    private const int ChevronPad = 6; // the chevron in from the frame's right side
+    private const string FoldTip = "\nClick: fold or unfold";
+
+    /// <summary>A click or tap on the panel: Main folds or unfolds it.</summary>
+    public event System.Action? Tapped;
 
     /// <summary>A tile's least width: room for a five-digit turn count.</summary>
     private const float TILE_W = 84;
@@ -40,9 +50,10 @@ public partial class LevelInfo : PanelContainer
 
     public LevelInfo()
     {
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Stop;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
         HudTheme.ApplyDockedFrame(this, margin: 0);
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var row = _row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 0);
         AddChild(row);
 
@@ -55,6 +66,12 @@ public partial class LevelInfo : PanelContainer
         AddDivider(row);
         _labels["ac"] = AddTile(row, "Armor", "Armor class: lower is better",
             HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, AcIcon), AcText);
+        var end = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        end.AddThemeConstantOverride("margin_right", ChevronPad);
+        _chevron.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _chevron.MouseFilter = MouseFilterEnum.Ignore;
+        end.AddChild(_chevron);
+        row.AddChild(end);
     }
 
     private static Label AddTile(HBoxContainer row, string name, string tip, TextureRect? icon, Color color)
@@ -63,7 +80,7 @@ public partial class LevelInfo : PanelContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(TILE_W, 0),
-            TooltipText = tip,
+            TooltipText = tip + FoldTip,
             MouseFilter = MouseFilterEnum.Pass,
         };
         margin.AddThemeConstantOverride("margin_left", TileSidePad);
@@ -92,6 +109,39 @@ public partial class LevelInfo : PanelContainer
         box.AddChild(value);
         col.AddChild(box);
         return value;
+    }
+
+    /// <summary>Shows only the Dlvl tile, or every tile; the panel shrinks to what shows, the chevron at its end.</summary>
+    public void SetFolded(bool folded)
+    {
+        for (int i = 1; i < _row.GetChildCount() - 1; i++) // past Dlvl, short of the chevron: the dividers and the other tiles
+            _row.GetChild<Control>(i).Visible = !folded;
+        _chevron.Texture = HudTheme.LoadIcon(folded ? "ui_chevron_right" : "ui_chevron_left");
+        Size = Vector2.Zero;
+    }
+
+    /// <summary>Only the Dlvl tile shows, for tests.</summary>
+    public bool Folded() => !_row.GetChild<Control>(1).Visible;
+
+    /// <summary>A press and release on the panel folds or unfolds it; the chevron lights while pressed, and a press
+    /// dragged off before its release does nothing (as the Here panel's title row).</summary>
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+            return;
+        AcceptEvent();
+        if (mb.Pressed)
+        {
+            _pressing = true;
+            _chevron.Modulate = HudTheme.HoverGold;
+            return;
+        }
+        if (!_pressing)
+            return;
+        _pressing = false;
+        _chevron.Modulate = HudTheme.BronzeBright;
+        if (new Rect2(Vector2.Zero, Size).HasPoint(mb.Position))
+            Tapped?.Invoke();
     }
 
     private static void AddDivider(HBoxContainer row) => row.AddChild(HudTheme.Divider(vertical: true));

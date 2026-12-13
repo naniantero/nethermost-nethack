@@ -69,6 +69,8 @@ public partial class TestRunner : SceneTree
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
         Main.BrightnessDefault = ctx.RunFile("test_display"); // Normal: the player's brightness stays theirs
         System.IO.File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
+        Main.LevelInfoDefault = ctx.RunFile("test_level_info"); // every tile: the player's fold stays theirs
+        System.IO.File.Delete(ProjectSettings.GlobalizePath(Main.LevelInfoDefault));
         foreach (var (name, run) in chosen)
         {
             var before = Root.GetChildren();

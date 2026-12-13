@@ -153,6 +153,9 @@ public static class HudTheme
 
     /// <summary>The screen's rect is shorter than this (a phone in landscape): the Hub views go compact.</summary>
     public const float CompactHeight = 480;
+    /// <summary>The top-left row's scale on a Compact screen (Hub, ★, LevelInfo): smaller on a phone, still a thumb's
+    /// size (developer's choice 2026-12-13).</summary>
+    public const float TopRowCompactScale = 0.75f;
 
     /// <summary>
     /// Whether a window of `vp` is short, as a phone in landscape: the Items, Spells and Character views drop or fold

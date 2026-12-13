@@ -10,7 +10,8 @@ namespace NetHack3D;
 /// Settings, a choice in the Main menu: a panel over the blurred world, in pages (developer's choice 2026-12-13).
 /// It opens on its list of pages, Tips, Display and Credits (Credits stays last), each a Row with a › that opens it in
 /// the panel's place. Tips: Newcomer hints On/Off and Show seen hints again. Display: the Brightness slider
-/// (agent-tester issue 07: a dark Level is the player's to lift, not relit), the panel at the bottom over the clear
+/// (agent-tester issue 07: a dark Level is the player's to lift, not relit) and "Turn, gold and armor" On/Off (LevelInfo
+/// folded to its Dlvl tile when Off, as a tap on it does), the panel at the bottom over the clear
 /// view so the change shows as it is made; ←/→, the D-pad and the stick move it. Credits: who made what the game is built
 /// from, then the licenses' full texts, scrolled. Back (Esc, B, a click beside) goes from a page to the list, on that
 /// page, and from the list to the Main menu; pad Start closes it from any page. While open it has the keys and the
@@ -45,6 +46,7 @@ public partial class SettingsView : CanvasLayer
     private readonly Button _back = HudButton.Make(ButtonKind.Secondary, "Back"); // Back is Secondary everywhere (Favourites, Here panel)
     private readonly Label _seen = HudText.Make(TextRole.Hint);
     private readonly Button _brightnessRow; // the slider's Button, for the keys' cursor
+    private readonly Button _levelInfo = HudButton.Make(ButtonKind.Toggle, "");
     private readonly HudSlider _brightness;
     private Tween? _blurTween;
     private bool _clear; // Display's clear view is on
@@ -68,6 +70,8 @@ public partial class SettingsView : CanvasLayer
     public event Action? BrightnessLetGo;
     /// <summary>Display's clear view on (true) or off: Main hides the HUD under Settings meanwhile, so only the 3D view shows.</summary>
     public event Action<bool>? ClearView;
+    /// <summary>"Turn, gold and armor" pressed: Main folds or unfolds LevelInfo.</summary>
+    public event Action? ToggleLevelInfo;
     /// <summary>Back from the list: Main opens the Main menu again.</summary>
     public event Action? Closed;
 
@@ -89,12 +93,13 @@ public partial class SettingsView : CanvasLayer
         display.AddThemeConstantOverride("separation", HudTheme.SectionGap);
         (_brightnessRow, _brightness) = HudSlider.Make(Brightness.Min, Brightness.Max);
         display.AddChild(Row("Brightness", _brightnessRow, SliderWidth));
+        display.AddChild(Row("Turn, gold and armor", _levelInfo));
         _credits.AddThemeConstantOverride("separation", HudTheme.GroupGap);
         _creditsScroll.AddChild(_credits);
         _pages = new PageDef[]
         {
             new(Page.Tips, "Tips", tips, new[] { _hints, _forget }),
-            new(Page.Display, "Display", display, new[] { _brightnessRow }),
+            new(Page.Display, "Display", display, new[] { _brightnessRow, _levelInfo }),
             new(Page.Credits, "Credits", _creditsScroll, Array.Empty<Button>(), _creditsScroll, FillCredits),
         };
 
@@ -124,6 +129,7 @@ public partial class SettingsView : CanvasLayer
         _forget.Pressed += () => ForgetHints?.Invoke();
         _brightness.Changed += g => BrightnessChanged?.Invoke(g);
         _brightness.Released += () => BrightnessLetGo?.Invoke();
+        _levelInfo.Pressed += () => ToggleLevelInfo?.Invoke();
         _back.Pressed += Back;
         ShowPage(null);
         Visible = false;
@@ -220,6 +226,18 @@ public partial class SettingsView : CanvasLayer
     /// <summary>Shows the saved gamma on the Brightness slider.</summary>
     public void ShowBrightness(float gamma) => _brightness.Show(gamma);
 
+    /// <summary>Shows whether LevelInfo shows every tile (On) or only Dlvl (Off).</summary>
+    public void ShowLevelInfo(bool on)
+    {
+        HudButton.SetToggle(_levelInfo, on, on ? "On" : "Off");
+        if (Visible)
+            _cursor.Frame(); // SetToggle redrew the face the cursor frame is drawn on
+    }
+
+    /// <summary>"Turn, gold and armor"'s On / Off, for tests.</summary>
+    public string LevelInfoText() => _levelInfo.Text;
+    /// <summary>Presses "Turn, gold and armor" as the player does, for tests.</summary>
+    public void PressLevelInfo() => _levelInfo.EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>Display's clear view: the blur fades out (or back in), Main hides (or shows) the HUD; leaving it lets Brightness go.</summary>
     private void SetClear(bool clear)

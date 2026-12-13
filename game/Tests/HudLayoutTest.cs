@@ -40,6 +40,7 @@ public static class HudLayoutTest
         foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
         await PhoneHere(ctx, main);
+        await PhoneTopRow(ctx, main);
         ctx.Root.Size = new Vector2I(1600, 900);
         await ctx.Settle();
         main.Here.Hide();
@@ -215,6 +216,48 @@ public static class HudLayoutTest
         main.Here.CloseOther();
         main.Here.Hide();
         await ctx.Settle();
+    }
+
+    /// <summary>The top-left row at TopRowCompactScale on a phone, full size on a wide screen; a tap on LevelInfo folds
+    /// it to Dlvl and back, as Settings' switch does.</summary>
+    private static async Task PhoneTopRow(TestContext ctx, Main main)
+    {
+        ctx.Root.Size = TestContext.PhoneSize;
+        await ctx.Settle();
+        Rect2 info = main.LevelInfo.GetGlobalRect();
+        Rect2 hub = main.HubButton.GetGlobalRect();
+        Rect2 fav = main.FavButton.GetGlobalRect();
+        float scale = HudTheme.TopRowCompactScale;
+        ctx.Check("phone top row: LevelInfo drawn at the compact scale, the buttons as tall as it",
+            main.LevelInfo.Scale.X == scale && Mathf.Abs(hub.Size.Y - info.Size.Y) < 1 && Mathf.Abs(fav.Size.Y - info.Size.Y) < 1,
+            $"info {info} hub {hub}");
+        ctx.Check("phone top row: buttons, ★ and LevelInfo in one row, SpaceM apart",
+            Mathf.Abs(fav.Position.X - hub.End.X - HudTheme.SpaceM) < 1 && Mathf.Abs(info.Position.X - fav.End.X - HudTheme.SpaceM) < 1);
+        await ctx.Shot("phone_top_row");
+
+        float wide = info.Size.X;
+        await ctx.Click(info.GetCenter());
+        await ctx.Settle();
+        ctx.Check("phone top row: a tap folds LevelInfo to Dlvl", main.LevelInfo.Folded() && main.LevelInfo.GetGlobalRect().Size.X < wide / 2,
+            $"{main.LevelInfo.GetGlobalRect()}");
+        main.OpenSettings();
+        ctx.Check("phone top row: Settings shows the fold", main.Settings.LevelInfoText() == "Off");
+        main.Settings.PressLevelInfo();
+        await ctx.Settle();
+        ctx.Check("phone top row: Settings' switch unfolds it", !main.LevelInfo.Folded() && main.Settings.LevelInfoText() == "On");
+        main.Settings.Close(); // back to the Main menu, as Back does
+        main.MainMenu.Close();
+        await ctx.Settle();
+        await ctx.Click(main.LevelInfo.GetGlobalRect().GetCenter());
+        await ctx.Settle();
+        bool folded = main.LevelInfo.Folded();
+        await ctx.Click(main.LevelInfo.GetGlobalRect().GetCenter());
+        await ctx.Settle();
+        ctx.Check("phone top row: and a tap folds and a tap unfolds", folded && !main.LevelInfo.Folded());
+
+        ctx.Root.Size = new Vector2I(1600, 900);
+        await ctx.Settle();
+        ctx.Check("wide top row: full size", main.LevelInfo.Scale.X == 1 && Mathf.Abs(main.HubButton.Size.Y - main.LevelInfo.Size.Y) < 1);
     }
 
     /// <summary>

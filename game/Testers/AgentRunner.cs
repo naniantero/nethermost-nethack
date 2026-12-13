@@ -132,6 +132,8 @@ public partial class AgentRunner : SceneTree
         File.Delete(ProjectSettings.GlobalizePath(Main.HintsDefault));
         Main.BrightnessDefault = ctx.RunFile("agent_display_" + id); // Normal, as for a new player
         File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
+        Main.LevelInfoDefault = ctx.RunFile("agent_level_info_" + id); // every tile, as for a new player
+        File.Delete(ProjectSettings.GlobalizePath(Main.LevelInfoDefault));
 
         try
         {

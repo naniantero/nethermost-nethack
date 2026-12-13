@@ -93,12 +93,17 @@ public partial class Main : Node3D
     public string BrightnessPath { get; set; } = BrightnessDefault;
     /// <summary>BrightnessPath for a new Main: the runners point it at a run file, so a test never brightens the player's game.</summary>
     public static string BrightnessDefault { get; set; } = "user://display.cfg";
+    /// <summary>Where LevelInfo's fold to its Dlvl tile is kept.</summary>
+    public string LevelInfoPath { get; set; } = LevelInfoDefault;
+    /// <summary>LevelInfoPath for a new Main: the runners point it at a run file, so a test never folds the player's panel.</summary>
+    public static string LevelInfoDefault { get; set; } = "user://level_info.cfg";
     public HintView Hints { get; private set; } = null!;
     public HerePanel Here { get; private set; } = null!;
     public SettingsView Settings { get; private set; } = null!;
     public MainMenuView MainMenu { get; private set; } = null!;
     private NewcomerHints _hints = null!;
     private Brightness _brightness = null!;
+    private LevelInfoFold _infoFold = null!;
     private Godot.Environment _env = null!;
     private const int BrightnessLutSize = 256; // the gamma curve's steps
     private readonly Image _lutImage = Image.CreateEmpty(BrightnessLutSize, 1, false, Image.Format.Rgb8);
@@ -175,6 +180,9 @@ public partial class Main : Node3D
         Vitals = GetNode<Vitals>("Hud/Vitals");
         Vitals.EnhancePressed += RunEnhance;
         LevelInfo = GetNode<LevelInfo>("Hud/LevelInfo");
+        _infoFold = new LevelInfoFold(ProjectSettings.GlobalizePath(LevelInfoPath));
+        LevelInfo.SetFolded(_infoFold.Folded);
+        LevelInfo.Tapped += ToggleLevelInfo;
         Fade = GetNode<ColorRect>("Fade/Black");
         Death = GetNode<DeathStage>("Death");
         History = new MessageHistoryWindow { Name = "History" };
@@ -285,6 +293,8 @@ public partial class Main : Node3D
         };
         Settings.BrightnessLetGo += _brightness.Save;
         Settings.ClearView += HideHudUnderSettings;
+        Settings.ToggleLevelInfo += ToggleLevelInfo;
+        Settings.ShowLevelInfo(!_infoFold.Folded);
         Settings.Closed += () => MainMenu.Open(MainMenuView.Choice.Settings, fade: false);
         MainMenu = new MainMenuView { Name = "MainMenu" };
         AddChild(MainMenu);
@@ -1650,14 +1660,17 @@ public partial class Main : Node3D
     /// <summary>
     /// The top corners, in the safe area (HudTheme.ScreenRect): one row in the top left, the Hub button, the ★
     /// button and LevelInfo (nothing lower down the left edge, where a phone's camera cutout sits in landscape); the
-    /// messages right-aligned in the top right. The buttons are as tall as LevelInfo.
+    /// messages right-aligned in the top right. The buttons are as tall as LevelInfo; on a phone (HudTheme.Compact) the
+    /// whole row is drawn at TopRowCompactScale (developer's choice 2026-12-13).
     /// </summary>
     private void PlaceCorners()
     {
         if (FavButton == null || HubButton == null)
             return; // the deferred first call places them
-        float h = LevelInfo.Size.Y;
         var vp = GetViewport().GetVisibleRect().Size;
+        float scale = HudTheme.Compact(vp) ? HudTheme.TopRowCompactScale : 1f;
+        LevelInfo.Scale = new Vector2(scale, scale);
+        float h = LevelInfo.Size.Y * scale;
         foreach (var b in new[] { HubButton, FavButton })
         {
             b.CustomMinimumSize = new Vector2(h, h);
@@ -1667,9 +1680,17 @@ public partial class Main : Node3D
         HubButton.Position = s.Position;
         FavButton.Position = new Vector2(HubButton.Position.X + h + HudTheme.SpaceM, s.Position.Y);
         LevelInfo.Position = new Vector2(FavButton.Position.X + h + HudTheme.SpaceM, s.Position.Y);
-        float clear = LevelInfo.Position.X + LevelInfo.Size.X + HudTheme.PanelGap; // the log stays right of the top-left row
+        float clear = LevelInfo.Position.X + LevelInfo.Size.X * scale + HudTheme.PanelGap; // the log stays right of the top-left row
         Messages.SetTopRight(s.Position.Y, vp.X - s.End.X, s.End.X - clear);
         PlaceLogBottom();
+    }
+
+    /// <summary>LevelInfo tapped or Settings' switch pressed: folds it to its Dlvl tile or unfolds it, and keeps the choice.</summary>
+    private void ToggleLevelInfo()
+    {
+        _infoFold.Toggle();
+        LevelInfo.SetFolded(_infoFold.Folded);
+        Settings.ShowLevelInfo(!_infoFold.Folded);
     }
 
     /// <summary>The log's lines stop PanelGap over the bottom centre's stack, or over the getpos bar while it's open.</summary>
