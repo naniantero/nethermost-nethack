@@ -45,7 +45,8 @@ public static class Personas
     /// <summary>
     /// Null when the persona's <paramref name="input"/> can make this call, otherwise a refusal in the player's terms.
     /// pad: press with pad or stick; keys: press with key, type, tap and tap_tile (the mouse); touch: tap, tap_tile, and
-    /// type only while <paramref name="lastScreen"/> shows a text prompt. A press names a key alone, or a pad button, the stick or both.
+    /// type only while <paramref name="lastScreen"/> shows a text prompt. A press with only a zoom passes on every device
+    /// (the right stick, the wheel, a pinch). A press names a key alone, or a pad button, the stick or both.
     /// </summary>
     public static string? Allows(string input, string tool, JsonObject args, string? lastScreen = null)
     {

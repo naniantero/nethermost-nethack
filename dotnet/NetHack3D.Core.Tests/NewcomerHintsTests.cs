@@ -424,6 +424,6 @@ public class NewcomerHintsTests : IDisposable
         // Issue 07: a dark Level is the player's to lift (Brightness in Settings), and the card says where.
         var card = new NewcomerHints(TempPath()).Next(Room(), Name)!;
         foreach (var text in new[] { card.PadText, card.KeysText, card.TouchText })
-            Assert.Contains("Too dark? Brightness in Settings", text);
+            Assert.EndsWith(NewcomerHints.TooDark, text);
     }
 }

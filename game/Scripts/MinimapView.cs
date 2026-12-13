@@ -6,7 +6,8 @@ namespace NetHack3D;
 
 /// <summary>
 /// Draws a MinimapModel in its <see cref="Frame"/> (the part of the Level shown, at its cell size): explored tiles
-/// only, the ones out of the Hero's sight dimmer, markers for the Hero, stairs, altars, fountains and seen monsters.
+/// only, the ones out of the Hero's sight dimmer, markers for the Hero, stairs, altars, fountains,
+/// boulders, traps and seen monsters.
 /// Clicking a tile, or pointing at it, is reported; Main decides what it means. Only the full map (MapScreen) draws
 /// it now; the name stays from the HUD minimap it was first (removed 2026-12-12, ADR 0008).
 /// </summary>
@@ -23,8 +24,6 @@ public partial class MinimapView : Control
     private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     private static readonly Color Hero = new(1f, 0.95f, 0.75f);
-    private static readonly Color Boulder = new(0.78f, 0.74f, 0.66f);
-    private static readonly Color Trap = new(0.85f, 0.45f, 0.9f); // NetHack's trap magenta
     private const float RememberedDarken = 0.35f; // a cell out of the Hero's sight
     private static readonly Color FeatureShade = new(0, 0, 0, 0.6f); // under a feature's glyph on the large map
 
@@ -51,9 +50,21 @@ public partial class MinimapView : Control
         MinimapMarkerKind.Monster => Monster,
         MinimapMarkerKind.StairsDown or MinimapMarkerKind.StairsUp => Stairs,
         MinimapMarkerKind.Fountain => Fountain,
-        MinimapMarkerKind.Boulder => Boulder,
-        MinimapMarkerKind.Trap => Trap,
+        MinimapMarkerKind.Boulder => HudTheme.MapBoulder,
+        MinimapMarkerKind.Trap => HudTheme.MapTrap,
         _ => Altar,
+    };
+
+    /// <summary>A marker's sign on the large map and in the Map's key (the Hero and monsters are dots).</summary>
+    public static string MarkerSign(MinimapMarkerKind kind) => kind switch
+    {
+        MinimapMarkerKind.StairsDown => ">",
+        MinimapMarkerKind.StairsUp => "<",
+        MinimapMarkerKind.Fountain => "{",
+        MinimapMarkerKind.Boulder => "0",
+        MinimapMarkerKind.Trap => "^",
+        MinimapMarkerKind.Hero or MinimapMarkerKind.Monster => "●",
+        _ => "_",
     };
 
     public MinimapModel? Model { get; private set; }
@@ -146,20 +157,14 @@ public partial class MinimapView : Control
                     break;
                 default:
                     var col = MarkerColor(mk.Kind);
-                    var ch = mk.Kind switch
-                    {
-                        MinimapMarkerKind.StairsDown => ">",
-                        MinimapMarkerKind.StairsUp => "<",
-                        MinimapMarkerKind.Fountain => "{",
-                        MinimapMarkerKind.Boulder => "0",
-                        MinimapMarkerKind.Trap => "^",
-                        _ => "_",
-                    };
+                    var ch = MarkerSign(mk.Kind);
                     var box = new Rect2(ctr - new Vector2(m, m) / 2, new Vector2(m, m));
                     if (large)
                     {
                         DrawRect(box, FeatureShade);
-                        DrawString(font, ctr + new Vector2(-m * 0.3f, m * 0.35f), ch, HorizontalAlignment.Left, -1, (int)(m * 0.9f), col);
+                        int size = (int)(m * 0.9f); // the sign centred in its box, its line's ascent and descent balanced
+                        float baseline = ctr.Y + (font.GetAscent(size) - font.GetDescent(size)) / 2;
+                        DrawString(font, new Vector2(box.Position.X, baseline), ch, HorizontalAlignment.Center, m, size, col);
                     }
                     else
                     {

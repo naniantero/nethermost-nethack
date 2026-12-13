@@ -82,8 +82,8 @@ public partial class RadialMenu : CanvasLayer
         ["Go and pick up"] = "cmd_pickup",
         ["Open"] = "cmd_loot",
         ["Close"] = "cmd_loot",
-        ["Open door"] = "cmd_loot", // the Hero's own ring: "Open door W" (TileCommands.WithoutSide)
-        ["Close door"] = "cmd_loot",
+        [TileCommands.OpenDoor] = "cmd_loot", // the Hero's own ring: "Open door W" (TileCommands.WithoutSide)
+        [TileCommands.CloseDoor] = "cmd_loot",
         ["Attack"] = "cmd_wield",
         ["Climb up"] = "cmd_pickup",
         ["Climb down"] = "cmd_drop",

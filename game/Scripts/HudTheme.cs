@@ -52,6 +52,8 @@ public static class HudTheme
     public static readonly Color LogItem = new(0.96f, 0.88f, 0.64f, 1.0f);
     public static readonly Color HistoryCombat = new(1.0f, 0.55f, 0.45f, 1.0f);
     public static readonly Color HistoryItem = new(0.95f, 0.82f, 0.45f, 1.0f);
+    public static readonly Color MapBoulder = new(0.78f, 0.74f, 0.66f, 1.0f); // the Map view's `0` (agent-tester issue 90)
+    public static readonly Color MapTrap = new(0.85f, 0.45f, 0.9f, 1.0f);     // the Map view's `^`: NetHack's trap magenta
 
     /// <summary>A spell school's colour: its star in the Spells view and its spell slots.</summary>
     private static readonly System.Collections.Generic.Dictionary<string, Color> SchoolColors = new()

@@ -3,8 +3,8 @@ namespace NetHack3D.Core;
 /// <summary>
 /// Where the pad's triggers jump the Map view's cursor (agent-tester issue 81), as the keys' getpos jumps (`<` `>`
 /// stairs, `_` altars, `d` doors, `m` monsters): what the Map view marks (<see cref="MinimapModel"/>: stairs, features,
-/// creatures in sight; not its boulders and traps, which a
-/// Sokoban level has dozens of) and its doors, nearest first.
+/// creatures in sight;
+/// not its boulders and traps, which a Sokoban level has dozens of) and its doors, nearest first.
 /// </summary>
 public static class MapJumps
 {
@@ -13,7 +13,8 @@ public static class MapJumps
     public static IReadOnlyList<TilePos> Points(Snapshot s)
     {
         var map = MinimapModel.Build(s);
-        var found = map.Markers.Where(m => m.Kind is not (MinimapMarkerKind.Hero or MinimapMarkerKind.Boulder or MinimapMarkerKind.Trap)).Select(m => m.At).ToHashSet();
+        var found = map.Markers
+            .Where(m => m.Kind is not (MinimapMarkerKind.Hero or MinimapMarkerKind.Boulder or MinimapMarkerKind.Trap)).Select(m => m.At).ToHashSet();
         for (int i = 0; i < MapConstants.TileCount && i < s.Terrain.Length; i++)
         {
             var p = TilePos.FromIndex(i);

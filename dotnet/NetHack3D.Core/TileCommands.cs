@@ -99,11 +99,11 @@ public static class TileCommands
             else if (terrain == TerrainKind.StairsUp)
                 list.Add(Commands.GoUp);
             // Things underfoot: Pick up before the doors, so the pad's Ⓐ Ⓐ isn't a door (agent-tester issue 94).
-            bool things = s.HereTotal > 0 || s.Here.Count > 0;
+            bool things = HereActions.Total(s) > 0;
             if (things)
                 list.Add(Commands.PickUp);
-            DoorsBeside(s, TerrainKind.DoorClosed, "Open door", "o", list);
-            DoorsBeside(s, TerrainKind.DoorOpen, "Close door", "c", list);
+            DoorsBeside(s, TerrainKind.DoorClosed, OpenDoor, "o", list);
+            DoorsBeside(s, TerrainKind.DoorOpen, CloseDoor, "c", list);
             if (DigDown(s) is { } digDown)
                 list.Add(digDown);
             if (!things)
@@ -169,12 +169,15 @@ public static class TileCommands
             : KeysEntry(label, key));
     }
 
-    /// <summary>A door entry's label without its side ("Open door W" → "Open door"), for its icon; others as they are.</summary>
-    public static string WithoutSide(string label)
-    {
-        bool sided = label.StartsWith("Open door ", StringComparison.Ordinal) || label.StartsWith("Close door ", StringComparison.Ordinal);
-        return sided ? label[..label.LastIndexOf(' ')] : label;
-    }
+    /// <summary>The Hero's own ring's door entries, named by side after this ("Open door W").</summary>
+    public const string OpenDoor = "Open door", CloseDoor = "Close door";
+
+    /// <summary>A door entry's label without its side ("Open door W" → <see cref="OpenDoor"/>), for its icon; others as
+    /// they are. Allocates nothing (the ring looks icons up as it draws).</summary>
+    public static string WithoutSide(string label) =>
+        label.StartsWith(OpenDoor + " ", StringComparison.Ordinal) ? OpenDoor
+        : label.StartsWith(CloseDoor + " ", StringComparison.Ordinal) ? CloseDoor
+        : label;
 
     /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>
     private static void LockedDoorRing(Snapshot s, string dir, List<CommandEntry> list)

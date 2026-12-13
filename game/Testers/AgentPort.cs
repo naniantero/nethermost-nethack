@@ -188,7 +188,9 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
         var m = game.Main;
         return m.MapScreen.IsOpen() ? "The Map"
             : m.Hub.IsOpen() ? "The Hub"
-            : m.Items.IsOpen() || m.Spells.IsOpen() || m.Sheet.IsOpen() || m.Favs.IsOpen() || m.History.IsOpen() ? "A Hub view"
+            : m.Items.IsOpen() || m.Spells.IsOpen() || m.Sheet.IsOpen() ? "A Hub view"
+            : m.Favs.IsOpen() ? "Favourites"
+            : m.History.IsOpen() ? "The message history"
             : m.MainMenu.IsOpen() || m.Settings.IsOpen() ? "The Main menu"
             : null;
     }

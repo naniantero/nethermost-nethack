@@ -75,17 +75,17 @@ public partial class MapScreen : CanvasLayer
             item.AddChild(HudText.Make(TextRole.Body, words));
             flow.AddChild(item);
         }
-        foreach (var (kind, sign, words) in new[]
+        foreach (var (kind, words) in new[]
                  {
-                     (MinimapMarkerKind.Hero, "●", "You"), (MinimapMarkerKind.StairsDown, "> <", "Stairs"),
-                     (MinimapMarkerKind.Altar, "_", "Altar"), (MinimapMarkerKind.Fountain, "{", "Fountain"),
-                     (MinimapMarkerKind.Boulder, "0", "Boulder"), (MinimapMarkerKind.Trap, "^", "Trap"),
-                     (MinimapMarkerKind.Monster, "●", "Monster"),
+                     (MinimapMarkerKind.Hero, "You"), (MinimapMarkerKind.StairsDown, "Stairs"), (MinimapMarkerKind.Altar, "Altar"),
+                     (MinimapMarkerKind.Fountain, "Fountain"), (MinimapMarkerKind.Boulder, "Boulder"), (MinimapMarkerKind.Trap, "Trap"),
+                     (MinimapMarkerKind.Monster, "Monster"),
                  })
         {
+            string sign = kind == MinimapMarkerKind.StairsDown ? "> <" : MinimapView.MarkerSign(kind); // both stairs on one key
             var item = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             item.AddThemeConstantOverride("separation", HudTheme.SpaceS);
-            item.AddChild(HudText.Make(TextRole.Body, sign, MinimapView.MarkerColor(kind)));
+            item.AddChild(HudText.Glyph(sign, HudTheme.GlyphRow, MinimapView.MarkerColor(kind)));
             item.AddChild(HudText.Make(TextRole.Body, words));
             flow.AddChild(item);
         }
