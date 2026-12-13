@@ -39,8 +39,6 @@ public partial class LevelInfo : PanelContainer
     private const int TileTopPad = 10; // from its top
     private const int TileBottomPad = 10;
     private const int TileLineGap = -6; // between a tile's caption and its figure: the figure close under it, as one label (developer's choice 2026-12-13)
-    private static readonly Color AcIcon = new(0.78f, 0.84f, 0.92f); // near each other and the sheet's AC (ticket 52, decision 4)
-    private static readonly Color AcText = new(0.86f, 0.88f, 0.92f);
 
     private static readonly FontVariation CapsFont = new()
     {
@@ -65,7 +63,7 @@ public partial class LevelInfo : PanelContainer
             HudTheme.MakeIconRect("stat_gold", HudTheme.IconBadgeSize, HudTheme.GoldAccent), HudTheme.GoldAccent);
         AddDivider(row);
         _labels["ac"] = AddTile(row, "Armor", "Armor class: lower is better",
-            HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, AcIcon), AcText);
+            HudTheme.MakeIconRect("stat_ac", HudTheme.IconBadgeSize, HudTheme.ArmorSteel), HudTheme.ArmorSteel);
         var end = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         end.AddThemeConstantOverride("margin_right", ChevronPad);
         _chevron.SizeFlagsVertical = SizeFlags.ShrinkCenter;

@@ -361,7 +361,7 @@ public partial class FavouritesView : CanvasLayer
         {
             HudButton.SetCursor(_buttons[i], i == at);
             if (_buttons[i].FindChild("Name", true, false) is Label n)
-                n.AddThemeColorOverride("font_color", i == at ? HudTheme.CursorGold : HudTheme.ParchmentText);
+                n.AddThemeColorOverride("font_color", i == at ? HudTheme.HoverGold : HudTheme.ParchmentText);
         }
     }
 

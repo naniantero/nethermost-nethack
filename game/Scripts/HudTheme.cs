@@ -21,7 +21,8 @@ public static class HudTheme
     public static readonly Color MutedSepia = new(0.60f, 0.52f, 0.40f, 1.0f);
     public static readonly Color HoverGold = new(1.0f, 0.85f, 0.4f, 1.0f);   // text under the pointer (framed buttons); a picked or selected Row
     public static readonly Color FieldWell = new(0.03f, 0.024f, 0.018f, 0.96f); // a text field's fill: darker than the dialog
-    public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);  // the keys'/pad's cursor and focus frame
+    public static readonly Color CursorGold = new(1.0f, 0.82f, 0.4f, 1.0f);
+    public static readonly Color ArmorSteel = new(0.84f, 0.88f, 0.94f, 1.0f); // AC: LevelInfo's tile and icon, the sheet's AC line (ticket 52, 4a)  // the keys'/pad's cursor and focus frame
 
     // Refined BUC border tones (uncursed stays quiet so blessed/cursed pop as real signal)
     public static readonly Color BucBlessed = new(0.38f, 0.76f, 0.96f, 1.0f);
@@ -412,6 +413,7 @@ public static class HudTheme
     {
         var mat = new ShaderMaterial { Shader = SlotShader };
         mat.SetShaderParameter("border_color", borderColor);
+        mat.SetShaderParameter("hover_gold", HoverGold);
         mat.SetShaderParameter("filled", filled ? 1.0f : 0.0f);
         mat.SetShaderParameter("border_px", borderPx);
         mat.SetShaderParameter("corner_radius", cornerRadius);

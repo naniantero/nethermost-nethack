@@ -15,9 +15,8 @@ public partial class CharacterSheetView : CanvasLayer
     /// <summary>A verb of the slot's list picked: the sheet has closed.</summary>
     public event System.Action<CommandEntry>? Chosen;
 
-    private static readonly Color Faded = new(HudTheme.ParchmentText, 0.35f);
-    private static readonly Color EmptySlot = new(HudTheme.MutedSepia, 0.28f); // an empty slot's icon or glyph
-    private static readonly Color AcColor = new(0.84f, 0.88f, 0.94f); // near LevelInfo's two AC colours (ticket 52, decision 4)
+    private static readonly Color Faded = new(HudTheme.ParchmentText, HudTheme.FadedAlpha);
+    private static readonly Color EmptySlot = new(HudTheme.MutedSepia, HudTheme.FadedAlpha); // an empty slot's icon or glyph
     private const float BodySlot = 64; // a doll slot's side
     private const float WeaponSlot = 58; // a weapon row slot's side
     private const float CaptionOverhang = 24; // a slot's caption may run this much wider than the slot
@@ -339,7 +338,7 @@ public partial class CharacterSheetView : CanvasLayer
             _abilities.AddChild(AbilityBox(label, value));
 
         HudTheme.Clear(_info);
-        AddInfoIcon("stat_ac", "AC " + _sheet.Ac, AcColor);
+        AddInfoIcon("stat_ac", "AC " + _sheet.Ac, HudTheme.ArmorSteel);
         AddInfo("Lvl " + _sheet.Level, HudTheme.GoldAccent);
         if (_sheet.Experience != "")
             AddInfo("XP " + _sheet.Experience, HudTheme.ParchmentText);

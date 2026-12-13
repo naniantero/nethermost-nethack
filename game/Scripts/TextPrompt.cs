@@ -338,14 +338,13 @@ public partial class TextPrompt : CanvasLayer
         }
     }
 
-    // The on-screen keyboard's keys (the bottom row's are wider: space, ⌫, OK); the hot one (where the keys or pad are) is its own cursor look (ticket 52, decision 4).
+    // The on-screen keyboard's keys (the bottom row's are wider: space, ⌫, OK); the hot one (where the keys or pad are) in the cursor frame's look (ticket 52, 4a).
     private const int KeyWidth = 50;
     private const int WideKeyWidth = 105;
     private const float KeyHeight = 40;
     private const int RecentKeyWidth = 170; // a recent answer's key: a longer one is cut with an ellipsis
     private static readonly Color KeyFill = new(0.07f, 0.058f, 0.045f, 0.98f);
-    private static readonly Color HotKeyFill = new(0.20f, 0.15f, 0.07f, 1f);
-    private static readonly Color HotKeyGlow = new(1f, 0.8f, 0.35f, 0.55f);
+    private static readonly Color HotKeyFill = KeyFill.Lerp(HudTheme.CursorGold, 0.12f); // the cursor frame's faint gold over the key
     private static readonly StyleBoxFlat KeyBox = MakeKeyBox(false);
     private static readonly StyleBoxFlat HotKeyBox = MakeKeyBox(true);
 
@@ -354,16 +353,11 @@ public partial class TextPrompt : CanvasLayer
         var b = new StyleBoxFlat
         {
             BgColor = hot ? HotKeyFill : KeyFill,
-            BorderColor = hot ? HudTheme.GoldAccent : HudTheme.BronzeDark,
+            BorderColor = hot ? HudTheme.CursorGold : HudTheme.BronzeDark,
         };
         b.SetBorderWidthAll(hot ? 2 : 1);
         b.SetCornerRadiusAll(3);
         b.SetContentMarginAll(HudTheme.SpaceXs);
-        if (hot)
-        {
-            b.ShadowColor = HotKeyGlow;
-            b.ShadowSize = 6;
-        }
         return b;
     }
 

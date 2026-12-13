@@ -19,8 +19,6 @@ public partial class MessageLog : CanvasLayer
     private const float FADE = 3.0f; // seconds it then takes to fade away
     private const float FADE_IN = 0.14f; // seconds a new message takes to appear
     // The log's own outlined line, not Vitals.TextLabel's look (ticket 52, decision 4).
-    private static readonly Color LineOutline = new(0.02f, 0.015f, 0.01f, 0.94f);
-    private static readonly Color LineShadow = new(0, 0, 0, 0.65f);
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
@@ -355,10 +353,6 @@ public partial class MessageLog : CanvasLayer
         l.AddThemeFontOverride("font", HudButton.SerifFont);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);
-        l.AddThemeColorOverride("font_outline_color", LineOutline);
-        l.AddThemeConstantOverride("outline_size", 4);
-        l.AddThemeColorOverride("font_shadow_color", LineShadow);
-        l.AddThemeConstantOverride("shadow_offset_x", 1);
-        l.AddThemeConstantOverride("shadow_offset_y", 2);
+        HudText.Outline(l); // as the vitals' text over the view
     }
 }
