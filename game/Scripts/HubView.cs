@@ -107,7 +107,7 @@ public partial class HubView : CanvasLayer
         _menu.MouseEntered += () => LightMenu(true);
         col.AddChild(_menu);
         _hint = HudText.KeyHint();
-        col.AddChild(_hint);
+        _root.AddChild(_hint); // at the screen's foot, as the Main menu's
         _root.Resized += Layout;
         Layout();
     }
@@ -116,18 +116,20 @@ public partial class HubView : CanvasLayer
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
 
-    /// <summary>The rose's size: RoseRadius, or what is left in a short window once the names, Main menu, the hint (when shown) and the edges have their room.</summary>
+    /// <summary>The rose's size: RoseRadius, or what is left in a short window once the names, Main menu and the edges have their room, the hint's (when shown) at the foot kept clear on both sides, as the rose is centred.</summary>
     private float Radius()
     {
-        float hint = _hint.Visible ? ColGap + _hint.GetCombinedMinimumSize().Y : 0;
+        float h = _root.Size.Y;
+        float edge = _hint.Visible ? Mathf.Max(HudTheme.Edge, HudText.FootHintRoom(h) + _hint.GetCombinedMinimumSize().Y + ColGap) : HudTheme.Edge;
         float menu = ColGap + _menu.GetCombinedMinimumSize().Y;
-        float left = _root.Size.Y - 2 * HudTheme.Edge - menu - hint - 2 * (NameGap + ChoiceSize().Y);
+        float left = h - 2 * edge - menu - 2 * (NameGap + ChoiceSize().Y);
         return Mathf.Clamp(left / 2, MinRadius, RoseRadius);
     }
 
     /// <summary>Sizes the stage round the rose and sets each name beyond its point.</summary>
     private void Layout()
     {
+        HudText.PinToFoot(_hint, _root.Size.Y);
         float r = _r = Radius();
         Vector2 choice = ChoiceSize();
         var reach = new Vector2(r + NameGap + choice.X, r + NameGap + choice.Y);
@@ -358,7 +360,11 @@ public partial class HubView : CanvasLayer
         }
     }
 
-    private void ShowHint() => HudText.SetKeyHint(_hint, HudButton.PadKeys()
-        ? "{Stick} or {D-pad}: choose  ·  {Ⓐ} open  ·  {Ⓑ} back to the game"
-        : "{Arrows}: choose  ·  {Enter}, {click} or {tap}: open  ·  {Esc} back to the game");
+    private void ShowHint()
+    {
+        HudText.SetKeyHint(_hint, HudButton.PadKeys()
+            ? "{Stick} or {D-pad}: choose  ·  {Ⓐ} open  ·  {Ⓑ} back to the game"
+            : "{Arrows}: choose  ·  {Enter}, {click} or {tap}: open  ·  {Esc} back to the game");
+        Layout(); // the rose's room follows the hint's
+    }
 }

@@ -40,7 +40,7 @@ public partial class MainMenuView : CanvasLayer
     // The title's layout at the reference window (1280×800), scaled down with a shorter one (not below MinTitleScale).
     private const float TitleTop = 150f;     // the screen's top to the logo's letters (their em box)
     private const float TitleListGap = 76f;  // the logo's hairlines to the first choice
-    private const float TitleHintFoot = 36f; // the key hint above the screen's foot
+    private const float TitleHintFoot = HudText.FootHintGap; // the key hint above the screen's foot
     private const float MinTitleScale = 0.5f;
     // Sideways (a short screen): the choices narrower (the title's longest is "New game"), the logo and they apart.
     private static readonly Vector2 SideChoiceSize = new(200, 56);
@@ -224,10 +224,12 @@ public partial class MainMenuView : CanvasLayer
         _blur.Visible = !_title;
         _foot.Visible = _title;
         _top.SizeFlagsVertical = _title ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
-        // The key hint: under the choices in the menu, at the screen's foot on the title.
-        _hint.Reparent(_title ? _page : _col);
+        // The key hint at the screen's foot: in the title's page, pinned there over the menu (the choices stay centred).
+        _hint.Reparent(_title ? _page : _root, keepGlobalTransform: false);
         if (_title)
             _page.MoveChild(_hint, _foot.GetIndex());
+        else
+            HudText.PinToFoot(_hint, _root.Size.Y);
         if (!_title)
             SetSide(false);
         ShowHint(); // lays the title out too, the hint's room known
@@ -265,7 +267,10 @@ public partial class MainMenuView : CanvasLayer
     private void LayoutTitle()
     {
         if (!_title)
+        {
+            HudText.PinToFoot(_hint, _root.Size.Y);
             return;
+        }
         float h = _root.Size.Y;
         float k = Mathf.Clamp(h / WindowFit.Reference.Y, MinTitleScale, 1f);
         SetSide(HudTheme.Compact(_root.Size));

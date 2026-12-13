@@ -116,6 +116,25 @@ public static class HudText
         return l;
     }
 
+    /// <summary>How far a centred surface's key hint (the title, the Main menu, the Hub) stands over the screen's foot at the reference height: always at the foot (developer's choice 2026-12-13).</summary>
+    public const float FootHintGap = 36f;
+
+    /// <summary>FootHintGap in a window `height` tall: scaled down with a window shorter than the reference (not under half), over the safe area's foot.</summary>
+    public static float FootHintRoom(float height) =>
+        Mathf.Round(FootHintGap * Mathf.Clamp(height / WindowFit.Reference.Y, 0.5f, 1f)) + WindowFit.Insets().Bottom;
+
+    /// <summary>Pins `hint` across the bottom of its full-screen parent (`height` tall), FootHintRoom up, growing upward as tall as it reads.</summary>
+    public static void PinToFoot(Control hint, float height)
+    {
+        hint.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+        hint.GrowVertical = Control.GrowDirection.Begin;
+        float foot = FootHintRoom(height);
+        hint.OffsetLeft = 0;
+        hint.OffsetRight = 0;
+        hint.OffsetTop = -foot;
+        hint.OffsetBottom = -foot;
+    }
+
     /// <summary>A key hint's parts, with the hints' separator between them.</summary>
     public static string JoinHints(params string[] parts) => string.Join("  ·  ", parts);
 
