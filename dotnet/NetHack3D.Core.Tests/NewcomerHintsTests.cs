@@ -291,7 +291,7 @@ public class NewcomerHintsTests : IDisposable
         var h = PastStart(path);
         Assert.Equal("hungry", h.Next(Room(hunger: "Hungry"), Name)?.Id);
         Assert.Equal(2, h.SeenCount);
-        Assert.Equal(10, NewcomerHints.Total);
+        Assert.Equal(11, NewcomerHints.Total);
 
         h.ForgetSeen();
         Assert.Equal(0, h.SeenCount);
@@ -319,7 +319,7 @@ public class NewcomerHintsTests : IDisposable
     private List<NewcomerHint> AllCards()
     {
         var h = new NewcomerHints(TempPath());
-        var s = Room(hp: 3, hpMax: 16, hunger: "Hungry");
+        var s = Room(hp: 3, hpMax: 16, hunger: "Hungry", messages: "You try to move the boulder, but in vain.");
         Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
         Put(s, new TilePos(20, 8), GlyphClass.Terrain, 5, TerrainKind.StairsDown);
         Put(s, new TilePos(22, 8), GlyphClass.Terrain, 3, TerrainKind.Feature);
@@ -425,5 +425,18 @@ public class NewcomerHintsTests : IDisposable
         var card = new NewcomerHints(TempPath()).Next(Room(), Name)!;
         foreach (var text in new[] { card.PadText, card.KeysText, card.TouchText })
             Assert.EndsWith(NewcomerHints.TooDark, text);
+    }
+
+    [Fact]
+    public void ABoulderThatWontMove_GivesTheBoulderHintOnce()
+    {
+        // Agent-tester issue 96: "You try to move the boulder, but in vain." says nothing of what to do next.
+        var h = PastStart();
+        var card = h.Next(Room(messages: "You try to move the boulder, but in vain."), Name)!;
+        Assert.Equal("boulder", card.Id);
+        foreach (var text in new[] { card.PadText, card.KeysText, card.TouchText })
+            Assert.Contains("push it from another side", text);
+        Assert.Equal(card, h.Follow(card, Room(), Name)); // stays until Got it
+        Assert.Null(h.Next(Room(messages: "You try to move the boulder, but in vain."), Name));
     }
 }

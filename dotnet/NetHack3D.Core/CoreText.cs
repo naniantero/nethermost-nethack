@@ -26,4 +26,7 @@ public static class CoreText
 
     /// <summary>An altar; the Tile's feature adds its god ("altar to Tyr (lawful)").</summary>
     public const string Altar = "altar";
+
+    /// <summary>The end of hack.c cannot_push_msg's line: "You try to move the boulder, but in vain."</summary>
+    public const string PushInVain = ", but in vain.";
 }

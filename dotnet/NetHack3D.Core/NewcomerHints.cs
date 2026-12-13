@@ -87,7 +87,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { StartId, LowHpId, "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
+        { StartId, LowHpId, "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "boulder", "dead_end" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -210,6 +210,12 @@ public sealed class NewcomerHints
                 "Walk into it or press o to open it. Locked? Kick it (Ctrl-D), or find another way.",
                 "Walk into it to open it. Locked? Stand next to it, touch and hold it and pick Kick, or find another way.",
                 door);
+        }
+
+        if (s.Messages.Any(m => m.StartsWith("You try to move ", StringComparison.Ordinal) && m.EndsWith(CoreText.PushInVain, StringComparison.Ordinal)))
+        {
+            const string why = "Something blocks it on the far side: another boulder, a wall or a creature. Go round it, or push it from another side.";
+            yield return new NewcomerHint("boulder", "A boulder that won't move", why, why, why, null); // agent-tester issue 96
         }
 
         if (AtDeadEnd(s))

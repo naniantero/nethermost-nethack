@@ -1,6 +1,6 @@
 # 96 — A boulder that won't move says only "in vain"
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261213-140731
@@ -21,3 +21,7 @@ but nothing about boulders.
 `CoreText`), on the boulder's Tile. Card text: "Something blocks it on the far side: another boulder, a wall or a
 creature. Go round it, or push it from another side." Add the id to `Ids`. Per-input texts aren't needed. Hints can be
 turned off, so no press for a veteran (principle 2). A case in `NewcomerHintsTests`.
+
+## Comments
+
+2026-12-13: done. A one-time `boulder` card on hack.c's "You try to move the boulder, but in vain." (`CoreText.PushInVain`): "Something blocks it on the far side: another boulder, a wall or a creature. Go round it, or push it from another side." Same words on every device; it stays until Got it. Case `NewcomerHintsTests.ABoulderThatWontMove_GivesTheBoulderHintOnce`.
