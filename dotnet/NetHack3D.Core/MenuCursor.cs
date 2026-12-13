@@ -125,8 +125,8 @@ public static class MenuCursor
             1 => $"{{{letters[0]}}}",
             _ => $"{{{letters[0]}}}–{{{letters[^1]}}}",
         };
-        string text = !keysShown ? $"Tap to {verb}"
-            : pad ? $"{{Ⓐ}} {verb}s"
+        string text = pad ? $"{{Ⓐ}} {verb}s" // a phone's pad too: its Ⓐ is the one keycap shown there
+            : !keysShown ? $"Tap to {verb}"
             : keys == "" ? $"Click to {verb}"
             : $"Click or press {keys} to {verb}";
         if (how == MenuHow.Any && !pad && keysShown)

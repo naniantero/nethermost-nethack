@@ -105,7 +105,8 @@ xcrun devicectl device install app --device <id> build/ios/export/NetHack3D.ipa
 xcrun devicectl device process launch --device <id> --console --terminate-existing fi.matkala.nethermost   # phone unlocked
 ```
 On a phone or tablet the HUD is drawn in the screen's points (`WindowFit`, 3× on an iPhone) and shows no keys
-(`HudButton.KeysShown`): no keycaps, key hints or their room.
+(`HudButton.KeysShown`): no keycaps, key hints or their room, but a pad button's keycap while the pad is used
+(`HudButton.CapShown`).
 
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a

@@ -256,8 +256,7 @@ public sealed class HudWalker
     /// <summary>The key a button shows: its own (<see cref="HudButton.KeyOf"/>) or a keycap's inside it (a list row's item letter).</summary>
     private static string? Key(BaseButton b)
     {
-        if (!HudButton.KeysShown) return null;
-        if (b is Button btn && HudButton.KeyOf(btn) is { Length: > 0 } k) return k;
+        if (b is Button btn && HudButton.KeyOf(btn) is { Length: > 0 } k) return HudButton.CapShown(k) ? k : null; // a phone: a pad's only
         return CapKey(b);
     }
 

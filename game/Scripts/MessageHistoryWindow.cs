@@ -79,9 +79,20 @@ public partial class MessageHistoryWindow : CanvasLayer
         Visible = false;
     }
 
-    public override void _EnterTree() => GetViewport().SizeChanged += Place;
+    public override void _EnterTree()
+    {
+        GetViewport().SizeChanged += Place;
+        HudButton.PadKeysChanged += Keys;
+    }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Place;
+        HudButton.PadKeysChanged -= Keys;
+    }
+
+    /// <summary>Close's keycap for the device in use (Esc / Ⓑ).</summary>
+    private void Keys() => HudButton.SetKey(_close, HudButton.BackKey());
 
     /// <summary>Down the window's left edge, clear of a phone's camera cutout and home indicator, at most `WIDTH` wide.</summary>
     private void Place()
@@ -108,7 +119,7 @@ public partial class MessageHistoryWindow : CanvasLayer
     public void Open(MessageHistory history)
     {
         _history = history;
-        HudButton.SetKey(_close, HudButton.BackKey());
+        Keys();
         Place();
         Visible = true;
         Rebuild();

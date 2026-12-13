@@ -338,7 +338,7 @@ public static class HudLayoutTest
         }
     }
 
-    /// <summary>On a phone (KeysShown off) no keycap shows: a button keeps its key for a keyboard but draws no cap, rows lose their letter column.</summary>
+    /// <summary>On a phone (KeysShown off) no keyboard keycap shows: a button keeps its key for a keyboard but draws no cap, rows lose their letter column.</summary>
     private static void TouchHidesKeys(TestContext ctx)
     {
         bool was = HudButton.KeysShown;

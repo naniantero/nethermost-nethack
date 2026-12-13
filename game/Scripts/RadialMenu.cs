@@ -656,8 +656,9 @@ public partial class RadialMenu : CanvasLayer
                 var iconRect = new Rect2(at.X - LabelIconSize * 0.5f, at.Y - LabelIconRise, LabelIconSize, LabelIconSize);
                 _labelsLayer.DrawTextureRect(icon, iconRect, false, (hov ? HudTheme.GoldAccent : HudTheme.BronzeBright) with { A = alpha });
             }
-            PaintLabel(at, icon != null ? BaselineUnderIcon : BaselineDrop, label, CapOf(k), hov, alpha, LabelWidth);
-            if (!HudButton.KeysShown && IsSearch(_entries[k])) // touch: no keycaps, so the hold is named under the words
+            string? cap = CapOf(k);
+            PaintLabel(at, icon != null ? BaselineUnderIcon : BaselineDrop, label, cap, hov, alpha, LabelWidth);
+            if (!HudButton.KeysShown && cap == null && IsSearch(_entries[k])) // touch: no keycap, so the hold is named under the words
             {
                 string hold = "hold: " + PadDirection.HeldSearchCount;
                 var pos = new Vector2(at.X - LabelWidth * 0.5f, at.Y + BaselineUnderIcon + HudTheme.TextSmall);
@@ -711,14 +712,15 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>
     /// The key in entry `k`'s keycap: its number (1…9) on a Command ring the player opened; on a prompt's ring the answer's
     /// own key (y, n, a direction). While the pad was used last (its buttons type neither) only a Command ring's entry
-    /// that a face button sends by itself on the map has one: that button (Search's Ⓨ), to teach the shortcut.
+    /// that a face button sends by itself on the map has one: that button (Search's Ⓨ), to teach the shortcut, on a
+    /// phone too, where it is the only cap (no numbers or answer keys there).
     /// </summary>
     private string? CapOf(int k)
     {
-        if (!HudButton.KeysShown)
-            return null;
         if (HudButton.PadKeys())
             return Purpose == RingPurpose.Commands ? PadInput.FaceButtonOf(_entries[k]) : null;
+        if (!HudButton.KeysShown)
+            return null;
         if (Purpose == RingPurpose.Commands)
             return k < 9 && !_byGame ? (k + 1).ToString() : null;
         return _entries[k].Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
@@ -727,10 +729,10 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>Up's or Down's keycap: its key (&lt;, &gt;), or LB / RB while the pad was used last.</summary>
     private string? CapOf(CommandEntry extra)
     {
-        if (!HudButton.KeysShown)
-            return null;
         if (HudButton.PadKeys())
             return extra == _up ? HudButton.PadPrevKey : HudButton.PadNextKey;
+        if (!HudButton.KeysShown)
+            return null;
         return extra.Keys is { Length: 1 } keys ? KeyCodes.Cap(keys[0]) : null;
     }
 

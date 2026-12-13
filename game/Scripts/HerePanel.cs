@@ -145,8 +145,7 @@ public partial class HerePanel : PanelContainer
             b.Alignment = HorizontalAlignment.Left;
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.Pressed += () => PickOther(idx);
-            if (HudButton.PadKeys() && PadInput.FaceButtonOf(_otherEntries[i]) is string cap)
-                HudButton.SetKey(b, cap); // Search's Ⓨ, as on the ring
+            HudButton.SetKey(b, OtherKey(i));
             _other.AddChild(b);
         }
         _otherPad.Show();
@@ -345,12 +344,19 @@ public partial class HerePanel : PanelContainer
             SetFolded(true);
     }
 
-    /// <summary>A pad came or went: with one the panel stays open, so Ⓧ's button shows.</summary>
+    /// <summary>Other… row `i`'s key: Search's Ⓨ while the pad is used, as on the ring; else none.</summary>
+    private string OtherKey(int i) =>
+        HudButton.PadKeys() && PadInput.FaceButtonOf(_otherEntries[i]) is string cap ? cap : "";
+
+    /// <summary>A pad came or went: with one the panel stays open, so Ⓧ's button shows; Other…'s Ⓨ follows.</summary>
     private void PadChanged()
     {
         if (HudButton.PadKeys())
             SetFolded(false);
         Buttons();
+        for (int i = 0; i < _other.GetChildCount() && i < _otherEntries.Count; i++)
+            if (_other.GetChild(i) is Button b)
+                HudButton.SetKey(b, OtherKey(i));
     }
 
     public override void _EnterTree()

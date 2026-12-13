@@ -454,11 +454,23 @@ public static class HudButton
     public const float KeycapHeight = 20;
 
     /// <summary>
-    /// Whether the HUD shows keys at all (keycaps, key hints, their room): not on a phone or tablet, where nobody
-    /// has the keys, a pad included (developer's choice 2026-12-10). Read when a view is built, so it is set
-    /// only before any view exists (tests), or by a test that then reopens the view it reads (the Hub's hint).
+    /// Whether the HUD shows keys (keycaps, key hints, their room): not on a phone or tablet, where nobody has the
+    /// keys (developer's choice 2026-12-10); there only a pad's buttons get keycaps, while the pad is used
+    /// (<see cref="CapShown"/>, 2026-12-13), and no hint lines. Read when a view is built, so it is set only before any
+    /// view exists (tests), or by a test that then reopens the view it reads (the Hub's hint).
     /// </summary>
     public static bool KeysShown { get; internal set; } = !WindowFit.Mobile;
+
+    /// <summary>
+    /// Whether a keycap of `key` shows: every one where <see cref="KeysShown"/>; on a phone or tablet only a pad
+    /// button's (<see cref="IsPadButton"/>) while the pad was used last, so a tap takes them away and an item's or
+    /// verb's letter never shows (developer's choice 2026-12-13).
+    /// </summary>
+    public static bool CapShown(string key) => KeysShown || (_padKeys && IsPadButton(key));
+
+    /// <summary>Whether keycap `key` names a pad button (Ⓐ Ⓑ Ⓧ Ⓨ, LB / RB, Start: those a keycap shows), not a key.</summary>
+    private static bool IsPadButton(string key) =>
+        key is "Ⓐ" or "Ⓑ" or "Ⓧ" or "Ⓨ" or PadPrevKey or PadNextKey or "Start";
 
     /// <summary>For tests: whether text button `b` shows a keycap.</summary>
     public static bool HasCap(Button b) => b.GetNodeOrNull<PanelContainer>(KeycapName) != null;
@@ -492,10 +504,9 @@ public static class HudButton
         int w = inline ? 1 : Mathf.Max(1, Mathf.RoundToInt(width));
         var cap = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         cap.AddThemeStyleboxOverride("panel", RingBox(line, w));
-        SetKeycapKey(cap, key);
+        SetKeycapKey(cap, key); // its size, and whether it shows
         cap.Draw += () => DrawKey(cap, new Rect2(Vector2.Zero, cap.Size), cap.GetMeta(CapKeyMeta).AsString());
         cap.SetMeta(KeycapInsetMeta, HudTheme.TilePad - 1);
-        cap.Visible = KeysShown;
         return cap;
     }
 
@@ -504,11 +515,12 @@ public static class HudButton
     /// <summary>The key a <see cref="Keycap"/> shows (a list row's item letter), or "" for any other node.</summary>
     public static string KeycapKeyOf(Node n) => n.HasMeta(CapKeyMeta) ? n.GetMeta(CapKeyMeta).AsString() : "";
 
-    /// <summary>Changes the key a <see cref="Keycap"/> shows (LB for ⇧Tab when the pad is in use); its width follows.</summary>
+    /// <summary>Changes the key a <see cref="Keycap"/> shows (LB for ⇧Tab when the pad is in use); its width, and whether it shows, follow.</summary>
     public static void SetKeycapKey(PanelContainer cap, string key)
     {
         cap.SetMeta(CapKeyMeta, key);
         cap.CustomMinimumSize = new Vector2(KeycapWidth(key), KeycapHeight);
+        cap.Visible = CapShown(key);
         cap.QueueRedraw();
     }
 
@@ -683,8 +695,15 @@ public static class HudButton
             return;
         }
         b.SetMeta(KeyMeta, key);
-        if (!KeysShown) // the key still works from a keyboard; only its cap and room go
+        if (!CapShown(key)) // the key still works from a keyboard; only its cap and room go
+        {
+            if (b.HasMeta(KeyRoomMeta)) // a pad cap's room, on a phone after a tap
+            {
+                b.RemoveMeta(KeyRoomMeta);
+                Style(b, KindOf(b), b.GetThemeFontSize("font_size"));
+            }
             return;
+        }
         var cap = Keycap(key, HudTheme.BronzeMid, 1, inline: true);
         cap.Name = KeycapName;
         b.AddChild(cap);
@@ -697,9 +716,9 @@ public static class HudButton
         KeyRoom(b);
     }
 
-    /// <summary>The room a keycap of `key` takes before the words: its width and SpaceS of air; none when keys are hidden.</summary>
+    /// <summary>The room a keycap of `key` takes before the words: its width and SpaceS of air; none when its cap is hidden.</summary>
     public static float KeyRoomFor(string key) =>
-        KeysShown ? KeycapWidth(key) + HudTheme.SpaceS : 0;
+        CapShown(key) ? KeycapWidth(key) + HudTheme.SpaceS : 0;
 
     private const string IndentMeta = "hud_indent";
 

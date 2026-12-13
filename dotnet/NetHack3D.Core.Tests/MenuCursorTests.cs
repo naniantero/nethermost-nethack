@@ -105,7 +105,7 @@ public class MenuCursorTests
         Assert.Equal("Click or press {a}–{c} to select   {.} all   {-} none", MenuCursor.Hint(MenuHow.Any, Lines, pad: false, keysShown: true));
         Assert.Equal("{Ⓐ} selects", MenuCursor.Hint(MenuHow.Any, Lines, pad: true, keysShown: true));
         Assert.Equal("Tap to pick", MenuCursor.Hint(MenuHow.One, Lines, pad: false, keysShown: false));
-        Assert.Equal("Tap to select", MenuCursor.Hint(MenuHow.Any, Lines, pad: true, keysShown: false));
+        Assert.Equal("{Ⓐ} selects", MenuCursor.Hint(MenuHow.Any, Lines, pad: true, keysShown: false)); // a pad on a phone: its button
         Assert.Equal("", MenuCursor.Hint(MenuHow.None, Lines, pad: false, keysShown: true));
     }
 

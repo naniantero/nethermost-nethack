@@ -349,6 +349,7 @@ public class NewcomerHintsTests : IDisposable
                 Assert.False(card.TouchText.Contains(w, StringComparison.OrdinalIgnoreCase), $"{card.Id}: '{w}' in \"{card.TouchText}\"");
         Assert.Contains("Tap", cards[0].TouchText);
         Assert.DoesNotContain("Esc", NewcomerHints.OffNote(pad: false, keysShown: false));
+        Assert.Contains("Select", NewcomerHints.OffNote(pad: true, keysShown: false)); // a pad on a phone
     }
 
     [Fact]
@@ -364,7 +365,7 @@ public class NewcomerHintsTests : IDisposable
     [InlineData(false, true, "keys")]
     [InlineData(true, true, "pad")]
     [InlineData(false, false, "touch")]
-    [InlineData(true, false, "touch")] // a pad on a tablet: no keys shown, as the HUD's own hints
+    [InlineData(true, false, "pad")] // a pad on a phone: its buttons, as the HUD's pad keycaps there
     public void ACardSpeaksToTheDeviceInUse(bool pad, bool keysShown, string words)
     {
         var card = new NewcomerHint("x", "X", "pad", "keys", "touch", null);

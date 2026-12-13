@@ -104,6 +104,9 @@ public sealed class TestContext
     /// <summary>The HUD draws for keys (cursor frames, keycaps), as after a key press.</summary>
     public static void UseKeys() => HudButton.NoteDevice(new InputEventKey { Pressed = true, Keycode = Godot.Key.Shift });
 
+    /// <summary>The HUD draws for the pad (its buttons on keycaps), as after a pad button press.</summary>
+    public static void UsePad() => HudButton.NoteDevice(new InputEventJoypadButton { Pressed = true, ButtonIndex = JoyButton.A });
+
     /// <summary>The HUD draws for the pointer, as after a click.</summary>
     public static void UsePointer() => HudButton.NoteDevice(new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });
 

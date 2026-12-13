@@ -5,9 +5,9 @@ namespace NetHack3D.Core;
 public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, string TouchText, TilePos? Target,
     CommandEntry? Action = null)
 {
-    /// <summary>The words for the device in use: touch where no keys are shown (a phone or tablet, a pad
-    /// included, as the HUD's own hints), else the pad's after a pad input, else the keys and mouse.</summary>
-    public string TextFor(bool pad, bool keysShown) => !keysShown ? TouchText : pad ? PadText : KeysText;
+    /// <summary>The words for the device in use: the pad's after a pad input (a phone's too, as its pad keycaps),
+    /// else touch where no keys are shown (a phone or tablet), else the keys and mouse.</summary>
+    public string TextFor(bool pad, bool keysShown) => pad ? PadText : !keysShown ? TouchText : KeysText;
 }
 
 /// <summary>
@@ -72,8 +72,8 @@ public sealed class NewcomerHints
 
     /// <summary>The Off note's words: where Settings is, for the device in use (as <see cref="NewcomerHint.TextFor"/>).</summary>
     public static string OffNote(bool pad, bool keysShown) =>
-        !keysShown ? "Turn them back on in Settings (the Hub's Main menu)."
-        : pad ? "Turn them back on in Settings (Select, Main menu)."
+        pad ? "Turn them back on in Settings (Select, Main menu)."
+        : !keysShown ? "Turn them back on in Settings (the Hub's Main menu)."
         : "Turn them back on in Settings (Esc, Main menu).";
 
     public void TurnOff()

@@ -26,6 +26,7 @@ public static class PhoneMenusTest
             if (g == null)
                 return;
             await Surfaces(ctx, g, g.Main);
+            await PadCaps(ctx, g, g.Main);
             HudButton.KeysShown = was;
             WindowFit.InsetsForTests = null;
             await HintStays(ctx, g);
@@ -37,6 +38,63 @@ public static class PhoneMenusTest
             WindowFit.InsetsForTests = null;
             WindowFit.KeyboardForTests = null;
         }
+    }
+
+    private static readonly string[] PadButtons = { "Ⓐ", "Ⓑ", "Ⓧ", "Ⓨ", "LB", "RB", "LT", "RT", "Start", "Select" };
+
+    /// <summary>
+    /// A pad on a phone: its buttons' keycaps show once it is used (the views' tabs, Close, the Here panel's first
+    /// Command), never a keyboard's letters (item rows, verbs); a tap takes them away again.
+    /// </summary>
+    private static async Task PadCaps(TestContext ctx, GameSession g, Main main)
+    {
+        main.Items.Apply(LongPack(g.Snap.Invent));
+        main.OpenView(HubTab.Items);
+        await ctx.Settle();
+        float closeWidth = main.Tabs.CloseButton.GetCombinedMinimumSize().X;
+        TestContext.UsePad();
+        await ctx.Settle();
+        await ctx.Shot("phone_pad_items");
+        var tabs = VisibleCaps(main.Tabs);
+        ctx.Check("phone: with a pad, the views' tabs show LB and RB, Close its Ⓑ",
+            tabs.Contains("LB") && tabs.Contains("RB") && tabs.Contains("Ⓑ"), string.Join(" ", tabs));
+        var items = VisibleCaps(main.Items);
+        ctx.Check("phone: with a pad, the Items view's keycaps name only pad buttons (Star's Ⓨ; no item letters, no verb keys)",
+            items.Count > 0 && items.All(PadButtons.Contains), string.Join(" ", items));
+        main.CloseViews();
+        main.Here.Apply(new Snapshot { Hero = g.Snap.Hero, HereFeature = "staircase up out of the dungeon" });
+        await ctx.Settle();
+        await ctx.Shot("phone_pad_here");
+        var here = VisibleCaps(main.Here);
+        ctx.Check("phone: with a pad, the Here panel's first Command shows Ⓧ", here.Contains("Ⓧ"), string.Join(" ", here));
+        main.Here.Hide();
+        main.OpenView(HubTab.Items);
+        TestContext.UsePointer(); // a tap
+        await ctx.Settle();
+        var after = VisibleCaps(main.Tabs).Concat(VisibleCaps(main.Items)).ToList();
+        ctx.Check("phone: with a pad, a tap takes the keycaps away", after.Count == 0, string.Join(" ", after));
+        ctx.Check("phone: with a pad, a tap gives Close back its width without the cap's room",
+            Mathf.IsEqualApprox(main.Tabs.CloseButton.GetCombinedMinimumSize().X, closeWidth), $"{main.Tabs.CloseButton.GetCombinedMinimumSize().X} vs {closeWidth}");
+        main.CloseViews();
+        TestContext.UseKeys();
+        await ctx.Settle();
+    }
+
+    /// <summary>The keys of the keycaps shown under `root`.</summary>
+    private static List<string> VisibleCaps(Node root)
+    {
+        var found = new List<string>();
+        void Walk(Node n)
+        {
+            if (n is CanvasItem c && !c.IsVisibleInTree())
+                return;
+            if (HudButton.KeycapKeyOf(n) is { Length: > 0 } key)
+                found.Add(key);
+            foreach (var child in n.GetChildren())
+                Walk(child);
+        }
+        Walk(root);
+        return found;
     }
 
     /// <summary>
