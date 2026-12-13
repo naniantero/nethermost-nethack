@@ -1,6 +1,6 @@
 # 07 — Corridors are too dark to follow in the 3D view
 
-Status: needs-triage
+Status: ready-for-agent
 Category: clunky
 Size: high
 Seen in: 20261212-141213, 20261212-193558, 20261212-231038
@@ -74,3 +74,7 @@ Next: teach the zoom where players look: the `start` card's texts in `dotnet/Net
 (principle 2). Tester side: a `zoom` argument for `press` (right stick on pad, wheel on keys, pinch on touch) in
 `TesterTools.cs` and `game/Testers/AgentPort.cs`, so the next run can judge the zoom. The 3×3 in an unlit room is
 NetHack's (vision.c) and stays.
+
+### Decision (developer, 2026-12-13)
+The darkness is answered by a gamma (brightness) setting in Options, not by relighting the Level. Players who find it
+too dark turn it up. The cramped camera and the untaught zoom are not part of this decision.
