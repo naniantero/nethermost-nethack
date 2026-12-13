@@ -612,6 +612,56 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    // One raised paving block per Tile. The recessed bed joins neighbouring blocks even
+    // where the corners are clipped. Floor layers have their origin 0.05 below ground.
+    public static ArrayMesh PlanePaver(float corner, float inset, float depth)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float bed = 0.055f - depth;
+        MeshKit.Box(st, -0.5f, 0.5f, bed - 0.08f, bed, -0.5f, 0.5f, new Color(1, 0.46f, 1), false);
+        float r = 0.5f - inset;
+        float a = r - corner;
+        Vector2[] rim = { new(-a, -r), new(a, -r), new(r, -a), new(r, a),
+            new(a, r), new(-a, r), new(-r, a), new(-r, -a) };
+        Vector3 Point(int index, float y, float scale) =>
+            new(rim[index].X * scale, y, rim[index].Y * scale);
+        for (int i = 0; i < rim.Length; i++)
+        {
+            int j = (i + 1) % rim.Length;
+            var left = Point(i, bed, 1);
+            var right = Point(j, bed, 1);
+            var l = Point(i, 0.055f, 0.94f);
+            var rTop = Point(j, 0.055f, 0.94f);
+            MeshKit.Bevel(st, left, right, rTop, l, Vector3.Up, new Color(1, 0.55f, 1), Colors.White);
+            MeshKit.Tri(st, l, rTop, Vector3.Up * 0.055f, Vector3.Up, Colors.White);
+        }
+        return st.Commit();
+    }
+
+    public static ArrayMesh TempleWall(float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float half = height / 2;
+        float shaft = half * 0.72f;
+        MeshKit.Box(st, -0.5f, 0.5f, -half, -shaft, -0.5f, 0.5f, Colors.White, false);
+        MeshKit.Box(st, -0.5f, 0.5f, shaft, half, -0.5f, 0.5f, Colors.White, false);
+        foreach (var face in new[] { Vector3.Back, Vector3.Right, Vector3.Forward, Vector3.Left })
+        {
+            var across = Vector3.Up.Cross(face);
+            Vector3 Flute(int i) => across * (i / 12f - 0.5f) + face * (i % 2 == 0 ? 0.5f : 0.455f);
+            var up = Vector3.Up * shaft;
+            for (int i = 0; i < 12; i++)
+            {
+                var a = Flute(i);
+                var b = Flute(i + 1);
+                MeshKit.Quad(st, a - up, b - up, b + up, a + up, face, Colors.White);
+            }
+        }
+        return st.Commit();
+    }
+
     public static ArrayMesh Brazier()
     {
         var st = new SurfaceTool();

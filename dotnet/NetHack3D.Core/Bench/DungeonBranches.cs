@@ -10,5 +10,6 @@ public static class DungeonBranches
         ["Gehennom"] = 1,
         ["Gnomish Mines"] = 2,
         ["Sokoban"] = 4,
+        ["The Elemental Planes"] = 7,
     };
 }

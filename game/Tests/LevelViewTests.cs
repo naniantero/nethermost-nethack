@@ -15,6 +15,7 @@ public static class LevelViewTests
         await RunBlockSurface(ctx);
         await RunMinesLook(ctx);
         await RunGehennomLook(ctx);
+        await RunPlaneLooks(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
@@ -245,6 +246,52 @@ public static class LevelViewTests
         ctx.Check("reset restores original air, meshes and torch", Restored() && !surfaces.Any(Volcanic)
             && original.All(p => view.Blocks[p.Key].Mesh == p.Value) && bracket.Mesh == wood
             && view.TorchFlame(0).Scale == Vector3.One);
+        view.QueueFree();
+    }
+
+    private static async Task RunPlaneLooks(TestContext ctx)
+    {
+        var air = new Godot.Environment { AmbientLightColor = Colors.Azure, VolumetricFogDensity = 0.006f };
+        var view = new LevelView { Atmosphere = air };
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+
+        var room = TestContext.RoomSnap(5, 2, 45, 18, new Vector2I(25, 10), depth: -1);
+        view.Apply(room);
+        var floor = view.Blocks["floor"];
+        int tiles = floor.InstanceCount;
+        int RealmOf(string name) => ((ShaderMaterial)view.Blocks[name].Material).GetShaderParameter("realm").AsInt32();
+        var original = new[] { "wall", "front_wall", "floor" }.ToDictionary(n => n, n => view.Blocks[n].Mesh);
+        var paving = new System.Collections.Generic.HashSet<Mesh>();
+        var lights = new System.Collections.Generic.HashSet<Color>();
+        ctx.Check("negative depth outside the endgame keeps dungeon stone", RealmOf("floor") == 0);
+        room["dnum"] = 1;
+        view.Apply(room);
+        room["dnum"] = 7;
+        for (int plane = 1; plane <= 5; plane++)
+        {
+            room["depth"] = -plane;
+            view.Apply(room);
+            ctx.Check($"plane {plane} has its own paving and light, with unchanged walkable area",
+                paving.Add(floor.Mesh) && lights.Add(air.AmbientLightColor) && floor.InstanceCount == tiles
+                && floor.Chunks.All(c => c.Multimesh.Mesh == floor.Mesh)
+                && RealmOf("floor") == plane && RealmOf("bank") == plane && RealmOf("lava") == 0
+                && !((ShaderMaterial)floor.Material).GetShaderParameter("volcanic").AsBool());
+            ctx.Check($"plane {plane} uses temple walls only on Astral",
+                new[] { "wall", "front_wall" }.All(n => (view.Blocks[n].Mesh != original[n]) == (plane == 5)));
+        }
+        room["dnum"] = 2;
+        view.Apply(room);
+        ctx.Check("Astral to Mines restores lanterns, brick and original atmosphere",
+            RealmOf("water") == 0 && RealmOf("floor") == 0 && !view.TorchEmbersOn(0)
+            && view.Blocks["wall"].Mesh == original["wall"] && air.AmbientLightColor == Colors.Azure
+            && Mathf.IsEqualApprox(air.VolumetricFogDensity, 0.006f));
+        room["dnum"] = 7;
+        view.Apply(room);
+        view.Reset();
+        ctx.Check("reset from Astral clears plane materials and geometry",
+            original.All(p => view.Blocks[p.Key].Mesh == p.Value && RealmOf(p.Key) == 0)
+            && air.AmbientLightColor == Colors.Azure);
         view.QueueFree();
     }
 

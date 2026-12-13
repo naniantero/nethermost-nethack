@@ -171,6 +171,12 @@ uniform float wall_height = {{Glsl(WallH)}}; // LevelView.WallH
 uniform bool timber = false;
 uniform bool mine_stone = false;
 uniform bool volcanic = false;
+uniform int realm = 0;
+const int EARTH = {{(int)Realm.Earth}};
+const int AIR = {{(int)Realm.Air}};
+const int FIRE = {{(int)Realm.Fire}};
+const int WATER = {{(int)Realm.Water}};
+const int ASTRAL = {{(int)Realm.Astral}};
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = {{Glsl(WallH)}}; // rock: the box height; the top wobble fades to 0 at y = 0
@@ -767,6 +773,68 @@ vec3 grime(vec3 c, vec3 wp, bool top) {
 	return c;
 }
 
+// World coordinates keep veins, cloud shadow and underwater light continuous
+// across rotated pavers. Local coordinates register the inlay to each tile.
+vec3 plane_stone(vec2 uv, vec3 wp, vec2 tile, float relief, out vec3 tint) {
+	vec2 p = wp.xz;
+	vec2 q = abs(p - tile);
+	float edge = max(q.x, q.y);
+	float seed = hash(tile);
+	float grain = noise(uv * 24.0);
+	float broad = noise(uv * 1.8);
+	float value = 0.79 + 0.22 * seed + 0.18 * grain;
+	float h = grain * 0.004;
+	if (realm == EARTH) {
+		float layer = dot(wp, vec3(0.52, 4.0, -0.25)) + broad * 0.42 + grain * 0.045;
+		float bed = abs(fract(layer) - 0.5);
+		float quartz = (1.0 - smoothstep(0.01, 0.055, bed)) * smoothstep(0.3, 0.65, grain);
+		float groove = 1.0 - smoothstep(0.01, 0.04, abs(edge - 0.365));
+		tint = mix(vec3(0.24, 0.083, 0.032), vec3(0.66, 0.37, 0.14), bed + 0.27 * broad);
+		tint = mix(tint, vec3(0.95, 0.8, 0.55), quartz);
+		value *= 1.0 - 0.42 * groove;
+		h += 0.02 * bed - groove * 0.012;
+	} else if (realm == AIR) {
+		// Silver stringers over a drifting cloud deck.
+		vec2 wind = p * vec2(0.38, 0.68) - TIME * vec2(0.09, 0.02);
+		float cloud = smoothstep(0.22, 0.86, noise(wind) * 0.7 + noise(wind * 2.8 + TIME * 0.045) * 0.3);
+		float span = abs(fract((p.y + 0.5) / 3.0) - 0.5);
+		float rail = smoothstep(0.45, 0.48, span);
+		// Tapered ribs join the rails at two-tile intervals.
+		float arch = abs(fract((p.x + 0.5) * 0.5) - 0.5);
+		float rib = 1.0 - smoothstep(0.008, 0.028, abs(span - 0.28 - 0.8 * arch * arch));
+		tint = mix(vec3(0.055, 0.19, 0.39), vec3(0.60, 0.82, 0.96), cloud);
+		tint = mix(tint, vec3(0.78, 0.89, 1.0), max(rail * 0.75, rib * 0.31));
+		h += rail * 0.012 + rib * 0.005;
+	} else if (realm == FIRE) {
+		// Dry, pale clinker. Only the liquid shader carries incandescent fissures.
+		float ash = noise(vec2(p.x + p.y * 0.65, p.y * 6.0 + broad));
+		float soot = smoothstep(0.46, 0.84, ash * 0.6 + seed * 0.4);
+		tint = mix(vec3(0.40, 0.29, 0.19), vec3(0.083, 0.063, 0.068), soot);
+		h += ash * 0.015;
+		value *= 0.78 + 0.32 * grain;
+	} else if (realm == WATER) {
+		float t = TIME * 0.65;
+		vec2 ripple = p * 3.8 + sin(p.yx * 2.6 + t);
+		float net = abs(sin(ripple.x + t) + cos(ripple.y - t));
+		float light = 1.0 - smoothstep(0.0, 0.24, net);
+		// Worn quarter circles leave the centre clear for portal and trap markers.
+		float arc = abs(length(vec2(0.5) - q) - 0.31);
+		float carving = (1.0 - smoothstep(0.012, 0.04, arc)) * smoothstep(0.23, 0.7, broad);
+		tint = mix(vec3(0.036, 0.18, 0.21), vec3(0.22, 0.54, 0.47), broad);
+		tint += vec3(0.11, 0.23, 0.25) * light + vec3(0.17, 0.15, 0.065) * carving;
+		h -= carving * 0.009;
+	} else {
+		float vein = abs(sin(dot(uv, vec2(1.7, -2.6)) + broad * 3.0 + grain * 0.22));
+		float line = surface == SURF_WALL ? abs(wp.y / wall_height - 0.14)
+			: abs(edge - 0.43);
+		float gilt = 1.0 - smoothstep(0.005, 0.022, line);
+		tint = mix(vec3(0.33, 0.31, 0.48), vec3(0.62, 0.61, 0.73), smoothstep(0.01, 0.26, vein));
+		tint = mix(tint, vec3(0.98, 0.54, 0.12), gilt);
+		h = h * 0.2 + gilt * 0.005;
+	}
+	return vec3(value * relief, h, grain);
+}
+
 void vertex() {
 	local_y = VERTEX.y;
 	// Mesh UV stores the stone centre, UV2 the side tangent (zero for a top face).
@@ -856,7 +924,11 @@ void fragment() {
 		float lit = fog.g;
 		bool glass = volcanic && (surface == SURF_WALL || surface == SURF_ROCK);
 		float embers = 0.0;
-		if (glass) {
+		vec3 plane_tint = vec3(0.0);
+		if (realm != 0 && !pool_water) {
+			float relief = surface == SURF_FLOOR && !bank ? COLOR.g : 1.0;
+			fhg = plane_stone(uv, wpos, tile_c, relief, plane_tint);
+		} else if (glass) {
 			// A narrow sheen on the fracture planes, with streaks of trapped ash.
 			float streak = noise(vec2(uv.x * 32.0 + uv.y * 3.0, uv.y * 2.0));
 			float facet = dot(n_world, normalize(vec3(-0.65, 0.25, 0.72)));
@@ -925,6 +997,8 @@ void fragment() {
 			// A faint reflection of the cool ambient light between torch highlights.
 			float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 			EMISSION = cold_fill * (0.16 + 0.30 * smoothstep(0.10, 0.36, grazing)) * in_view;
+			if (realm == WATER)
+				EMISSION += vec3(0.005, 0.086, 0.14) * mix(0.24, 1.0, in_view);
 		} else if (surface == SURF_WATER) {
 			float ripple = fhg.x;
 			float caustic = fhg.z;
@@ -969,7 +1043,7 @@ void fragment() {
 				c *= mix(0.72, 1.18, smoothstep(0.0, 0.35, edge));
 				c = mix(c, vec3(0.78, 0.31, 0.085) * fhg.x, ore);
 			}
-			c = grime(c, wpos, top);
+			c = realm != 0 ? plane_tint * fhg.x : grime(c, wpos, top);
 			c *= 1.0 - 0.20 * damp;
 			if (bank) {
 				float wet = smoothstep(0.10, 0.95, bank_depth);
@@ -1003,7 +1077,8 @@ void fragment() {
 				ROUGHNESS = flat_roughness;
 				SPECULAR = flat_specular;
 			}
-			if (glass) {
+			if (realm == ASTRAL || realm == WATER || realm == AIR) ROUGHNESS = 0.32;
+			else if (glass) {
 				ROUGHNESS = 0.17 + fhg.z * 0.14;
 				SPECULAR = 0.76;
 			} else if (volcanic) ROUGHNESS = 0.92;
@@ -1629,7 +1704,7 @@ void fragment() {
         var events = s.Events;
         if (changed)
         {
-            ApplyBranchLook(s.Dnum);
+            ApplyBranchLook(s.Dnum, s.Depth);
             ForgetEffects();
             _poolMist.Clear();
         }
@@ -1841,14 +1916,14 @@ void fragment() {
                         _blockTransforms[MapConstants.IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
                         break;
                     case TerrainKind.Floor:
-                        Debris.OnFloor(terrain, x, y, DebrisKind, _debris);
+                        if (_plane == Realm.None) Debris.OnFloor(terrain, x, y, DebrisKind, _debris);
                         goto case TerrainKind.Doorway;
                     case TerrainKind.Doorway:
                         _blockTransforms["floor"].Add(rotated);
                         break;
                     case TerrainKind.Corridor:
                         _blockTransforms["corridor"].Add(rotated);
-                        Debris.InCorridor(terrain, x, y, DebrisKind, _debris);
+                        if (_plane == Realm.None) Debris.InCorridor(terrain, x, y, DebrisKind, _debris);
                         break;
                     case TerrainKind.DoorOpen:
                     case TerrainKind.DoorClosed:
@@ -1951,30 +2026,62 @@ void fragment() {
     private Mesh? _stoneFloor;
     private BoxMesh? _solidFloor;
 
-    private void ApplyBranchLook(int dnum)
+    // Absolute depths in the endgame branch (dat/dungeon.lua).
+    private enum Realm { None, Earth, Air, Fire, Water, Astral }
+    private Realm _plane;
+    private readonly Dictionary<Realm, Mesh> _pavers = new();
+    private Mesh? _templeWall, _frontTempleWall;
+
+    private Mesh Paving(Realm plane)
     {
-        bool mines = dnum == Core.Bench.DungeonBranches.Numbers["Gnomish Mines"];
-        bool hell = dnum == Core.Bench.DungeonBranches.Numbers["Gehennom"];
-        if (_inMines == mines && _inGehennom == hell) return;
-        if (_inGehennom != hell)
-        {
-            _inGehennom = hell;
-            _brickWall ??= Blocks["wall"].Mesh;
-            _frontBrickWall ??= Blocks["front_wall"].Mesh;
-            Blocks["wall"].SetMesh(hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH) : _brickWall);
-            Blocks["front_wall"].SetMesh(hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH) : _frontBrickWall);
-            if (Atmosphere is { } air)
+        if (!_pavers.TryGetValue(plane, out var mesh))
+            _pavers[plane] = mesh = plane switch
             {
-                if (hell)
-                    _normalAir = (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
-                        air.VolumetricFogEmission, air.VolumetricFogDensity);
-                air.AmbientLightColor = hell ? new Color(0.95f, 0.14f, 0.08f) : _normalAir.Ambient;
-                air.AmbientLightEnergy = hell ? 0.22f : _normalAir.Energy;
-                air.VolumetricFogAlbedo = hell ? new Color(0.93f, 0.17f, 0.09f) : _normalAir.Fog;
-                air.VolumetricFogEmission = hell ? new Color(0.22f, 0.014f, 0.007f) : _normalAir.Emission;
-                air.VolumetricFogDensity = hell ? 0.016f : _normalAir.Density;
-            }
+                Realm.Earth => EnvMesh.PlanePaver(0.10f, 0.036f, 0.09f),
+                Realm.Air => EnvMesh.PlanePaver(0.15f, 0.012f, 0.04f),
+                Realm.Fire => EnvMesh.PlanePaver(0.26f, 0.015f, 0.065f),
+                Realm.Water => EnvMesh.PlanePaver(0.18f, 0.025f, 0.055f),
+                _ => EnvMesh.PlanePaver(0.055f, 0.005f, 0.025f)
+            };
+        return mesh;
+    }
+
+    private void ApplyBranchLook(int dnum, int depth = 0)
+    {
+        var numbers = Core.Bench.DungeonBranches.Numbers;
+        bool mines = dnum == numbers["Gnomish Mines"];
+        bool hell = dnum == numbers["Gehennom"];
+        var plane = dnum == numbers["The Elemental Planes"] && depth is >= -5 and <= -1
+            ? (Realm)(-depth) : Realm.None;
+        if (_inMines == mines && _inGehennom == hell && _plane == plane) return;
+
+        if (Atmosphere is { } air && (hell || _inGehennom || plane != Realm.None || _plane != Realm.None))
+        {
+            // Save once, even when crossing directly between two custom atmospheres.
+            if (!_inGehennom && _plane == Realm.None)
+                _normalAir = (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
+                    air.VolumetricFogEmission, air.VolumetricFogDensity);
+            (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
+                air.VolumetricFogEmission, air.VolumetricFogDensity) = plane switch
+            {
+                Realm.Earth => (new Color("eab478"), 0.25f, new Color("deb584"), new Color("190e05"), 0.014f),
+                Realm.Air => (new Color("aedaff"), 0.32f, new Color("c3eaff"), new Color("0a1626"), 0.009f),
+                Realm.Fire => (new Color("ff993f"), 0.24f, new Color("ffc169"), new Color("301205"), 0.015f),
+                Realm.Water => (new Color("57c5e0"), 0.29f, new Color("359ebf"), new Color("021a25"), 0.018f),
+                Realm.Astral => (new Color("c4bfff"), 0.27f, new Color("d2c7ff"), new Color("100c21"), 0.012f),
+                _ when hell => (new Color(0.95f, 0.14f, 0.08f), 0.22f, new Color(0.93f, 0.17f, 0.09f),
+                    new Color(0.22f, 0.014f, 0.007f), 0.016f),
+                _ => _normalAir
+            };
         }
+        _brickWall ??= Blocks["wall"].Mesh;
+        _frontBrickWall ??= Blocks["front_wall"].Mesh;
+        Blocks["wall"].SetMesh(hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH)
+            : plane == Realm.Astral ? _templeWall ??= EnvMesh.TempleWall(WallH) : _brickWall);
+        Blocks["front_wall"].SetMesh(hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH)
+            : plane == Realm.Astral ? _frontTempleWall ??= EnvMesh.TempleWall(FrontWallH) : _frontBrickWall);
+        _plane = plane;
+        _inGehennom = hell;
         _inMines = mines;
 
         ShaderMaterial MaterialOf(string name) => (ShaderMaterial)Blocks[name].Material;
@@ -1989,11 +2096,13 @@ void fragment() {
             material.SetShaderParameter("mine_stone", mines);
             material.SetShaderParameter("volcanic", hell);
         }
+        foreach (string name in new[] { "floor", "corridor", "wall", "front_wall", "rock", "front_rock", "bank", "pit_rim", "water" })
+            MaterialOf(name).SetShaderParameter("realm", (int)plane);
         MaterialOf("floor").SetShaderParameter("volcanic", hell);
         MaterialOf("corridor").SetShaderParameter("volcanic", hell);
         _stoneFloor ??= Blocks["floor"].Mesh;
         _solidFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
-        Blocks["floor"].SetMesh(mines || hell ? _solidFloor : _stoneFloor);
+        Blocks["floor"].SetMesh(plane != Realm.None ? Paving(plane) : mines || hell ? _solidFloor : _stoneFloor);
         MaterialOf("floor").SetShaderParameter("timber", mines);
         MaterialOf("floor").SetShaderParameter("base", mines ? new Color(0.51f, 0.39f, 0.28f) : floor);
         foreach (var torch in Torches)
@@ -2002,7 +2111,16 @@ void fragment() {
         MaterialOf("bank").SetShaderParameter("base", floor);
         MaterialOf("bank").SetShaderParameter("corridor_tint", corridor);
         MaterialOf("corridor").SetShaderParameter("base", corridor);
-        _heroLight.LightColor = mines ? new Color(1f, 0.72f, 0.44f) : hell ? new Color(1f, 0.65f, 0.45f) : HeroLightColor;
+        _heroLight.LightColor = plane switch
+        {
+            _ when mines => new Color(1f, 0.72f, 0.44f),
+            _ when hell => new Color(1f, 0.65f, 0.45f),
+            Realm.Air => new Color("e5f6ff"),
+            Realm.Water => new Color("9bfff2"),
+            Realm.Fire => new Color("ffce81"),
+            Realm.Astral => new Color("fff3cf"),
+            _ => HeroLightColor
+        };
     }
 
     public void Reset()
