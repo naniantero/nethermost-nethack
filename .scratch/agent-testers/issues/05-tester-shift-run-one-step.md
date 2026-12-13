@@ -1,6 +1,6 @@
 # 05 — Shift+direction moved one step (likely the tester tool)
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: low
 Seen in: 20261212-141213, 20261213-140731
@@ -38,3 +38,10 @@ stop may again be the rule.
 Next: extend `AgentViewTest` (seed 2) with the port's `press shift+l` in an unlit room with no creature in view, and in a
 straight corridor. If both run on, close this as NetHack's rule. If either stops after one step, follow the key path
 (`AgentKeys.Parse` → `AgentPort.Key` → `KeyMap.Command`) with the Snapshot's turn count.
+
+2026-12-13: closed as NetHack's rule. `AgentViewTest` (seed 2) now runs the port's `press shift+<letter>` along a
+straight corridor (the Level wizard-mapped, ^T to its start: 4 Tiles, the corridor's length) and across a room a cursed
+scroll of light made dark (4 Tiles, to a pile of gold). Both run on, so the key path is sound. Shift+letter is NetHack's
+run (`context.run = 1`): `lookaround` stops it for a creature in front, objects, stairs and traps beside the path, and a
+swap with the pet ends it; the veteran's pet followed all run. Found on the way: the game's first getpos of any kind
+(^T too, not only travel) shows NetHack's getpos help (issue 101).

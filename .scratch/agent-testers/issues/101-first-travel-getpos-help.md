@@ -15,3 +15,6 @@ Find what opens it on the first travel only (an option such as `cmdassist`/`verb
 whether the HUD should skip it. Fix as a bug if the port triggers it; else a product call.
 
 ## Comments
+
+2026-12-13: not only travel: wizard ^T's first getpos shows it too (`AgentViewTest`, issue 05 case), so it is the
+game's first getpos of any kind.
