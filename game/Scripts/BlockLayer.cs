@@ -23,8 +23,14 @@ public sealed class BlockLayer
     private readonly Chunk?[] _chunks = new Chunk?[MapChunks.Count];
     private GeometryInstance3D.ShadowCastingSetting _castShadow = GeometryInstance3D.ShadowCastingSetting.On;
 
-    /// <summary>For tests: the mesh every instance draws.</summary>
-    public Mesh Mesh { get; }
+    public Mesh Mesh { get; private set; }
+
+    public void SetMesh(Mesh mesh)
+    {
+        Mesh = mesh;
+        foreach (var chunk in Chunks)
+            chunk.Multimesh.Mesh = mesh;
+    }
 
     /// <summary>The material every chunk draws with, shared: setting a parameter on it reaches them all.</summary>
     public Material Material { get; }

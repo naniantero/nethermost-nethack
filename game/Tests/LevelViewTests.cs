@@ -173,17 +173,30 @@ public static class LevelViewTests
         Color Tint(string name, string parameter = "base") => MaterialOf(name).GetShaderParameter(parameter).AsColor();
         bool HasOre(string name) => MaterialOf(name).GetShaderParameter("mine_stone").AsBool();
         string[] stone = { "rock", "front_rock", "wall", "front_wall" };
-        view.Apply(TestContext.MakeSnap(depth: 5));
+        var room = TestContext.RoomSnap(5, 2, 45, 18, new Vector2I(25, 10), depth: 5);
+        view.Apply(room);
         var original = view.Blocks.Keys.Where(name => stone.Contains(name) || name is "floor" or "pit_rim" or "bank" or "corridor")
             .ToDictionary(name => name, name => Tint(name));
 
-        view.Apply(TestContext.MakeSnap(depth: 5, dnum: 2));
+        var floor = view.Blocks["floor"];
+        var stoneFloor = floor.Mesh;
+        var flame = view.TorchFlame(0).Mesh;
+        room["dnum"] = 2;
+        view.Apply(room);
+        ctx.Check("Mines switch existing chunks to timber", floor.Mesh != stoneFloor
+            && floor.Chunks.All(c => c.Multimesh.Mesh == floor.Mesh) && MaterialOf("floor").GetShaderParameter("timber").AsBool());
+        ctx.Check("Mines replace flames with enclosed lamps", view.TorchFlame(0).Mesh != flame
+            && view.Torches[0].Visible && !view.TorchEmbersOn(0));
         ctx.Check("Mines stone has ore on tall and cutaway faces", stone.All(HasOre));
         ctx.Check("Mines recolour all ground and stone", original.All(pair => Tint(pair.Key) != pair.Value));
-        ctx.Check("Mines ground matches at pits and banks", Tint("floor") == Tint("pit_rim") && Tint("floor") == Tint("bank")
+        ctx.Check("Mines keep stone around pits and banks", Tint("floor") != Tint("pit_rim") && Tint("pit_rim") == Tint("bank")
             && Tint("corridor") == Tint("bank", "corridor_tint"));
 
-        view.Apply(TestContext.MakeSnap(depth: 5));
+        room["dnum"] = 0;
+        view.Apply(room);
+        ctx.Check("leaving restores the torch and flagstone meshes", view.TorchFlame(0).Mesh == flame && view.TorchEmbersOn(0)
+            && floor.Mesh == stoneFloor && floor.Chunks.All(c => c.Multimesh.Mesh == stoneFloor)
+            && !MaterialOf("floor").GetShaderParameter("timber").AsBool());
         ctx.Check("leaving the Mines restores stone and ground at the same depth",
             !stone.Any(HasOre) && original.All(pair => Tint(pair.Key) == pair.Value)
             && Tint("bank", "corridor_tint") == original["corridor"]);

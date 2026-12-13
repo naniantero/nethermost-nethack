@@ -580,6 +580,27 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    // Local +Z points away from the wall. Keep the cage and bracket in one surface.
+    public static ArrayMesh LanternCage()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        void Bar(float x, float y, float z, float w, float h, float d) =>
+            MeshKit.Box(st, x - w / 2, x + w / 2, y - h / 2, y + h / 2,
+                z - d / 2, z + d / 2, Colors.White, true);
+
+        Bar(0, 0.10f, 0, 0.09f, 0.32f, 0.08f);
+        Bar(0, 0.27f, 0.14f, 0.052f, 0.055f, 0.32f);
+        Bar(0, 0.22f, 0.26f, 0.09f, 0.08f, 0.09f);
+        Bar(0, 0.17f, 0.26f, 0.30f, 0.04f, 0.30f);
+        Bar(0, -0.17f, 0.26f, 0.28f, 0.05f, 0.28f);
+        foreach (float x in new[] { -0.12f, 0.12f })
+            foreach (float z in new[] { 0.14f, 0.38f })
+                Bar(x, 0, z, 0.032f, 0.31f, 0.032f);
+        Bar(0, -0.02f, 0.26f, 0.26f, 0.024f, 0.26f);
+        return st.Commit();
+    }
+
     public static ArrayMesh TorchFlame()
     {
         var st = new SurfaceTool();
