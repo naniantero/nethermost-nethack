@@ -854,16 +854,6 @@ public static class HudButton
 
         b.DrawRect(new Rect2(1, 3, 1, h - 6), new Color(top, top.A * 0.6f));
         b.DrawRect(new Rect2(w - 2, 3, 1, h - 6), bottom);
-        // Small brass studs in the side padding.
-        void Stud(float x)
-        {
-            Vector2 p = new(x, h / 2);
-            b.DrawCircle(p + Vector2.Down, 2.5f, shade, antialiased: true);
-            b.DrawCircle(p, 2, HudTheme.BronzeMid, antialiased: true);
-            b.DrawCircle(p - Vector2.One * 0.6f, 1, HudTheme.GoldAccent, antialiased: true);
-        }
-        Stud(8);
-        Stud(w - 8);
     }
 
     private static void Boxes(Button b, StyleBoxFlat normal, StyleBoxFlat hover, StyleBoxFlat pressed)
