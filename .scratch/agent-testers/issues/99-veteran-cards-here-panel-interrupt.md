@@ -1,9 +1,9 @@
 # 99 — The veteran felt the hint cards and the stairs' Here panel interrupt
 
-Status: done
-Category: taste
+Status: needs-triage
+Category: bug (unconfirmed; taste until 2026-12-13)
 Size: low
-Seen in: 20261213-140731
+Seen in: 20261213-140731, 20261213-175338
 
 ## What players met
 The keyboard veteran wrote that hint cards "pop up and block input until dismissed" and that a stairs popup comes on
@@ -35,3 +35,16 @@ check that a click on the ground under a card reaches the map; if it doesn't, fi
 the pointing hand and the up chevron on it; a click or Tab opens it; a pad still opens it on every Tile. design-system.md
 names it. `HintsTest`: a click on the ground beside a hint card walks the Hero (it does: no bug). Checks in
 `HudLayoutTest`, `HereActionsTests`.
+
+2026-12-13, run 20261213-175338: returned, and sharper: two testers, on two devices, wrote that a card swallowed an
+input. If true, that is a bug (an input that does nothing), not taste. The code doesn't show how: `Main.MapTakesPad`
+keeps the stick on the map while a card is up (only the Off note takes it), and the only inputs a card takes are Ⓐ /
+Ⓧ on a pad (`Main.PadButton`: Got it, the Action or No more hints) and Space on keys while the Core asks nothing
+(`Main` line ~962). No screenshot or text screen shows the card at that moment.
+- dlvl1-pad (turn 32, depth 3, clunky): "Also the first hint blocked stick moves until dismissed." `setup.log`: "hint: start" 17:54:11 (never logged gone), "hint: door" 17:54:25, gone 17:54:35.
+- soko-keys (turn 78, depth 6, odd): "Also several tip popups swallowed a keypress without spending a turn." Final report: "Tip popups swallow a keypress without spending a turn (clunky)." `setup.log`: "boulder" 17:56:58–17:57:20, "monster" 17:59:29–17:59:30.
+
+Next: two `HintsTest` cases with a card up: a stick push (pad) and `l` (keys) each move the Hero and spend a turn. If
+both pass, this stays taste (the testers' Ⓐ / Space went to Got it, as designed) and the tester text screen should say
+what Ⓐ / Space do while a card is up (`game/Testers/HudWalker.cs`: the card's buttons with their keys). If one fails,
+fix it in `Main.cs` as a bug.

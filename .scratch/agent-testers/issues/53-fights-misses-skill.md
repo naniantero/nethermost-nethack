@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: low
-Seen in: 20261212-193558, 20261212-231038, 20261213-140731
+Seen in: 20261212-193558, 20261212-231038, 20261213-140731, 20261213-175338
 
 ## What players met
 The pad newcomer (a Valkyrie set on Dlvl 9 at XL 1) took 10+ swings to kill a rock mole, a gecko or an imp, with many
@@ -38,3 +38,10 @@ This time she knew she wielded it (issue 79's WIELDED word). The HUD adds no ski
 replay seed 4205 and read `#enhance` after `AgentRunner.Setup`. A Valkyrie should start at Basic in long sword.
 - dlvl9-pad final report: "The long sword shows as unskilled and I missed a lot." Verdict (turn 259): "the long sword unskilled was a surprise."
 - dlvl9-pad (turn 72, depth 9, good): "Imp fight took many presses with no feedback on how hurt it is." (NetHack shows no monster health; issue 95 has the naming part.)
+
+2026-12-13, run 20261213-175338: about 30 misses in 33 swings at a rock mole, right after a prayer at turn 39 that came
+too soon. A too-early prayer (pray.c `can_pray`: in major trouble the prayer timeout, 300 at the start, must be down to
+200) sets `p_type` 0: Luck −3 and an angry god (`angrygods`: "Thou art arrogant", "Thou must relearn thy lessons!",
+Wisdom −1, "You feel foolish!"). Luck goes into every to-hit roll, so "after the prayer it got worse" fits the rules.
+The HUD's part, the low-HP card offering Pray at turn 39, is issue 107.
+- dlvl9-pad (turn 59, depth 9, confused): "I've missed the rock mole around 30 times out of ~33 swings, with long sword and then spear. No indication of to-hit odds or why I miss so much (after the prayer it got worse?)."; expected: "Some hint about hit chance / what's wrong with my character." Text screen log: "You miss the rock mole." ×4.

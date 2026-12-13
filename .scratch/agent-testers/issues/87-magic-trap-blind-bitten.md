@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: low
-Seen in: 20261212-231038
+Seen in: 20261212-231038, 20261213-175338
 
 ## What players met
 On Dlvl 2 the pad newcomer stepped on a trap that flashed and roared: Blind and Deaf icons, then "It bites!" from things
@@ -19,3 +19,10 @@ attacker is NetHack's wording.
 ## Fix proposal
 None for the rules (ADR 0003). The HUD's parts: the unseen attacker's marker (issue 80), Pray from the low-HP card
 (issue 82), the magic trap's model (issue 59).
+
+## Comments
+
+2026-12-13, run 20261213-175338: the Dlvl 9 newcomer, blind on Dlvl 11, again read "It bites!" as no hint of what hit
+her. No magic trap this time (a raven blinds with its bite). NetHack's wording; the HUD's "something unseen" markers
+showed where (her text screen: "something unseen 1 N · something unseen 1 W"). The death is filed under issue 86.
+- dlvl9-pad (turn 321, depth 11, clunky): "\"It bites!\" with blindness gave no hint what was hitting me."

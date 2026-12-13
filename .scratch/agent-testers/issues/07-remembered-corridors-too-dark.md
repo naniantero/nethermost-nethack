@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Category: clunky
 Size: high
-Seen in: 20261212-141213, 20261212-193558, 20261212-231038, 20261213-140731
+Seen in: 20261212-141213, 20261212-193558, 20261212-231038, 20261213-140731, 20261213-175338
 
 ## What players met
 Four of five testers, on all three devices, couldn't see where corridors go: known corridors out of the Hero's light
@@ -109,3 +109,15 @@ line in the `start` card's texts (`NewcomerHints.cs`: "Too dark? Brightness in S
 Sokoban, issue 90 (boulders and traps on the Map) is the better fix than a top-down camera.
 
 2026-12-13: the `start` card ends "Too dark? Brightness in Settings." on every device (`NewcomerHints.cs`, case `NewcomerHintsTests.TheWelcomeCard_NamesBrightnessOnEveryDevice`). Issue 92 is fixed, so the next run can judge zoom and Camera distance. Stays open until then.
+
+2026-12-13, run 20261213-175338 (at `61f59e4`, dirty): two of five testers again found the view dark or tight. No
+note or final report names Brightness or Camera distance in Settings. The phone player tried the zoom (the tool no
+longer refuses it) and wrote that zoom out "did not seem to help"; the phone keeps Camera distance 1.0 (choice 2a).
+Both leaned on the Map instead.
+- dlvl5-keys final report: "The tilted 3D camera makes dark rooms very hard to read. I walked into dead-end closets blind and relied on the map screen." Screenshots `20261213-175338/dlvl5-keys/screens/001.png` (turn 3: the Hero's 3×3 in black), `015.png` (turn 229), `021.png` (turn 349).
+- minetown-phone (turn 33, depth 5, clunky): "Tapping a tile only works if it is on screen, and the camera is tight, so crossing the town takes many short taps. Zoom out did not seem to help. ... I walked into dead-end alleys with no clue." Screenshots `20261213-175338/minetown-phone/screens/001.png`, `003.png`–`006.png` (turns 6–33).
+
+Next: the zoom and Brightness exist but nobody reached for Settings. Before more lighting work, a check of the phone's
+`PlayerZoom` range on an 852×393 Minetown render (is 1.8 out enough to see a street?), and of whether the tester's
+`press zoom out` moved the camera at all (`AgentPort.Zoom` on touch: a pinch). The far-walk half of the phone note is
+issue 108 (the Map's tap-to-travel is untold on touch).

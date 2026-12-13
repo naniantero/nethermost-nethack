@@ -3,7 +3,7 @@
 Status: needs-triage
 Category: nethack
 Size: medium
-Seen in: 20261212-193558, 20261212-231038, 20261213-140731
+Seen in: 20261212-193558, 20261212-231038, 20261213-140731, 20261213-175338
 
 ## What players met
 The veteran missed the terminal's autoopen: running or travelling into a closed door said "That door is closed." and
@@ -37,3 +37,10 @@ doesn't auto-open ("That door is closed."). A second tap on the door opened it (
 works).
 - dlvl1-pad (turn 199, depth 3, good): "the run often stopped next to the kitten". Final report: "RT-run kept stopping next to the kitten." `end.json`: "You swap places with your kitten." ×2.
 - minetown-phone (turn 48, depth 5, clunky): "Walking to a far tile stops at every closed door (\"That door is closed\"), needing extra taps."; expected: "Doors open automatically while walking". Log: "That door is closed." "The door opens." Screenshot `20261213-140731/minetown-phone/screens/004.png` (turn 24, the same two lines).
+
+2026-12-13, run 20261213-175338: the Dlvl 9 pad newcomer. Map travel stopped at a closed door, and "The door resists!"
+(lock.c, a failed open) read as unclear until a second bump opened it. Both NetHack's, as above. She also praised the
+RT run for stopping when a monster stepped beside her (`lookaround`).
+- dlvl9-pad final report: "7. \"The door resists!\": The message was unclear. Walking into the door again opened it. 8. Run and travel: Run (RT plus stick) stops at monsters, but travel from the map does not open closed doors."
+- dlvl9-pad (turn 195, depth 9, good): "Running (RT + stick) stopped right when a monster appeared next to me in a corridor ... Saved me."
+- minetown-phone screenshots `20261213-175338/minetown-phone/screens/001.png`, `003.png` ("That door is closed." "The door opens.")
