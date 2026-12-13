@@ -93,4 +93,30 @@ public class MinimapModelTests
             new MinimapMarker(new TilePos(5, 5), MinimapMarkerKind.Hero),
         }, m.Markers);
     }
+
+    [Fact]
+    public void Boulders_and_traps_get_markers_remembered_ones_too() // agent-tester issue 90: Sokoban's puzzle on the Map
+    {
+        var s = Level(new TilePos(5, 5),
+            (5, 5, TerrainKind.Floor), (6, 5, TerrainKind.Floor), (7, 5, TerrainKind.Floor), (8, 5, TerrainKind.Pit),
+            (9, 5, TerrainKind.Floor));
+        int I(int x, int y) => new TilePos(x, y).Index;
+        s.GClass[I(6, 5)] = (byte)GlyphClass.Object;
+        s.Chars[I(6, 5)] = MapConstants.BoulderChar; // remembered: not in sight
+        s.GClass[I(7, 5)] = (byte)GlyphClass.Terrain;
+        s.Chars[I(7, 5)] = TerrainShapes.TrapChar;   // a hole, say
+        s.GClass[I(8, 5)] = (byte)GlyphClass.Terrain;
+        s.GClass[I(9, 5)] = (byte)GlyphClass.Object;
+        s.Chars[I(9, 5)] = ')';                      // any other object: no marker
+
+        var m = MinimapModel.Build(s);
+
+        Assert.Equal(new[]
+        {
+            new MinimapMarker(new TilePos(6, 5), MinimapMarkerKind.Boulder),
+            new MinimapMarker(new TilePos(7, 5), MinimapMarkerKind.Trap),
+            new MinimapMarker(new TilePos(8, 5), MinimapMarkerKind.Trap),
+            new MinimapMarker(new TilePos(5, 5), MinimapMarkerKind.Hero),
+        }, m.Markers);
+    }
 }

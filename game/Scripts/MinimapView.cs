@@ -23,6 +23,8 @@ public partial class MinimapView : Control
     private static readonly Color Altar = new(0.9f, 0.9f, 0.95f);
     private static readonly Color Monster = new(0.85f, 0.25f, 0.2f);
     private static readonly Color Hero = new(1f, 0.95f, 0.75f);
+    private static readonly Color Boulder = new(0.78f, 0.74f, 0.66f);
+    private static readonly Color Trap = new(0.85f, 0.45f, 0.9f); // NetHack's trap magenta
     private const float RememberedDarken = 0.35f; // a cell out of the Hero's sight
     private static readonly Color FeatureShade = new(0, 0, 0, 0.6f); // under a feature's glyph on the large map
 
@@ -49,6 +51,8 @@ public partial class MinimapView : Control
         MinimapMarkerKind.Monster => Monster,
         MinimapMarkerKind.StairsDown or MinimapMarkerKind.StairsUp => Stairs,
         MinimapMarkerKind.Fountain => Fountain,
+        MinimapMarkerKind.Boulder => Boulder,
+        MinimapMarkerKind.Trap => Trap,
         _ => Altar,
     };
 
@@ -141,12 +145,15 @@ public partial class MinimapView : Control
                 case MinimapMarkerKind.Feature:
                     break;
                 default:
-                    var (col, ch) = mk.Kind switch
+                    var col = MarkerColor(mk.Kind);
+                    var ch = mk.Kind switch
                     {
-                        MinimapMarkerKind.StairsDown => (Stairs, ">"),
-                        MinimapMarkerKind.StairsUp => (Stairs, "<"),
-                        MinimapMarkerKind.Fountain => (Fountain, "{"),
-                        _ => (Altar, "_"),
+                        MinimapMarkerKind.StairsDown => ">",
+                        MinimapMarkerKind.StairsUp => "<",
+                        MinimapMarkerKind.Fountain => "{",
+                        MinimapMarkerKind.Boulder => "0",
+                        MinimapMarkerKind.Trap => "^",
+                        _ => "_",
                     };
                     var box = new Rect2(ctr - new Vector2(m, m) / 2, new Vector2(m, m));
                     if (large)

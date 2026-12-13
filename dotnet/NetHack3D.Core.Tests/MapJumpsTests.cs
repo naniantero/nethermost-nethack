@@ -38,6 +38,19 @@ public class MapJumpsTests
     }
 
     [Fact]
+    public void Points_LeaveOutBouldersAndTraps()
+    {
+        // Issue 90 marks them on the Map; a Sokoban level's dozens would bury the stairs, doors and creatures.
+        var s = Level();
+        int boulder = new TilePos(11, 10).Index, trap = new TilePos(11, 11).Index;
+        s.GClass[boulder] = (byte)GlyphClass.Object;
+        s.Chars[boulder] = MapConstants.BoulderChar;
+        s.Terrain[trap] = (byte)TerrainKind.Pit;
+        Assert.Equal(new[] { new TilePos(12, 10), new TilePos(15, 10), new TilePos(20, 5), new TilePos(30, 10) },
+            MapJumps.Points(s));
+    }
+
+    [Fact]
     public void Next_StepsOnFromTheCursor_AndWrapsRound()
     {
         var points = MapJumps.Points(Level());

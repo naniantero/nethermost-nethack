@@ -79,6 +79,7 @@ public partial class MapScreen : CanvasLayer
                  {
                      (MinimapMarkerKind.Hero, "●", "You"), (MinimapMarkerKind.StairsDown, "> <", "Stairs"),
                      (MinimapMarkerKind.Altar, "_", "Altar"), (MinimapMarkerKind.Fountain, "{", "Fountain"),
+                     (MinimapMarkerKind.Boulder, "0", "Boulder"), (MinimapMarkerKind.Trap, "^", "Trap"),
                      (MinimapMarkerKind.Monster, "●", "Monster"),
                  })
         {

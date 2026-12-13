@@ -21,6 +21,8 @@ public enum MinimapMarkerKind : byte
     Altar,
     Fountain,
     Feature, // sink, throne, grave: no marker of its own
+    Boulder, // seen or remembered: Sokoban's puzzle reads on the Map
+    Trap,    // a seen or remembered trap, a pit too
     Monster, // one the Hero sees now
     Hero,
 }
@@ -61,6 +63,8 @@ public sealed class MinimapModel
                 continue;
             if (TerrainMarker(s, i) is MinimapMarkerKind terrain)
                 markers.Add(new MinimapMarker(at, terrain));
+            if (ThingMarker(s, i) is MinimapMarkerKind thing)
+                markers.Add(new MinimapMarker(at, thing));
             if (s.GClass[i] == (byte)GlyphClass.Monster && MapConstants.CanSee(s.Flags, i))
                 markers.Add(new MinimapMarker(at, MinimapMarkerKind.Monster));
         }
@@ -89,6 +93,17 @@ public sealed class MinimapModel
             },
             _ => null,
         };
+    }
+
+    /// <summary>A boulder or a trap the Map shows, from the Glyph the Hero sees or remembers there.</summary>
+    private static MinimapMarkerKind? ThingMarker(Snapshot s, int i)
+    {
+        var g = (GlyphClass)s.GClass[i];
+        if (g == GlyphClass.Object && s.Chars[i] == MapConstants.BoulderChar)
+            return MinimapMarkerKind.Boulder;
+        if (TerrainShapes.IsTrap(g, s.Chars[i]) || (TerrainKind)s.Terrain[i] == TerrainKind.Pit)
+            return MinimapMarkerKind.Trap;
+        return null;
     }
 
     private static MinimapCell CellOf(TerrainKind t) => t switch

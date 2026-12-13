@@ -1,6 +1,6 @@
 # 90 — The Map view draws no boulders and no traps
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: high
 Seen in: 20261213-140731
@@ -29,3 +29,7 @@ said.
 - `game/Scripts/MinimapView.cs`: draw them as `0` and `^` in the stairs' marker style.
 - `game/Scripts/MapScreen.cs`: add "0 Boulder" and "^ Trap" to the legend. Update `docs/design-system.md` (Map view).
 - Cases in `MinimapModelTests`: a boulder and a hole on a Snapshot give their markers.
+
+## Comments
+
+2026-12-13: done. `MinimapModel` marks boulders (an Object Glyph with `MapConstants.BoulderChar`) and traps (a trap Glyph or a seen pit), remembered ones too; `MinimapView` draws them as `0` (stone grey) and `^` (trap magenta), and the Map's key names Boulder and Trap. The pad's LT/RT jumps skip them (`MapJumps`), so Sokoban's dozens don't bury the stairs and doors. Cases `MinimapModelTests.Boulders_and_traps_get_markers_remembered_ones_too`, `MapJumpsTests.Points_LeaveOutBouldersAndTraps`; design-system.md (Map view's key) follows.
