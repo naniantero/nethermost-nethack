@@ -7,7 +7,7 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// The title screen (the Main menu's title mode), as the real game opens it at launch (<see cref="Main.ShowTitle"/>):
 /// a fresh game offers Start · Settings · Quit; a restored save Continue · New game · Settings · Quit. Esc, B and Select
-/// do nothing; Settings goes back to it; Quit over a fresh game keeps no save; Start or Continue leaves it for good (the Main menu is the menu again). New
+/// do nothing; Settings goes back to it; Quit over a fresh game keeps no save; Start or Continue switches the same screen to Resume during play. New
 /// game asks first and starts a new game straight in. At a phone's size the logo stands left of the choices, and they
 /// and the hint fit.
 /// With HUB_SHOTS set to a folder (and a window), saves each.
@@ -59,8 +59,23 @@ public static class TitleTest
             main.Hints.PressGotIt(); // the start card, offered once the title is gone
         main.OpenMainMenu();
         await ctx.WaitFrame();
-        ctx.Check("title: afterwards the Main menu is the menu again", title.IsOpen() && !title.IsTitle() && title.ShownNames().SequenceEqual(MenuNames),
+        ctx.Check("title: during play the menu offers Resume and Save and quit", title.IsOpen() && !title.IsTitle() && title.ShownNames().SequenceEqual(MenuNames),
             string.Join(", ", title.ShownNames()));
+
+        var resume = title.ChoiceButton(MainMenuView.Choice.Resume);
+        ctx.Check("menu: the title logo is visible above Resume",
+            title.FindChildren("*", "", true, false).OfType<TitleLogo>().Single().IsVisibleInTree()
+            && title.LogoRect().End.Y <= resume.GetGlobalRect().Position.Y);
+        await ctx.Shot("title_resume_1280");
+        await ctx.Key(Key.Escape);
+        ctx.Check("menu: Esc returns directly to play", !title.IsOpen() && !main.Hub.IsOpen());
+        foreach (var button in new[] { JoyButton.Start, JoyButton.Back, JoyButton.B })
+        {
+            main.OpenMainMenu();
+            await ctx.Pad(button);
+            ctx.Check($"menu: {button} returns directly to play", !title.IsOpen() && !main.Hub.IsOpen());
+        }
+        main.OpenMainMenu();
 
         // Save and quit, then the next launch restores the game under the title.
         bool quit = false;
@@ -165,6 +180,13 @@ public static class TitleTest
                     && hint.GetGlobalRect().End.Y <= SmallPhone.Y - TestContext.PhoneInsets.Bottom,
                 $"last {last.GetGlobalRect()} hint {hint.GetGlobalRect()}");
             await ctx.Shot("title_continue_small_phone");
+            title.Close();
+            g.Main.OpenMainMenu();
+            await ctx.Settle();
+            ctx.Check("menu small phone: Save and quit fits beside the logo and above the hint",
+                small.Encloses(last.GetGlobalRect()) && title.LogoRect().End.X <= last.GetGlobalRect().Position.X
+                && last.GetGlobalRect().End.Y <= hint.GetGlobalRect().Position.Y);
+            await ctx.Shot("title_resume_small_phone");
             await g.End();
         }
         finally

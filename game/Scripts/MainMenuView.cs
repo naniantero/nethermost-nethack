@@ -5,15 +5,15 @@ using NetHack3D.Core;
 namespace NetHack3D;
 
 /// <summary>
-/// The Main menu (the Hub's Main menu, pad Select): its choices one under another over the
-/// blurred world, like the Hub's names: frameless, parchment at rest, gold with the Hub's mark when lit.
+/// The Main menu (the Hub's Main menu, pad Select): its choices one under another under the
+/// logo in the flooded tunnel, like the Hub's names: frameless, parchment at rest, gold with the Hub's mark when lit.
 /// Resume, New game, Settings, Save and quit. ↑↓ (arrows, D-pad, stick) or the pointer move the highlight; Enter,
 /// Space, A or a click picks; Esc, B, Start or a click beside the choices goes back to the game.
 /// New game asks first, in the list's place: "Abandon this game?" over No (lit) and Yes; Esc, B or a click
 /// beside goes back to the list on New game. Opening it sends nothing to the Core.
 /// <para>
 /// The title screen is this menu in its title mode (<see cref="OpenTitle"/>, start screen A, developer's pick
-/// 2026-12-12): the logo above the choices, a flooded tunnel, the key hint at the foot, and no way back (Esc, B
+/// 2026-12-12): no way back (Esc, B
 /// and a click beside do nothing). With a save: Continue, New game, Settings, Quit; a fresh game has no New game
 /// and starts on Start. Leaving it by Continue, Start, Yes to New game or Quit ends the title mode.
 /// </para>
@@ -64,7 +64,6 @@ public partial class MainMenuView : CanvasLayer
     public event Action? Closed;
 
     private readonly Control _root;
-    private readonly ColorRect _blur;
     private readonly ColorRect _tunnel;
     private readonly VBoxContainer _page;
     private readonly Control _top;
@@ -81,7 +80,7 @@ public partial class MainMenuView : CanvasLayer
     private readonly Button[] _answers = new Button[Answers.Length];
     private readonly RichTextLabel _hint;
     private bool _asking;
-    private bool _title;
+    private bool _title; // launch only. Both menus use the same title artwork.
     private bool _saved;
     private int _hi;
     private Vector2I _stick; // the stick's direction last frame: it steps once per push
@@ -94,39 +93,35 @@ public partial class MainMenuView : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        _blur = HudTheme.Blur();
-        _root.AddChild(_blur);
         _tunnel = new ColorRect
         {
             Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/title_tunnel.gdshader") },
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Visible = false,
         };
         _tunnel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(_tunnel);
         HudTheme.OnClickBeside(_root, Back); // a click beside the choices goes back to the game (or from the question to the list)
         _root.Resized += LayoutTitle;
 
-        // A page down the screen: centred as the menu (equal room above and below), under the logo as the title. On a
-        // short screen (a phone in landscape) the title's stage turns sideways: the logo on the left, the choices right.
+        // A short landscape screen places the logo beside the choices.
         var page = _page = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         page.AddThemeConstantOverride("separation", 0);
         page.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(page);
-        _top = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _top = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         page.AddChild(_top);
         _stage = new BoxContainer { Vertical = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         page.AddChild(_stage);
-        _logo = new TitleLogo { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        _logo = new TitleLogo { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         _stage.AddChild(_logo);
-        _logoGap = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _logoGap = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         _stage.AddChild(_logoGap);
         var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         col.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
         _stage.AddChild(_col = col);
         _rest = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         page.AddChild(_rest);
-        _foot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _foot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         _list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop }; // a press between choices doesn't close
         _list.AddThemeConstantOverride("separation", HudTheme.SpaceS);
         col.AddChild(_list);
@@ -145,7 +140,7 @@ public partial class MainMenuView : CanvasLayer
             _ask.AddChild(_answers[i] = MakeButton(Answers[i], i));
 
         _hint = HudText.KeyHint();
-        col.AddChild(_hint);
+        page.AddChild(_hint);
         page.AddChild(_foot);
     }
 
@@ -174,10 +169,10 @@ public partial class MainMenuView : CanvasLayer
 
     public Button ChoiceButton(Choice c) => _buttons[IndexOf(c)];
 
-    /// <summary>The choices on show, top to bottom, for tests.</summary>
     /// <summary>The logo's rect on screen, for tests.</summary>
     public Rect2 LogoRect() => _logo.GetGlobalRect();
 
+    /// <summary>The choices on show, top to bottom, for tests.</summary>
     public string[] ShownNames() => Array.ConvertAll(Array.FindAll(_buttons, b => b.Visible), b => b.Text);
 
     private static int IndexOf(Choice c) => Array.FindIndex(Choices, x => x.Choice == c);
@@ -200,39 +195,14 @@ public partial class MainMenuView : CanvasLayer
     {
         _title = true;
         _saved = saved;
-        ShowMode();
         Open();
     }
 
-    /// <summary>Back to the menu's own labels and layout: the title is gone for this run.</summary>
-    private void LeaveTitle()
-    {
-        if (!_title)
-            return;
-        _title = false;
-        ShowMode();
-    }
-
-    private void ShowMode()
+    private void SetChoices()
     {
         _buttons[IndexOf(Choice.Resume)].Text = !_title ? NameOf(Choice.Resume) : _saved ? ContinueName : StartName;
         _buttons[IndexOf(Choice.Quit)].Text = _title ? TitleQuitName : NameOf(Choice.Quit);
         _buttons[IndexOf(Choice.NewGame)].Visible = !_title || _saved;
-        _logo.Visible = _title;
-        _logoGap.Visible = _title;
-        _tunnel.Visible = _title;
-        _blur.Visible = !_title;
-        _foot.Visible = _title;
-        _top.SizeFlagsVertical = _title ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
-        // The key hint at the screen's foot: in the title's page, pinned there over the menu (the choices stay centred).
-        _hint.Reparent(_title ? _page : _root, keepGlobalTransform: false);
-        if (_title)
-            _page.MoveChild(_hint, _foot.GetIndex());
-        else
-            HudText.PinToFoot(_hint, _root.Size.Y);
-        if (!_title)
-            SetSide(false);
-        ShowHint(); // lays the title out too, the hint's room known
     }
 
     /// <summary>The title's stage sideways (`side`: the logo left, the choices right) or down the screen.</summary>
@@ -243,7 +213,7 @@ public partial class MainMenuView : CanvasLayer
         _stage.AddThemeConstantOverride("separation", side ? SideGap : 0);
         _stage.SizeFlagsVertical = side ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
         _rest.Visible = !side;
-        _logoGap.Visible = _title && !side;
+        _logoGap.Visible = !side;
         // Sideways each takes its half and stands centred in it; down the screen each is centred across it.
         var across = side ? Control.SizeFlags.Expand | Control.SizeFlags.ShrinkCenter : Control.SizeFlags.ShrinkCenter;
         var down = side ? Control.SizeFlags.ShrinkCenter : Control.SizeFlags.Fill;
@@ -266,11 +236,6 @@ public partial class MainMenuView : CanvasLayer
     /// </summary>
     private void LayoutTitle()
     {
-        if (!_title)
-        {
-            HudText.PinToFoot(_hint, _root.Size.Y);
-            return;
-        }
         float h = _root.Size.Y;
         float k = Mathf.Clamp(h / WindowFit.Reference.Y, MinTitleScale, 1f);
         SetSide(HudTheme.Compact(_root.Size));
@@ -312,20 +277,19 @@ public partial class MainMenuView : CanvasLayer
     }
 
     /// <summary>
-    /// Opens on Resume, the world blurring in; `on` lights another choice (back from Settings, on Settings),
-    /// and `fade` false shows the blur at once (it was already there).
+    /// Opens on Resume during play. `on` lights another choice (back from Settings, on Settings),
+    /// and `fade` false shows the menu immediately.
     /// </summary>
     public void Open(Choice on = Choice.Resume, bool fade = true)
     {
+        SetChoices();
         Visible = true;
         _stick = Vector2I.Zero;
         ShowList();
         Highlight(IndexOf(on), force: true);
         ShowHint();
         _openTween?.Kill();
-        _openTween = _title && !fade ? null : CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        if (!_title)
-            HudTheme.FadeBlur(_blur, _openTween!, fade ? 0f : 1f);
+        _openTween = !fade ? null : CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
         foreach (var c in new CanvasItem[] { _list, _logo, _tunnel, _hint })
         {
             c.Modulate = new Color(1, 1, 1, fade ? 0 : 1);
@@ -341,7 +305,7 @@ public partial class MainMenuView : CanvasLayer
             return;
         Visible = false;
         ShowList();
-        LeaveTitle();
+        _title = false;
         Closed?.Invoke();
     }
 
@@ -445,7 +409,7 @@ public partial class MainMenuView : CanvasLayer
         {
             if (i == AnswerYes)
             {
-                LeaveTitle();
+                _title = false;
                 NewGame?.Invoke();
             }
             else
@@ -459,7 +423,7 @@ public partial class MainMenuView : CanvasLayer
             case Choice.Settings: SettingsPicked?.Invoke(); break;
             case Choice.Quit:
                 bool keep = !_title || _saved;
-                LeaveTitle();
+                _title = false;
                 Quit?.Invoke(keep);
                 break;
         }

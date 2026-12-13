@@ -374,8 +374,7 @@ public partial class Main : Node3D
         if (_started && NextSeed != null)
             Seed = NextSeed();
         Bridge.SetSeed(Seed);
-        // Once per run, before the first Snapshot (no hint card under it): over the first game, its level blurred in as
-        // it comes (a death's or New game's next game goes straight in).
+        // Show launch choices before the first Snapshot so no hint card appears over them.
         if (ShowTitle && !_started)
             MainMenu.OpenTitle(saved: restoring);
         if (Bridge.StartGame(dir))
@@ -1131,17 +1130,15 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The Main menu: Resume, New game, Settings, Save and quit, over the blurred world. In place of the Hub or a
-    /// Hub view it opens on their blur at full, so it doesn't jump; from the map it fades in.
+    /// Reopen the title screen with Resume selected. Back returns directly to play.
     /// </summary>
     public void OpenMainMenu()
     {
         if (MainMenu.IsOpen() || Settings.IsOpen())
             return;
-        bool blurred = Hub.IsOpen() || OpenViewTab() != null;
         CloseViews();
         Tip.HideTip();
-        MainMenu.Open(fade: !blurred);
+        MainMenu.Open(fade: false);
     }
 
     public void OpenSettings()
