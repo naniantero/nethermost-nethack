@@ -17,6 +17,7 @@ public static class LevelViewTests
         await RunGehennomLook(ctx);
         await RunPlaneLooks(ctx);
         await RunBranchArchitecture(ctx);
+        await RunQuestLooks(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
@@ -293,6 +294,60 @@ public static class LevelViewTests
         ctx.Check("reset from Astral clears plane materials and geometry",
             original.All(p => view.Blocks[p.Key].Mesh == p.Value && RealmOf(p.Key) == 0)
             && air.AmbientLightColor == Colors.Azure);
+        view.QueueFree();
+    }
+
+    private static async Task RunQuestLooks(TestContext ctx)
+    {
+        var air = new Godot.Environment { AmbientLightColor = Colors.Azure };
+        var view = new LevelView { Atmosphere = air };
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        var room = TestContext.RoomSnap(5, 2, 45, 18, new Vector2I(25, 10), depth: 13);
+        view.Apply(room);
+        Variant Param(string name, string key) => ((ShaderMaterial)view.Blocks[name].Material).GetShaderParameter(key);
+        Color Tint(string name) => Param(name, "base").AsColor();
+        var names = new[] { "wall", "front_wall", "floor", "pit_rim", "rock", "front_rock", "corridor", "bank" };
+        var original = names.ToDictionary(n => n, n => (view.Blocks[n].Mesh, Color: Tint(n)));
+        var walls = new System.Collections.Generic.HashSet<Mesh>();
+        var colors = new System.Collections.Generic.HashSet<Color>();
+        int tiles = view.Blocks["floor"].InstanceCount;
+        int depth = 13;
+        room["dnum"] = 3;
+        foreach (var role in "Arc Bar Cav Hea Kni Mon Pri Ran Rog Sam Tou Val Wiz".Split(' '))
+        {
+            room["quest_role"] = role;
+            room["depth"] = ++depth;
+            view.Apply(room);
+            walls.Add(view.Blocks["wall"].Mesh);
+            ctx.Check($"Quest {role} has its own palette, fitted walls and clear hazards",
+                colors.Add(Tint("floor")) && Tint("floor") == Tint("pit_rim")
+                && view.Blocks["floor"].InstanceCount == tiles
+                && view.Blocks["wall"].Chunks.All(c => c.Multimesh.Mesh == view.Blocks["wall"].Mesh)
+                && Mathf.IsEqualApprox(view.Blocks["wall"].Mesh.GetAabb().Size.Y, LevelView.WallH)
+                && Mathf.IsEqualApprox(view.Blocks["front_wall"].Mesh.GetAabb().Size.Y, LevelView.FrontWallH)
+                && Param("water", "architecture").AsInt32() == 0 && Param("lava", "architecture").AsInt32() == 0);
+        }
+        ctx.Check("Quest has eight architectural families", walls.Count == 8);
+        var tower = view.Blocks["wall"].Mesh;
+        room["dnum"] = 1;
+        view.Apply(room);
+        ctx.Check("Gehennom replaces the Quest", Param("wall", "volcanic").AsBool()
+            && Param("wall", "architecture").AsInt32() == 0);
+        room["dnum"] = 3;
+        view.Apply(room);
+        ctx.Check("Wizard tower returns with cached masonry", view.Blocks["wall"].Mesh == tower);
+        room["dnum"] = 0;
+        view.Apply(room);
+        ctx.Check("Leaving the Quest ignores stale role data and restores dungeon air and surfaces",
+            air.AmbientLightColor == Colors.Azure && original.All(p => p.Value.Mesh == view.Blocks[p.Key].Mesh
+                && p.Value.Color == Tint(p.Key)));
+        room["dnum"] = 3;
+        room["quest_role"] = "Val";
+        view.Apply(room);
+        view.Reset();
+        ctx.Check("Reset clears Quest timber and light", !Param("wall", "quest_wood").AsBool()
+            && air.AmbientLightColor == Colors.Azure && view.Blocks["wall"].Mesh == original["wall"].Mesh);
         view.QueueFree();
     }
 

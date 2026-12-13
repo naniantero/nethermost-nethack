@@ -175,6 +175,10 @@ uniform int architecture = 0;
 const int WORKSHOP = {{(int)Architecture.Workshop}};
 const int FORT = {{(int)Architecture.Fort}};
 const int GOTHIC = {{(int)Architecture.Gothic}};
+const int QUEST = {{(int)Architecture.Quest}};
+uniform vec3 quest_trim : source_color;
+uniform bool quest_wood = false;
+uniform bool quest_strata = false;
 uniform int realm = 0;
 const int EARTH = {{(int)Realm.Earth}};
 const int AIR = {{(int)Realm.Air}};
@@ -636,7 +640,14 @@ bool face_visible(vec2 t, vec3 wp) {
 
 bool is_hidden(vec3 wp, vec3 n_base, float ly) {
 	if (surface == SURF_WALL) {
-		if (ly >= wall_height * 0.5 - 0.03 && n_base.y > 0.1) return true;
+		if (ly >= wall_height * 0.5 - 0.03 && n_base.y > 0.1) {
+			// Keep the cut black except for a narrow lip facing known ground.
+			vec2 edge = abs(wp.xz - tile_c);
+			if (architecture != QUEST || max(edge.x, edge.y) < 0.34) return true;
+			vec2 side = sign(wp.xz - tile_c);
+			return !(edge.x >= 0.34 && face_visible(tile_c + vec2(side.x, 0.0), wp))
+				&& !(edge.y >= 0.34 && face_visible(tile_c + vec2(0.0, side.y), wp));
+		}
 		vec2 p = (wp.xz - tile_c) + n_base.xz * 0.05;
 		vec2 dir = abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
 		return !face_visible(tile_c + dir, wp);
@@ -719,7 +730,10 @@ float cutaway_fade(vec3 wp) {
 	if (surface == SURF_WALL || surface == SURF_ROCK || (surface == SURF_DOOR && !is_front_door)) {
 		float h = (surface == SURF_ROCK) ? rock_height : wall_height;
 		float n = (noise(wp.xz * 1.8) - 0.5) * 0.14;
-		fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
+		if (architecture == QUEST)
+			fade *= 1.0 - 0.5 * smoothstep(h * 0.64 + n, h, wp.y);
+		else
+			fade *= smoothstep(h - 0.03, h * 0.52 + n, wp.y);
 	}
 	if (surface == SURF_FLOOR || surface == SURF_CORRIDOR) {
 		float d = cutaway_dist(wp.xz);
@@ -931,7 +945,15 @@ void fragment() {
 		vec3 plane_tint = vec3(0.0);
 		if (architecture != 0) {
 			float grain = noise(uv * 22.0) * 0.4 + noise(uv * 5.0) * 0.6;
-			if (architecture == WORKSHOP && surface == SURF_WALL)
+			if (quest_strata && surface == SURF_WALL)
+				grain = noise(vec2(uv.x * 2.0, uv.y * 19.0 + grain * 2.0 + 2.2 * noise(uv * 1.8)));
+			else if (quest_strata && surface == SURF_FLOOR) {
+				// Packed earth crosses Tile boundaries. A shallow groove still marks the grid.
+				vec2 d = abs(wpos.xz - tile_c);
+				float groove = smoothstep(0.46, 0.5, max(d.x, d.y));
+				grain += 0.85 * (noise(uv * 1.7 + grain) - 0.5) - 0.38 * groove;
+			}
+			else if ((architecture == WORKSHOP || quest_wood) && surface == SURF_WALL)
 				grain = noise(uv * vec2(36.0, 3.0) + grain);
 			fhg = vec3(COLOR.g * (0.82 + 0.36 * grain), 0.005 * grain, grain);
 		} else if (realm != 0 && !pool_water) {
@@ -1052,7 +1074,11 @@ void fragment() {
 				c *= mix(0.72, 1.18, smoothstep(0.0, 0.35, edge));
 				c = mix(c, vec3(0.78, 0.31, 0.085) * fhg.x, ore);
 			}
-			if (architecture == FORT && surface == SURF_WALL && COLOR.b < 0.75) {
+			if (architecture == QUEST && surface == SURF_WALL && COLOR.b < 0.75) {
+				bool brass = COLOR.b > 0.25;
+				c = (brass ? vec3(0.68, 0.35, 0.085) : quest_trim) * fhg.x;
+				METALLIC = brass ? 0.48 : 0.04;
+			} else if (architecture == FORT && surface == SURF_WALL && COLOR.b < 0.75) {
 				c = (COLOR.b < 0.25 ? vec3(0.055, 0.062, 0.075) : vec3(0.54, 0.29, 0.09)) * fhg.x;
 				METALLIC = 0.58;
 			} else if (architecture == 0) {
@@ -1723,7 +1749,7 @@ void fragment() {
         var events = s.Events;
         if (changed)
         {
-            ApplyBranchLook(s.Dnum, s.Depth);
+            ApplyBranchLook(s.Dnum, s.Depth, s.QuestRole);
             ForgetEffects();
             _poolMist.Clear();
         }
@@ -2045,7 +2071,17 @@ void fragment() {
     private Mesh? _stoneFloor;
     private BoxMesh? _solidFloor;
 
-    private enum Architecture { Default, Workshop, Fort, Gothic }
+    private enum Architecture { Default, Workshop, Fort, Gothic, Quest }
+    private QuestLook? _quest;
+    private readonly Dictionary<QuestBuilding, (Mesh Wall, Mesh Front, Mesh Floor)> _questBuildings = new();
+
+    private (Mesh Wall, Mesh Front, Mesh Floor) QuestMeshes(QuestBuilding building)
+    {
+        if (!_questBuildings.TryGetValue(building, out var meshes))
+            _questBuildings[building] = meshes = (EnvMesh.QuestWall(building, WallH),
+                EnvMesh.QuestWall(building, FrontWallH), EnvMesh.QuestFloor(building));
+        return meshes;
+    }
     private Architecture _architecture;
     private readonly Dictionary<Architecture, (Mesh Wall, Mesh Front, Mesh Floor)> _buildings = new();
 
@@ -2088,17 +2124,19 @@ void fragment() {
         return mesh;
     }
 
-    private void ApplyBranchLook(int dnum, int depth = 0)
+    private void ApplyBranchLook(int dnum, int depth = 0, string role = "")
     {
         var numbers = Core.Bench.DungeonBranches.Numbers;
         bool mines = dnum == numbers["Gnomish Mines"];
         bool hell = dnum == numbers["Gehennom"];
         var plane = dnum == numbers["The Elemental Planes"] && depth is >= -5 and <= -1
             ? (Realm)(-depth) : Realm.None;
-        var style = dnum == numbers["Sokoban"] ? Architecture.Workshop
+        var quest = dnum == numbers["The Quest"] ? QuestLook.For(role) : null;
+        var style = quest != null ? Architecture.Quest
+            : dnum == numbers["Sokoban"] ? Architecture.Workshop
             : dnum == numbers["Fort Ludios"] ? Architecture.Fort
             : dnum == numbers["Vlad's Tower"] ? Architecture.Gothic : Architecture.Default;
-        if (_inMines == mines && _inGehennom == hell && _plane == plane && _architecture == style) return;
+        if (_inMines == mines && _inGehennom == hell && _plane == plane && _architecture == style && _quest == quest) return;
 
         bool customAir = hell || plane != Realm.None || style != Architecture.Default;
         bool hadCustomAir = _inGehennom || _plane != Realm.None || _architecture != Architecture.Default;
@@ -2121,6 +2159,7 @@ void fragment() {
                 _ when style == Architecture.Workshop => (new Color("c4fff2"), 0.24f, new Color("fff0d6"), Colors.Black, 0.005f),
                 _ when style == Architecture.Fort => (new Color("b1caff"), 0.23f, new Color("edc583"), Colors.Black, 0.011f),
                 _ when style == Architecture.Gothic => (new Color("a7a5ff"), 0.26f, new Color("987dd4"), new Color("130925"), 0.014f),
+                _ when quest != null => (quest.Sky, 0.31f, quest.Sky, quest.Sky * 0.08f, 0.012f),
                 _ => _normalAir
             };
         }
@@ -2128,7 +2167,8 @@ void fragment() {
         _frontBrickWall ??= Blocks["front_wall"].Mesh;
         _stoneFloor ??= Blocks["floor"].Mesh;
         _solidFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
-        var (tall, front, paving) = style != Architecture.Default ? Building(style) : (
+        var (tall, front, paving) = quest != null ? QuestMeshes(quest.Building)
+            : style != Architecture.Default ? Building(style) : (
             hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH)
                 : plane == Realm.Astral ? _templeWall ??= EnvMesh.TempleWall(WallH) : _brickWall,
             hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH)
@@ -2138,6 +2178,7 @@ void fragment() {
         Blocks["front_wall"].SetMesh(front);
         Blocks["floor"].SetMesh(paving);
         _architecture = style;
+        _quest = quest;
         _plane = plane;
         _inGehennom = hell;
         _inMines = mines;
@@ -2152,10 +2193,25 @@ void fragment() {
             Architecture.Workshop => (new Color("488d81"), new Color("c4aa7e")),
             Architecture.Fort => (new Color("b3a68e"), new Color("585663")),
             Architecture.Gothic => (new Color("a39ac4"), new Color("693e50")),
+            _ when quest != null => (quest.Wall, quest.Ground),
             _ => (wall, floor)
         };
+        if (quest != null)
+        {
+            rock = quest.Wall.Darkened(0.42f);
+            corridor = quest.Ground.Darkened(0.19f);
+        }
+        foreach (string name in new[] { "wall", "front_wall" })
+        {
+            var material = MaterialOf(name);
+            material.SetShaderParameter("quest_trim", quest?.Trim ?? Colors.Black);
+            material.SetShaderParameter("quest_wood", quest?.Building is QuestBuilding.Hall or QuestBuilding.Grove);
+        }
         foreach (string name in new[] { "wall", "front_wall", "floor", "pit_rim" })
+        {
+            MaterialOf(name).SetShaderParameter("quest_strata", quest?.Building == QuestBuilding.Cavern);
             MaterialOf(name).SetShaderParameter("architecture", (int)style);
+        }
         foreach (string name in new[] { "wall", "front_wall", "rock", "front_rock" })
         {
             var material = MaterialOf(name);
@@ -2186,6 +2242,7 @@ void fragment() {
             _ when style == Architecture.Workshop => new Color("ffe5b8"),
             _ when style == Architecture.Fort => new Color("ffcc7b"),
             _ when style == Architecture.Gothic => new Color("e2dfff"),
+            _ when quest != null => quest.Lamp,
             _ => HeroLightColor
         };
     }

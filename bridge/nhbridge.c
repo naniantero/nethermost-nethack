@@ -78,6 +78,11 @@ int nhb_getpos(int *x, int *y)
     return 1;
 }
 
+const char *nhb_quest_role(void)
+{
+    return In_quest(&u.uz) && gu.urole.filecode ? gu.urole.filecode : "";
+}
+
 void nhb_hero(int *x, int *y, int *depth_out, int *dnum)
 {
     *x = u.ux;

@@ -123,6 +123,7 @@ public sealed class Snapshot
     public TilePos Hero { get; init; }
     public int Depth { get; init; }
     public int Dnum { get; init; }
+    public string QuestRole { get; init; } = string.Empty;
     public int Hp { get; init; }
     public int HpMax { get; init; }
     public IReadOnlyList<CombatEvent> Events { get; init; } = Array.Empty<CombatEvent>();

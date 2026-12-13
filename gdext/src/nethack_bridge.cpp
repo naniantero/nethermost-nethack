@@ -77,6 +77,7 @@ struct Snapshot {
     std::vector<nhb_item> invent; // state, not events: the newest Snapshot wins
     std::vector<nhb_item> here;   // objects on the Hero's Tile (nhb_here)
     int here_total = 0;
+    std::string quest_role;
     std::string here_feature;
     std::vector<nhb_spell> spells;
     std::vector<std::string> messages;
@@ -171,6 +172,7 @@ void publish(const char *prompt, const char *choices = nullptr, bool is_step = f
     work.hero_y = hy;
     work.depth = depth;
     work.dnum = dnum;
+    work.quest_role = nhb_quest_role();
     nhb_light buf[MAX_LIGHTS];
     int n = nhb_get_lights(buf, MAX_LIGHTS);
     work.lights.assign(buf, buf + (n < MAX_LIGHTS ? n : MAX_LIGHTS));
@@ -808,6 +810,8 @@ void NetHackBridge::_process(double) {
         d["hero"] = Vector2i(s.hero_x, s.hero_y);
         d["depth"] = s.depth;
         d["dnum"] = s.dnum;
+        if (!s.quest_role.empty())
+            d["quest_role"] = String::utf8(s.quest_role.c_str());
         d["hp"] = s.hp;
         d["hp_max"] = s.hp_max;
         Array events;

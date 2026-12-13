@@ -704,6 +704,134 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    // Quest walls are built on all four faces because each Tile rotates independently.
+    // Blue selects the role's trim (0), shared brass (0.5) or wall material (1).
+    internal static ArrayMesh QuestWall(QuestBuilding building, float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float h = height / 2;
+        var trim = new Color(1, 1, 0);
+        var brass = new Color(1, 1, 0.5f);
+        var shade = new Color(1, 0.55f, 1);
+        bool tall = height > 1;
+        void Course(float radius, float bottom, float top, Color color) =>
+            MeshKit.Box(st, -radius, radius, bottom * h, top * h, -radius, radius, color, bottom > -1);
+
+        switch (building)
+        {
+            case QuestBuilding.Cavern:
+                // Offset strata follow the wallified edges of the cave maps.
+                for (int i = 0; i < 4; i++)
+                {
+                    float y = i * 0.5f - 1;
+                    Course(i % 2 == 0 ? 0.50f : 0.475f, y, y + 0.5f, i == 1 ? shade : Colors.White);
+                }
+                return st.Commit();
+            case QuestBuilding.Tower:
+                Course(0.43f, -1, 1, shade);
+                var diagonal = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 4), Vector3.Zero);
+                MeshKit.BoxXf(st, diagonal, -0.35f, 0.35f, -h, h, -0.35f, 0.35f, Colors.White, false);
+                MeshKit.BoxXf(st, diagonal, -0.37f, 0.37f, h * 0.55f, h * 0.65f, -0.37f, 0.37f, brass, true);
+                break;
+            case QuestBuilding.Sanctuary:
+                Course(0.51f, -1, -0.67f, shade);
+                Course(0.48f, -0.67f, 0.54f, Colors.White);
+                Course(0.50f, 0.54f, 0.69f, trim);
+                Course(0.52f, 0.69f, 0.79f, brass);
+                Course(0.46f, 0.79f, 1, Colors.White);
+                break;
+            default:
+                Course(0.47f, -1, 0.70f, Colors.White);
+                Course(0.515f, 0.70f, 0.84f, trim);
+                Course(0.48f, 0.84f, 1, shade);
+                break;
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            var face = new Transform3D(new Basis(Vector3.Up, i * Mathf.Pi / 2), Vector3.Zero);
+            void Detail(float x, float width, float bottom, float top, float z, Color color) =>
+                MeshKit.BoxXf(st, face, x - width / 2, x + width / 2, bottom * h, top * h, 0.405f, z, color, bottom > -1);
+
+            switch (building)
+            {
+                case QuestBuilding.Court:
+                case QuestBuilding.Hall:
+                    Detail(0.43f, 0.13f, -1, 0.70f, 0.495f, trim);
+                    Detail(0, 1, -0.65f, -0.53f, 0.50f, trim);
+                    Detail(0, 1, 0.41f, 0.54f, 0.50f, trim);
+                    if (building == QuestBuilding.Hall && tall)
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            var brace = new Transform3D(new Basis(Vector3.Back, side * 0.73f), new Vector3(0, -0.05f, 0));
+                            MeshKit.BoxXf(st, face * brace, -0.044f, 0.044f, -0.54f, 0.54f, 0.46f, 0.49f, shade, true);
+                        }
+                    Detail(0.43f, 0.09f, 0.42f, 0.53f, 0.512f, brass);
+                    break;
+                case QuestBuilding.Tower:
+                    Detail(0.41f, 0.15f, -1, 1, 0.485f, trim);
+                    Detail(0.41f, 0.18f, -0.78f, -0.61f, 0.50f, brass);
+                    break;
+                case QuestBuilding.Keep:
+                    Detail(0.38f, 0.24f, -1, 0.69f, 0.54f, shade);
+                    Detail(0.34f, 0.32f, -1, -0.28f, 0.57f, Colors.White);
+                    if (tall)
+                    {
+                        Detail(0, 0.28f, -0.39f, 0.69f, 0.485f, trim);
+                        Detail(0, 0.06f, -0.24f, 0.51f, 0.495f, brass);
+                    }
+                    break;
+                case QuestBuilding.Sanctuary:
+                    Detail(0, 0.29f, -0.67f, 0.54f, 0.52f, shade);
+                    Detail(0, 0.13f, -0.67f, 0.54f, 0.535f, trim);
+                    break;
+                case QuestBuilding.City:
+                    Detail(0.39f, 0.17f, -1, 0.70f, 0.51f, shade);
+                    if (tall)
+                    {
+                        Detail(0, 0.50f, -0.22f, 0.47f, 0.48f, trim);
+                        for (int j = -1; j <= 1; j++)
+                            Detail(j * 0.17f, 0.045f, -0.22f, 0.47f, 0.49f, shade);
+                        Detail(0, 0.61f, -0.30f, -0.22f, 0.54f, Colors.White);
+                    }
+                    break;
+                case QuestBuilding.Grove:
+                    for (int j = -1; j <= 1; j++)
+                        Detail(j * 0.32f, 0.28f, -1, 0.70f, j == 0 ? 0.54f : 0.50f, j == 0 ? shade : Colors.White);
+                    Detail(0, 1, -0.55f, -0.42f, 0.55f, trim);
+                    break;
+            }
+        }
+        return st.Commit();
+    }
+
+    internal static Mesh QuestFloor(QuestBuilding building)
+    {
+        if (building == QuestBuilding.Cavern)
+            return new BoxMesh { Size = new Vector3(1, 0.11f, 1) };
+        if (building == QuestBuilding.Grove)
+            return PlanePaver(0.12f, 0.008f, 0.026f);
+        if (building is not (QuestBuilding.Court or QuestBuilding.Tower))
+            return PlanePaver(0.045f, 0.009f, 0.024f);
+
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        MeshKit.Box(st, -0.5f, 0.5f, -0.05f, 0.03f, -0.5f, 0.5f, new Color(1, 0.40f, 1), false);
+        if (building == QuestBuilding.Court)
+        {
+            foreach (int side in new[] { -1, 1 })
+                MeshKit.Box(st, -0.49f, 0.49f, 0.03f, 0.055f, side * 0.25f - 0.24f, side * 0.25f + 0.24f, Colors.White, false);
+        }
+        else
+        {
+            MeshKit.Box(st, -0.49f, 0.49f, 0.03f, 0.054f, -0.49f, 0.49f, new Color(1, 0.84f, 1), false);
+            var diagonal = new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 4), Vector3.Zero);
+            MeshKit.BoxXf(st, diagonal, -0.34f, 0.34f, 0.054f, 0.055f, -0.34f, 0.34f, Colors.White, false);
+        }
+        return st.Commit();
+    }
+
     public static ArrayMesh TempleWall(float height)
     {
         var st = new SurfaceTool();

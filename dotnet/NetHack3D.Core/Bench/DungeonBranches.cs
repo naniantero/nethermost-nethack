@@ -9,6 +9,7 @@ public static class DungeonBranches
         ["Dungeons of Doom"] = 0,
         ["Gehennom"] = 1,
         ["Gnomish Mines"] = 2,
+        ["The Quest"] = 3,
         ["Sokoban"] = 4,
         ["Fort Ludios"] = 5,
         ["Vlad's Tower"] = 6,

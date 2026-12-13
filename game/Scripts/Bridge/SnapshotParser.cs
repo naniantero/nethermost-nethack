@@ -27,6 +27,7 @@ public static class SnapshotParser
             Hero = new TilePos(heroV.X, heroV.Y),
             Depth = GetOrDefault(d, "depth", 0).AsInt32(),
             Dnum = GetOrDefault(d, "dnum", 0).AsInt32(),
+            QuestRole = GetOrDefault(d, "quest_role", "").AsString(),
             Hp = GetOrDefault(d, "hp", 0).AsInt32(),
             HpMax = GetOrDefault(d, "hp_max", 0).AsInt32(),
             Events = ParseEvents(d),
