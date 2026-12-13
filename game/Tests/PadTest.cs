@@ -369,26 +369,20 @@ public static class PadTest
         var main = g.Main;
         var cam = main.Cam;
         main.Settings.SetCamera(DisplaySettings.CameraNormal);
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = 1 });
-        await ctx.WaitSeconds(0.3, realTime: true);
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = 0 });
-        await ctx.WaitFrame();
+        await ctx.RightStick(1, 0.3);
         ctx.Check("pad: the right stick down pulls the camera back", cam.PlayerZoom > 1.1f, $"{cam.PlayerZoom}");
 
         float back = cam.PlayerZoom;
         var mid = (Vector2)ctx.Root.Size * new Vector2(0.5f, 0.3f);
-        ctx.Root.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Position = mid, GlobalPosition = mid, Factor = 1 });
+        await ctx.Wheel(mid, down: false);
         ctx.Check("pad: the wheel up brings it in", cam.PlayerZoom < back - 0.05f, $"{back} -> {cam.PlayerZoom}");
 
         back = cam.PlayerZoom;
-        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Pressed = true, Position = mid - new Vector2(50, 0) });
-        ctx.Root.PushInput(new InputEventScreenTouch { Index = 1, Pressed = true, Position = mid + new Vector2(50, 0) });
-        ctx.Root.PushInput(new InputEventScreenDrag { Index = 1, Position = mid + new Vector2(20, 0) });
-        ctx.Root.PushInput(new InputEventScreenTouch { Index = 1, Pressed = false, Position = mid + new Vector2(20, 0) });
-        ctx.Root.PushInput(new InputEventScreenTouch { Index = 0, Pressed = false, Position = mid - new Vector2(50, 0) });
+        await ctx.Pinch(mid, 100, 70);
         ctx.Check("pad: fingers pinched together on the map pull it back, and lifted, tap nothing",
             cam.PlayerZoom > back + 0.05f && !main.Ring.IsOpen(), $"{back} -> {cam.PlayerZoom}");
         main.Settings.SetCamera(DisplaySettings.CameraNormal); // as the player would, so a later save keeps Normal for the suites after
+        cam.SetPlayerZoom(DisplaySettings.CameraNormal); // and exactly Normal, should the slider already have shown 1.00
         await ctx.WaitFrame();
     }
 }

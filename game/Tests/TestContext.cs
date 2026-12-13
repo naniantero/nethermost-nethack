@@ -163,6 +163,44 @@ public sealed class TestContext
         await WaitFrame();
     }
 
+    /// <summary>The right stick held at <paramref name="y"/> (down +1: the map's zoom pulls back) for <paramref name="seconds"/> of real time, then let go.</summary>
+    public async Task RightStick(float y, double seconds)
+    {
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = y });
+        await WaitSeconds(seconds, realTime: true);
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = 0 });
+        await WaitFrame();
+    }
+
+    /// <summary><paramref name="notches"/> notches of the mouse wheel at <paramref name="at"/>, down (pulls the map's camera back) or up, a frame each.</summary>
+    public async Task Wheel(Vector2 at, bool down, int notches = 1)
+    {
+        var button = down ? MouseButton.WheelDown : MouseButton.WheelUp;
+        for (int i = 0; i < notches; i++)
+        {
+            Root.PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = at, GlobalPosition = at, Factor = 1 });
+            Root.PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = at, GlobalPosition = at, Factor = 1 });
+            await WaitFrame();
+        }
+    }
+
+    /// <summary>
+    /// Two fingers down side by side round <paramref name="at"/>, <paramref name="from"/> points apart; the right one moves to
+    /// <paramref name="to"/> apart (closer pulls the map's camera back), and both lift.
+    /// </summary>
+    public async Task Pinch(Vector2 at, float from, float to)
+    {
+        var left = at - new Vector2(from / 2, 0);
+        Root.PushInput(new InputEventScreenTouch { Index = 0, Pressed = true, Position = left });
+        Root.PushInput(new InputEventScreenTouch { Index = 1, Pressed = true, Position = left + new Vector2(from, 0) });
+        await WaitFrame();
+        Root.PushInput(new InputEventScreenDrag { Index = 1, Position = left + new Vector2(to, 0) });
+        await WaitFrame();
+        Root.PushInput(new InputEventScreenTouch { Index = 1, Pressed = false, Position = left + new Vector2(to, 0) });
+        Root.PushInput(new InputEventScreenTouch { Index = 0, Pressed = false, Position = left });
+        await WaitFrame();
+    }
+
     /// <summary>The pointer moves to <paramref name="at"/>.</summary>
     public void Hover(Vector2 at) => Root.PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
 

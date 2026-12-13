@@ -35,6 +35,14 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     /// <summary>How long the stick is pushed when a press names no hold (seconds), and the shortest and longest hold.</summary>
     private const double StickHold = 0.3, StickHoldMin = 0.05, StickHoldMax = 3;
 
+    /// <summary>One zoom press, each device's way, moves the camera's distance about this factor: the right stick held
+    /// <see cref="ZoomStickHold"/>, <see cref="ZoomWheelNotches"/> wheel notches, two fingers pinched from
+    /// <see cref="PinchSpread"/> points apart by this factor.</summary>
+    private const float ZoomStep = Main.WheelZoomStep * Main.WheelZoomStep;
+    private const int ZoomWheelNotches = 2; // WheelZoomStep²: ZoomStep
+    private static readonly double ZoomStickHold = Math.Log(ZoomStep) / Main.StickZoomRate; // s
+    private const float PinchSpread = 120; // points
+
     /// <summary>How long a trigger pressed with no hold and no stick stays down (seconds): two frames, as a button's tap.</summary>
     private const double TriggerTap = 2.0 / 60;
 
@@ -109,6 +117,11 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                     if (AgentKeys.Parse(key) is not KeySpec k) return Refuse($"There is no key called \"{key}\".");
                     await Key(k);
                 }
+                else if (r["zoom"]?.GetValue<string>() is string zoom)
+                {
+                    if (AgentKeys.Zoom(zoom) is not int dir) return Refuse($"Zoom \"out\" or \"in\", not \"{zoom}\".");
+                    await Zoom(dir);
+                }
                 else if (r["pad"] != null || r["stick"] != null)
                 {
                     string? pad = r["pad"]?.GetValue<string>(), stick = r["stick"]?.GetValue<string>();
@@ -127,7 +140,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
                         await ctx.PadHold(Math.Clamp(hold ?? (stick != null ? StickHold : TriggerTap), StickHoldMin, StickHoldMax),
                             button, trigger, push.X, push.Y);
                 }
-                else return Refuse("press needs a key, a pad button or a stick direction.");
+                else return Refuse("press needs a key, a pad button, a stick direction or a zoom.");
                 return await Screen(at);
             }
             case "type":
@@ -214,6 +227,28 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
     {
         Key code = k.Named != null ? OS.FindKeycodeFromString(k.Named) : (Key)char.ToUpperInvariant(k.Char);
         return ctx.Key(code, k.Ctrl || k.Meta ? '\0' : k.Char, k.Ctrl, k.Shift, k.Meta);
+    }
+
+    /// <summary>
+    /// One zoom step on the map, the device's way (`dir` +1 pulls the camera back, -1 brings it in): the right stick on
+    /// the deck, the mouse wheel on the desktop, two fingers pinched on the phone (<see cref="ZoomStep"/>).
+    /// </summary>
+    private async Task Zoom(int dir)
+    {
+        var mid = ctx.Root.GetVisibleRect().Size * new Vector2(0.5f, 0.3f); // over the map, clear of the HUD's edges
+        switch (device)
+        {
+            case Device.Deck:
+                await ctx.RightStick(dir, ZoomStickHold);
+                break;
+            case Device.Desktop:
+                await ctx.Wheel(mid, down: dir > 0, ZoomWheelNotches);
+                break;
+            case Device.Phone:
+                float near = PinchSpread / ZoomStep; // fingers together pull back
+                await ctx.Pinch(mid, dir > 0 ? PinchSpread : near, dir > 0 ? near : PinchSpread);
+                break;
+        }
     }
 
     /// <summary>A click on desktop and deck, a finger's tap (touch, emulated to a click by Godot) on the phone.</summary>

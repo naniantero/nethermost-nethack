@@ -56,6 +56,18 @@ public class AgentKeysTests
     [InlineData("pad,stick", false)] // a button or trigger held while the stick is pushed
     [InlineData("key,pad", true)]
     [InlineData("key,stick", true)]
+    [InlineData("zoom", false)]
+    [InlineData("zoom,key", true)]
+    [InlineData("zoom,pad", true)]
+    [InlineData("zoom,stick", true)]
     public void TooMany_AKeyGoesAlone(string named, bool tooMany) =>
         Assert.Equal(tooMany, AgentKeys.TooMany(k => named.Split(',').Contains(k)));
+
+    [Fact]
+    public void Zoom_ReadsOutAndIn()
+    {
+        Assert.Equal(1, AgentKeys.Zoom("out"));
+        Assert.Equal(-1, AgentKeys.Zoom("In"));
+        Assert.Null(AgentKeys.Zoom("back"));
+    }
 }

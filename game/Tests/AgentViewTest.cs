@@ -135,6 +135,28 @@ public static class AgentViewTest
             esc["ok"]?.GetValue<bool>() == true && esc["screen"]?.GetValue<string>().Contains("[hub") == true, esc.ToJsonString());
         await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "Esc" }); // closes it: the taps below are on the map
 
+        var cam = game.Main.Cam;
+        const float Moved = 1.1f; // a zoom press moves the distance by more than this factor
+        foreach (var dev in new[] { AgentPort.Device.Desktop, AgentPort.Device.Deck, AgentPort.Device.Phone })
+        {
+            var zp = dev == AgentPort.Device.Desktop ? port : new AgentPort(ctx.Tree, ctx, game, dev, dir);
+            float z0 = cam.PlayerZoom;
+            var zoomOut = await zp.Handle(new JsonObject { ["op"] = "press", ["zoom"] = "out" });
+            float z1 = cam.PlayerZoom;
+            await zp.Handle(new JsonObject { ["op"] = "press", ["zoom"] = "in" });
+            float z2 = cam.PlayerZoom;
+            if (zp != port)
+                zp.Stop();
+            ctx.Check($"agentview: port press zoom out pulls the camera back, in brings it closer ({dev})",
+                zoomOut["ok"]?.GetValue<bool>() == true && z1 > z0 * Moved && z2 < z1 / Moved, $"{z0} -> {z1} -> {z2}");
+        }
+        var badZoom = await port.Handle(new JsonObject { ["op"] = "press", ["zoom"] = "far" });
+        var zoomAndKey = await port.Handle(new JsonObject { ["op"] = "press", ["zoom"] = "out", ["key"] = "s" });
+        ctx.Check("agentview: port refuses a zoom that is neither out nor in, and a zoom with a key",
+            badZoom["ok"]?.GetValue<bool>() == false && zoomAndKey["ok"]?.GetValue<bool>() == false, $"{badZoom} {zoomAndKey}");
+        game.Main.Settings.SetCamera(DisplaySettings.CameraNormal); // as the player would, for the checks after
+        cam.SetPlayerZoom(DisplaySettings.CameraNormal); // and exactly Normal, should the slider already have shown 1.00
+
         var buttonA = new Button { Text = "Button A", Size = new Vector2(120, 40), Position = new Vector2(400, 300) };
         ctx.Root.AddChild(buttonA);
         var withA = await port.Handle(new JsonObject { ["op"] = "screen" });

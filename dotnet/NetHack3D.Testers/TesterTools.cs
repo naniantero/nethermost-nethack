@@ -113,19 +113,21 @@ public sealed class TesterTools(TesterSession session)
         };
     }
 
-    [McpServerTool(Name = "press"), Description("Press one key (\"s\", \"S\", \"ctrl+d\", \"Esc\", \"Enter\", \"Tab\", \"Up\"…), one pad button (A, B, X, Y, Start, Back, LB, RB, LT, RT, Up, Down, Left, Right), or push the stick (N, NE, E, SE, S, SW, W, NW) for a moment. A key goes alone; a pad button given with the stick is held down while the stick is pushed. A short push is a flick; a held stick (hold 1 or more) keeps going that way.")]
+    [McpServerTool(Name = "press"), Description("Press one key (\"s\", \"S\", \"ctrl+d\", \"Esc\", \"Enter\", \"Tab\", \"Up\"…), one pad button (A, B, X, Y, Start, Back, LB, RB, LT, RT, Up, Down, Left, Right), push the stick (N, NE, E, SE, S, SW, W, NW) for a moment, or zoom the camera on the map (out: pull it back to see more; in: closer) your device's way. A key or a zoom goes alone; a pad button given with the stick is held down while the stick is pushed. A short push is a flick; a held stick (hold 1 or more) keeps going that way.")]
     public Task<string> Press(
         [Description("Your tester id.")] string tester,
         [Description("A keyboard key.")] string? key = null,
         [Description("A controller button.")] string? pad = null,
         [Description("A stick direction.")] string? stick = null,
-        [Description("Seconds to hold the stick, or the pad button when there is no stick (default: the stick 0.3, a button a tap).")] double? hold = null)
+        [Description("Seconds to hold the stick, or the pad button when there is no stick (default: the stick 0.3, a button a tap); not for a key or a zoom.")] double? hold = null,
+        [Description("Zoom the camera on the map one step: \"out\" or \"in\" (the right stick on the pad, the mouse wheel on keys, a two-finger pinch on the phone).")] string? zoom = null)
     {
         var req = new JsonObject { ["op"] = "press" };
         if (key != null) req["key"] = key;
         if (pad != null) req["pad"] = pad;
         if (stick != null) req["stick"] = stick;
         if (hold != null) req["hold"] = hold;
+        if (zoom != null) req["zoom"] = zoom;
         return session.Forward(tester, "press", req);
     }
 

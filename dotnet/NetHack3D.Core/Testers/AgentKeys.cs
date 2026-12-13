@@ -6,17 +6,23 @@ namespace NetHack3D.Core.Testers;
 /// </summary>
 public sealed record KeySpec(string? Named, char Char, bool Ctrl = false, bool Shift = false, bool Meta = false);
 
-/// <summary>Reads the agent port's key and stick words: "s", "S", "ctrl+d", "Esc", "shift+Tab"; "N".."NW".</summary>
+/// <summary>Reads the agent port's key, stick and zoom words: "s", "S", "ctrl+d", "Esc", "shift+Tab"; "N".."NW"; "out", "in".</summary>
 public static class AgentKeys
 {
     /// <summary>The refusal of a press that <see cref="TooMany"/> finds.</summary>
-    public const string OnePress = "Press a key, a pad button or the stick; only a pad button can go with the stick (held while it is pushed).";
+    public const string OnePress = "Press a key, a pad button, the stick or a zoom; only a pad button can go with the stick (held while it is pushed).";
 
     /// <summary>
-    /// Whether a press (its arguments "key", "pad", "stick") names more than it can: a key with anything else. A pad
-    /// button with the stick is held while the stick is pushed (the right trigger's run).
+    /// Whether a press (its arguments "key", "pad", "stick", "zoom") names more than it can: a key or a zoom with anything
+    /// else. A pad button with the stick is held while the stick is pushed (the right trigger's run).
     /// </summary>
-    public static bool TooMany(Func<string, bool> names) => names("key") && (names("pad") || names("stick"));
+    public static bool TooMany(Func<string, bool> names) =>
+        (names("key") || names("zoom")) && (names("pad") || names("stick") || (names("key") && names("zoom")));
+
+    /// <summary>A zoom word: +1 for "out" (the camera pulls back), -1 for "in", null for anything else.</summary>
+    public static int? Zoom(string word) =>
+        word.Equals("out", StringComparison.OrdinalIgnoreCase) ? 1
+        : word.Equals("in", StringComparison.OrdinalIgnoreCase) ? -1 : null;
 
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {

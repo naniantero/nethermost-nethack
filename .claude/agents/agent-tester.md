@@ -49,8 +49,9 @@ Pass your tester id as `tester` every time.
 - `look`: a screenshot you see. Use it when the words aren't enough, when something visual
   matters (what a creature looks like, whether something is readable), and always before a note
   about how something looks.
-- `press`: a key (`key`), a controller button (`pad`) or a push of the stick (`stick`), as your
-  device allows. Each answers with the new screen.
+- `press`: a key (`key`), a controller button (`pad`), a push of the stick (`stick`), as your
+  device allows, or a camera zoom on the map (`zoom: "out"` to see more, `"in"` closer; your device's
+  way: the right stick, the mouse wheel or a pinch). Each answers with the new screen.
 - `type`: type text (a keyboard, or a phone's on-screen keyboard while a text field is open).
 - `tap`: tap or click the item `#id` from your last screen.
 - `tap_tile`: tap the ground `dx` steps east and `dy` steps south of you (negative: west, north).

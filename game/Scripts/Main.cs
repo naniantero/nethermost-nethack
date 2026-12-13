@@ -24,8 +24,8 @@ public partial class Main : Node3D
     public const float HpBarHeight = 1.7f;
     public const float TravelStep = 0.12f;
 
-    private const float WheelZoomStep = 1.1f; // a wheel notch's zoom
-    private const float StickZoomRate = 1.2f; // the right stick held full: the zoom's change a second (a factor's log)
+    public const float WheelZoomStep = 1.1f; // a wheel notch's zoom
+    public const float StickZoomRate = 1.2f; // the right stick held full: the zoom's change a second (a factor's log)
 
     private struct TouchState
     {
