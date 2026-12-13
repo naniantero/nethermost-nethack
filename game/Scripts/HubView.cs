@@ -7,7 +7,7 @@ namespace NetHack3D;
 /// <summary>
 /// The Hub (Esc on the map, pad Start, the Hub button): a compass rose over the blurred world, Items west, Spells
 /// east, Character north, Map south, each an icon over its name at the rose's point, no frame; a Main menu
-/// button under the rose, reached by ↓ from Map. A direction (stick, D-pad, arrows) or the pointer over a
+/// button at bottom right, reached by ↓ from Map. A direction (stick, D-pad, arrows) or the pointer over a
 /// point or name only moves the highlight: the point lights and reaches out, a glow wakes behind the name.
 /// A or Enter opens the highlighted view; a click or tap on a point or name opens it at once; a click
 /// elsewhere, Esc or B closes. Opening it sends nothing to the Core.
@@ -24,7 +24,6 @@ public partial class HubView : CanvasLayer
     /// </summary>
     public const int NameLift = -HudTheme.SpaceM;
     private const float NameGap = HudTheme.SpaceL; // a point's tip to its name
-    private const int ColGap = HudTheme.SpaceXl; // the rose's stage, Main menu and the hint, one under another
     private const float MinRadius = 60;
     private const float HubDead = 0.12f; // of the radius: a pointer this near the centre picks nothing
     private const float HubReach = 1.1f; // of the radius: a pointer past this is beside the rose (a press goes back)
@@ -64,8 +63,8 @@ public partial class HubView : CanvasLayer
     /// <summary>Main menu was picked in the Hub: Main closes it and opens the Main menu.</summary>
     public event System.Action? MenuPicked;
 
-    private readonly Button _menu = HudButton.Make(ButtonKind.Secondary, "Main menu");
-    private bool _onMenu; // the highlight is on Main menu, under the rose, not on a view
+    private readonly Button _menu = HudButton.Bare("Main menu", null, 0, HudTheme.TextLarge);
+    private bool _onMenu; // the highlight is on Main menu, at bottom right, not on a view
     private Vector2I _stick; // the stick's direction last frame: it steps once per push
     private bool _moved; // a direction moved the highlight since the Hub opened: ↓ on Map goes on to Main menu only then
 
@@ -83,13 +82,9 @@ public partial class HubView : CanvasLayer
         var centre = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(centre);
-        var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", ColGap);
-        centre.AddChild(col);
-
         // The stage turns and scales as the Hub opens: a container would reset that, so it sits in a holder.
         _holder = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddChild(_holder);
+        centre.AddChild(_holder);
         _stage = new Control { MouseFilter = Control.MouseFilterEnum.Pass };
         _holder.AddChild(_stage);
         _rose = HudTheme.MakeCompassMaterial();
@@ -100,12 +95,14 @@ public partial class HubView : CanvasLayer
         foreach (var t in Looks.Keys)
             _stage.AddChild(Choice(t));
 
-        // Main menu under the rose (developer's choice 2026-12-10): ↓ from Map reaches it, ↑ goes back.
-        _menu.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        _menu.Icon = HudTheme.LoadIcon("cmd_menu");
+        _menu.AddThemeConstantOverride("icon_max_width", HudTheme.IconCommand);
+        _menu.AddThemeConstantOverride("h_separation", HudTheme.SpaceS);
+        _menu.CustomMinimumSize = new Vector2(0, 44);
         _menu.FocusMode = Control.FocusModeEnum.None;
         _menu.Pressed += () => MenuPicked?.Invoke();
         _menu.MouseEntered += () => LightMenu(true);
-        col.AddChild(_menu);
+        _root.AddChild(_menu);
         _hint = HudText.KeyHint();
         _root.AddChild(_hint); // at the screen's foot, as the Main menu's
         _root.Resized += Layout;
@@ -116,22 +113,38 @@ public partial class HubView : CanvasLayer
 
     public override void _ExitTree() => HudButton.PadKeysChanged -= ShowHint;
 
-    /// <summary>The rose's size: RoseRadius, or what is left in a short window once the names, Main menu and the edges have their room, the hint's (when shown) at the foot kept clear on both sides, as the rose is centred.</summary>
-    private float Radius()
+    // Align the button with the hint. Stack them when a centred hint would touch the button.
+    private float LayoutFooter()
     {
         float h = _root.Size.Y;
-        float edge = _hint.Visible ? Mathf.Max(HudTheme.Edge, HudText.FootHintRoom(h) + _hint.GetCombinedMinimumSize().Y + ColGap) : HudTheme.Edge;
-        float menu = ColGap + _menu.GetCombinedMinimumSize().Y;
-        float left = h - 2 * edge - menu - 2 * (NameGap + ChoiceSize().Y);
-        return Mathf.Clamp(left / 2, MinRadius, RoseRadius);
+        HudText.PinToFoot(_hint, h);
+        Vector2 size = _menu.GetCombinedMinimumSize();
+        float x = _root.Size.X - WindowFit.Insets().Right - HudTheme.Edge - size.X;
+        float bottom = HudTheme.BottomEdge;
+        float edge = bottom;
+        if (_hint.Visible)
+        {
+            Vector2 hint = _hint.GetCombinedMinimumSize();
+            float foot = HudText.FootHintRoom(h);
+            if ((_root.Size.X + hint.X) / 2 + HudTheme.SpaceL > x)
+                bottom = foot + hint.Y + HudTheme.SpaceS;
+            else
+                bottom = Mathf.Max(bottom, foot + (hint.Y - size.Y) / 2);
+            edge = foot + hint.Y + HudTheme.SpaceXl;
+        }
+        _menu.Size = size;
+        _menu.Position = new Vector2(x, h - bottom - size.Y);
+        if (x < (_root.Size.X + ChoiceWidth) / 2 + HudTheme.SpaceL)
+            edge = Mathf.Max(edge, bottom + size.Y + HudTheme.SpaceL);
+        return Mathf.Max(edge, WindowFit.Insets().Top + HudTheme.Edge);
     }
 
     /// <summary>Sizes the stage round the rose and sets each name beyond its point.</summary>
     private void Layout()
     {
-        HudText.PinToFoot(_hint, _root.Size.Y);
-        float r = _r = Radius();
+        float edge = LayoutFooter();
         Vector2 choice = ChoiceSize();
+        float r = _r = Mathf.Clamp(_root.Size.Y / 2 - edge - NameGap - choice.Y, MinRadius, RoseRadius);
         var reach = new Vector2(r + NameGap + choice.X, r + NameGap + choice.Y);
         var half = reach + new Vector2(GlowRoom, GlowRoom);
         _holder.CustomMinimumSize = reach * 2;
@@ -215,7 +228,7 @@ public partial class HubView : CanvasLayer
 
     public HubTab Highlighted() => _hi;
 
-    /// <summary>Whether the highlight is on Main menu, under the rose.</summary>
+    /// <summary>Whether the highlight is on Main menu, at bottom right.</summary>
     public bool MenuLit() => _onMenu;
 
     public Button ChoiceButton(HubTab t) => _choices[t];
@@ -229,14 +242,13 @@ public partial class HubView : CanvasLayer
         return null;
     }
 
-    /// <summary>For tests: the Main menu button under the rose.</summary>
+    /// <summary>For tests: the Main menu button at bottom right.</summary>
     public Button MenuButton() => _menu;
 
     public void Open()
     {
         Visible = true;
-        ShowHint(); // before Layout: a shown hint takes the rose's room
-        Layout();
+        ShowHint();
         _lit = Vector4.Zero;
         _stick = Vector2I.Zero;
         _moved = false;
@@ -257,7 +269,7 @@ public partial class HubView : CanvasLayer
 
     /// <summary>
     /// A D-pad or arrow direction: highlights the view that way (screen y down); ↓ from Map goes on to
-    /// Main menu under the rose (once a direction lit Map, so ↓ alone is always Map), ↑ from it back to Map.
+    /// Main menu at bottom right (once a direction lit Map, so ↓ alone is always Map), ↑ from it back to Map.
     /// </summary>
     public void Point(float x, float y)
     {
@@ -291,13 +303,13 @@ public partial class HubView : CanvasLayer
             Pick(_hi);
     }
 
-    /// <summary>The highlight on Main menu (the cursor frame) and off the views, or back off it.</summary>
+    /// <summary>The highlight on Main menu and off the views, or back off it.</summary>
     private void LightMenu(bool on)
     {
         if (on == _onMenu)
             return;
         _onMenu = on;
-        HudButton.SetCursor(_menu, on);
+        HudButton.SetBareLit(_menu, on);
         if (!on)
             return;
         foreach (var b in _choices.Values)

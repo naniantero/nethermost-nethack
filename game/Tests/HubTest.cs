@@ -42,6 +42,11 @@ public static class HubTest
             Rect2 menu = main.Hub.MenuButton().GetGlobalRect();
             ctx.Check("hub: on a phone, Character to Main menu fits the window, Edge in",
                 north.Position.Y >= HudTheme.Edge - 1 && menu.End.Y <= size.Y - HudTheme.Edge + 1, $"north {north} menu {menu}");
+            Rect2 south = main.Hub.ChoiceButton(HubTab.Map).GetGlobalRect();
+            ctx.Check("hub: phone menu sits at bottom right clear of Map",
+                Mathf.Abs(menu.End.X - (size.X - HudTheme.Edge)) <= 1 &&
+                Mathf.Abs(menu.End.Y - (size.Y - HudTheme.Edge)) <= 1 && !menu.Intersects(south), $"{menu} vs {south}");
+            ctx.Check("hub: compass centred vertically", Mathf.Abs(north.Position.Y + south.End.Y - size.Y) <= 2);
             var name = main.Hub.ChoiceButton(HubTab.Character);
             float line = name.GetThemeFont("font").GetHeight(name.GetThemeFontSize("font_size"));
             ctx.Check("hub: a name sits close under its icon (the icon lifted by NameLift over one line)",
@@ -84,7 +89,7 @@ public static class HubTest
         ctx.Check("hub: pad Start opens it", main.Hub.IsOpen());
         await ctx.Pad(JoyButton.DpadDown);
         await ctx.Pad(JoyButton.DpadDown);
-        ctx.Check("hub: D-pad ↓ ↓ reaches Main menu under the rose", main.Hub.MenuLit());
+        ctx.Check("hub: D-pad ↓ ↓ reaches Main menu at bottom right", main.Hub.MenuLit());
         await ctx.Shot("hub_menu_1600");
         await ctx.Pad(JoyButton.DpadLeft);
         ctx.Check("hub: ← from Main menu lights Items", !main.Hub.MenuLit() && main.Hub.Highlighted() == HubTab.Items);

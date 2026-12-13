@@ -35,7 +35,7 @@ public static class SettingsTest
         await ctx.Key(Godot.Key.Down);
         ctx.Check("menu: ↓ in the Hub lights Map", main.Hub.Highlighted() == HubTab.Map && !main.Hub.MenuLit());
         await ctx.Key(Godot.Key.Down);
-        ctx.Check("menu: ↓ again lights Main menu under the rose", main.Hub.MenuLit());
+        ctx.Check("menu: ↓ again lights Main menu at bottom right", main.Hub.MenuLit());
         await ctx.Key(Godot.Key.Up);
         ctx.Check("menu: ↑ goes back to Map", !main.Hub.MenuLit() && main.Hub.Highlighted() == HubTab.Map);
         await ctx.Key(Godot.Key.Down);
@@ -120,7 +120,10 @@ public static class SettingsTest
             !main.Settings.IsOpen() && main.MainMenu.IsOpen() && main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
         await ctx.Key(Godot.Key.Escape);
         ctx.Check("menu: Esc closes it, back to the game", !main.MainMenu.IsOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
-        await Open(ctx);
+        await ctx.Key(Godot.Key.Escape);
+        await ctx.Settle();
+        await ctx.Click(main.Hub.MenuButton().GetGlobalRect().GetCenter());
+        ctx.Check("menu: clicking Main menu in the Hub opens it", main.MainMenu.IsOpen() && !main.Hub.IsOpen());
         await ctx.Key(Godot.Key.Enter);
         ctx.Check("menu: Enter with no move picks Resume", !main.MainMenu.IsOpen() && !main.Settings.IsOpen());
 
@@ -289,7 +292,7 @@ public static class SettingsTest
         await g.End();
     }
 
-    /// <summary>The Main menu from the map by keys: Esc (the Hub), ↓ ↓ (Map, then Main menu under the rose), Enter.</summary>
+    /// <summary>The Main menu from the map by keys: Esc (the Hub), ↓ ↓ (Map, then Main menu at bottom right), Enter.</summary>
     private static async Task Open(TestContext ctx)
     {
         await ctx.Key(Godot.Key.Escape);

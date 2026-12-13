@@ -956,7 +956,7 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyEsc && keyEsc.Pressed && !keyEsc.Echo && keyEsc.Keycode == Key.Escape)
         {
             // Nothing else waits for this Esc (NetHack ignores it on the map): the Hub, as pad Start
-            // (developer's choice 2026-12-10; the Main menu is in the Hub, under the rose, and pad Select).
+            // (developer's choice 2026-12-10; the Main menu is in the Hub, at bottom right, and pad Select).
             ToggleHub();
             GetViewport().SetInputAsHandled();
         }
