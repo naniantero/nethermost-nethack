@@ -30,8 +30,9 @@ public sealed class HudWalker
     private const float MinAlpha = 0.05f;
 
     /// <summary>
-    /// A button this faint or fainter reads "(dimmed)": drawn at <see cref="HudTheme.FadedAlpha"/>, as a row the Core
-    /// didn't offer (a little over it, for the alpha's float error). A fade-in passing through reads so for a frame.
+    /// A button or log line this faint or fainter reads "(dimmed)": drawn at <see cref="HudTheme.FadedAlpha"/>, as a row
+    /// the Core didn't offer or a log line from an earlier turn (a little over it, for the alpha's float error). A fade-in
+    /// passing through reads so for a frame.
     /// </summary>
     private const float DimAlpha = HudTheme.FadedAlpha + 0.05f;
 
@@ -117,7 +118,9 @@ public sealed class HudWalker
                     if (section?.Name != "minimap") AddButton(section ?? Loose("buttons"), b);
                     return; // a button is one item: its labels and keycap are read with it
                 }
-                if (Plain(c) is string t) (section ??= Loose("other")).Items.Add(new ScreenItem(null, Seen(c, t)));
+                if (Plain(c) is string t)
+                    (section ??= Loose("other")).Items.Add(new ScreenItem(null, Seen(c, t),
+                        section.Name == "message log" && Alpha(c) <= DimAlpha ? ItemState.Dimmed : ItemState.None)); // a line from an earlier turn (issue 47)
                 else if (c is not (Label or RichTextLabel) && !string.IsNullOrWhiteSpace(c.TooltipText) && !Labels(c).Any())
                     (section ??= Loose("other")).Items.Add(new ScreenItem(null, c.TooltipText.Trim(), ItemState.Icon)); // a status icon
                 if (c is LineEdit field)

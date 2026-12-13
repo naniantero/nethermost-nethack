@@ -160,6 +160,15 @@ public static class HudLayoutTest
             ctx.Check($"layout {at}: a Snapshot's new lines fade the earlier ones",
                 main.Messages.EarlierLines().Contains("The gecko bites!") && !main.Messages.EarlierLines().Contains(longLine),
                 string.Join(" | ", main.Messages.EarlierLines()));
+            const string push = "With great effort you move the boulder.";
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Status = new Dictionary<string, string> { ["time"] = "7" }, Messages = new[] { push } });
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Status = new Dictionary<string, string> { ["time"] = "7" }, Prompt = "In what direction?" });
+            await ctx.Settle();
+            bool samePress = !main.Messages.EarlierLines().Contains(push);
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Status = new Dictionary<string, string> { ["time"] = "8" } });
+            await ctx.Settle();
+            ctx.Check($"layout {at}: a step that says nothing fades the turn before's lines; a Snapshot in the same turn doesn't (issue 47)",
+                samePress && main.Messages.EarlierLines().Contains(push), string.Join(" | ", main.Messages.EarlierLines()));
             main.Messages.Apply(new NetHack3D.Core.Snapshot
             {
                 Messages = new[] { "But wait...", "Your medallion begins to glow!", "You feel much better!", "The medallion crumbles to dust!" },

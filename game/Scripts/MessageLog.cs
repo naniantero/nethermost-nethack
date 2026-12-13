@@ -22,11 +22,12 @@ public partial class MessageLog : CanvasLayer
 
     private VBoxContainer _lines = null!;
     private Label _prompt = null!;
-    // As _lines' children, oldest first; Earlier: from a Snapshot before the last one that said something (faded, issue 47);
+    // As _lines' children, oldest first; Earlier: from a Snapshot before the last one that said something or moved the turn (faded, issue 47);
     // Important: ImportantLines' (gold, held longer, never faded as earlier; issue 32). Earlier and important lines are
     // both "old": the log drops the plain old ones first, then the important ones, and the newest Snapshot's last.
     private readonly List<(Label Label, float Age, float Height, bool Earlier, bool Important, bool Old)> _entries = new();
     private readonly ImportantLines _important = new();
+    private int _turn; // the last Snapshot's turn
     private CanvasLayer _promptLayer = null!; // over a prompt's ring's blur while beside it
 
     /// <summary>Every message this game, for the history window.</summary>
@@ -256,7 +257,10 @@ public partial class MessageLog : CanvasLayer
     /// </summary>
     public void Apply(Snapshot s)
     {
-        if (s.Messages.Count > 0)
+        int turn = StatusLine.Turn(s);
+        bool turnMoved = turn != _turn; // a step that says nothing: last turn's lines are earlier too (issue 47)
+        _turn = turn;
+        if (s.Messages.Count > 0 || turnMoved)
             MarkEarlier();
         foreach (string m in s.Messages)
             AddMessage(m, _important.Note(m));
@@ -273,6 +277,8 @@ public partial class MessageLog : CanvasLayer
     {
         for (int i = 0; i < _entries.Count; i++)
             _entries[i] = _entries[i] with { Earlier = !_entries[i].Important, Old = true };
+        if (_entries.Count > 0)
+            SetProcess(true); // _Process draws the drop
     }
 
     /// <summary>The texts now in the log that came before the last Snapshot's, oldest first (for tests).</summary>

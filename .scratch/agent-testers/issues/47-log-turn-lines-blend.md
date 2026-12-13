@@ -1,6 +1,6 @@
 # 47 — The message log doesn't set this press's lines apart
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558, 20261213-140731
@@ -36,3 +36,7 @@ Next: `game/Scripts/MessageLog.cs` `Apply`: also `MarkEarlier()` when the Snapsh
 with no new lines. Then every line from an earlier turn reads as earlier, whether this turn spoke or not.
 `game/Testers/HudWalker.cs`: a log line drawn at `FadedAlpha` reads "(dimmed)", as faded buttons do. Cases in
 `HudLayoutTest` (a silent step dims the line) and `AgentViewTest`.
+
+2026-12-13: Fixed: `MessageLog.Apply` also calls `MarkEarlier` when the Snapshot's turn (`StatusLine.Turn`) moved on,
+so a silent step dims the line before it; a Snapshot in the same turn (a prompt) doesn't. `HudWalker` reads a log line
+at `FadedAlpha` as "(dimmed)". Checks in `HudLayoutTest` and `AgentViewTest`.

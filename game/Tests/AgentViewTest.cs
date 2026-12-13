@@ -69,6 +69,14 @@ public static class AgentViewTest
             System.Text.RegularExpressions.Regex.IsMatch(withFaded, "\"A faded row\" \\(dimmed\\)"), withFaded);
         faded.QueueFree();
 
+        int turn = StatusLine.Turn(game.Snap);
+        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { ["time"] = $"{turn + 1000}" }, Messages = new[] { "A line from the turn before." } });
+        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { ["time"] = $"{turn + 1001}" } });
+        await ctx.Settle();
+        var (withEarlier, _) = walker.Walk(ctx.Root, game.Snap);
+        ctx.Check("agentview: a log line from an earlier turn reads (dimmed) (issue 47)",
+            withEarlier.Contains("\"A line from the turn before.\" (dimmed)"), withEarlier);
+
         var (row, _) = ListRow.Make("q", 40, HudTheme.TextBody);
         row.Size = new Vector2(300, 40);
         row.AddChild(new Label { Text = "a test row" });
