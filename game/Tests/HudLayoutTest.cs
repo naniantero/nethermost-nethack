@@ -14,6 +14,10 @@ public static class HudLayoutTest
 {
     private const string Letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJ";
 
+    /// <summary>Seven Commands for the Here panel's Other…: a tall stack.</summary>
+    private static readonly List<NetHack3D.Core.CommandEntry> OtherCmds = new[] { "Go up", "Dig down", "Pick up", "Search", "Look here", "Inventory", "More…" }
+        .Select(l => new NetHack3D.Core.CommandEntry(l)).ToList();
+
     public static async Task Run(TestContext ctx)
     {
         ctx.Check("window fit: 1280×800 is scale 1", WindowFit.Factor(new Vector2I(1280, 800)) == 1f);
@@ -39,6 +43,7 @@ public static class HudLayoutTest
 
         foreach (var size in new[] { new Vector2I(1024, 640), new Vector2I(1280, 800), new Vector2I(1600, 900), new Vector2I(1920, 1080) })
             await Bottom(ctx, main, size);
+        await WideLog(ctx, main);
         await PhoneHere(ctx, main);
         await PhoneTopRow(ctx, main);
         ctx.Root.Size = new Vector2I(1600, 900);
@@ -203,9 +208,7 @@ public static class HudLayoutTest
             $"prompt {prompt} here {three}");
         main.Messages.Apply(new NetHack3D.Core.Snapshot());
 
-        var cmds = new[] { "Go up", "Dig down", "Pick up", "Search", "Look here", "Inventory", "More…" }
-            .Select(l => new NetHack3D.Core.CommandEntry(l)).ToList();
-        main.Here.OpenOther(cmds, false);
+        main.Here.OpenOther(OtherCmds, false);
         await ctx.Settle();
         Rect2 other = main.Here.GetGlobalRect();
         ctx.Check($"layout {at}: Other… leaves Back the only button",
@@ -215,6 +218,39 @@ public static class HudLayoutTest
         await ctx.Shot($"bottom_other_{at}");
         main.Here.CloseOther();
         main.Here.Hide();
+        await ctx.Settle();
+    }
+
+    /// <summary>
+    /// A tall stack (Other… open) under six long lines: where the log's widest reach crosses the stack its oldest lines go;
+    /// on a screen so wide that the stack is clear of that reach, the log keeps them all.
+    /// </summary>
+    private static async Task WideLog(TestContext ctx, Main main)
+    {
+        string[] lines = Enumerable.Range(1, MessageLog.MAX_LINES)
+            .Select(i => $"{i}: You hear the footsteps of a guard on patrol, and somewhere far below a door slams shut while the dog sniffs.").ToArray();
+        foreach (var (size, keeps) in new[] { (new Vector2I(1280, 420), false), (new Vector2I(2400, 420), true) })
+        {
+            ctx.Root.Size = size;
+            main.Here.Apply(new NetHack3D.Core.Snapshot { HereFeature = "fountain" });
+            main.Here.OpenOther(OtherCmds, false);
+            main.Messages.Clear();
+            main.Messages.Apply(new NetHack3D.Core.Snapshot { Messages = lines });
+            await ctx.Settle();
+            int shown = main.Messages.Lines().Count;
+            Rect2 log = main.Messages.LinesRect(), here = main.Here.GetGlobalRect();
+            string at = $"{size.X}x{size.Y}";
+            await ctx.Shot($"log_over_tall_stack_{at}");
+            if (keeps)
+                ctx.Check($"layout {at}: the stack clear of the log's reach, the log keeps every line", shown == lines.Length,
+                    $"{shown} lines, log {log} here {here}");
+            else
+                ctx.Check($"layout {at}: the log's oldest lines go, PanelGap over the stack",
+                    shown < lines.Length && log.End.Y <= here.Position.Y - HudTheme.PanelGap + 1, $"{shown} lines, log {log} here {here}");
+        }
+        main.Here.CloseOther();
+        main.Here.Hide();
+        main.Messages.Clear();
         await ctx.Settle();
     }
 

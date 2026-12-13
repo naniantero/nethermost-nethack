@@ -1725,13 +1725,18 @@ public partial class Main : Node3D
         LevelInfo.SetFolded(_infoFold.Folded);
     }
 
-    /// <summary>The log's lines stop PanelGap over the bottom centre's stack, or over the getpos bar while it's open.</summary>
+    /// <summary>The log's lines stop PanelGap over the bottom centre's stack (the vitals' width: the Here panel and
+    /// banner are as wide), or over the getpos bar while it's open.</summary>
     private void PlaceLogBottom()
     {
-        float fromBottom = _stackTop;
+        float fromBottom = _stackTop, width = Vitals.WIDTH;
         if (Getpos.IsOpen())
-            fromBottom = Mathf.Max(fromBottom, GetViewport().GetVisibleRect().Size.Y - Getpos.BoxRect().Position.Y);
-        Messages.SetBottom(fromBottom + HudTheme.PanelGap);
+        {
+            var box = Getpos.BoxRect();
+            fromBottom = Mathf.Max(fromBottom, GetViewport().GetVisibleRect().Size.Y - box.Position.Y);
+            width = Mathf.Max(width, box.Size.X);
+        }
+        Messages.SetBottom(fromBottom + HudTheme.PanelGap, width);
     }
 
     /// <summary>Answers the Items view's question; an item left out goes through "list everything" first.</summary>

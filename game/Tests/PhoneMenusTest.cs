@@ -56,6 +56,7 @@ public static class PhoneMenusTest
         await ctx.Settle();
         await ctx.Shot("phone_pad_items");
         var tabs = VisibleCaps(main.Tabs);
+        TabsClearOfClose(ctx, main, "with a pad's keycaps");
         ctx.Check("phone: with a pad, the views' tabs show LB and RB, Close its Ⓑ",
             tabs.Contains("LB") && tabs.Contains("RB") && tabs.Contains("Ⓑ"), string.Join(" ", tabs));
         var items = VisibleCaps(main.Items);
@@ -168,6 +169,7 @@ public static class PhoneMenusTest
                 && Mathf.IsEqualApprox(main.Items.ClassTab(ItemClassTab.All).GetGlobalRect().Position.Y, main.Items.ClassTab(main.Items.Classes()[1]).GetGlobalRect().Position.Y));
         await ClassRowEnds(ctx, main.Items);
         Inside(ctx, "the views' tabs' Close", main.Tabs.CloseButton.GetGlobalRect());
+        TabsClearOfClose(ctx, main, "");
         Inside(ctx, "the views' Items tab", main.Tabs.Tab(HubTab.Items).GetGlobalRect());
         main.Items.SelectLetter(main.Items.RowLetters()[0]);
         await ctx.Key(Godot.Key.Up);
@@ -228,6 +230,9 @@ public static class PhoneMenusTest
         main.History.Open(main.Messages.History);
         await ctx.Settle();
         await ctx.Shot("phone_history");
+        Rect2 hc = main.History.CloseButton.GetGlobalRect(), hp = main.History.PanelRect();
+        ctx.Check("phone: the message history's tab row fits its width (Close inside the window, not pushing it wider)",
+            hp.Size.X <= MessageHistoryWindow.Width + 1 && hp.Encloses(hc), $"panel {hp} close {hc}");
         ctx.Check("phone: the message history's Close button closes it (no Esc on a touch screen)", Pressed(main.History.CloseButton, () => !main.History.IsOpen()));
         var h = main.History.PanelRect();
         var vp = (Vector2)ctx.Root.Size;
@@ -395,6 +400,16 @@ public static class PhoneMenusTest
         main.Messages.Apply(new Snapshot());
         await ctx.Settle();
 
+        var tip = HudTip.Panel("Closed door\nA long second line that makes the tip wider than its tile");
+        ctx.Root.AddChild(tip);
+        const float tileHalf = 12;
+        var tile = new Rect2(HudTheme.ScreenRect(ctx.Root.Size).Position + new Vector2(tileHalf, tileHalf), Vector2.Zero).Grow(tileHalf); // the first Tile in the safe area
+        HudTip.Place(tip, tile, ctx.Root.Size);
+        ctx.Check("phone: HudTip.Place keeps a tip by a Tile at the left edge out of the camera cutout",
+            tip.Position.X >= TestContext.PhoneInsets.Left - 0.5f, $"{tip.Position}");
+        ctx.Root.RemoveChild(tip);
+        tip.QueueFree();
+
         main.OpenFavourites();
         await ctx.Settle();
         await ctx.Shot("phone_favourites");
@@ -434,6 +449,15 @@ public static class PhoneMenusTest
     private static void LogClear(TestContext ctx, string what, Rect2 lines, params Rect2[] others) =>
         ctx.Check($"phone: the message log stops over {what}", others.All(o => !lines.Intersects(o.Grow(HudTheme.PanelGap - 1))),
             $"{lines} vs {string.Join(" ", others)}");
+
+    /// <summary>The views' row of tabs ends clear of Close at the right (they're laid out apart: the tabs centred, Close right-anchored).</summary>
+    private static void TabsClearOfClose(TestContext ctx, Main main, string with)
+    {
+        float end = main.Tabs.RowEnd();
+        Rect2 close = main.Tabs.CloseButton.GetGlobalRect();
+        ctx.Check($"phone: the views' tabs end clear of Close{(with == "" ? "" : ", " + with)}", end + HudTheme.SpaceS <= close.Position.X + 0.5f,
+            $"row ends {end}, close {close}");
+    }
 
     /// <summary>`r` lies `Edge` in from the phone's safe area on every side.</summary>
     private static void Inside(TestContext ctx, string what, Rect2 r)

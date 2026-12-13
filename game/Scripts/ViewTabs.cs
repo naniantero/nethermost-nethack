@@ -111,6 +111,16 @@ public partial class ViewTabs : CanvasLayer
 
     public Button CloseButton => _close;
 
+    /// <summary>Where the row of tabs ends on screen, its keycap included (for tests).</summary>
+    public float RowEnd()
+    {
+        float end = 0;
+        foreach (var c in _row.GetChildren())
+            if (c is Control k && k.IsVisibleInTree())
+                end = Mathf.Max(end, k.GetGlobalRect().End.X);
+        return end;
+    }
+
     public override void _EnterTree()
     {
         HudButton.PadKeysChanged += ShowKeys;

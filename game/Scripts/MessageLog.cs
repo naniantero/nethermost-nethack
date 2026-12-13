@@ -69,14 +69,15 @@ public partial class MessageLog : CanvasLayer
     }
 
     /// <summary>The log's lines stop `fromBottom` pixels above the screen's bottom (over the bottom centre's stack or the
-    /// getpos bar; Main).</summary>
-    public void SetBottom(float fromBottom)
+    /// getpos bar, `width` wide and centred; Main) where that crosses the log's widest reach.</summary>
+    public void SetBottom(float fromBottom, float width)
     {
         _bottom = fromBottom;
+        _stackWidth = width;
         QueueFit();
     }
 
-    private float _bottom;
+    private float _bottom, _stackWidth;
 
     /// <summary>Fits the lines once this frame, after the prompt line has its place (Main sets it beside the ring after Apply).</summary>
     private void QueueFit()
@@ -90,16 +91,18 @@ public partial class MessageLog : CanvasLayer
     private bool _fitQueued;
 
     /// <summary>
-    /// The oldest lines go (the history keeps them) while the lines would reach past their bottom, or the prompt line,
-    /// PanelGap over it, wherever it stands across the log's widest reach.
+    /// The oldest lines go (the history keeps them) while the lines would reach past their bottom (the stack, or on a
+    /// screen so wide that the stack is clear of the log's widest reach, the screen's bottom), or the prompt line,
+    /// PanelGap over it, wherever it stands across that reach.
     /// </summary>
     private void FitHeight()
     {
         _fitQueued = false;
         var vp = GetViewport().GetVisibleRect().Size;
-        float bottom = vp.Y - _bottom;
+        float reach = vp.X - _right - _maxWidth;
+        float bottom = vp.Y - ((vp.X + _stackWidth) / 2 > reach ? _bottom : HudTheme.BottomEdge);
         var prompt = PromptBox(vp);
-        if (_prompt.Visible && prompt.End.X > vp.X - _right - _maxWidth)
+        if (_prompt.Visible && prompt.End.X > reach)
             bottom = Mathf.Min(bottom, prompt.Position.Y - HudTheme.PanelGap);
         float used = -HudTheme.RowGap;
         foreach (var e in _entries)

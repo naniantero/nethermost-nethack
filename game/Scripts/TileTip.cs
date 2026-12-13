@@ -83,7 +83,7 @@ public partial class TileTip : CanvasLayer
         Vector2 size = _panel.GetCombinedMinimumSize();
         Vector2 view = _panel.GetViewport().GetVisibleRect().Size;
         _panel.Size = size;
-        _panel.Position = HudTip.KeepOnScreen(_at + OFFSET, size, view, 0);
+        _panel.Position = HudTip.KeepOutOfInsets(_at + OFFSET, size, view);
     }
 
     private static bool SameTile(Variant a, Variant b)

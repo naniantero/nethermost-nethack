@@ -28,7 +28,7 @@ public static class HudTip
 
     /// <summary>
     /// Puts `tip` (in a full-screen canvas) `TipGap` from `thing`, toward the middle of the screen: above or
-    /// below, centred. Kept on screen.
+    /// below, centred. Kept on screen, out of a phone's camera cutout and home indicator (a pad's tip on the Map view).
     /// </summary>
     public static void Place(Control tip, Rect2 thing, Vector2 view)
     {
@@ -37,17 +37,16 @@ public static class HudTip
         float y = thing.GetCenter().Y > view.Y / 2 ? thing.Position.Y - size.Y - HudTheme.TipGap : thing.End.Y + HudTheme.TipGap;
         var at = new Vector2(x, y);
         tip.Size = size;
-        tip.Position = KeepOnScreen(at, size, view, 0);
+        tip.Position = KeepOutOfInsets(at, size, view);
     }
-
-    /// <summary>`at` moved as little as it takes for `size` to fit in `view`, `margin` from its edges (the top left wins).</summary>
-    public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Vector2 view, float margin) =>
-        KeepOnScreen(at, size, new Rect2(margin, margin, view.X - 2 * margin, view.Y - 2 * margin));
 
     /// <summary>`at` moved as little as it takes for `size` to fit in `room` (the top left wins).</summary>
     public static Vector2 KeepOnScreen(Vector2 at, Vector2 size, Rect2 room) => new(
         Mathf.Clamp(at.X, room.Position.X, Mathf.Max(room.Position.X, room.End.X - size.X)),
         Mathf.Clamp(at.Y, room.Position.Y, Mathf.Max(room.Position.Y, room.End.Y - size.Y)));
+
+    /// <summary>`at` kept in the window minus its insets (<see cref="WindowFit.Insets"/>; the whole window on a desktop), for `size` in a window of `view`.</summary>
+    public static Vector2 KeepOutOfInsets(Vector2 at, Vector2 size, Vector2 view) => KeepOnScreen(at, size, HudTheme.ScreenRect(view).Grow(HudTheme.Edge));
 
     /// <summary>`at` kept in the window's safe area, `Edge` in (<see cref="HudTheme.ScreenRect"/>), for `size` in a window of `view`.</summary>
     public static Vector2 KeepInSafeArea(Vector2 at, Vector2 size, Vector2 view) => KeepOnScreen(at, size, HudTheme.ScreenRect(view));

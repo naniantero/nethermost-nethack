@@ -13,7 +13,8 @@ namespace NetHack3D;
 [GlobalClass]
 public partial class MessageHistoryWindow : CanvasLayer
 {
-    private const float WIDTH = 520;
+    /// <summary>The widest the history docks (narrower in a small window); public for tests.</summary>
+    public const float Width = 520;
 
     private static readonly (string Label, MessageKind? Kind)[] Tabs =
     {
@@ -94,7 +95,7 @@ public partial class MessageHistoryWindow : CanvasLayer
     /// <summary>Close's keycap for the device in use (Esc / Ⓑ).</summary>
     private void Keys() => HudButton.SetKey(_close, HudButton.BackKey());
 
-    /// <summary>Down the window's left edge, clear of a phone's camera cutout and home indicator, at most `WIDTH` wide.</summary>
+    /// <summary>Down the window's left edge, clear of a phone's camera cutout and home indicator, at most `Width` wide.</summary>
     private void Place()
     {
         var i = WindowFit.Insets();
@@ -102,7 +103,7 @@ public partial class MessageHistoryWindow : CanvasLayer
         _panel.OffsetLeft = i.Left;
         _panel.OffsetTop = i.Top;
         _panel.OffsetBottom = -i.Bottom;
-        _panel.OffsetRight = i.Left + Mathf.Min(WIDTH, room);
+        _panel.OffsetRight = i.Left + Mathf.Min(Width, room);
     }
 
     public bool IsOpen() => Visible;
