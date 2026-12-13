@@ -14,8 +14,6 @@ namespace NetHack3D;
 public partial class MessageHistoryWindow : CanvasLayer
 {
     private const float WIDTH = 520;
-    private const int LineStep = 40; // px an arrow key scrolls
-    private const double PageStep = 0.9; // of a page PgUp/PgDn scrolls: a line of the last page stays
 
     private static readonly (string Label, MessageKind? Kind)[] Tabs =
     {
@@ -154,18 +152,13 @@ public partial class MessageHistoryWindow : CanvasLayer
     /// <summary>A key while the window is open. True if it closes the window or moves in it.</summary>
     public bool HandleKey(InputEventKey e)
     {
-        var bar = _scroll.GetVScrollBar();
         switch (e.Keycode)
         {
             case Key.Escape: Close(); return true;
             case Key.Left: SetTab(_tab - 1); return true;
             case Key.Right: SetTab(_tab + 1); return true;
-            case Key.Up: _scroll.ScrollVertical -= LineStep; return true;
-            case Key.Down: _scroll.ScrollVertical += LineStep; return true;
-            case Key.Pageup: _scroll.ScrollVertical -= (int)(bar.Page * PageStep); return true;
-            case Key.Pagedown: _scroll.ScrollVertical += (int)(bar.Page * PageStep); return true;
         }
-        return false;
+        return HudTheme.ScrollKey(_scroll, e.Keycode);
     }
 
     private void Rebuild()

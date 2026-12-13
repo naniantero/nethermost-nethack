@@ -507,6 +507,23 @@ public static class HudTheme
         };
     }
 
+    public const int ScrollLineStep = 40;     // px an arrow key scrolls a text
+    public const double ScrollPageStep = 0.9; // of a page PgUp/PgDn scroll a text: a line of the last page stays
+
+    /// <summary>↑↓ and PgUp/PgDn scroll a text (the message history, Settings' Credits); false for any other key.</summary>
+    public static bool ScrollKey(ScrollContainer scroll, Key key)
+    {
+        int page = (int)(scroll.GetVScrollBar().Page * ScrollPageStep);
+        switch (key)
+        {
+            case Key.Up: scroll.ScrollVertical -= ScrollLineStep; return true;
+            case Key.Down: scroll.ScrollVertical += ScrollLineStep; return true;
+            case Key.Pageup: scroll.ScrollVertical -= page; return true;
+            case Key.Pagedown: scroll.ScrollVertical += page; return true;
+        }
+        return false;
+    }
+
     /// <summary>Scrolls `scroll` to `row()` once this frame's layout is done; nothing if the row is gone by then.</summary>
     public static void ScrollToLater(ScrollContainer scroll, System.Func<Control?> row) =>
         Callable.From(() =>

@@ -127,7 +127,7 @@ The Main menu's title mode, shown once as the app starts over the game the Core 
 _Avoid_: pause menu, game menu
 
 **Settings menu**:
-The game's own settings (not NetHack's `O` options), a choice in the Main menu: the Newcomer hints switch and "Show seen hints again", then Back to the Main menu.
+The game's own settings (not NetHack's `O` options), a choice in the Main menu, in pages: Tips (the Newcomer hints switch and "Show seen hints again") and Credits (who made what the game is built from, and the licenses' texts), Credits last; Back goes from a page to the list, and from the list to the Main menu.
 _Avoid_: options
 
 **Background save**:

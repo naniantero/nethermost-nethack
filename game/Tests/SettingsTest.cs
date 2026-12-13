@@ -8,7 +8,8 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter) and pad Select open the
 /// Main menu (Resume, New game, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
-/// in it, and Settings' Back (Esc, B) goes back to it. An Esc that something else is waiting for (the
+/// in it, opening on its pages (Tips, Credits); a page's Back goes to the pages,
+/// the pages' Back (Esc, B) to it. An Esc that something else is waiting for (the
 /// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
 /// again, saved across a restart.
 /// </summary>
@@ -46,16 +47,37 @@ public static class SettingsTest
         ctx.Check("menu: ↓ again lights Settings", main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
         await ctx.Key(Godot.Key.Enter);
         ctx.Check("menu: Enter on Settings opens Settings in its place", main.Settings.IsOpen() && !main.MainMenu.IsOpen());
-        ctx.Check("settings: the cursor starts on Newcomer hints", main.Settings.CursorText() == "Off", main.Settings.CursorText());
+        ctx.Check("settings: it opens on its pages, the cursor on Tips", main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Tips", main.Settings.CursorText());
         await ctx.WaitSeconds(0.1);
         await ctx.Shot("settings_1280");
+        await ctx.Key(Godot.Key.Enter);
+        ctx.Check("settings: Enter opens Tips, the cursor on Newcomer hints", main.Settings.Shown() == SettingsView.Page.Tips && main.Settings.CursorText() == "Off", main.Settings.CursorText());
+        await ctx.WaitSeconds(0.1);
+        await ctx.Shot("settings_tips_1280");
         await ctx.Key(Godot.Key.Tab);
         await ctx.Key(Godot.Key.Tab);
         ctx.Check("settings: Tab walks on to Back", main.Settings.CursorText() == "Back", main.Settings.CursorText());
         await ctx.Key(Godot.Key.Tab, shift: true);
         ctx.Check("settings: Shift-Tab goes back to Reset", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
         await ctx.Key(Godot.Key.Escape);
-        ctx.Check("settings: Esc goes back to the Main menu, on Settings",
+        ctx.Check("settings: Esc on Tips goes back to the pages, on Tips", main.Settings.IsOpen() && main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Tips", main.Settings.CursorText());
+        await ctx.Key(Godot.Key.Down);
+        await ctx.Key(Godot.Key.Enter);
+        ctx.Check("settings: ↓ and Enter open Credits", main.Settings.Shown() == SettingsView.Page.Credits);
+        string credits = main.Settings.CreditsText();
+        ctx.Check("settings: Credits names NetHack, Godot and the fonts, with their licenses' texts",
+            credits.Contains("Stichting Mathematisch Centrum") && credits.Contains("Godot Engine contributors") && credits.Contains("Cinzel")
+            && credits.Contains("NETHACK GENERAL PUBLIC LICENSE") && credits.Contains("SIL OPEN FONT LICENSE") && credits.Contains("Permission is hereby granted"),
+            credits.Length.ToString());
+        await ctx.WaitSeconds(0.1);
+        await ctx.Shot("settings_credits_1280");
+        await ctx.Key(Godot.Key.Down);
+        ctx.Check("settings: ↓ on Credits scrolls, stays there", main.Settings.Shown() == SettingsView.Page.Credits && main.Settings.Scrolled() > 0,
+            main.Settings.Scrolled().ToString());
+        await ctx.Key(Godot.Key.Escape);
+        ctx.Check("settings: Esc on Credits goes back to the pages, on Credits", main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Credits", main.Settings.CursorText());
+        await ctx.Key(Godot.Key.Escape);
+        ctx.Check("settings: Esc on the pages goes back to the Main menu, on Settings",
             !main.Settings.IsOpen() && main.MainMenu.IsOpen() && main.MainMenu.Highlighted() == MainMenuView.Choice.Settings);
         await ctx.Key(Godot.Key.Escape);
         ctx.Check("menu: Esc closes it, back to the game", !main.MainMenu.IsOpen() && !main.Settings.IsOpen() && !main.Hub.IsOpen());
@@ -135,8 +157,10 @@ public static class SettingsTest
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
+        await ctx.Key(Godot.Key.Enter); // Tips
         await ctx.Key(Godot.Key.Down); // from Newcomer hints down to Reset
         await ctx.Key(Godot.Key.Enter);
+        await ctx.Key(Godot.Key.Escape);
         await ctx.Key(Godot.Key.Escape);
         await ctx.Key(Godot.Key.Escape);
         await ctx.WaitFrame();
