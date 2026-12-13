@@ -57,6 +57,16 @@ public class PersonasTests
     [InlineData("pad")]
     [InlineData("keys")]
     [InlineData("touch")]
+    public void Allows_ZoomOnEveryDevice(string input) // each zooms its own way: right stick, wheel, pinch
+    {
+        Assert.Null(Personas.Allows(input, "press", Args("""{"zoom":"out"}""")));
+        Assert.Null(Personas.Allows(input, "press", Args("""{"zoom":"in"}""")));
+    }
+
+    [Theory]
+    [InlineData("pad")]
+    [InlineData("keys")]
+    [InlineData("touch")]
     public void Allows_ReadingIsNotInput(string input)
     {
         Assert.Null(Personas.Allows(input, "screen", new JsonObject()));

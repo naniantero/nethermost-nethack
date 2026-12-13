@@ -1,6 +1,6 @@
 # 92 — Tester tool: `press zoom` is refused for every persona
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261213-140731
@@ -30,3 +30,7 @@ A smaller tool gap from the same tester: `type "^d"` types a caret and a d, not 
 has its zoom: the right stick, the wheel, a pinch). Cases in `dotnet/NetHack3D.Testers.Tests/PersonasTests.cs`: keys,
 pad and touch each allow `{zoom: "out"}`. `TesterTools.cs`, the `type` description: "Text only: for Ctrl or Alt keys use
 press (\"ctrl+d\")." Then judge the camera in the next run (issue 07).
+
+## Comments
+
+2026-12-13: done. A `press` with only `zoom` passes `Personas.Allows` for every input (the right stick, the wheel, a pinch). `type`'s description says to use `press "ctrl+d"` for Ctrl or Alt keys. Case `PersonasTests.Allows_ZoomOnEveryDevice`.

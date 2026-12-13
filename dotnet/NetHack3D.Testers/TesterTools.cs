@@ -131,7 +131,7 @@ public sealed class TesterTools(TesterSession session)
         return session.Forward(tester, "press", req);
     }
 
-    [McpServerTool(Name = "type"), Description("Type text, a character at a time.")]
+    [McpServerTool(Name = "type"), Description("Type text, a character at a time. Text only: for Ctrl or Alt keys use press (\"ctrl+d\").")]
     public Task<string> Type([Description("Your tester id.")] string tester, [Description("The text.")] string text) =>
         session.Forward(tester, "type", new JsonObject { ["op"] = "type", ["text"] = text });
 

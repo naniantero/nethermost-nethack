@@ -51,6 +51,7 @@ public static class Personas
     {
         if (tool is not ("press" or "type" or "tap" or "tap_tile")) return null; // reading the screen isn't input
         if (tool == "press" && AgentKeys.TooMany(k => args[k] != null)) return AgentKeys.OnePress;
+        if (tool == "press" && args["zoom"] != null) return null; // every device zooms: right stick, wheel, pinch
         switch (input)
         {
             case "pad":
