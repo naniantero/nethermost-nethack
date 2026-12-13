@@ -569,9 +569,9 @@ public static class HudTheme
         return new TextureRect
         {
             Texture = tex,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, // before Size: a Size set first clamps to the SVG's 24 px
             CustomMinimumSize = size,
             Size = size,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             Modulate = tint,
             MouseFilter = Control.MouseFilterEnum.Ignore,

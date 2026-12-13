@@ -96,6 +96,10 @@ public static class HudLayoutTest
         ctx.Check("layout: Hungry shows a status icon", icon != null && icon.IsVisibleInTree());
         if (icon != null)
         {
+            Rect2 pic = icon.GetChildren().OfType<TextureRect>().FirstOrDefault()?.GetGlobalRect() ?? default;
+            ctx.Check("layout: the status icon's picture is centred in its tile",
+                pic.Size.X > 0 && pic.GetCenter().DistanceTo(icon.GetGlobalRect().GetCenter()) < 0.5f,
+                $"picture {pic} tile {icon.GetGlobalRect()}");
             at = icon.GetGlobalRect().GetCenter();
             ctx.Hover(at);
             await ctx.WaitSeconds(HoverTip.Delay + 0.3);
