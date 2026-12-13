@@ -61,10 +61,11 @@ public sealed class NetHackBridgeClient
     /// An exported build may have opened its pack by a relative path (iOS: "./NetHack3D.pck") and reopens it
     /// for every load; once the Core changes the working directory, every resource not yet loaded (monster
     /// models, icons) fails. Registering the pack again by its absolute path, before the first start, keeps them.
+    /// Android's pack is the APK's assets, read the same from any directory (and its working directory, `/`, can't be listed).
     /// </summary>
     private static void PinPack()
     {
-        if (_packPinned || !OS.HasFeature("template"))
+        if (_packPinned || !OS.HasFeature("template") || OS.HasFeature("android"))
             return;
         _packPinned = true;
         foreach (string pck in System.IO.Directory.EnumerateFiles(System.IO.Directory.GetCurrentDirectory(), "*.pck"))

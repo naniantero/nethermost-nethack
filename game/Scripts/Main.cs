@@ -435,16 +435,32 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>
+    /// Copies a file out of the game's pack. Not DirAccess.CopyAbsolute: it opens the source by a path without
+    /// `res://`, which an Android export's pack (the APK's assets) cannot open.
+    /// </summary>
+    private static Error CopyFromPack(string from, string to)
+    {
+        byte[] bytes = Godot.FileAccess.GetFileAsBytes(from);
+        if (Godot.FileAccess.GetOpenError() != Error.Ok)
+            return Godot.FileAccess.GetOpenError();
+        using var fa = Godot.FileAccess.Open(to, Godot.FileAccess.ModeFlags.Write);
+        if (fa == null)
+            return Godot.FileAccess.GetOpenError();
+        fa.StoreBuffer(bytes);
+        return Error.Ok;
+    }
+
     private string PrepareRuntime()
     {
         DirAccess.MakeDirRecursiveAbsolute(RuntimeDir + "/save");
         foreach (var f in DataFiles)
         {
-            var err = DirAccess.CopyAbsolute("res://nethack_data/" + f, RuntimeDir + "/" + f);
+            var err = CopyFromPack("res://nethack_data/" + f, RuntimeDir + "/" + f);
             if (err != Error.Ok)
                 GD.PushError($"copy {f} failed: {err} (run gdext/build.sh)");
         }
-        DirAccess.CopyAbsolute("res://nethackrc", RuntimeDir + "/nethackrc");
+        CopyFromPack("res://nethackrc", RuntimeDir + "/nethackrc");
         if (Character != "")
         {
             string rc = Godot.FileAccess.GetFileAsString(RuntimeDir + "/nethackrc");

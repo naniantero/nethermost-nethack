@@ -108,6 +108,24 @@ On a phone or tablet the HUD is drawn in the screen's points (`WindowFit`, 3× o
 (`HudButton.KeysShown`): no keycaps, key hints or their room, but a pad button's keycap while the pad is used
 (`HudButton.CapShown`).
 
+## Build and run on Android (phone, tablet)
+Android SDK and NDK (Android Studio's SDK Manager, `~/Library/Android/sdk`), a JDK 17+ set in Godot's Editor Settings
+(`export/android/java_sdk_path`) and Godot 4.7 .NET export templates. Do the macOS native build first: the Android one
+reuses its generated `date.c`, `nhlua.h` and `nhdat`. The debug key is Android Studio's (`~/.android/debug.keystore`).
+```sh
+./gdext/build-android.sh                     # Core + Bridge for arm64-v8a -> game/bin/libnethack.android.template_debug.arm64.so
+./gdext/build-android.sh template_release
+GODOT_ANDROID_KEYSTORE_DEBUG_PATH=~/.android/debug.keystore GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey \
+  GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android \
+  godot-mono --headless --path game --export-debug Android ../build/android/export/Nethermost.apk
+~/Library/Android/sdk/platform-tools/adb install -r build/android/export/Nethermost.apk   # USB debugging on
+~/Library/Android/sdk/platform-tools/adb shell monkey -p fi.matkala.nethermost -c android.intent.category.LAUNCHER 1
+~/Library/Android/sdk/platform-tools/adb logcat -s godot   # the game's output
+```
+The HUD is drawn in Android's dp (`WindowFit`: screen dpi / 160, 1.33 on a Galaxy Tab A9), with no keys, as on iOS.
+The export runs C# on .NET for Android, which Godot still calls experimental; only arm64-v8a is built (add `x86_64` to
+`build-android.sh` and the preset's architectures for an emulator).
+
 ## Monster models
 A species with `game/models/monsters/<species>.glb` (spaces as `_`) stands in the Level as a
 model instead of its Card: idle loop, walk loop when it moves, facing the Hero at rest.
