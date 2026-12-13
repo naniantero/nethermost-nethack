@@ -1,6 +1,6 @@
 # 44 — Digging on the phone takes about five taps a Tile
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-193558, 20261212-231038
@@ -40,3 +40,8 @@ hold yourself, Dig down), but she didn't find it, and nothing points to it.
 Next: `dotnet/NetHack3D.Core/HereActions.cs` `For`: while the Hero stands in a pit (`TerrainKind.Pit` on her Tile) and the
 pack holds a digging tool, "Dig down" first (the `TileCommands.Dig` entry, made internal): the Here panel's Primary, one
 tap on touch, Ⓧ on the pad, no key taken from anyone. Case in `HereActionsTests`.
+
+2026-12-13: done for digging down. While the Hero is down in a pit (`TileFlags.InPit` on her Tile) with a digging tool,
+`HereActions.For` puts "Dig down" (`TileCommands.DigDown`, the Hero's ring's entry) first: the Here panel's Primary, one
+tap on touch, Ⓧ on the pad. Case `HereActionsTests.InAPit_WithAPickAxe_DigDownComesFirst`. The first apply still goes
+through Favourites or the Hero's ring.

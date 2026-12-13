@@ -9,10 +9,13 @@ public static class HereActions
 {
     private const int Max = 2;
 
-    /// <summary>Up to two actions, the most likely first: stairs, then Pick up, Loot, then the feature's verbs.</summary>
+    /// <summary>Up to two actions, the most likely first: Dig down while in a pit with a digging tool (dig.c stops a dig
+    /// down at the pit, agent-tester issue 44), stairs, then Pick up, Loot, then the feature's verbs.</summary>
     public static IReadOnlyList<CommandEntry> For(Snapshot s)
     {
         var list = new List<CommandEntry>();
+        if (s.Hero.Index < s.Flags.Length && MapConstants.InPit(s.Flags, s.Hero.Index) && TileCommands.DigDown(s) is { } digDown)
+            list.Add(digDown);
         string f = s.HereFeature;
         // stairs_description(): "staircase down to level 3", "branch ladder up to …", "staircase up out of the dungeon".
         if (f.Contains("staircase down", StringComparison.Ordinal) || f.Contains("ladder down", StringComparison.Ordinal))

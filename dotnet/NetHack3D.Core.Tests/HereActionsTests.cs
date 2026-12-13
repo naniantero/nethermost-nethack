@@ -24,6 +24,25 @@ public class HereActionsTests
     }
 
     [Fact]
+    public void InAPit_WithAPickAxe_DigDownComesFirst()
+    {
+        // Issue 44: dig.c stops a dig down at the pit; the second apply is the Here panel's Primary, one tap.
+        var pick = Fixtures.Item("x", "(", "a pick-axe");
+        var s = Fixtures.Map(hero: new TilePos(10, 5), invent: new[] { pick });
+        s.Flags[s.Hero.Index] |= (byte)TileFlags.InPit;
+        var first = HereActions.For(s)[0];
+        Assert.Equal("Dig down", first.Label);
+        Assert.Equal("x", first.Pick);
+        Assert.True(HereActions.Worth(s));
+
+        var noPit = Fixtures.Map(hero: new TilePos(10, 5), invent: new[] { pick });
+        Assert.Empty(HereActions.For(noPit));
+        var noPick = Fixtures.Map(hero: new TilePos(10, 5));
+        noPick.Flags[noPick.Hero.Index] |= (byte)TileFlags.InPit;
+        Assert.Empty(HereActions.For(noPick));
+    }
+
+    [Fact]
     public void Items_PickUp()
     {
         var s = Here("", Item("a dagger"));

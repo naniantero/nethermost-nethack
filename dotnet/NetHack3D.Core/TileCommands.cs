@@ -100,8 +100,8 @@ public static class TileCommands
                 list.Add(Commands.GoUp);
             DoorsBeside(s, TerrainKind.DoorClosed, "Open", "o", list);
             DoorsBeside(s, TerrainKind.DoorOpen, "Close", "c", list);
-            if (DiggingTool(s.Invent) is { } digger)
-                list.Add(Dig("Dig down", digger, '>'));
+            if (DigDown(s) is { } digDown)
+                list.Add(digDown);
             list.Add(Commands.PickUp);
             list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
@@ -172,6 +172,10 @@ public static class TileCommands
         if (s.Spells.Count > 0)
             list.Add(Commands.Cast);
     }
+
+    /// <summary>"Dig down" with the pack's digging tool, or null without one: the Hero's ring, and the Here panel's first
+    /// action while the Hero is down in a pit (agent-tester issue 44).</summary>
+    public static CommandEntry? DigDown(Snapshot s) => DiggingTool(s.Invent) is { } digger ? Dig("Dig down", digger, '>') : null;
 
     /// <summary>Apply the digging tool, its direction answered (dig.c use_pick_axe asks "In what direction do you want to dig?").</summary>
     private static CommandEntry Dig(string label, InventoryItem tool, char dir) =>
