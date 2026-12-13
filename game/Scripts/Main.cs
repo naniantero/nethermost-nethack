@@ -1561,7 +1561,7 @@ public partial class Main : Node3D
             _pointer = true;
             SendKey(PadInput.DirKey(v));
         }
-        _padNext = now + (ulong)(PadInput.RepeatSeconds * 1000.0 * (_padNext == 0 ? 2.0 : 1.0));
+        _padNext = now + (ulong)(PadDirection.RepeatAfter(first: _padNext == 0) * 1000.0);
     }
 
     public override void _Process(double delta)

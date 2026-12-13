@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using NetHack3D.Core;
@@ -67,6 +68,18 @@ public sealed class GameSession
             await _ctx.WaitFrame();
         await _ctx.WaitSeconds(0.1);
         return ok();
+    }
+
+    /// <summary>Wizard mode's ^W: wishes for <paramref name="what"/>; the item that came into the pack, or null.</summary>
+    public async Task<InventoryItem?> Wish(string what)
+    {
+        var had = Snap.Invent.Select(i => i.Letter).ToHashSet();
+        Main.SendKey(KeyCodes.Ctrl('w'));
+        await Until(() => Snap.TextInput != null);
+        Main.Bridge.SendText(what);
+        await Until(() => Snap.TextInput == null);
+        await Quiet();
+        return Snap.Invent.FirstOrDefault(i => !had.Contains(i.Letter));
     }
 
     /// <summary>Gives the game time to do something it shouldn't, before a check that nothing happened (no Snapshot, no turn).</summary>

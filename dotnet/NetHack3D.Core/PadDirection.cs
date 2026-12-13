@@ -8,6 +8,10 @@ public static class PadDirection
     public const float DeadZone = 0.5f;
     public const double RepeatSeconds = 0.18;
 
+    /// <summary>A held direction's wait before its next step: twice <see cref="RepeatSeconds"/> before the first repeat,
+    /// so a tap stays one step, then one each.</summary>
+    public static double RepeatAfter(bool first) => first ? 2 * RepeatSeconds : RepeatSeconds;
+
     /// <summary>A stick held this long on the Map view steps its cursor <see cref="MapFastStep"/> Tiles a step (agent-tester issue 81).</summary>
     public const double MapFastAfterSeconds = 0.5;
 

@@ -139,7 +139,7 @@ public static class TextInputTest
         await Axis(JoyAxis.LeftX, 1f);
         await ctx.WaitSeconds(1.0, realTime: true); // held: a step at once, then one each PadInput.RepeatSeconds after twice that
         await Axis(JoyAxis.LeftX, 0f);
-        int held = "qwertyuiop".IndexOf(main.TextInput.HotKey(), System.StringComparison.Ordinal) - 1;
+        int held = string.Concat(new PadKeyboard().Rows[1]).IndexOf(main.TextInput.HotKey(), System.StringComparison.Ordinal) - 1;
         ctx.Check("text: a held stick repeats the keyboard's step, as on the Map (agent-tester issue 43)", held >= 4,
             $"{held} keys from w: {main.TextInput.HotKey()}");
         ctx.Root.PushInput(TestContext.KeyEvent(Godot.Key.Escape));

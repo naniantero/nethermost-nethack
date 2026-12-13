@@ -135,7 +135,7 @@ public static class HintsTest
             .Where(t => t.InBounds && main.CurrentSnapshot.Terrain[t.Index] == (byte)TerrainKind.Floor && main.CurrentSnapshot.Monsters[t.Index] < 0)
             .Select(t => (Tile: t, Point: main.Cam.UnprojectPosition(LevelView.TileCentre(t.X, t.Y))))
             .FirstOrDefault(c => !beside.Grow(HudTheme.SpaceS).HasPoint(c.Point));
-        if (step.Point == default)
+        if (step.Tile == default)
             ctx.Skip("hints: a click on the ground beside a card walks the Hero", "no open floor beside the Hero clear of the card");
         else
         {

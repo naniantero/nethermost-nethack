@@ -316,7 +316,7 @@ public partial class TextPrompt : CanvasLayer
                 if (act && dir != 0 && _stick != was)
                 {
                     PadMove(axis == JoyAxis.LeftX ? dir : 0, axis == JoyAxis.LeftY ? dir : 0);
-                    _stickRepeat = 2 * PadInput.RepeatSeconds; // as Main's walk: the first repeat waits twice as long
+                    _stickRepeat = PadDirection.RepeatAfter(first: true); // as Main's walk
                 }
                 else if (_stick == Vector2I.Zero)
                     _stickRepeat = 0;
@@ -464,7 +464,7 @@ public partial class TextPrompt : CanvasLayer
         if (_stickRepeat > 0 && _stick != Vector2I.Zero && KeyboardShown() && (_stickRepeat -= delta) <= 0)
         {
             PadMove(_stick.X, _stick.Y); // a held stick steps on; the D-pad stays one key a press
-            _stickRepeat += PadInput.RepeatSeconds;
+            _stickRepeat += PadDirection.RepeatAfter(first: false);
         }
     }
 

@@ -70,8 +70,8 @@ public static class AgentViewTest
         faded.QueueFree();
 
         int turn = StatusLine.Turn(game.Snap);
-        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { ["time"] = $"{turn + 1000}" }, Messages = new[] { "A line from the turn before." } });
-        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { ["time"] = $"{turn + 1001}" } });
+        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { [StatusLine.TurnKey] = $"{turn + 1000}" }, Messages = new[] { "A line from the turn before." } });
+        game.Main.Messages.Apply(new Snapshot { Status = new System.Collections.Generic.Dictionary<string, string> { [StatusLine.TurnKey] = $"{turn + 1001}" } });
         await ctx.Settle();
         var (withEarlier, _) = walker.Walk(ctx.Root, game.Snap);
         ctx.Check("agentview: a log line from an earlier turn reads (dimmed) (issue 47)",
@@ -284,85 +284,74 @@ public static class AgentViewTest
         // shift+<letter> along a straight corridor (the Level wizard-mapped, the Hero travelled to its start), then across
         // a room a cursed scroll of light made dark. Each should run on as on lit floor.
         await game.Quiet();
-        var ways = new[] { ("l", 1, 0), ("h", -1, 0), ("j", 0, 1), ("k", 0, -1) };
-        TilePos On(TilePos p, (string, int, int) w, int n) => new(p.X + w.Item2 * n, p.Y + w.Item3 * n);
-        async Task RunsOn(string where, TilePos from, (string Key, int, int) way)
+        var ways = TileCommands.MoveKeys.Where(m => m.Step.X == 0 || m.Step.Y == 0).ToList(); // orthogonal: h j k l
+        TilePos On(TilePos p, TilePos step, int n) => new(p.X + step.X * n, p.Y + step.Y * n);
+        async Task RunsOn(string where, TilePos from, char key)
         {
-            await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "shift+" + way.Key });
+            await port.Handle(new JsonObject { ["op"] = "press", ["key"] = $"shift+{key}" });
             await game.Until(() => game.Snap.Hero != from);
             await game.Quiet(1.0);
             int ran = System.Math.Max(System.Math.Abs(game.Snap.Hero.X - from.X), System.Math.Abs(game.Snap.Hero.Y - from.Y));
             ctx.Check($"agentview: port press shift+<direction> runs on {where} (issue 05)", ran >= 2,
-                $"shift+{way.Key}: {from} -> {game.Snap.Hero}; said {string.Join(" / ", game.Said.TakeLast(3))}");
+                $"shift+{key}: {from} -> {game.Snap.Hero}; said {string.Join(" / ", game.Said.TakeLast(3))}");
         }
+        // Wizard mode's ^T to `to`, past NetHack's getpos help the game's first getpos shows (issue 101); whether she got there.
+        async Task<bool> Teleport(TilePos to)
+        {
+            game.Main.SendKey(KeyCodes.Ctrl('t'));
+            await game.Until(() => game.Main.Getpos.IsOpen() || game.Snap.Menu != null);
+            if (game.Snap.Menu != null)
+            {
+                game.Main.SendKey(KeyCodes.Esc);
+                await game.Until(() => game.Main.Getpos.IsOpen());
+            }
+            game.Main.Getpos.Point(to);
+            game.Main.Getpos.ConfirmButton.EmitSignal(BaseButton.SignalName.Pressed);
+            return await game.Until(() => game.Snap.Hero == to);
+        }
+        string Where() => $"getpos {game.Main.Getpos.IsOpen()} prompt '{game.Snap.Prompt}' menu {game.Snap.Menu?.Prompt} items {game.Main.Items.IsOpen()}; said {string.Join(" / ", game.Said.TakeLast(4))}";
 
         game.Main.SendKey(KeyCodes.Ctrl('f')); // wizard mode: map the Level
         await game.Quiet();
         bool Corr(TilePos p) => p.InBounds && game.Snap.Terrain[p.Index] == (byte)TerrainKind.Corridor;
         var straight = Enumerable.Range(0, game.Snap.Terrain.Length).Select(TilePos.FromIndex)
             .SelectMany(p => ways.Select(w => (At: p, Way: w)))
-            .FirstOrDefault(c => Enumerable.Range(0, 5).All(n => Corr(On(c.At, c.Way, n))));
-        if (straight.Way.Item1 == null)
+            .FirstOrDefault(c => Enumerable.Range(0, 5).All(n => Corr(On(c.At, c.Way.Step, n))));
+        if (straight.Way.Key == default)
             ctx.Skip("agentview: port press shift+<direction> runs on in a straight corridor (issue 05)", "no straight corridor of five Tiles");
+        else if (!await Teleport(straight.At))
+            ctx.Skip("agentview: port press shift+<direction> runs on in a straight corridor (issue 05)", $"teleport to {straight.At} ended at {game.Snap.Hero}; {Where()}");
         else
-        {
-            game.Main.SendKey(KeyCodes.Ctrl('t')); // wizard mode: teleport where the cursor says
-            await game.Until(() => game.Main.Getpos.IsOpen() || game.Snap.Menu != null);
-            if (game.Snap.Menu != null) // the game's first getpos shows NetHack's getpos help (issue 101)
-            {
-                game.Main.SendKey(KeyCodes.Esc);
-                await game.Until(() => game.Main.Getpos.IsOpen());
-            }
-            game.Main.Getpos.Point(straight.At);
-            game.Main.Getpos.ConfirmButton.EmitSignal(BaseButton.SignalName.Pressed);
-            await game.Until(() => game.Snap.Hero == straight.At);
-            await game.Quiet();
-            if (game.Snap.Hero != straight.At)
-                ctx.Skip("agentview: port press shift+<direction> runs on in a straight corridor (issue 05)", $"teleport to {straight.At} ended at {game.Snap.Hero}; getpos {game.Main.Getpos.IsOpen()} prompt '{game.Snap.Prompt}' menu {game.Snap.Menu != null}; said {string.Join(" / ", game.Said.TakeLast(4))}");
-            else
-                await RunsOn("in a straight corridor", straight.At, straight.Way);
-        }
+            await RunsOn("in a straight corridor", straight.At, straight.Way.Key);
 
         bool Floor(TilePos p) => p.InBounds && game.Snap.Terrain[p.Index] == (byte)TerrainKind.Floor;
         var open = Enumerable.Range(0, game.Snap.Terrain.Length).Select(TilePos.FromIndex)
             .SelectMany(p => ways.Select(w => (At: p, Way: w)))
-            .FirstOrDefault(c => Enumerable.Range(-1, 6).All(n => Floor(On(c.At, c.Way, n)))
-                && Floor(On(c.At, (c.Way.Item1, c.Way.Item3, c.Way.Item2), 1)) && Floor(On(c.At, (c.Way.Item1, -c.Way.Item3, -c.Way.Item2), 1)));
-        if (open.Way.Item1 == null)
+            .FirstOrDefault(c => Enumerable.Range(-1, 6).All(n => Floor(On(c.At, c.Way.Step, n)))
+                && Floor(On(c.At, new TilePos(c.Way.Step.Y, c.Way.Step.X), 1)) && Floor(On(c.At, new TilePos(-c.Way.Step.Y, -c.Way.Step.X), 1)));
+        if (open.Way.Key == default)
             ctx.Skip("agentview: port press shift+<direction> runs on in a dark room (issue 05)", "no room floor six Tiles long");
         else
         {
-            game.Main.SendKey(KeyCodes.Ctrl('t'));
-            await game.Until(() => game.Main.Getpos.IsOpen());
-            game.Main.Getpos.Point(open.At);
-            game.Main.Getpos.ConfirmButton.EmitSignal(BaseButton.SignalName.Pressed);
-            await game.Until(() => game.Snap.Hero == open.At);
+            bool there = await Teleport(open.At);
             await game.Quiet();
-            var had = game.Snap.Invent.Select(i => i.Letter).ToHashSet();
-            game.Main.SendKey(KeyCodes.Ctrl('w'));
-            await game.Until(() => game.Snap.TextInput != null);
-            game.Main.Bridge.SendText("cursed scroll of light");
-            await game.Until(() => game.Snap.TextInput == null);
-            await game.Quiet();
-            var scroll = game.Snap.Invent.FirstOrDefault(i => !had.Contains(i.Letter));
-            string asked = "";
+            var scroll = there ? await game.Wish("cursed scroll of light") : null;
             if (scroll != null)
             {
                 game.Main.SendKey('r');
                 await game.Until(() => game.Snap.Prompt != "" || game.Snap.Menu != null);
-                asked = $"prompt '{game.Snap.Prompt}' menu {game.Snap.Menu?.Prompt} items {game.Main.Items.IsOpen()}";
                 char letter = scroll.Letter[0];
                 await ctx.Key(Godot.Key.A + (letter - 'a'), letter); // the Items view answers the question
                 await game.Until(() => game.Snap.Invent.All(i => i.Letter != scroll.Letter));
                 await game.Quiet();
                 for (int i = 0; i < 3 && (game.Main.Items.IsOpen() || game.Snap.Menu != null); i++) await ctx.Key(Godot.Key.Escape);
             }
-            bool dark = (game.Snap.Flags[On(open.At, open.Way, 2).Index] & (byte)TileFlags.Lit) == 0;
+            bool dark = (game.Snap.Flags[On(open.At, open.Way.Step, 2).Index] & (byte)TileFlags.Lit) == 0;
             if (game.Snap.Hero != open.At || !dark)
                 ctx.Skip("agentview: port press shift+<direction> runs on in a dark room (issue 05)",
-                    $"hero {game.Snap.Hero} (wanted {open.At}), scroll {scroll?.Letter}, asked {asked}, dark {dark}; now prompt '{game.Snap.Prompt}' menu {game.Snap.Menu?.Prompt} items {game.Main.Items.IsOpen()}; said {string.Join(" / ", game.Said.TakeLast(4))}");
+                    $"hero {game.Snap.Hero} (wanted {open.At}), scroll {scroll?.Letter}, dark {dark}; {Where()}");
             else
-                await RunsOn("in a dark room", open.At, open.Way);
+                await RunsOn("in a dark room", open.At, open.Way.Key);
         }
 
         try

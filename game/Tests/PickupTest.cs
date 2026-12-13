@@ -25,15 +25,6 @@ public static class PickupTest
             return;
         var main = g.Main;
 
-        async Task Wish(string what)
-        {
-            main.SendKey(KeyCodes.Ctrl('w'));
-            await g.Until(() => g.Snap.TextInput != null);
-            main.Bridge.SendText(what);
-            await g.Until(() => g.Snap.TextInput == null);
-            await g.Quiet();
-        }
-
         async Task Answer(string letter)
         {
             await g.Until(() => g.Snap.Menu != null);
@@ -43,12 +34,12 @@ public static class PickupTest
 
         foreach (var wish in new[] { "dagger", "food ration", "ring mail" })
         {
-            await Wish(wish);
+            await g.Wish(wish);
             string letter = g.Snap.Invent.Last(it => it.Name.Contains(wish.Split(' ')[0])).Letter;
             main.SendKey('d');
             await Answer(letter);
         }
-        await Wish("blindfold");
+        await g.Wish("blindfold");
         main.SendKey('P');
         await Answer(g.Snap.Invent.First(it => it.Name.Contains("blindfold")).Letter);
         ctx.Check("pickup: the blindfold is on", g.Said.Any(s => s.Contains("can't see")), string.Join(" | ", g.Said.TakeLast(3)));

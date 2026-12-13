@@ -116,7 +116,7 @@ A short one-time explainer the first time something happens (game start, a monst
 _Avoid_: tutorial popup, hint card (a Card is a monster's tile)
 
 **Here panel**:
-The bottom-centre panel naming what lies on the Hero's own Tile (its feature and objects, as `:` would show them by sight) over up to two quick actions (Go down, Pick up, Loot, Quaff…) and "Other…", which swaps them for the Tile's other commands and a Back button. It shows each action's key, or its pad button while a pad is connected: X does the first action, A shows the other commands, B goes back. On a phone or tablet it is *folded* to its title row on every new Tile, until a tap opens it (not while a pad is connected). Core model: `HereActions`.
+The bottom-centre panel naming what lies on the Hero's own Tile (its feature and objects, as `:` would show them by sight) over up to two quick actions (Go down, Pick up, Loot, Quaff…) and "Other…", which swaps them for the Tile's other commands and a Back button. It shows each action's key, or its pad button while a pad is connected: X does the first action, A shows the other commands, B goes back. On a phone or tablet it is *folded* to its title row on every new Tile, until a tap opens it; on a desktop only on stairs and ladders, until a click or Tab (not while a pad is connected). Core model: `HereActions`.
 _Avoid_: tile info, floor panel
 
 **Main menu**:

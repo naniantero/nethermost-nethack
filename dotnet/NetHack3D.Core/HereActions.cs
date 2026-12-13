@@ -43,12 +43,15 @@ public static class HereActions
     }
 
     // stairs_description(): "staircase down to level 3", "branch ladder up to …", "staircase up out of the dungeon".
+    private const string StaircaseDown = "staircase down", LadderDown = "ladder down";
+    private const string StaircaseUp = "staircase up", LadderUp = "ladder up";
     private static bool StairsDown(string f) =>
-        f.Contains("staircase down", StringComparison.Ordinal) || f.Contains("ladder down", StringComparison.Ordinal);
+        f.Contains(StaircaseDown, StringComparison.Ordinal) || f.Contains(LadderDown, StringComparison.Ordinal);
     private static bool StairsUp(string f) =>
-        f.Contains("staircase up", StringComparison.Ordinal) || f.Contains("ladder up", StringComparison.Ordinal);
+        f.Contains(StaircaseUp, StringComparison.Ordinal) || f.Contains(LadderUp, StringComparison.Ordinal);
 
-    /// <summary>True on stairs or a ladder, either way.</summary>
+    /// <summary>True on stairs or a ladder, either way: there a desktop's Here panel starts folded, as a veteran met it on
+    /// every staircase (agent-tester issue 99).</summary>
     public static bool OnStairs(Snapshot s) => StairsDown(s.HereFeature) || StairsUp(s.HereFeature);
 
     /// <summary>True when the Tile holds something to show: objects, or a feature with an action.</summary>

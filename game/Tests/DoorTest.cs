@@ -87,10 +87,7 @@ public static class DoorTest
 
         // ── with a key, Unlock ──
         main.Ring.Close();
-        main.SendKey(KeyCodes.Ctrl('w'));
-        await g.Until(() => g.Snap.TextInput != null);
-        main.Bridge.SendText("blessed skeleton key");
-        ctx.Check("door: a key wished for", await g.Until(() => g.Snap.Invent.Any(it => it.Name.Contains("key"))),
+        ctx.Check("door: a key wished for", (await g.Wish("blessed skeleton key"))?.Name.Contains("key") == true,
             string.Join(",", g.Snap.Invent.Select(it => it.Name)));
         g.Said.Clear();
         await StickEast();

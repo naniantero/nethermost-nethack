@@ -6,6 +6,13 @@ namespace NetHack3D.Core.Tests;
 public class PadDirectionTests
 {
     [Fact]
+    public void A_held_direction_waits_twice_as_long_before_its_first_repeat()
+    {
+        Assert.Equal(2 * PadDirection.RepeatSeconds, PadDirection.RepeatAfter(first: true));
+        Assert.Equal(PadDirection.RepeatSeconds, PadDirection.RepeatAfter(first: false));
+    }
+
+    [Fact]
     public void Maps_eight_ways_and_the_dead_zone()
     {
         Assert.Equal((0f, 0f), PadDirection.ApplyDeadZone(0.2f, 0.2f));

@@ -27,7 +27,7 @@ public partial class MessageLog : CanvasLayer
     // both "old": the log drops the plain old ones first, then the important ones, and the newest Snapshot's last.
     private readonly List<(Label Label, float Age, float Height, bool Earlier, bool Important, bool Old)> _entries = new();
     private readonly ImportantLines _important = new();
-    private int _turn; // the last Snapshot's turn
+    private readonly LogPresses _presses = new();
     private CanvasLayer _promptLayer = null!; // over a prompt's ring's blur while beside it
 
     /// <summary>Every message this game, for the history window.</summary>
@@ -37,6 +37,7 @@ public partial class MessageLog : CanvasLayer
     {
         History = new MessageHistory();
         _important.Clear();
+        _presses.Clear();
     }
 
     /// <summary>Drops every shown line and the history: the log starts empty (a runner's setup leaves no trace).</summary>
@@ -257,10 +258,7 @@ public partial class MessageLog : CanvasLayer
     /// </summary>
     public void Apply(Snapshot s)
     {
-        int turn = StatusLine.Turn(s);
-        bool turnMoved = turn != _turn; // a step that says nothing: last turn's lines are earlier too (issue 47)
-        _turn = turn;
-        if (s.Messages.Count > 0 || turnMoved)
+        if (_presses.NewPress(s)) // lines, or a step that says nothing (issue 47)
             MarkEarlier();
         foreach (string m in s.Messages)
             AddMessage(m, _important.Note(m));
@@ -272,7 +270,8 @@ public partial class MessageLog : CanvasLayer
         QueueFit();
     }
 
-    /// <summary>The lines shown so far drop to <see cref="HudTheme.FadedAlpha"/>: this Snapshot's new lines stand out.</summary>
+    /// <summary>The lines shown so far drop to <see cref="HudTheme.FadedAlpha"/>: a new press's lines stand out, and after a
+    /// silent step none reads as this turn's.</summary>
     private void MarkEarlier()
     {
         for (int i = 0; i < _entries.Count; i++)

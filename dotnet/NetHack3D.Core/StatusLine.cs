@@ -9,7 +9,7 @@ namespace NetHack3D.Core;
 public static class StatusLine
 {
     /// <summary>The key of the Core's turn count ("T:123"), shown with the time option.</summary>
-    private const string TurnKey = "time";
+    public const string TurnKey = "time";
 
     /// <summary>The key of the Core's level ("Dlvl:6", "Home 1").</summary>
     private const string LevelKey = "leveldesc";

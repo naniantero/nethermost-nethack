@@ -16,7 +16,7 @@ public partial class ViewTabs : CanvasLayer
     public static Rect2 ViewRect(Vector2 vp, Control? hint = null, bool asking = false)
     {
         var s = HudTheme.ScreenRect(vp);
-        float top = s.Position.Y + (asking ? 0 : HudTheme.ButtonLarge + HudTheme.SpaceM);
+        float top = asking ? s.Position.Y : RowRect(vp).End.Y + HudTheme.SpaceM;
         float bottom = s.End.Y;
         if (hint is { Visible: true })
         {
@@ -114,14 +114,19 @@ public partial class ViewTabs : CanvasLayer
 
     public Button CloseButton => _close;
 
-    /// <summary>Where the row of tabs starts on screen, its keycap included (the Map's Compact title stops short of it).</summary>
+    /// <summary>The tabs' row: across the top of the screen's rect, <see cref="HudTheme.ButtonLarge"/> tall.</summary>
+    public static Rect2 RowRect(Vector2 vp)
+    {
+        var s = HudTheme.ScreenRect(vp);
+        return new Rect2(s.Position, new Vector2(s.Size.X, HudTheme.ButtonLarge));
+    }
+
+    /// <summary>Where the row of tabs starts on screen, its keycap included (the Map's Compact title stops short of it):
+    /// from the row's geometry, its tabs centred, so it holds as the window resizes, before the row sorts.</summary>
     public float RowStart()
     {
-        float start = float.MaxValue;
-        foreach (var c in _row.GetChildren())
-            if (c is Control k && k.IsVisibleInTree())
-                start = Mathf.Min(start, k.GetGlobalRect().Position.X);
-        return start;
+        var row = RowRect(GetViewport().GetVisibleRect().Size);
+        return row.GetCenter().X - _row.GetCombinedMinimumSize().X / 2;
     }
 
     /// <summary>Where the row of tabs ends on screen, its keycap included (for tests).</summary>
@@ -152,11 +157,11 @@ public partial class ViewTabs : CanvasLayer
     private void Place()
     {
         var vp = GetViewport().GetVisibleRect().Size;
-        var s = HudTheme.ScreenRect(vp);
-        _row.Position = s.Position;
-        _row.Size = new Vector2(s.Size.X, HudTheme.ButtonLarge);
-        _close.OffsetRight = s.End.X - vp.X; // right-anchored: grows left with its keycap
-        _close.OffsetTop = s.Position.Y;
+        var row = RowRect(vp);
+        _row.Position = row.Position;
+        _row.Size = row.Size;
+        _close.OffsetRight = row.End.X - vp.X; // right-anchored: grows left with its keycap
+        _close.OffsetTop = row.Position.Y;
     }
 
     /// <summary>The open view, selected; null hides the bar (no view, or the Core asks, or getpos). Not CanvasLayer.Show().</summary>

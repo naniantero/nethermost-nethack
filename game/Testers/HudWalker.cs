@@ -32,7 +32,7 @@ public sealed class HudWalker
     /// <summary>
     /// A button or log line this faint or fainter reads "(dimmed)": drawn at <see cref="HudTheme.FadedAlpha"/>, as a row
     /// the Core didn't offer or a log line from an earlier turn (a little over it, for the alpha's float error). A fade-in
-    /// passing through reads so for a frame.
+    /// passing through reads so for a frame, and a log line in the last of its time fade too: faint to a player as well.
     /// </summary>
     private const float DimAlpha = HudTheme.FadedAlpha + 0.05f;
 
