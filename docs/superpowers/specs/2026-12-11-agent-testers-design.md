@@ -205,7 +205,8 @@ note models that look wrong (unreadable, wrong size, wrong creature); they don't
 - **Smoke, first every run:** one tester writes one note listing its tools and any project, git, memory or code
   context it can see, calls `screen` once, stops. It passes only with exactly the tester tools (plus
   `SubagentHandback`) and no gitStatus, CLAUDE.md, memory or code context (the environment block is allowed, see
-  above). Otherwise the run stops.
+  above). Otherwise the run stops: the workflow's main run starts with the smoke and throws before any tester when
+  its `TOOLS` / `SEEN` lines fail, even if the developer says go (agent-tester issue 78, 2026-12-13).
 - **The app under test is a frozen build** (call made after the builder check): before the testers start, the
   skill builds and copies the project (built DLL, gdext lib, assets) into the run folder and every scenario's
   Godot runs from that copy. Other sessions keep building in `game/` during a run (memory: build-when-no-godot

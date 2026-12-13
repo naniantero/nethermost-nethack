@@ -1,6 +1,6 @@
 # 78 — The testers saw the project's git context, and the run went on
 
-Status: ready-for-agent
+Status: done
 Category: bug
 Size: high
 Seen in: 20261212-231038
@@ -36,3 +36,10 @@ is the developer's call.
 ### Decision (developer, 2026-12-13)
 Enforce the gate: the workflow refuses the main run when the smoke sees gitStatus, branch, commit subjects, CLAUDE.md or
 memory, even if the developer says go. Build it as the fix proposal says.
+
+## Comments
+
+2026-12-13: done. `.claude/workflows/agent-testers.js`: the main run starts with the smoke, which ends in `TOOLS …` and
+`SEEN gitstatus= branch= commits= claudemd= memory=` lines; `smokeLeak` throws before any tester starts on a tool beyond
+the tester's own, any `yes`, or a missing line. `{smoke: true}` alone returns `gate` too. SKILL.md step 3 and the spec
+follow. Checked the parser on clean, leaking, extra-tool and missing-line answers; not yet in a real run.
