@@ -183,6 +183,18 @@ public class NewcomerHintsTests : IDisposable
     }
 
     [Fact]
+    public void TheMonsterCard_TellsThePadWhereItsCursorIs()
+    {
+        // Issue 84: the pad's only cursor is the Map view's; its tip names the creature.
+        var h = PastStart();
+        var s = Room();
+        Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
+        var card = h.Next(s, Name)!;
+        Assert.Equal("monster", card.Id);
+        Assert.Contains("open the Map in the Hub (Start)", card.TextFor(pad: true, keysShown: true));
+    }
+
+    [Fact]
     public void ADeadHero_GetsNoLowHpHint()
     {
         var h = PastStart();

@@ -1,6 +1,6 @@
 # 84 — On the pad, nothing says how to see what a far creature is
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-231038
@@ -21,3 +21,8 @@ Core's Glyph name). Nothing says so. The testers' `[view]` line says "a creature
 `dotnet/NetHack3D.Core/NewcomerHints.cs`, the `monster` card's pad text: "Open the Map (Start, Map) and rest the cursor
 on it to see what it is". With issue 81's jumps, a trigger puts the cursor on the next creature. Case in
 `NewcomerHintsTests`.
+
+## Comments
+
+2026-12-13: done. The `monster` card's pad text: "To see what it is first, open the Map in the Hub (Start) and rest its
+cursor on it". Case `NewcomerHintsTests.TheMonsterCard_TellsThePadWhereItsCursorIs`. The Map cursor's jumps are issue 81.

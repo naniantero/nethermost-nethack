@@ -154,7 +154,7 @@ public sealed class NewcomerHints
             is TilePos mon)
         {
             yield return new NewcomerHint("monster", "A monster!",
-                "Walk into it to attack. Rest the cursor on it first to see what it is: some are best left alone.",
+                "Walk into it to attack. To see what it is first, open the Map in the Hub (Start) and rest its cursor on it: some are best left alone.",
                 "Walk into it to attack, or click it. Rest the mouse on it first to see what it is: some are best left alone.",
                 "Walk into it to attack. Touch and hold it first to see what it is: some are best left alone.",
                 mon);
