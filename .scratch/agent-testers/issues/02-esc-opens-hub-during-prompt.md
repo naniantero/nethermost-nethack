@@ -1,6 +1,6 @@
 # 02 — Esc opens the Hub instead of cancelling the Core's direction prompt
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261212-141213, 20261213-140731
@@ -43,3 +43,5 @@ Map over getpos), Esc, Esc. Whichever leaves the Hub open after an Esc that mean
 `Main._UnhandledInput`. For (a), an Esc within a short time of the Core's prompt ending could be dropped rather than
 open the Hub. For (b), Esc on a Map opened over getpos could close the Map and cancel getpos together. If both pass,
 the veteran met Esc → Hub on a plain command, as designed, and this closes again.
+
+2026-12-13: done. Two `HubTest` probes found the path: with the Map opened over travel's getpos (Ctrl-M, the pad's Back), Esc closed only the Map and Ⓑ cancelled only getpos, so each took a second press. Both now leave both (`Main.CancelGetpos`); case "one Esc/Ⓑ on the Map over getpos closes the Map and cancels getpos" (both devices). Esc after a prompt already ended still opens the Hub, as decided 2026-12-10. Found on the way: the first travel of a game shows NetHack's getpos help menu before the cursor.

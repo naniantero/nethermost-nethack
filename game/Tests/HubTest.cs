@@ -74,6 +74,29 @@ public static class HubTest
         ctx.Check("hub: Esc at the Core's \"In what direction?\" cancels it, no Hub",
             g.Snap.Prompt == "" && !main.Hub.IsOpen(), $"prompt \"{g.Snap.Prompt}\" hub {main.Hub.IsOpen()}");
 
+        // Agent-tester issue 02: backing out of travel took two Esc presses. With the Map opened over travel's getpos
+        // (Ctrl-M; the pad's Back), one Esc or Ⓑ leaves both, back on the game.
+        foreach (bool pad in new[] { false, true })
+        {
+            string how = pad ? "Ⓑ" : "Esc";
+            await ctx.Key(Godot.Key.Underscore, '_');
+            await g.Until(() => main.Getpos.IsOpen() || main.Menu.IsOpen());
+            if (main.Menu.IsOpen()) await ctx.Key(Godot.Key.Escape); // the first travel's help menu, once a game
+            await g.Until(() => main.Getpos.IsOpen());
+            if (pad) await ctx.Pad(JoyButton.Back);
+            else await ctx.Key(Godot.Key.M, ctrl: true);
+            ctx.Check($"hub: the Map opens over travel's getpos ({how})", main.MapScreen.IsOpen() && main.Getpos.IsOpen(),
+                $"map {main.MapScreen.IsOpen()} getpos {main.Getpos.IsOpen()}");
+            if (pad) await ctx.Pad(JoyButton.B);
+            else await ctx.Key(Godot.Key.Escape);
+            await g.Until(() => !main.Getpos.IsOpen());
+            ctx.Check($"hub: one {how} on the Map over getpos closes the Map and cancels getpos (issue 02)",
+                !main.MapScreen.IsOpen() && !main.Getpos.IsOpen() && g.Snap.Prompt == "" && !main.Hub.IsOpen(),
+                $"map {main.MapScreen.IsOpen()} getpos {main.Getpos.IsOpen()} prompt '{g.Snap.Prompt}' hub {main.Hub.IsOpen()}");
+            while (main.Getpos.IsOpen() || main.MapScreen.IsOpen()) await ctx.Key(Godot.Key.Escape);
+            if (main.Hub.IsOpen()) await ctx.Key(Godot.Key.Escape);
+        }
+
         // ── the Hub ──
         int sent = g.Count;
         await ctx.Key(Godot.Key.Escape);

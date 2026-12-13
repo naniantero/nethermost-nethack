@@ -821,7 +821,10 @@ public partial class Main : Node3D
         else if (e is InputEventKey keyMap && keyMap.Pressed && !keyMap.Echo
                  && (IsMapKey(keyMap) || (MapScreen.IsOpen() && keyMap.Keycode == Key.Escape)))
         {
-            ToggleMap();
+            if (keyMap.Keycode == Key.Escape && Getpos.IsOpen())
+                CancelGetpos();
+            else
+                ToggleMap();
             GetViewport().SetInputAsHandled();
         }
         else if (e is InputEventKey mapKey && mapKey.Pressed && MapScreen.IsOpen() && _snap != null
@@ -1312,7 +1315,7 @@ public partial class Main : Node3D
             if (b == JoyButton.A)
                 Getpos.Confirm();
             else if (b == JoyButton.B)
-                SendKey(KeyCodes.Esc);
+                CancelGetpos();
             return;
         }
         if (MapScreen.IsOpen())
@@ -1626,6 +1629,14 @@ public partial class Main : Node3D
             MapScreen.Open(_snap, padAt, whole: Getpos.IsOpen()); // getpos may pick an unexplored spot
             Getpos.FrameShown = false;
         }
+    }
+
+    /// <summary>Backs out of getpos at once: the Map over it closes too, so one Esc or Ⓑ is back on the game (agent-tester issue 02).</summary>
+    private void CancelGetpos()
+    {
+        if (MapScreen.IsOpen())
+            CloseMap();
+        SendKey(KeyCodes.Esc);
     }
 
     private void CloseMap()
