@@ -240,6 +240,7 @@ public partial class Main : Node3D
         foreach (var view in new CanvasLayer[] { Items, Spells, Sheet, MapScreen, Getpos })
             view.VisibilityChanged += ShowTabs;
         Tabs.Picked += t => OpenView(t);
+        MapScreen.TabsStart = Tabs.RowStart;
         Tabs.Closed += CloseViews;
         FavButton = HudButton.Icon("cmd_favourites", "Favourites\n~ · F1 · D-pad ↑", HudTheme.IconButtonSize);
         FavButton.Name = "FavButton";

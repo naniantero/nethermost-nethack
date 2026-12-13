@@ -114,6 +114,16 @@ public partial class ViewTabs : CanvasLayer
 
     public Button CloseButton => _close;
 
+    /// <summary>Where the row of tabs starts on screen, its keycap included (the Map's Compact title stops short of it).</summary>
+    public float RowStart()
+    {
+        float start = float.MaxValue;
+        foreach (var c in _row.GetChildren())
+            if (c is Control k && k.IsVisibleInTree())
+                start = Mathf.Min(start, k.GetGlobalRect().Position.X);
+        return start;
+    }
+
     /// <summary>Where the row of tabs ends on screen, its keycap included (for tests).</summary>
     public float RowEnd()
     {

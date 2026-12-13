@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using NetHack3D.Bridge;
 using NetHack3D.Core;
@@ -16,6 +17,13 @@ public partial class MapScreen : CanvasLayer
     private readonly PanelContainer _panel;
     private readonly RichTextLabel _legend;
     private readonly HFlowContainer _key; // the grounds' swatches and the markers' signs
+    private Label _inSight = null!; // the key's "Floor in sight", "In sight" on a Compact screen
+    private readonly System.Collections.Generic.List<Label> _keyWords = new(); // each key item's words, after its swatch or sign
+
+    /// <summary>Where the views' tab row starts on screen (Main sets it): a Compact title in that row stops short of it.</summary>
+    public Func<float> TabsStart { get; set; } = () => float.MaxValue;
+    private const string InSightWords = "Floor in sight", InSightShort = "In sight";
+    private readonly VBoxContainer _col; // the title (not on a Compact screen), the map, the divider, the key
 
     public MinimapView View { get; }
 
@@ -34,16 +42,16 @@ public partial class MapScreen : CanvasLayer
         _panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         HudTheme.ApplyViewFrame(_panel);
         _root.AddChild(_panel);
-        var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
-        _panel.AddChild(col);
+        _col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _col.AddThemeConstantOverride("separation", HudTheme.SectionGap);
+        _panel.AddChild(_col);
         _title = HudText.Make(TextRole.Title);
-        col.AddChild(_title);
+        _col.AddChild(_title);
         View = new MinimapView();
-        col.AddChild(View);
-        col.AddChild(HudTheme.Divider());
+        _col.AddChild(View);
+        _col.AddChild(HudTheme.Divider());
         _key = BuildKey();
-        col.AddChild(_key);
+        _col.AddChild(_key);
         _legend = HudText.KeyHint();
         _root.AddChild(_legend);
         ShowLegend();
@@ -54,14 +62,14 @@ public partial class MapScreen : CanvasLayer
     /// now against remembered, then the markers' signs (agent-tester issue 50: no state by colour alone). It wraps on a
     /// narrow screen.
     /// </summary>
-    private static HFlowContainer BuildKey()
+    private HFlowContainer BuildKey()
     {
         var flow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
-        flow.AddThemeConstantOverride("h_separation", KeyGap);
+        flow.AddThemeConstantOverride("h_separation", HudTheme.SpaceL);
         flow.AddThemeConstantOverride("v_separation", KeyRowGap);
         foreach (var (cell, inSight, words) in new[]
                  {
-                     (MinimapCell.Floor, true, "Floor in sight"), (MinimapCell.Floor, false, "Remembered"),
+                     (MinimapCell.Floor, true, InSightWords), (MinimapCell.Floor, false, "Remembered"),
                      (MinimapCell.Wall, true, "Wall"), (MinimapCell.Corridor, true, "Corridor"), (MinimapCell.Door, true, "Door"),
                  })
         {
@@ -72,7 +80,11 @@ public partial class MapScreen : CanvasLayer
                 Color = MinimapView.CellColor(cell, inSight), CustomMinimumSize = HudTheme.IconBadgeSize,
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
             });
-            item.AddChild(HudText.Make(TextRole.Body, words));
+            var label = HudText.Make(TextRole.Body, words);
+            if (cell == MinimapCell.Floor && inSight)
+                _inSight = label;
+            _keyWords.Add(label);
+            item.AddChild(label);
             flow.AddChild(item);
         }
         foreach (var (kind, words) in new[]
@@ -86,13 +98,15 @@ public partial class MapScreen : CanvasLayer
             var item = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             item.AddThemeConstantOverride("separation", HudTheme.SpaceS);
             item.AddChild(HudText.Glyph(sign, HudTheme.GlyphRow, MinimapView.MarkerColor(kind)));
-            item.AddChild(HudText.Make(TextRole.Body, words));
+            var label = HudText.Make(TextRole.Body, words);
+            _keyWords.Add(label);
+            item.AddChild(label);
             flow.AddChild(item);
         }
         return flow;
     }
 
-    private const int KeyGap = HudTheme.SpaceL;
+    private int KeyGap => _key.GetThemeConstant("h_separation"); // SpaceL; SpaceM on a Compact screen, so the key is one row
     private const int KeyRowGap = HudTheme.SpaceXs;
 
     /// <summary>The key's height wrapped at <paramref name="width"/>: its items in rows, as the flow lays them out.</summary>
@@ -136,6 +150,16 @@ public partial class MapScreen : CanvasLayer
 
     /// <summary>The map's and its key's rects on screen (for tests).</summary>
     public (Rect2 Map, Rect2 Key) MapAndKeyRects() => (View.GetGlobalRect(), _key.GetGlobalRect());
+
+    /// <summary>The Level's title on screen, for tests.</summary>
+    public Rect2 TitleRect() => _title.GetGlobalRect();
+
+    /// <summary>Whether the key's items all sit on one row, for tests.</summary>
+    public bool KeyOneRow()
+    {
+        var items = _key.GetChildren().OfType<Control>().ToList();
+        return items.All(c => c.Position.Y < items.Min(i => i.Size.Y)); // a second row starts below the shortest item
+    }
 
     /// <summary>The panel's rect on screen (for tests).</summary>
     public Rect2 PanelRect() => _panel.GetGlobalRect();
@@ -221,7 +245,13 @@ public partial class MapScreen : CanvasLayer
         _snap = s;
         View.Apply(MinimapModel.Build(s));
         Refit();
-        _title.Text = StatusLine.Level(s); // the Level as the status line names it: "Dlvl 6", "Home 1"
+        string level = StatusLine.Level(s); // the Level as the status line names it: "Dlvl 6", "Home 1"
+        if (_title.Text != level)
+        {
+            _title.Text = level;
+            if (Visible)
+                Layout(); // a Compact title's width follows its words
+        }
         if (_tip != null && PadCursor is TilePos t && TileTipText(s, t, Doors) != _tipText)
         {
             HideTip(); // the tile changed under a resting cursor: show it anew
@@ -290,18 +320,54 @@ public partial class MapScreen : CanvasLayer
     /// <summary>A Hub view: the whole screen under the views' title bar, the map as large as fits in it.</summary>
     private void Layout()
     {
-        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size, _legend);
+        var vp = _root.GetViewportRect().Size;
+        var r = ViewTabs.ViewRect(vp, _legend);
         _panel.Position = r.Position;
         _panel.CustomMinimumSize = r.Size;
         _panel.Size = r.Size;
+        // A short screen (a landscape phone) gives the map its height (agent-tester issue 97): the title goes up into the
+        // tabs' row, at its left end, and the key closes up to one row.
+        bool compact = HudTheme.Compact(vp);
+        _key.AddThemeConstantOverride("h_separation", compact ? HudTheme.SpaceM : HudTheme.SpaceL);
+        _inSight.Text = compact ? InSightShort : InSightWords;
+        foreach (var words in _keyWords)
+        {
+            words.GetParent<HBoxContainer>().AddThemeConstantOverride("separation", compact ? HudTheme.SpaceXs : HudTheme.SpaceS);
+            HudText.Apply(words, compact ? TextRole.SlotLabel : TextRole.Body);
+        }
+        PlaceTitle(compact, r);
         // Room for the map: the frame's padding, the title, the divider and the map key take the rest.
         float pad = 2 * HudTheme.DialogPad;
         float foot = KeyHeight(r.Size.X - pad);
-        float chrome = _title.GetCombinedMinimumSize().Y + foot + 3 * HudTheme.SectionGap + 1;
+        float title = compact ? 0 : _title.GetCombinedMinimumSize().Y + HudTheme.SectionGap;
+        float chrome = title + foot + 2 * HudTheme.SectionGap + 1;
         _room = new Vector2(Mathf.Max(r.Size.X - pad, MinMapWidth), Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight));
         View.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         View.SizeFlagsVertical = Control.SizeFlags.ExpandFill | Control.SizeFlags.ShrinkCenter;
         Refit();
+    }
+
+    /// <summary>The title heads the panel, or on a Compact screen sits in the tabs' row, level with the panel's inside.</summary>
+    private void PlaceTitle(bool compact, Rect2 panel)
+    {
+        Node home = compact ? _root : _col;
+        if (_title.GetParent() != home)
+        {
+            _title.Reparent(home, false);
+            if (!compact)
+                _col.MoveChild(_title, 0);
+        }
+        _title.ClipText = compact; // a long Level name ("Fort Ludios") ends in "…" short of the tabs
+        _title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        if (!compact)
+            return;
+        float x = panel.Position.X + HudTheme.DialogPad;
+        float words = HudButton.DisplayFont.GetStringSize(_title.Text, HorizontalAlignment.Left, -1, HudText.Size(TextRole.Title)).X;
+        float width = Mathf.Max(0, Mathf.Min(Mathf.Ceil(words), TabsStart() - HudTheme.SpaceM - x));
+        float h = _title.GetCombinedMinimumSize().Y;
+        float row = HudTheme.ScreenRect(_root.GetViewportRect().Size).Position.Y;
+        _title.Position = new Vector2(x, row + (HudTheme.ButtonLarge - h) / 2);
+        _title.Size = new Vector2(width, h);
     }
 
     /// <summary>The frame for what is explored now, in the room Layout left; the view as large as the frame.</summary>

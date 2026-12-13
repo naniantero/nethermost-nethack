@@ -203,6 +203,12 @@ public static class PhoneMenusTest
         var (mapRect, keyRect) = main.MapScreen.MapAndKeyRects();
         ctx.Check("phone: the map ends above its key, the key inside the panel",
             mapRect.End.Y <= keyRect.Position.Y && keyRect.End.Y <= main.MapScreen.PanelRect().End.Y, $"map {mapRect} key {keyRect}");
+        var title = main.MapScreen.TitleRect();
+        var screen = HudTheme.ScreenRect(ctx.Root.Size);
+        ctx.Check("phone: the Map's title sits in the tabs' row left of the tabs, its key on one row, so the map has the height (agent-tester issue 97; the key fits by a few px: a longer key word wraps it)",
+            title.End.Y <= main.MapScreen.PanelRect().Position.Y && title.Position.Y >= screen.Position.Y
+                && title.End.X + HudTheme.SpaceM <= main.Tabs.RowStart() + 1 && main.MapScreen.KeyOneRow(),
+            $"title {title} tabs from {main.Tabs.RowStart()} panel {main.MapScreen.PanelRect()} key {keyRect} one row {main.MapScreen.KeyOneRow()}");
         main.CloseViews();
         await ctx.Settle();
 

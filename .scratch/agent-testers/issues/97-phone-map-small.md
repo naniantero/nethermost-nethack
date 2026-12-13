@@ -1,6 +1,6 @@
 # 97 — On the phone the Map is drawn small
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261213-140731
@@ -22,3 +22,10 @@ what the Hero has seen too.
 swatches and signs with short words, or move the legend behind a "Key" toggle in the title row. Drop the title's line
 into the tab row's height. That gives the map most of the 393 px. Judge it on a phone render (852×393) of this
 Minetown before and after. Pinch already moves the 3D camera; a pinch on the Map is a separate choice.
+
+## Comments
+
+2026-12-13: Fixed: `MapScreen.Layout` on a Compact screen puts the Level's title in the tabs' row (left end, "…" short of
+the tabs) and closes the key to one row ("In sight", `SlotLabel` words, `SpaceXs` swatch gap, `SpaceM` apart). On a
+Minetown-sized town at 852×393 the map went from about 430×120 to 625×175 px; with iPhone insets it is width-bound.
+Desktop unchanged. Check in `PhoneMenusTest`; design-system.md updated. Pinch on the Map stays a separate choice.
