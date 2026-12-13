@@ -10,6 +10,8 @@ public static class DungeonBranches
         ["Gehennom"] = 1,
         ["Gnomish Mines"] = 2,
         ["Sokoban"] = 4,
+        ["Fort Ludios"] = 5,
+        ["Vlad's Tower"] = 6,
         ["The Elemental Planes"] = 7,
     };
 }

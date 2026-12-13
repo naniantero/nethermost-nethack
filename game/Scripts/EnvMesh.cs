@@ -3,7 +3,7 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// Procedural 3D polygon meshes for non-wall dungeon geometry:
+/// Procedural 3D polygon meshes for dungeon geometry:
 /// bevelled flagstones (floor), planked iron-banded doors,
 /// stone staircases, iron bars, and carved stone features.
 /// Vertex COLOR encodes (surface_mask, cavity_ao, shade_or_iron, 1.0).
@@ -635,6 +635,71 @@ public static class EnvMesh
             var rTop = Point(j, 0.055f, 0.94f);
             MeshKit.Bevel(st, left, right, rTop, l, Vector3.Up, new Color(1, 0.55f, 1), Colors.White);
             MeshKit.Tri(st, l, rTop, Vector3.Up * 0.055f, Vector3.Up, Colors.White);
+        }
+        return st.Commit();
+    }
+
+    // All four sides can face the camera after tile rotation. Green is relief,
+    // blue selects the fort's iron (0) and brass (0.5) from the stone (1).
+    public static ArrayMesh WorkshopWall(float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float h = height / 2;
+        var rail = new Color(1, 0.36f, 1);
+        MeshKit.Box(st, -0.485f, 0.485f, -h, h, -0.485f, 0.485f, Colors.White, false);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            float y = sign * h * 0.5f;
+            MeshKit.Box(st, -0.5f, 0.5f, y - h * 0.08f, y + h * 0.08f, -0.5f, 0.5f, rail, true);
+            foreach (int other in new[] { -1, 1 })
+            {
+                float x = sign * 0.44f, z = other * 0.44f;
+                MeshKit.Box(st, x - 0.07f, x + 0.07f, -h, h, z - 0.07f, z + 0.07f, rail, false);
+            }
+        }
+        return st.Commit();
+    }
+
+    public static ArrayMesh FortWall(float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float h = height / 2;
+        MeshKit.Box(st, -0.5f, 0.5f, -h, 0.62f * h, -0.5f, 0.5f, new Color(1, 0.75f, 1), false);
+        MeshKit.Box(st, -0.52f, 0.52f, 0.46f * h, 0.65f * h, -0.52f, 0.52f, Colors.White, true);
+        MeshKit.Box(st, -0.26f, 0.26f, 0.65f * h, h, -0.5f, 0.5f, Colors.White, false);
+        for (int i = 0; i < 4; i++)
+        {
+            var face = new Transform3D(new Basis(Vector3.Up, i * Mathf.Pi / 2), Vector3.Zero);
+            MeshKit.BoxXf(st, face, 0.30f, 0.5f, -h, 0.46f * h, 0.49f, 0.56f, Colors.White, false);
+            if (height < 1) continue;
+            MeshKit.BoxXf(st, face, -0.06f, 0.06f, -0.36f, 0.18f, 0.49f, 0.504f, new Color(1, 0.14f, 1), false);
+            MeshKit.BoxXf(st, face, -0.5f, 0.5f, -0.66f, -0.54f, 0.49f, 0.52f, new Color(1, 1, 0), false);
+            MeshKit.BoxXf(st, face, 0.36f, 0.44f, -0.64f, -0.56f, 0.55f, 0.58f, new Color(1, 1, 0.5f), false);
+        }
+        return st.Commit();
+    }
+
+    public static ArrayMesh GothicWall(float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float h = height / 2;
+        MeshKit.Box(st, -0.46f, 0.46f, -h, h, -0.46f, 0.46f, new Color(1, 0.25f, 1), false);
+        MeshKit.Box(st, -0.5f, 0.5f, h * 0.87f, h, -0.5f, 0.5f, Colors.White, true);
+        for (int i = 0; i < 4; i++)
+        {
+            var face = new Transform3D(new Basis(Vector3.Up, i * Mathf.Pi / 2), Vector3.Zero);
+            MeshKit.BoxXf(st, face, 0.36f, 0.51f, -h, h, 0.36f, 0.51f, Colors.White, false);
+            if (height < 1) continue;
+            foreach (int sign in new[] { -1, 1 })
+            {
+                float x = sign * 0.32f;
+                MeshKit.BoxXf(st, face, x - 0.05f, x + 0.05f, -h, 0.08f, 0.45f, 0.53f, Colors.White, false);
+                var rib = new Transform3D(new Basis(Vector3.Back, sign * 0.52f), new Vector3(x, 0.05f, 0));
+                MeshKit.BoxXf(st, face * rib, -0.05f, 0.05f, 0, 0.65f, 0.45f, 0.53f, Colors.White, true);
+            }
         }
         return st.Commit();
     }

@@ -171,6 +171,10 @@ uniform float wall_height = {{Glsl(WallH)}}; // LevelView.WallH
 uniform bool timber = false;
 uniform bool mine_stone = false;
 uniform bool volcanic = false;
+uniform int architecture = 0;
+const int WORKSHOP = {{(int)Architecture.Workshop}};
+const int FORT = {{(int)Architecture.Fort}};
+const int GOTHIC = {{(int)Architecture.Gothic}};
 uniform int realm = 0;
 const int EARTH = {{(int)Realm.Earth}};
 const int AIR = {{(int)Realm.Air}};
@@ -925,7 +929,12 @@ void fragment() {
 		bool glass = volcanic && (surface == SURF_WALL || surface == SURF_ROCK);
 		float embers = 0.0;
 		vec3 plane_tint = vec3(0.0);
-		if (realm != 0 && !pool_water) {
+		if (architecture != 0) {
+			float grain = noise(uv * 22.0) * 0.4 + noise(uv * 5.0) * 0.6;
+			if (architecture == WORKSHOP && surface == SURF_WALL)
+				grain = noise(uv * vec2(36.0, 3.0) + grain);
+			fhg = vec3(COLOR.g * (0.82 + 0.36 * grain), 0.005 * grain, grain);
+		} else if (realm != 0 && !pool_water) {
 			float relief = surface == SURF_FLOOR && !bank ? COLOR.g : 1.0;
 			fhg = plane_stone(uv, wpos, tile_c, relief, plane_tint);
 		} else if (glass) {
@@ -1043,7 +1052,12 @@ void fragment() {
 				c *= mix(0.72, 1.18, smoothstep(0.0, 0.35, edge));
 				c = mix(c, vec3(0.78, 0.31, 0.085) * fhg.x, ore);
 			}
-			c = realm != 0 ? plane_tint * fhg.x : grime(c, wpos, top);
+			if (architecture == FORT && surface == SURF_WALL && COLOR.b < 0.75) {
+				c = (COLOR.b < 0.25 ? vec3(0.055, 0.062, 0.075) : vec3(0.54, 0.29, 0.09)) * fhg.x;
+				METALLIC = 0.58;
+			} else if (architecture == 0) {
+				c = realm != 0 ? plane_tint * fhg.x : grime(c, wpos, top);
+			}
 			c *= 1.0 - 0.20 * damp;
 			if (bank) {
 				float wet = smoothstep(0.10, 0.95, bank_depth);
@@ -1098,6 +1112,11 @@ void fragment() {
 			if (glass) {
 				float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 				EMISSION += vec3(0.038, 0.033, 0.034) * rim * rim * fhg.x;
+			}
+			if (architecture == GOTHIC && surface == SURF_FLOOR) {
+				// Wisps drift across visible paving only. Keep the seams and unseen tiles dark.
+				float mist = smoothstep(0.45, 0.85, noise(wpos.xz * vec2(0.65, 1.8) + vec2(TIME * 0.10, 0.0)));
+				EMISSION += vec3(0.019, 0.015, 0.036) * mist * in_view * COLOR.g;
 			}
 			if (embers > 0.0)
 				EMISSION += vec3(1.65, 0.13, 0.012) * embers * mix(0.20, 1.0, in_view);
@@ -1916,14 +1935,14 @@ void fragment() {
                         _blockTransforms[MapConstants.IsFrontWall(terrain, x, y) ? "front_wall" : "wall"].Add(rotated);
                         break;
                     case TerrainKind.Floor:
-                        if (_plane == Realm.None) Debris.OnFloor(terrain, x, y, DebrisKind, _debris);
+                        if (_plane == Realm.None && _architecture != Architecture.Workshop) Debris.OnFloor(terrain, x, y, DebrisKind, _debris);
                         goto case TerrainKind.Doorway;
                     case TerrainKind.Doorway:
                         _blockTransforms["floor"].Add(rotated);
                         break;
                     case TerrainKind.Corridor:
                         _blockTransforms["corridor"].Add(rotated);
-                        if (_plane == Realm.None) Debris.InCorridor(terrain, x, y, DebrisKind, _debris);
+                        if (_plane == Realm.None && _architecture != Architecture.Workshop) Debris.InCorridor(terrain, x, y, DebrisKind, _debris);
                         break;
                     case TerrainKind.DoorOpen:
                     case TerrainKind.DoorClosed:
@@ -2026,6 +2045,29 @@ void fragment() {
     private Mesh? _stoneFloor;
     private BoxMesh? _solidFloor;
 
+    private enum Architecture { Default, Workshop, Fort, Gothic }
+    private Architecture _architecture;
+    private readonly Dictionary<Architecture, (Mesh Wall, Mesh Front, Mesh Floor)> _buildings = new();
+
+    private (Mesh Wall, Mesh Front, Mesh Floor) Building(Architecture style)
+    {
+        if (_buildings.TryGetValue(style, out var meshes)) return meshes;
+        Func<float, ArrayMesh> wall = style switch
+        {
+            Architecture.Workshop => EnvMesh.WorkshopWall,
+            Architecture.Fort => EnvMesh.FortWall,
+            Architecture.Gothic => EnvMesh.GothicWall,
+            _ => throw new ArgumentOutOfRangeException(nameof(style))
+        };
+        var floor = style switch
+        {
+            Architecture.Workshop => EnvMesh.PlanePaver(0.025f, 0.012f, 0.025f),
+            Architecture.Fort => EnvMesh.PlanePaver(0.07f, 0.008f, 0.045f),
+            _ => EnvMesh.PlanePaver(0.14f, 0.006f, 0.028f)
+        };
+        return _buildings[style] = (wall(WallH), wall(FrontWallH), floor);
+    }
+
     // Absolute depths in the endgame branch (dat/dungeon.lua).
     private enum Realm { None, Earth, Air, Fire, Water, Astral }
     private Realm _plane;
@@ -2053,12 +2095,17 @@ void fragment() {
         bool hell = dnum == numbers["Gehennom"];
         var plane = dnum == numbers["The Elemental Planes"] && depth is >= -5 and <= -1
             ? (Realm)(-depth) : Realm.None;
-        if (_inMines == mines && _inGehennom == hell && _plane == plane) return;
+        var style = dnum == numbers["Sokoban"] ? Architecture.Workshop
+            : dnum == numbers["Fort Ludios"] ? Architecture.Fort
+            : dnum == numbers["Vlad's Tower"] ? Architecture.Gothic : Architecture.Default;
+        if (_inMines == mines && _inGehennom == hell && _plane == plane && _architecture == style) return;
 
-        if (Atmosphere is { } air && (hell || _inGehennom || plane != Realm.None || _plane != Realm.None))
+        bool customAir = hell || plane != Realm.None || style != Architecture.Default;
+        bool hadCustomAir = _inGehennom || _plane != Realm.None || _architecture != Architecture.Default;
+        if (Atmosphere is { } air && (customAir || hadCustomAir))
         {
             // Save once, even when crossing directly between two custom atmospheres.
-            if (!_inGehennom && _plane == Realm.None)
+            if (!hadCustomAir)
                 _normalAir = (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
                     air.VolumetricFogEmission, air.VolumetricFogDensity);
             (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
@@ -2071,15 +2118,26 @@ void fragment() {
                 Realm.Astral => (new Color("c4bfff"), 0.27f, new Color("d2c7ff"), new Color("100c21"), 0.012f),
                 _ when hell => (new Color(0.95f, 0.14f, 0.08f), 0.22f, new Color(0.93f, 0.17f, 0.09f),
                     new Color(0.22f, 0.014f, 0.007f), 0.016f),
+                _ when style == Architecture.Workshop => (new Color("c4fff2"), 0.24f, new Color("fff0d6"), Colors.Black, 0.005f),
+                _ when style == Architecture.Fort => (new Color("b1caff"), 0.23f, new Color("edc583"), Colors.Black, 0.011f),
+                _ when style == Architecture.Gothic => (new Color("a7a5ff"), 0.26f, new Color("987dd4"), new Color("130925"), 0.014f),
                 _ => _normalAir
             };
         }
         _brickWall ??= Blocks["wall"].Mesh;
         _frontBrickWall ??= Blocks["front_wall"].Mesh;
-        Blocks["wall"].SetMesh(hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH)
-            : plane == Realm.Astral ? _templeWall ??= EnvMesh.TempleWall(WallH) : _brickWall);
-        Blocks["front_wall"].SetMesh(hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH)
-            : plane == Realm.Astral ? _frontTempleWall ??= EnvMesh.TempleWall(FrontWallH) : _frontBrickWall);
+        _stoneFloor ??= Blocks["floor"].Mesh;
+        _solidFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
+        var (tall, front, paving) = style != Architecture.Default ? Building(style) : (
+            hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH)
+                : plane == Realm.Astral ? _templeWall ??= EnvMesh.TempleWall(WallH) : _brickWall,
+            hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH)
+                : plane == Realm.Astral ? _frontTempleWall ??= EnvMesh.TempleWall(FrontWallH) : _frontBrickWall,
+            plane != Realm.None ? Paving(plane) : mines || hell ? _solidFloor : _stoneFloor);
+        Blocks["wall"].SetMesh(tall);
+        Blocks["front_wall"].SetMesh(front);
+        Blocks["floor"].SetMesh(paving);
+        _architecture = style;
         _plane = plane;
         _inGehennom = hell;
         _inMines = mines;
@@ -2089,6 +2147,15 @@ void fragment() {
         var corridor = mines ? new Color(0.27f, 0.37f, 0.39f) : hell ? new Color(0.30f, 0.24f, 0.23f) : CorridorColor;
         var wall = mines ? new Color(0.36f, 0.50f, 0.55f) : hell ? new Color(0.115f, 0.112f, 0.12f) : WallColor;
         var rock = mines ? new Color(0.22f, 0.36f, 0.39f) : hell ? new Color(0.10f, 0.09f, 0.13f) : RockColor;
+        (wall, floor) = style switch
+        {
+            Architecture.Workshop => (new Color("488d81"), new Color("c4aa7e")),
+            Architecture.Fort => (new Color("b3a68e"), new Color("585663")),
+            Architecture.Gothic => (new Color("a39ac4"), new Color("693e50")),
+            _ => (wall, floor)
+        };
+        foreach (string name in new[] { "wall", "front_wall", "floor", "pit_rim" })
+            MaterialOf(name).SetShaderParameter("architecture", (int)style);
         foreach (string name in new[] { "wall", "front_wall", "rock", "front_rock" })
         {
             var material = MaterialOf(name);
@@ -2100,9 +2167,6 @@ void fragment() {
             MaterialOf(name).SetShaderParameter("realm", (int)plane);
         MaterialOf("floor").SetShaderParameter("volcanic", hell);
         MaterialOf("corridor").SetShaderParameter("volcanic", hell);
-        _stoneFloor ??= Blocks["floor"].Mesh;
-        _solidFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
-        Blocks["floor"].SetMesh(plane != Realm.None ? Paving(plane) : mines || hell ? _solidFloor : _stoneFloor);
         MaterialOf("floor").SetShaderParameter("timber", mines);
         MaterialOf("floor").SetShaderParameter("base", mines ? new Color(0.51f, 0.39f, 0.28f) : floor);
         foreach (var torch in Torches)
@@ -2119,6 +2183,9 @@ void fragment() {
             Realm.Water => new Color("9bfff2"),
             Realm.Fire => new Color("ffce81"),
             Realm.Astral => new Color("fff3cf"),
+            _ when style == Architecture.Workshop => new Color("ffe5b8"),
+            _ when style == Architecture.Fort => new Color("ffcc7b"),
+            _ when style == Architecture.Gothic => new Color("e2dfff"),
             _ => HeroLightColor
         };
     }

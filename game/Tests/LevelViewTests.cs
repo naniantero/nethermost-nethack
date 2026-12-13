@@ -16,6 +16,7 @@ public static class LevelViewTests
         await RunMinesLook(ctx);
         await RunGehennomLook(ctx);
         await RunPlaneLooks(ctx);
+        await RunBranchArchitecture(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
@@ -292,6 +293,52 @@ public static class LevelViewTests
         ctx.Check("reset from Astral clears plane materials and geometry",
             original.All(p => view.Blocks[p.Key].Mesh == p.Value && RealmOf(p.Key) == 0)
             && air.AmbientLightColor == Colors.Azure);
+        view.QueueFree();
+    }
+
+    private static async Task RunBranchArchitecture(TestContext ctx)
+    {
+        var air = new Godot.Environment { AmbientLightColor = Colors.Azure, VolumetricFogDensity = 0.006f };
+        var view = new LevelView { Atmosphere = air };
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+        var room = TestContext.RoomSnap(5, 2, 45, 18, new Vector2I(25, 10), depth: 6);
+        view.Apply(room);
+        var names = new[] { "wall", "front_wall", "floor" };
+        var defaults = names.ToDictionary(n => n, n => view.Blocks[n].Mesh);
+        var seen = new System.Collections.Generic.HashSet<Mesh>(defaults.Values);
+        int tiles = view.Blocks["floor"].InstanceCount;
+        int Style(string name) => ((ShaderMaterial)view.Blocks[name].Material).GetShaderParameter("architecture").AsInt32();
+        bool Restored() => defaults.All(p => view.Blocks[p.Key].Mesh == p.Value && Style(p.Key) == 0)
+            && Style("pit_rim") == 0 && air.AmbientLightColor == Colors.Azure
+            && Mathf.IsEqualApprox(air.VolumetricFogDensity, 0.006f);
+
+        room["dnum"] = 1;
+        view.Apply(room);
+        foreach (var (branch, style, fog) in new[] { (4, 1, 0.005f), (5, 2, 0.011f), (6, 3, 0.014f) })
+        {
+            room["dnum"] = branch;
+            view.Apply(room);
+            ctx.Check($"branch {branch} replaces tall walls, cutaways and paving in existing chunks",
+                names.All(n => seen.Add(view.Blocks[n].Mesh) && Style(n) == style
+                    && view.Blocks[n].Chunks.All(c => c.Multimesh.Mesh == view.Blocks[n].Mesh))
+                && view.Blocks["floor"].InstanceCount == tiles
+                && Mathf.IsEqualApprox(view.Blocks["front_wall"].Mesh.GetAabb().Size.Y, LevelView.FrontWallH));
+            ctx.Check($"branch {branch} changes air and pit rims and preserves hazards",
+                Mathf.IsEqualApprox(air.VolumetricFogDensity, fog) && Style("pit_rim") == style
+                && Style("lava") == 0 && Style("water") == 0);
+            if (branch == 4)
+                ctx.Check("Sokoban keeps push lanes clear", new[] { "loose_stones", "stone_chip", "stone_chunk",
+                    "fallen_tile", "slab_shard" }.All(n => view.Blocks[n].InstanceCount == 0));
+        }
+        room["dnum"] = 0;
+        view.Apply(room);
+        ctx.Check("leaving the tower restores dungeon geometry, materials and air", Restored());
+        room["dnum"] = 4;
+        view.Apply(room);
+        ctx.Check("returning to Sokoban reuses meshes", names.All(n => seen.Contains(view.Blocks[n].Mesh) && Style(n) == 1));
+        view.Reset();
+        ctx.Check("reset from Sokoban restores dungeon", Restored());
         view.QueueFree();
     }
 
