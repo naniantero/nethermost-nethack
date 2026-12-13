@@ -42,6 +42,15 @@ public static class AgentViewTest
         var leaked = Names(game.Snap).Where(w => view.Split(' ', '·').Contains(w)).ToList();
         ctx.Check("agentview: no Snapshot names leak", leaked.Count == 0, string.Join(",", leaked) + " in " + view);
 
+        // Issue 79: what is wielded or worn reads as words in the Items list, not only as the icon's gold.
+        game.Main.Items.Open();
+        await ctx.Settle();
+        var (itemsText, _) = walker.Walk(ctx.Root, game.Snap);
+        ctx.Check("agentview: the wielded quarterstaff's row says WIELDED, the cloak's WORN",
+            itemsText.Contains("WIELDED") && itemsText.Contains("WORN"), itemsText);
+        await ctx.Shot("agentview-items-worn");
+        await ctx.Key(Godot.Key.Escape);
+
         await RunPort(ctx, game);
 
         var tipped = new TextureRect { TooltipText = "Hungry", CustomMinimumSize = new Vector2(24, 24), Size = new Vector2(24, 24) };

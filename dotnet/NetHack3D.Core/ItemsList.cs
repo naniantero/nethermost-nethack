@@ -100,6 +100,19 @@ public static class ItemsList
         return Capitalise(n);
     }
 
+    /// <summary>
+    /// A row's word for where the item is (agent-tester issue 79: the gold icon alone carried it): Wielded (both hands'
+    /// weapons), Alternate, Quivered, else Worn; "" in the pack.
+    /// </summary>
+    public static string SlotWord(InventoryItem it) => it.Slot switch
+    {
+        "" => "",
+        SlotId.Weapon or SlotId.Offhand => "Wielded",
+        SlotId.AltWeapon => "Alternate",
+        SlotId.Quiver => "Quivered",
+        _ => "Worn",
+    };
+
     /// <summary>"(weapon in hand)" → "Weapon in hand"; "" for an item not worn or wielded.</summary>
     public static string WornAs(InventoryItem it)
     {

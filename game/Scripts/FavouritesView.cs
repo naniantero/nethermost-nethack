@@ -300,6 +300,14 @@ public partial class FavouritesView : CanvasLayer
             ? ItemText.Mark(f.Item, HudTheme.IconCommand, ItemText.RowTint(f.Item), HudTheme.GlyphRow)
             : HudText.Glyph("✦", HudTheme.GlyphRow, HudTheme.SchoolColor(f.Spell!.School));
         var (b, h) = Line(f.Letter, glyph, f.Item != null ? ItemsList.RowName(f.Item) : SpellsList.RowName(f.Spell!));
+        if (f.Item != null && ItemsList.SlotWord(f.Item) is { Length: > 0 } slot)
+        {
+            // Worn or wielded in words, as the Items view's row (agent-tester issue 79).
+            var worn = HudText.Make(TextRole.Caption, slot.ToUpperInvariant(), HudTheme.GoldAccent);
+            worn.VerticalAlignment = VerticalAlignment.Center;
+            worn.Name = "Slot";
+            h.AddChild(worn);
+        }
         if (f.Spell is SpellEntry sp)
         {
             var pw = Column($"{sp.Pw} Pw", Fit("99 Pw"), !sp.Affordable(Pw()) ? HudTheme.DangerRed : HudTheme.ParchmentText);

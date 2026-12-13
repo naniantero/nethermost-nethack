@@ -83,6 +83,18 @@ public class ItemsListTests
     }
 
     [Fact]
+    public void A_rows_slot_word_says_in_words_what_the_gold_icon_says()
+    {
+        // Issue 79: never state by colour alone (PRODUCT.md); the row's name drops the Core's note.
+        Assert.Equal("Wielded", ItemsList.SlotWord(Pack[1]));
+        Assert.Equal("Worn", ItemsList.SlotWord(Pack[3]));
+        Assert.Equal("", ItemsList.SlotWord(Pack[2]));
+        Assert.Equal("Quivered", ItemsList.SlotWord(Fixtures.Item("f", ")", "12 arrows (in quiver)", slot: SlotId.Quiver)));
+        Assert.Equal("Alternate", ItemsList.SlotWord(Fixtures.Item("g", ")", "a bow (alternate weapon; not wielded)", slot: SlotId.AltWeapon)));
+        Assert.Equal("Worn", ItemsList.SlotWord(Fixtures.Item("h", "=", "a ruby ring (on left hand)", slot: SlotId.RingLeft)));
+    }
+
+    [Fact]
     public void A_short_name_drops_the_article_or_count_the_BUC_word_and_the_worn_note()
     {
         // The caption of a slot, a context list or a favourite: what the thing is, nothing else.

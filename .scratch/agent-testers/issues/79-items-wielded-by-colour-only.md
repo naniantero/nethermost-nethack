@@ -1,6 +1,6 @@
 # 79 — The Items list shows what is wielded or worn only by an icon's colour
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261212-231038
@@ -28,3 +28,12 @@ turn ~90 isn't on record. Either way the list didn't tell her.
 so the state has words, not only the gold tint. Same in `FavouritesView` rows. `game/Testers/HudWalker.cs` then reads
 it as text. Document it in `docs/design-system.md` (Items view row). A case in `AgentViewTest` (a wielded row reads
 "in hand"). No press added.
+
+## Comments
+
+2026-12-13: done. Items view and Favourites rows show the slot word in capitals (`ItemsList.SlotWord`: WIELDED, ALTERNATE,
+QUIVERED, WORN; `Caption`, `GoldAccent`) before the BUC word; the star column keeps its room on every row so the words
+line up. The testers' text reads it ("+1 Quarterstaff WIELDED BLESSED"). Cases `ItemsListTests`, `AgentViewTest`;
+`docs/design-system.md` (Items view, Favourites, `Caption`). Why she thought she was bare-handed: `setup.log` has the long
+sword wielded from the start and the diary names a spear no Valkyrie carries; the list never said, which this fixes.
+Nothing else on record.

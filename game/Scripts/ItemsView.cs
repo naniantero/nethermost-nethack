@@ -21,6 +21,7 @@ public partial class ItemsView : CanvasLayer
 {
     private const float ClassWidth = 168;
     private const float BucWidth = 64;  // the BUC column, wide enough for UNCURSED at TextSmall
+    private const float SlotWidth = 72; // the slot word's column (WIELDED, WORN, ALTERNATE) before it, on worn rows only
 
     /// <summary>A verb picked (normal mode): Main closes the view and sends it.</summary>
     public event System.Action<CommandEntry>? VerbChosen;
@@ -526,17 +527,15 @@ public partial class ItemsView : CanvasLayer
 
         if (it != null)
         {
+            // Worn or wielded in words, not only the icon's gold (agent-tester issue 79); the BUC column keeps its room
+            // on such a row so the words line up.
+            string slot = ItemsList.SlotWord(it).ToUpperInvariant();
             string mark = BucMark(it.Buc);
-            if (mark.Length > 0)
-            {
-                var buc = HudText.Make(TextRole.Caption, mark, ItemText.BucTextColor(it.Buc));
-                buc.CustomMinimumSize = new Vector2(BucWidth, 0);
-                buc.HorizontalAlignment = HorizontalAlignment.Right;
-                buc.VerticalAlignment = VerticalAlignment.Center;
-                h.AddChild(buc);
-            }
-            if (Stars?.IsStarred(it) == true)
-                h.AddChild(ListRow.StarMark(true));
+            if (slot.Length > 0)
+                h.AddChild(Caption(slot, HudTheme.GoldAccent, SlotWidth));
+            if (mark.Length > 0 || slot.Length > 0)
+                h.AddChild(Caption(mark, ItemText.BucTextColor(it.Buc), BucWidth));
+            h.AddChild(ListRow.StarMark(Stars?.IsStarred(it) == true)); // unstarred, it keeps its room: the columns line up
         }
         if (!line.Lit)
         {
@@ -545,6 +544,16 @@ public partial class ItemsView : CanvasLayer
                 b.MouseDefaultCursorShape = Control.CursorShape.Arrow; // no "list everything": it can't be the answer
         }
         return b;
+    }
+
+    /// <summary>A row's right-aligned word column (slot, BUC) in its colour.</summary>
+    private static Label Caption(string text, Color color, float width)
+    {
+        var l = HudText.Make(TextRole.Caption, text, color);
+        l.CustomMinimumSize = new Vector2(width, 0);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
+        l.VerticalAlignment = VerticalAlignment.Center;
+        return l;
     }
 
     /// <summary>
@@ -563,8 +572,9 @@ public partial class ItemsView : CanvasLayer
     /// <summary>The width the rows need to show their longest name whole, at least ListRow.MinListWidth.</summary>
     private float ListWidth()
     {
+        bool worn = _lines.Any(l => l.Item is { Slot.Length: > 0 });
         return ListRow.Width(_lines.Select(l => l.Item != null ? ItemsList.RowName(l.Item) : l.Extra!.Label),
-            ListRow.CapColumn, ListRow.IconColumn, BucWidth, HudTheme.IconBadge);
+            ListRow.CapColumn, ListRow.IconColumn, worn ? SlotWidth + HudTheme.SpaceM + BucWidth : BucWidth, HudTheme.IconBadge);
     }
 
     /// <summary>BUC as a quiet word in its colour; unknown shows nothing.</summary>
