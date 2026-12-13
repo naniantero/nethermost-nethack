@@ -170,6 +170,7 @@ uniform int surface = 0; // LevelView.Surf* (a uniform default takes a literal o
 uniform float wall_height = {{Glsl(WallH)}}; // LevelView.WallH
 uniform bool timber = false;
 uniform bool mine_stone = false;
+uniform bool volcanic = false;
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = {{Glsl(WallH)}}; // rock: the box height; the top wobble fades to 0 at y = 0
@@ -853,7 +854,30 @@ void fragment() {
 		vec2 fog = mix(texture(fog_was, fuv).rg, texture(fog_now, fuv).rg, fog_blend);
 		float in_view = smoothstep(0.15, 0.85, fog.r);
 		float lit = fog.g;
-		if (bank) {
+		bool glass = volcanic && (surface == SURF_WALL || surface == SURF_ROCK);
+		float embers = 0.0;
+		if (glass) {
+			// A narrow sheen on the fracture planes, with streaks of trapped ash.
+			float streak = noise(vec2(uv.x * 32.0 + uv.y * 3.0, uv.y * 2.0));
+			float facet = dot(n_world, normalize(vec3(-0.65, 0.25, 0.72)));
+			fhg = vec3(0.52 + 1.4 * abs(facet) + 0.45 * streak, 0.001 * streak, streak);
+		} else if (volcanic) {
+			vec2 p = wpos.xz;
+			float ash = noise(p * 4.3) * 0.65 + noise(p * 29.0) * 0.35;
+			cell_h = hash(tile_c);
+			vec2 local = p - tile_c;
+			float edge = max(abs(local.x), abs(local.y));
+			float seam = smoothstep(0.46, 0.50, edge);
+			// Offset the fracture at two scales and let only pockets of coal shine through.
+			vec2 fracture = local * 0.46 + vec2(ash - 0.5, noise(p * 8.0) - 0.5) * 0.068;
+			crack = crack_mask(fracture, cell_h * 0.38);
+			float heat = smoothstep(0.33, 0.69, noise(p * 2.2));
+			embers = crack * heat * smoothstep(0.18, 0.72, noise(p * 18.0)) * (1.0 - seam);
+			if (surface == SURF_CORRIDOR && terrain_at(tile_c) != {{(int)TerrainKind.Corridor}})
+				embers = 0.0;
+			fhg = vec3((0.55 + ash) * (1.0 - 0.6 * seam - 0.35 * crack),
+				0.011 * ash - 0.014 * seam - 0.01 * crack, ash);
+		} else if (bank) {
 			vec2 stone_uv;
 			float face, id;
 			bank_stone(bank_coord, stone_uv, face, id);
@@ -979,7 +1003,11 @@ void fragment() {
 				ROUGHNESS = flat_roughness;
 				SPECULAR = flat_specular;
 			}
-			if (bank) {
+			if (glass) {
+				ROUGHNESS = 0.17 + fhg.z * 0.14;
+				SPECULAR = 0.76;
+			} else if (volcanic) ROUGHNESS = 0.92;
+			else if (bank) {
 				float wet = terrain_at(tile_c) == {{(int)TerrainKind.Water}} ? smoothstep(0.2, 0.92, bank_depth) : 0.0;
 				ROUGHNESS = mix(0.88, 0.32, wet);
 			} else if (surface == SURF_FLOOR) ROUGHNESS = mix(ROUGHNESS, 0.32, wet_at(wpos));
@@ -992,6 +1020,12 @@ void fragment() {
 			EMISSION = c * mix(memory_glow, glow_in_view, in_view);
 			EMISSION += c * cold_fill * lit * mix(remembered_shade, 1.0, in_view);
 			EMISSION *= mix(unlit_glow_scale, 1.0, lit);
+			if (glass) {
+				float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+				EMISSION += vec3(0.038, 0.033, 0.034) * rim * rim * fhg.x;
+			}
+			if (embers > 0.0)
+				EMISSION += vec3(1.65, 0.13, 0.012) * embers * mix(0.20, 1.0, in_view);
 		}
 		float fade = cutaway_fade(wpos);
 		ALBEDO *= fade;
@@ -1909,30 +1943,57 @@ void fragment() {
         return false;
     }
 
+    internal Godot.Environment? Atmosphere { get; set; }
+    private (Color Ambient, float Energy, Color Fog, Color Emission, float Density) _normalAir;
+    private bool _inGehennom;
+    private Mesh? _brickWall, _frontBrickWall, _obsidianWall, _frontObsidianWall;
     private bool _inMines;
     private Mesh? _stoneFloor;
-    private BoxMesh? _timberFloor;
+    private BoxMesh? _solidFloor;
 
     private void ApplyBranchLook(int dnum)
     {
         bool mines = dnum == Core.Bench.DungeonBranches.Numbers["Gnomish Mines"];
-        if (_inMines == mines) return;
+        bool hell = dnum == Core.Bench.DungeonBranches.Numbers["Gehennom"];
+        if (_inMines == mines && _inGehennom == hell) return;
+        if (_inGehennom != hell)
+        {
+            _inGehennom = hell;
+            _brickWall ??= Blocks["wall"].Mesh;
+            _frontBrickWall ??= Blocks["front_wall"].Mesh;
+            Blocks["wall"].SetMesh(hell ? _obsidianWall ??= EnvMesh.ObsidianWall(WallH) : _brickWall);
+            Blocks["front_wall"].SetMesh(hell ? _frontObsidianWall ??= EnvMesh.ObsidianWall(FrontWallH) : _frontBrickWall);
+            if (Atmosphere is { } air)
+            {
+                if (hell)
+                    _normalAir = (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
+                        air.VolumetricFogEmission, air.VolumetricFogDensity);
+                air.AmbientLightColor = hell ? new Color(0.95f, 0.14f, 0.08f) : _normalAir.Ambient;
+                air.AmbientLightEnergy = hell ? 0.22f : _normalAir.Energy;
+                air.VolumetricFogAlbedo = hell ? new Color(0.93f, 0.17f, 0.09f) : _normalAir.Fog;
+                air.VolumetricFogEmission = hell ? new Color(0.22f, 0.014f, 0.007f) : _normalAir.Emission;
+                air.VolumetricFogDensity = hell ? 0.016f : _normalAir.Density;
+            }
+        }
         _inMines = mines;
 
         ShaderMaterial MaterialOf(string name) => (ShaderMaterial)Blocks[name].Material;
-        var floor = mines ? new Color(0.31f, 0.46f, 0.49f) : FloorColor;
-        var corridor = mines ? new Color(0.27f, 0.37f, 0.39f) : CorridorColor;
-        var wall = mines ? new Color(0.36f, 0.50f, 0.55f) : WallColor;
-        var rock = mines ? new Color(0.22f, 0.36f, 0.39f) : RockColor;
+        var floor = mines ? new Color(0.31f, 0.46f, 0.49f) : hell ? new Color(0.34f, 0.30f, 0.29f) : FloorColor;
+        var corridor = mines ? new Color(0.27f, 0.37f, 0.39f) : hell ? new Color(0.30f, 0.24f, 0.23f) : CorridorColor;
+        var wall = mines ? new Color(0.36f, 0.50f, 0.55f) : hell ? new Color(0.115f, 0.112f, 0.12f) : WallColor;
+        var rock = mines ? new Color(0.22f, 0.36f, 0.39f) : hell ? new Color(0.10f, 0.09f, 0.13f) : RockColor;
         foreach (string name in new[] { "wall", "front_wall", "rock", "front_rock" })
         {
             var material = MaterialOf(name);
             material.SetShaderParameter("base", name is "rock" or "front_rock" ? rock : wall);
             material.SetShaderParameter("mine_stone", mines);
+            material.SetShaderParameter("volcanic", hell);
         }
+        MaterialOf("floor").SetShaderParameter("volcanic", hell);
+        MaterialOf("corridor").SetShaderParameter("volcanic", hell);
         _stoneFloor ??= Blocks["floor"].Mesh;
-        _timberFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
-        Blocks["floor"].SetMesh(mines ? _timberFloor : _stoneFloor);
+        _solidFloor ??= MakeBox(new Vector3(1, 0.11f, 1));
+        Blocks["floor"].SetMesh(mines || hell ? _solidFloor : _stoneFloor);
         MaterialOf("floor").SetShaderParameter("timber", mines);
         MaterialOf("floor").SetShaderParameter("base", mines ? new Color(0.51f, 0.39f, 0.28f) : floor);
         foreach (var torch in Torches)
@@ -1941,11 +2002,12 @@ void fragment() {
         MaterialOf("bank").SetShaderParameter("base", floor);
         MaterialOf("bank").SetShaderParameter("corridor_tint", corridor);
         MaterialOf("corridor").SetShaderParameter("base", corridor);
-        _heroLight.LightColor = mines ? new Color(1f, 0.72f, 0.44f) : HeroLightColor;
+        _heroLight.LightColor = mines ? new Color(1f, 0.72f, 0.44f) : hell ? new Color(1f, 0.65f, 0.45f) : HeroLightColor;
     }
 
     public void Reset()
     {
+        ApplyBranchLook(0);
         ForgetEffects();
         _poolMist.Clear();
         _unseenMist.Clear();
@@ -2516,7 +2578,7 @@ void fragment() {
             EnsureLight(idx);
             bool litSideVisible = MapConstants.CanSee(flags, (w + d).Index);
             SetLight(idx, new LightKey(LightKind.Torch, w, d), new Vector3(w.X, TorchFlameY + 0.1f, w.Y) + into * 0.8f,
-                _inMines ? new Color(1f, 0.78f, 0.47f) : TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
+                _inMines ? new Color(1f, 0.78f, 0.47f) : _inGehennom ? new Color(1f, 0.32f, 0.09f) : TorchColor, TorchEnergy, TorchRange, TorchAttenuation, shadowed.Contains(k), TorchVolumetricEnergy,
                 TorchFlame(k), litSideVisible);
         }
 
@@ -2648,6 +2710,8 @@ void fragment() {
     }
 
     private BoxMesh? _bracketMesh;
+    private ArrayMesh? _brazierMesh;
+    private StandardMaterial3D? _ironMaterial, _bracketMaterial;
     private ArrayMesh? _cageMesh;
     private BoxMesh? _glassMesh;
     private ShaderMaterial? _glassMaterial;
@@ -2656,6 +2720,12 @@ void fragment() {
     {
         var bracket = torch.GetNode<MeshInstance3D>("Bracket");
         var flame = torch.GetNode<MeshInstance3D>("Flame");
+        bracket.MaterialOverride = _inGehennom
+            ? _ironMaterial ??= new StandardMaterial3D { AlbedoColor = new Color(0.26f, 0.23f, 0.21f), Metallic = 0.82f, Roughness = 0.38f }
+            : _bracketMaterial ??= MakeMaterial(new Color(0.12f, 0.1f, 0.09f));
+        flame.Scale = _inGehennom ? new Vector3(2.35f, 1.55f, 2.35f) : Vector3.One;
+        torch.GetNode<GpuParticles3D>("Embers").Position = _inGehennom
+            ? new Vector3(0, 0.22f, 0.30f) : new Vector3(0, 0.16f, 0.1f);
         if (_inMines)
         {
             bracket.Mesh = _cageMesh ??= EnvMesh.LanternCage();
@@ -2667,11 +2737,11 @@ void fragment() {
         }
         else
         {
-            bracket.Mesh = _bracketMesh ??= MakeBox(new Vector3(0.08f, 0.28f, 0.14f));
-            bracket.Position = new Vector3(0, -0.12f, 0.07f);
-            bracket.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+            bracket.Mesh = _inGehennom ? _brazierMesh ??= EnvMesh.Brazier() : _bracketMesh ??= MakeBox(new Vector3(0.08f, 0.28f, 0.14f));
+            bracket.Position = _inGehennom ? Vector3.Zero : new Vector3(0, -0.12f, 0.07f);
+            bracket.CastShadow = _inGehennom ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
             flame.Mesh = _torchFlameMesh ??= EnvMesh.TorchFlame();
-            flame.Position = new Vector3(0, 0.02f, 0.1f);
+            flame.Position = _inGehennom ? new Vector3(0, -0.04f, 0.30f) : new Vector3(0, 0.02f, 0.1f);
             flame.MaterialOverride = _torchFlameMaterial ??= new ShaderMaterial { Shader = new Shader { Code = TorchFlameShaderCode } };
         }
     }
@@ -2684,7 +2754,6 @@ void fragment() {
             var bracket = new MeshInstance3D
             {
                 Name = "Bracket",
-                MaterialOverride = MakeMaterial(new Color(0.12f, 0.1f, 0.09f)),
             };
             t.AddChild(bracket);
 
@@ -2695,7 +2764,6 @@ void fragment() {
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
             t.AddChild(flame);
-            DressTorch(t);
 
             EnsureEmberResources();
             var embers = new GpuParticles3D
@@ -2707,12 +2775,12 @@ void fragment() {
                 LocalCoords = false,
                 Emitting = false,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Position = new Vector3(0, 0.16f, 0.1f),
                 VisibilityAabb = new Aabb(new Vector3(-1.2f, -0.4f, -1.2f), new Vector3(2.4f, 2.6f, 2.4f)),
                 ProcessMaterial = _emberProcessMat,
                 DrawPass1 = _emberMesh,
             };
             t.AddChild(embers);
+            DressTorch(t);
             _torchEmbers.Add(embers);
 
             AddChild(t);

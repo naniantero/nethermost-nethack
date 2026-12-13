@@ -580,6 +580,57 @@ public static class EnvMesh
         return st.Commit();
     }
 
+    // Each face is a row of split glass columns. Shared corners and a closed cap
+    // keep the black cutaway continuous even where tall and short walls meet.
+    public static ArrayMesh ObsidianWall(float height)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float half = height / 2;
+        var normals = new[] { Vector3.Back, Vector3.Right, Vector3.Forward, Vector3.Left };
+        for (int side = 0; side < normals.Length; side++)
+        {
+            var normal = normals[side];
+            var across = Vector3.Up.Cross(normal);
+            Vector3 Point(int i, int row)
+            {
+                float x = i / 6f - 0.5f;
+                float y = row == 1 ? height * (MeshKit.Hash3(i, side, 7) - 0.5f) * 0.65f : (row - 1) * half;
+                if (i == 0 || i == 6) return normal * 0.5f + across * x + Vector3.Up * y;
+                float split = MeshKit.Hash3(i, side, row + 9);
+                float depth = i % 2 == 0 ? 0.49f : 0.54f + split * 0.055f;
+                return normal * depth + across * (x + (split - 0.5f) * 0.15f) + Vector3.Up * y;
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                for (int row = 0; row < 2; row++)
+                    MeshKit.Quad(st, Point(i, row), Point(i + 1, row), Point(i + 1, row + 1),
+                        Point(i, row + 1), normal, Colors.White);
+                MeshKit.Tri(st, Vector3.Up * half, Point(i, 2), Point(i + 1, 2), Vector3.Up, Colors.White);
+            }
+        }
+        return st.Commit();
+    }
+
+    public static ArrayMesh Brazier()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        MeshKit.Box(st, -0.09f, 0.09f, -0.34f, 0.08f, -0.02f, 0.12f, Colors.White, true);
+        MeshKit.Box(st, -0.05f, 0.05f, -0.22f, -0.14f, 0, 0.34f, Colors.White, true);
+        var center = new Vector3(0, 0, 0.30f);
+        AddLatheY(st, center, new (float, float, float)[] {
+            (-0.18f, 0, 1), (-0.18f, 0.11f, 1), (-0.035f, 0.21f, 1),
+            (-0.035f, 0.23f, 1), (0.01f, 0.23f, 1), (0.01f, 0.19f, 1), (-0.07f, 0, 1)
+        }, 10);
+        for (int i = 0; i < 6; i++)
+        {
+            var xf = new Transform3D(new Basis(Vector3.Up, i * Mathf.Tau / 6), center);
+            MeshKit.BoxXf(st, xf, -0.018f, 0.018f, -0.045f, 0.095f, 0.18f, 0.213f, Colors.White, true);
+        }
+        return st.Commit();
+    }
+
     // Local +Z points away from the wall. Keep the cage and bracket in one surface.
     public static ArrayMesh LanternCage()
     {

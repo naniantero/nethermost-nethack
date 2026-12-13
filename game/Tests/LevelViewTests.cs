@@ -14,6 +14,7 @@ public static class LevelViewTests
     {
         await RunBlockSurface(ctx);
         await RunMinesLook(ctx);
+        await RunGehennomLook(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
@@ -200,6 +201,50 @@ public static class LevelViewTests
         ctx.Check("leaving the Mines restores stone and ground at the same depth",
             !stone.Any(HasOre) && original.All(pair => Tint(pair.Key) == pair.Value)
             && Tint("bank", "corridor_tint") == original["corridor"]);
+        view.QueueFree();
+    }
+
+    private static async Task RunGehennomLook(TestContext ctx)
+    {
+        var air = new Godot.Environment { AmbientLightColor = Colors.Azure, VolumetricFogDensity = 0.006f };
+        var view = new LevelView { Atmosphere = air };
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+
+        var room = TestContext.RoomSnap(5, 2, 45, 18, new Vector2I(25, 10), depth: 5);
+        view.Apply(room);
+        var original = new[] { "wall", "front_wall", "floor" }.ToDictionary(n => n, n => view.Blocks[n].Mesh);
+        var bracket = view.Torches[0].GetNode<MeshInstance3D>("Bracket");
+        var wood = bracket.Mesh;
+        var normal = (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
+            air.VolumetricFogEmission, air.VolumetricFogDensity);
+        bool Restored() => normal == (air.AmbientLightColor, air.AmbientLightEnergy, air.VolumetricFogAlbedo,
+            air.VolumetricFogEmission, air.VolumetricFogDensity);
+        bool Volcanic(string name) => ((ShaderMaterial)view.Blocks[name].Material).GetShaderParameter("volcanic").AsBool();
+        string[] surfaces = { "wall", "front_wall", "rock", "front_rock", "floor", "corridor" };
+
+        room["dnum"] = 1;
+        view.Apply(room);
+        ctx.Check("Gehennom swaps tall and cutaway walls and floor in existing chunks",
+            original.All(p => view.Blocks[p.Key].Mesh != p.Value
+                && view.Blocks[p.Key].Chunks.All(c => c.Multimesh.Mesh == view.Blocks[p.Key].Mesh)));
+        ctx.Check("Gehennom leaves lava and water distinct", surfaces.All(Volcanic) && !Volcanic("lava") && !Volcanic("water"));
+        ctx.Check("Gehennom has red haze", air.VolumetricFogEmission.R > air.VolumetricFogEmission.G
+            && air.VolumetricFogDensity > normal.VolumetricFogDensity);
+        ctx.Check("Gehennom reuses torches as iron braziers", bracket.Mesh != wood
+            && bracket.MaterialOverride is StandardMaterial3D { Metallic: > 0.5f }
+            && view.TorchEmbersOn(0) && view.TorchFlame(0).Scale.X > 1);
+
+        room["dnum"] = 2;
+        view.Apply(room);
+        ctx.Check("Mines recover lanterns and normal air", Restored() && !surfaces.Any(Volcanic)
+            && !view.TorchEmbersOn(0) && view.TorchFlame(0).Scale == Vector3.One);
+        room["dnum"] = 1;
+        view.Apply(room);
+        view.Reset();
+        ctx.Check("reset restores original air, meshes and torch", Restored() && !surfaces.Any(Volcanic)
+            && original.All(p => view.Blocks[p.Key].Mesh == p.Value) && bracket.Mesh == wood
+            && view.TorchFlame(0).Scale == Vector3.One);
         view.QueueFree();
     }
 

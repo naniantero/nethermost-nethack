@@ -173,6 +173,7 @@ public partial class Main : Node3D
         Bridge = new NetHackBridgeClient(GetNode("Bridge"));
         Level = GetNode<LevelView>("Level");
         _env = GetNode<WorldEnvironment>("Environment").Environment;
+        Level.Atmosphere = _env;
         Cam = GetNode<FollowCamera>("Camera");
         Messages = GetNode<MessageLog>("Messages");
         Menu = GetNode<MenuOverlay>("Menu");
