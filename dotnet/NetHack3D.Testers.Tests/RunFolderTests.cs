@@ -104,4 +104,28 @@ public class RunFolderTests
         Assert.DoesNotContain("4201", text);
         Assert.DoesNotContain("long sword", text);
     }
+
+    [Fact]
+    public void AGoalWithNoDepth_GivesSokobansPuzzle_AndPlaysOnToTheEnd()
+    {
+        // soko-keys stopped by itself at turn 2-3 in every run: "explore" gave a veteran nothing to do (testers/README.md).
+        var s = new NetHack3D.Core.Testers.TesterScenario("s", 4203, "Sokoban", 7, "soko4", "role:Wizard",
+            Array.Empty<string>(), "veteran-keys", new(null, 1000));
+        var text = ScenarioText.For(s);
+        Assert.Contains("boulder", text);
+        Assert.Contains("stairs up", text);
+        Assert.Contains("until the game says the session has ended", text);
+    }
+
+    [Fact]
+    public void MinetownsGoal_IsTheTown()
+    {
+        // minetown-phone dug from Minetown to its goal in 26 turns (run 20261212-231038): the town is the goal now.
+        var s = new NetHack3D.Core.Testers.TesterScenario("m", 4204, "Gnomish Mines", 5, "minetn", "role:Valkyrie,race:dwarf",
+            new[] { "uncursed pick-axe" }, "phone-touch", new(null, 1500));
+        var text = ScenarioText.For(s);
+        Assert.Contains("town", text);
+        Assert.DoesNotContain("deeper", text);
+        Assert.DoesNotContain("pick-axe", text);
+    }
 }

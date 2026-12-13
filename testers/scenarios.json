@@ -7,7 +7,7 @@
    "kit": ["2 uncursed potions of healing", "uncursed scroll of teleportation", "blessed +1 helmet"],
    "persona": "veteran-keys", "goal": {"descend": 3, "maxTurns": 1500}},
   {"id": "minetown-phone", "seed": 4204, "branch": "Gnomish Mines", "depth": 5, "level": "minetn", "character": "role:Valkyrie,race:dwarf",
-   "kit": ["2 uncursed potions of healing", "uncursed pick-axe"], "persona": "phone-touch", "goal": {"descend": 3, "maxTurns": 1500}},
+   "kit": ["2 uncursed potions of healing", "uncursed pick-axe"], "persona": "phone-touch", "goal": {"descend": null, "maxTurns": 1500}},
   {"id": "soko-keys", "seed": 4203, "branch": "Sokoban", "depth": 7, "level": "soko4", "character": "role:Wizard",
    "kit": ["2 uncursed potions of healing"], "persona": "veteran-keys", "goal": {"descend": null, "maxTurns": 1000}},
   {"id": "dlvl9-pad", "seed": 4205, "branch": "Dungeons of Doom", "depth": 9, "level": null, "character": "role:Valkyrie",

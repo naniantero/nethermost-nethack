@@ -19,9 +19,15 @@ public static class ScenarioText
             _ => $"You've just arrived on level {s.Depth} of the dungeon, in the {s.Branch}.",
         };
         string kit = s.Kit.Count > 0 ? " You've brought a few things along: check what you carry." : "";
+        // With no depth to reach, a task that takes the whole session: "explore" let a tester stop after a look round.
         string goal = s.Goal.Descend is int n
             ? $" Get {Count(n)} level{(n == 1 ? "" : "s")} deeper and stay alive."
-            : " Explore and stay alive. The session ends on its own after a while.";
+            : (s.Branch, s.Level) switch
+            {
+                ("Sokoban", _) => " Solve this level's boulder puzzle, reach the stairs up and climb them, and stay alive.",
+                (_, "minetn") => " There's a town on this level: look round it, find its temple and its shops, and stay alive.",
+                _ => " Explore the level, find what it holds, and stay alive.",
+            } + " Keep playing until the game says the session has ended.";
         return where + kit + goal;
     }
 }
