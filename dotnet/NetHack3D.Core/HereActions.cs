@@ -17,10 +17,9 @@ public static class HereActions
         if (s.Hero.Index < s.Flags.Length && MapConstants.InPit(s.Flags, s.Hero.Index) && TileCommands.DigDown(s) is { } digDown)
             list.Add(digDown);
         string f = s.HereFeature;
-        // stairs_description(): "staircase down to level 3", "branch ladder up to …", "staircase up out of the dungeon".
-        if (f.Contains("staircase down", StringComparison.Ordinal) || f.Contains("ladder down", StringComparison.Ordinal))
+        if (StairsDown(f))
             list.Add(Commands.GoDown);
-        else if (f.Contains("staircase up", StringComparison.Ordinal) || f.Contains("ladder up", StringComparison.Ordinal))
+        else if (StairsUp(f))
             list.Add(Commands.GoUp);
         if (s.Here.Count > 0)
             list.Add(Commands.PickUp);
@@ -42,6 +41,15 @@ public static class HereActions
             list.Add(Commands.Sit);
         return list.Count > Max ? list.GetRange(0, Max) : list;
     }
+
+    // stairs_description(): "staircase down to level 3", "branch ladder up to …", "staircase up out of the dungeon".
+    private static bool StairsDown(string f) =>
+        f.Contains("staircase down", StringComparison.Ordinal) || f.Contains("ladder down", StringComparison.Ordinal);
+    private static bool StairsUp(string f) =>
+        f.Contains("staircase up", StringComparison.Ordinal) || f.Contains("ladder up", StringComparison.Ordinal);
+
+    /// <summary>True on stairs or a ladder, either way.</summary>
+    public static bool OnStairs(Snapshot s) => StairsDown(s.HereFeature) || StairsUp(s.HereFeature);
 
     /// <summary>True when the Tile holds something to show: objects, or a feature with an action.</summary>
     public static bool Worth(Snapshot s) => s.HereTotal > 0 || s.Here.Count > 0 || For(s).Count > 0;

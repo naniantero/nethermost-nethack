@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using NetHack3D.Core;
@@ -124,6 +125,26 @@ public static class HintsTest
             Mathf.Abs(here.GetGlobalRect().GetCenter().X - ctx.Root.Size.X / 2.0f) < 1
                 && Mathf.Abs(here.GetGlobalRect().End.Y - (ctx.Root.Size.Y - HerePanel.FromBottom)) < 1,
             here.GetGlobalRect().ToString());
+
+        // A click on the ground beside a card reaches the map: the card stops only its own panel (agent-tester issue 99).
+        var at = main.CurrentSnapshot!.Hero;
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", at));
+        await ctx.Settle();
+        var beside = main.Hints.CardRect();
+        var step = TileCommands.MoveKeys.Select(k => new TilePos(at.X + k.Step.X, at.Y + k.Step.Y))
+            .Where(t => t.InBounds && main.CurrentSnapshot.Terrain[t.Index] == (byte)TerrainKind.Floor && main.CurrentSnapshot.Monsters[t.Index] < 0)
+            .Select(t => (Tile: t, Point: main.Cam.UnprojectPosition(LevelView.TileCentre(t.X, t.Y))))
+            .FirstOrDefault(c => !beside.Grow(HudTheme.SpaceS).HasPoint(c.Point));
+        if (step.Point == default)
+            ctx.Skip("hints: a click on the ground beside a card walks the Hero", "no open floor beside the Hero clear of the card");
+        else
+        {
+            await ctx.Click(step.Point);
+            await g.Until(() => main.CurrentSnapshot!.Hero != at, 3);
+            ctx.Check("hints: a click on the ground beside a card walks the Hero", main.CurrentSnapshot!.Hero == step.Tile,
+                $"{at} -> {main.CurrentSnapshot.Hero}, clicked {step.Tile} at {step.Point}, card {beside}");
+        }
+        main.Hints.Close();
         await g.End();
 
         g = await ctx.StartGame("hints", rt, TestContext.WideSize, m => m.HintsPath = hints, fresh: false);

@@ -303,7 +303,7 @@ public static class HudLayoutTest
     /// <summary>
     /// On a phone the Here panel folds to its title row, centred PanelGap above the vitals, on every new Tile;
     /// a tap opens it, a tap on its title row folds it, and it stays as it is while the Hero stays on the Tile.
-    /// A desktop never folds it.
+    /// A desktop folds it only on stairs (agent-tester issue 99).
     /// </summary>
     private static async Task PhoneHere(TestContext ctx, Main main)
     {
@@ -368,8 +368,15 @@ public static class HudLayoutTest
             main.Here.Folds = false;
             main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(12, 5), HereFeature = "fountain" });
             await ctx.Settle();
-            ctx.Check("desktop: the Here panel never folds",
+            ctx.Check("desktop: the Here panel opens on a Tile that isn't stairs",
                 !main.Here.Folded && main.Here.ButtonsShown() && Mathf.Abs(main.Here.GetGlobalRect().Size.X - HerePanel.Width) < 1);
+            main.Here.Apply(new NetHack3D.Core.Snapshot { Hero = new NetHack3D.Core.TilePos(14, 5), HereFeature = "staircase down to level 2" });
+            await ctx.Settle();
+            ctx.Check("desktop: on stairs it starts folded, as on the phone, its up chevron and the pointing hand showing (agent-tester issue 99)",
+                main.Here.Folded && !main.Here.ButtonsShown() && main.Here.ChevronShown() && main.Here.HeadCursor() == Control.CursorShape.PointingHand);
+            await ctx.Click(main.Here.GetGlobalRect().GetCenter());
+            await ctx.Settle();
+            ctx.Check("desktop: a click opens the folded stairs panel", !main.Here.Folded && main.Here.ButtonsShown());
         }
         finally
         {

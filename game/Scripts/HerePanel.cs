@@ -17,7 +17,8 @@ namespace NetHack3D;
 /// upward from PanelGap over the vitals (which keep to the screen's bottom line).
 /// On a phone or tablet (Folds) it folds to its title row on every new Tile, as wide as its words, so it doesn't
 /// cover the map: a tap opens it, a tap on the open panel's title row or anywhere outside it folds it again, and it stays as it is while
-/// the Hero stays on the Tile. While a pad is connected it opens on every new Tile, so Ⓧ's button shows, and Ⓑ on the
+/// the Hero stays on the Tile. On a desktop it folds so on stairs alone (agent-tester issue 99: a veteran met it on
+/// every staircase), and a click opens it. While a pad is connected it opens on every new Tile, so Ⓧ's button shows, and Ⓑ on the
 /// map folds it until the next Tile (PadFold; agent-tester issue 29: on the Oracle's statues it covered the map).
 /// </summary>
 public partial class HerePanel : PanelContainer
@@ -38,7 +39,7 @@ public partial class HerePanel : PanelContainer
     private readonly List<CommandEntry> _otherEntries = new();
     private readonly KeyCursor _cursor = new(0);
     private bool _keys; // Tab gave the panel the keys
-    // The title row: the title, then (Folds only) a chevron, down to fold, up to open; the whole row is the tap target.
+    // The title row: the title, then (Folds, or folded on stairs on a desktop) a chevron, down to fold, up to open; the whole row is the tap target.
     private readonly HBoxContainer _head = new() { MouseFilter = MouseFilterEnum.Pass };
     private readonly TextureRect _chevron = HudTheme.MakeIconRect("ui_chevron_down", new Vector2(HudTheme.IconCommand, HudTheme.IconCommand), HudTheme.BronzeBright)!;
     private readonly ColorRect _divider = HudTheme.Divider();
@@ -60,11 +61,17 @@ public partial class HerePanel : PanelContainer
         }
     }
 
-    /// <summary>Folded to its title row (Folds, or Ⓑ on a pad). For tests.</summary>
+    /// <summary>Folded to its title row (Folds, stairs on a desktop, or Ⓑ on a pad). For tests.</summary>
     public bool Folded => _folded;
 
     /// <summary>Whether the action buttons show (not while folded). For tests.</summary>
     public bool ButtonsShown() => _buttons.IsVisibleInTree();
+
+    /// <summary>Whether the title row's chevron shows. For tests.</summary>
+    public bool ChevronShown() => _chevron.IsVisibleInTree();
+
+    /// <summary>The pointer's shape over the folded panel or its title row. For tests.</summary>
+    public CursorShape HeadCursor() => _head.MouseDefaultCursorShape;
 
     /// <summary>The title row, the tap that folds or opens the panel. For tests.</summary>
     public Rect2 HeadRect() => _head.GetGlobalRect();
@@ -297,7 +304,8 @@ public partial class HerePanel : PanelContainer
         _divider.Visible = !_folded;
         _buttons.Visible = !_folded;
         _chevron.Visible = _folds || _folded;
-        _head.MouseDefaultCursorShape = _folds ? CursorShape.PointingHand : CursorShape.Arrow;
+        _head.MouseDefaultCursorShape = _folds || _folded ? CursorShape.PointingHand : CursorShape.Arrow;
+        MouseDefaultCursorShape = _folded ? CursorShape.PointingHand : CursorShape.Arrow; // the whole folded panel is the target
         CustomMinimumSize = _folded ? Vector2.Zero : new Vector2(Width, HudTheme.BottomRow);
         _title.CustomMinimumSize = new Vector2(_folded ? TitleWidth() : 0, 0); // a clipped label asks for no width of its own
     }
@@ -309,7 +317,8 @@ public partial class HerePanel : PanelContainer
         return Mathf.Min(Mathf.Ceil(words), Width - 2 * HudTheme.PanelPad - HudTheme.IconCommand - HudTheme.SpaceM);
     }
 
-    /// <summary>Folds: a press and release on the title row (anywhere on the folded panel) folds or opens it; the chevron lights while pressed.</summary>
+    /// <summary>Folds: a press and release on the title row (anywhere on the folded panel) folds or opens it; folded on a desktop, it
+    /// opens it. The chevron lights while pressed.</summary>
     public override void _GuiInput(InputEvent e)
     {
         if (!(_folds || _folded) || e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
@@ -391,7 +400,7 @@ public partial class HerePanel : PanelContainer
         _otherEntries.Clear();
         var tile = (s.Dnum, s.Depth, s.Hero);
         if (_tile != tile)
-            SetFolded(_folds && !HudButton.PadKeys());
+            SetFolded((_folds || HereActions.OnStairs(s)) && !HudButton.PadKeys()); // stairs: for the keys too (agent-tester issue 99)
         _tile = tile;
         if (!HereActions.Worth(s))
         {

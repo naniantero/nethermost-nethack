@@ -23,6 +23,18 @@ public class HereActionsTests
         Assert.False(HereActions.Worth(Here()));
     }
 
+    [Theory]
+    [InlineData("staircase down to level 3", true)]
+    [InlineData("staircase up out of the dungeon", true)]
+    [InlineData("branch ladder up to the Gnomish Mines", true)]
+    [InlineData("fountain", false)]
+    [InlineData("", false)]
+    public void OnStairs_StairsAndLadders(string feature, bool stairs)
+    {
+        // Agent-tester issue 99: the Here panel starts folded on stairs for the keys too.
+        Assert.Equal(stairs, HereActions.OnStairs(Here(feature)));
+    }
+
     [Fact]
     public void InAPit_WithAPickAxe_DigDownComesFirst()
     {

@@ -1,6 +1,6 @@
 # 99 — The veteran felt the hint cards and the stairs' Here panel interrupt
 
-Status: ready-for-agent
+Status: done
 Category: taste
 Size: low
 Seen in: 20261213-140731
@@ -28,3 +28,10 @@ card in `HintsTest`.
 ## Decision (2026-12-13)
 Developer: change it. The Here panel starts folded on stairs for keys too, as on the phone. Also add the `HintsTest`
 check that a click on the ground under a card reaches the map; if it doesn't, fix that as a bug.
+
+## Comments
+
+2026-12-13: Done. `HerePanel.Apply`: on a desktop the panel starts folded on stairs and ladders (`HereActions.OnStairs`),
+the pointing hand and the up chevron on it; a click or Tab opens it; a pad still opens it on every Tile. design-system.md
+names it. `HintsTest`: a click on the ground beside a hint card walks the Hero (it does: no bug). Checks in
+`HudLayoutTest`, `HereActionsTests`.
