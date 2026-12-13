@@ -20,6 +20,8 @@ not a raw number. If no token fits, add one here and in HudTheme.
 | `SpaceXl` / `PanelGap` / `DialogPad` | 16 | between two docked panels; between cells of an info row; a modal dialog's frame to its content; between buttons in a button row |
 | `SpaceXxl` | 24 | major breaks, dialogs |
 
+One exception: LevelInfo's tiles (`LevelInfo.TileTopPad`, `TileBottomPad` 10, `TileLineGap` −6) pull each figure close under its caption, past the serif's line leading, the panel's height kept (developer's choice 2026-12-13, from rendered variants).
+
 ## Type scale (serif; use it through the text roles below)
 
 | Token | px | Where |
