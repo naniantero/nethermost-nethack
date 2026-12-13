@@ -36,6 +36,15 @@ public class ViewSummaryTests
         s.Chars[i] = ch;
     }
 
+    [Theory]
+    [InlineData(-3, -2, "3 W 2 N")]
+    [InlineData(4, 0, "4 E")]
+    [InlineData(0, 1, "1 S")]
+    [InlineData(0, 0, "here")]
+    public void Offset_WordsAPlaceFromTheHero(int dx, int dy, string words) =>
+        // Agent-tester issue 93: the Map cursor's place, worded as the view line words a door or creature.
+        Assert.Equal(words, ViewSummary.Offset(dx, dy));
+
     [Fact]
     public void Lines_PetReadsAsYourPet()
     {

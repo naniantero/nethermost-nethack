@@ -87,6 +87,12 @@ public sealed class HudWalker
             {
                 section = new Section(name, title);
                 sections.Add(section);
+                if (node is MapScreen { PadCursor: TilePos cur } map) // the gold box, read at once (issue 93)
+                {
+                    string tip = map.CursorTip();
+                    section.Items.Add(new ScreenItem(null, $"cursor {ViewSummary.Offset(cur.X - snap.Hero.X, cur.Y - snap.Hero.Y)}"
+                        + (tip == "" ? "" : ": " + tip.Replace("\n", " · "))));
+                }
             }
             if (node is RadialMenu ring && ring.IsOpen())
             {

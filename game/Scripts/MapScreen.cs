@@ -145,6 +145,9 @@ public partial class MapScreen : CanvasLayer
     private string _tipText = "";
     private double _rest;
 
+    /// <summary>The pad cursor's Tile tip as it reads once at rest (shown or not yet), or "" (the testers' text, issue 93).</summary>
+    public string CursorTip() => PadCursor is TilePos t ? TileTipText(_snap, t, Doors) : "";
+
     /// <summary>The text of the pad cursor's tile tip on show, or "".</summary>
     public string ShownTip() => _tip != null ? _tipText : "";
 

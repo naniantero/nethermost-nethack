@@ -1,6 +1,6 @@
 # 93 — Tester text screen: after an LT/RT jump, nothing says which Tile the Map cursor is on
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: low
 Seen in: 20261213-140731
@@ -30,3 +30,7 @@ section: "cursor 3 W 2 N", offset from the Hero, worded as `ViewSummary` words i
 Hero, it reads "cursor here". Add the Tile's tip text there too (`TileCommands.TipText`, as `MapScreen.TileTipText`
 does), so the text doesn't depend on the tip's delay. A case in `game/Tests/AgentViewTest.cs`: Map open, RT, and the
 text names the door's offset.
+
+## Comments
+
+2026-12-13: done. With the Map open and a pad cursor, the `[map]` section starts with "cursor 3 W 2 N: <the Tile's tip>" (`HudWalker`, from `MapScreen.CursorTip` and the new `ViewSummary.Offset`), read at once, not after the tip's 0.5 s rest. Cases `ViewSummaryTests.Offset_WordsAPlaceFromTheHero`, `AgentViewTest` ("the Map's pad cursor reads with its place and tip").

@@ -99,8 +99,26 @@ public static class AgentViewTest
         var mapLine = hubDown.Split('\n').FirstOrDefault(l => l.Contains("\"Map (south)\"")) ?? "";
         ctx.Check("agentview: the Hub names each choice's place, and D-pad Down lights Map (south)",
             mapLine.Contains("focused") && hubDown.Contains("\"Items (west)\"") && !hubDown.Contains("\"Items (west)\" (focused)"), hubDown);
+        // Ⓐ opens the Map with the pad's cursor; RT jumps it. The text names the cursor's place and its Tile's tip at
+        // once, as the gold box shows it (agent-tester issue 93: the tip waits 0.5 s, the port reads at 0.2 s).
+        await ctx.Pad(JoyButton.A);
+        await ctx.Settle();
+        await ctx.PadHold(0.05, trigger: JoyAxis.TriggerRight); // RT: the nearest stairs, door or creature
+        await ctx.Settle();
+        if (game.Main.MapScreen.PadCursor is not TilePos cursor)
+            ctx.Skip("agentview: the Map's pad cursor reads with its place and tip", "the Map has no pad cursor");
+        else
+        {
+            var (mapText, _) = walker.Walk(ctx.Root, game.Snap);
+            var mapSection = mapText.Split('\n').FirstOrDefault(l => l.StartsWith("[map]")) ?? "";
+            string where = NetHack3D.Core.Testers.ViewSummary.Offset(cursor.X - game.Snap.Hero.X, cursor.Y - game.Snap.Hero.Y);
+            ctx.Check("agentview: the Map's pad cursor reads with its place and tip",
+                mapSection.Contains($"\"cursor {where}") && (game.Main.MapScreen.CursorTip() is var tip && (tip == "" || mapSection.Contains(tip.Split('\n')[0]))),
+                $"cursor {where}; {mapSection}");
+        }
         await ctx.Pad(JoyButton.B);
         await ctx.Settle();
+        if (game.Main.Hub.IsOpen()) { await ctx.Pad(JoyButton.B); await ctx.Settle(); }
 
         game.Main.Bridge.EndDebug(); // as the agent runner does after its setup
         await ctx.Key(Godot.Key.W, ctrl: true);

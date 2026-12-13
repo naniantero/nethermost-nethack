@@ -100,13 +100,15 @@ public static class ViewSummary
         _ => null,
     };
 
-    private static string Line(Entry e)
+    private static string Line(Entry e) => e.What == UnderYou ? e.What : e.What + " " + Offset(e.Dx, e.Dy);
+
+    /// <summary>A place from the Hero in steps: "3 W 2 N", "4 E", or "here".</summary>
+    public static string Offset(int dx, int dy)
     {
-        if (e.What == UnderYou) return e.What;
-        if (e.Dx == 0 && e.Dy == 0) return e.What + " here";
-        var parts = new List<string> { e.What };
-        if (e.Dx != 0) parts.Add($"{Math.Abs(e.Dx)} {(e.Dx > 0 ? "E" : "W")}");
-        if (e.Dy != 0) parts.Add($"{Math.Abs(e.Dy)} {(e.Dy > 0 ? "S" : "N")}");
+        if (dx == 0 && dy == 0) return "here";
+        var parts = new List<string>();
+        if (dx != 0) parts.Add($"{Math.Abs(dx)} {(dx > 0 ? "E" : "W")}");
+        if (dy != 0) parts.Add($"{Math.Abs(dy)} {(dy > 0 ? "S" : "N")}");
         return string.Join(' ', parts);
     }
 }
