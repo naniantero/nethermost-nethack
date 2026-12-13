@@ -48,6 +48,19 @@ public class ViewSummaryTests
     }
 
     [Fact]
+    public void Lines_UnseenAttackerReadsAsSomethingUnseen()
+    {
+        // Blind and bitten, NetHack marks the biter's Tile 'I' (mhitu.c map_invisible); the 3D view draws it as mist.
+        // It is a memory, so it reads out of view too (issue 80).
+        var s = Room();
+        int i = new TilePos(11, 10).Index;
+        s.GClass[i] = (byte)GlyphClass.Monster;
+        s.Chars[i] = 'I';
+        s.Flags[i] = (byte)TileFlags.Seen;
+        Assert.Equal(new[] { "something unseen 1 E" }, ViewSummary.Lines(s, NoNames));
+    }
+
+    [Fact]
     public void Lines_CreatureDirection()
     {
         var s = Room();

@@ -2,7 +2,7 @@ namespace NetHack3D.Core.Testers;
 
 /// <summary>
 /// What a player tells from the 3D view without inspecting it, for the agent testers: "a creature 2 E 1 N",
-/// stairs, doors, corridors leading on, features, water, traps. Never a name, letter or coordinate from the Snapshot.
+/// "something unseen" (the mist of a remembered unseen creature), stairs, doors, corridors leading on, features, water, traps. Never a name, letter or coordinate from the Snapshot.
 /// </summary>
 public static class ViewSummary
 {
@@ -37,6 +37,8 @@ public static class ViewSummary
 
             if (i != heroIdx && inView && s.Monsters[i] >= 0)
                 found.Add(new(Hostiles.IsPetName(glyphName(s.Glyphs[i])) ? "your pet" : "a creature", dx, dy, false));
+            if (i != heroIdx && seen && TerrainShapes.IsUnseenMarker(cls, s.Monsters[i], s.Chars[i]))
+                found.Add(new("something unseen", dx, dy, false));
             if (i != heroIdx && inView && cls == GlyphClass.Object)
                 found.Add(new(s.Chars[i] == MapConstants.BoulderChar ? "a boulder" : "an item", dx, dy, false));
             if (!seen) continue;

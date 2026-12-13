@@ -1,6 +1,6 @@
 # 80 — Tester text screen: an unseen attacker's marker is missing from the view line
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: low
 Seen in: 20261212-231038
@@ -22,3 +22,9 @@ smear south-east of the Hero after the fight.
 `dotnet/NetHack3D.Core/Testers/ViewSummary.cs` `Lines`: add "something unseen 1 E" for a Tile where
 `TerrainShapes.IsUnseenMarker` holds (remembered, not only in view). A case in `ViewSummaryTests`. Then judge the mist
 on a Deck screenshot: if it doesn't read at arm's length, give it the hostile outline's colour.
+
+## Comments
+
+2026-12-13: done. `ViewSummary.Lines` reads "something unseen 1 E" for a remembered `I` (`TerrainShapes.IsUnseenMarker`,
+known, in view or not). Case `ViewSummaryTests.Lines_UnseenAttackerReadsAsSomethingUnseen`. Not done: judging the mist on
+a Deck screenshot; the next run's blind tester is the check.
