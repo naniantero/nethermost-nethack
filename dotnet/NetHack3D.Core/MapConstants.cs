@@ -44,6 +44,7 @@ public enum TrapKind
 {
     None = 0,
     RollingBoulder = 7,
+    SleepingGas = 8,
 }
 
 /// <summary>What a <see cref="TerrainKind.Feature"/> Tile holds, by its map symbol.</summary>

@@ -86,7 +86,7 @@ public static class SnapshotParserTest
             ("NHB_COLS", MapConstants.Cols), ("NHB_ROWS", MapConstants.Rows),
             ("NHB_CANSEE", (long)TileFlags.CanSee), ("NHB_COULDSEE", (long)TileFlags.CouldSee),
             ("NHB_LIT", (long)TileFlags.Lit), ("NHB_SEEN", (long)TileFlags.Seen), ("NHB_IN_PIT", (long)TileFlags.InPit),
-            ("NHB_TRAP_ROLLING_BOULDER", (long)TrapKind.RollingBoulder),
+            ("NHB_TRAP_ROLLING_BOULDER", (long)TrapKind.RollingBoulder), ("NHB_TRAP_SLEEPING_GAS", (long)TrapKind.SleepingGas),
             ("NHB_G_TERRAIN", (long)GlyphClass.Terrain), ("NHB_G_MONSTER", (long)GlyphClass.Monster),
             ("NHB_G_OBJECT", (long)GlyphClass.Object), ("NHB_G_EFFECT", (long)GlyphClass.Effect),
             ("NHB_G_UNEXPLORED", (long)GlyphClass.Unexplored),

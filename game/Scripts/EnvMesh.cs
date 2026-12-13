@@ -444,6 +444,47 @@ public static class EnvMesh
     }
 
     /// <summary>
+    /// A sleeping gas trap's vent, sitting on the floor (about 0.56 across): a round stone collar with four iron bolts
+    /// around an iron-rimmed throat going dark at its middle, a grille of slats across it.
+    /// </summary>
+    public static ArrayMesh GasVent()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const int sides = 16;
+        const float collarY = 0.03f, rimY = 0.036f, throatY = 0.006f, slatY = 0.026f;
+        const float collarR = 0.25f, rimR = 0.205f, throatR = 0.175f;
+        AddLatheY(st, Vector3.Zero, new (float, float, float)[]
+        {
+            (0.0f, 0.28f, 0.72f), (collarY, collarR, 0.9f), (collarY, rimR, 0.9f), (0.0f, rimR, 0.5f),
+        }, sides);
+        AddLatheY(st, Vector3.Zero, new (float, float, float)[]
+        {
+            (collarY, rimR, 0.5f), (rimY, rimR - 0.005f, 0.75f), (rimY, throatR, 0.75f), (throatY, throatR, 0.45f),
+            (throatY, throatR - 0.005f, 0.08f), (throatY, 0.0f, 0.04f),
+        }, sides, baseCol: Accent(1.0f));
+        // the grille: slats across the throat, ends tucked under the rim, on a cross brace
+        var iron = Accent(0.75f);
+        const float slatHalf = 0.012f, slatDepth = 0.014f;
+        for (int k = -2; k <= 2; k++)
+        {
+            float z = k * 0.064f;
+            float halfLen = Mathf.Sqrt(rimR * rimR - z * z);
+            MeshKit.Box(st, -halfLen, halfLen, slatY - slatDepth, slatY, z - slatHalf, z + slatHalf, iron, false);
+        }
+        MeshKit.Box(st, -slatHalf, slatHalf, slatY - 0.02f, slatY - 0.006f, -rimR, rimR, Accent(0.5f), false);
+        const float boltHalf = 0.014f;
+        for (int i = 0; i < 4; i++)
+        {
+            float a = Mathf.Tau * (i + 0.5f) / 4;
+            float r = (collarR + rimR) * 0.5f;
+            float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r;
+            AddBevelBox(st, x - boltHalf, x + boltHalf, collarY, collarY + 0.01f, z - boltHalf, z + boltHalf, 0.004f, iron);
+        }
+        return st.Commit();
+    }
+
+    /// <summary>
     /// Iron portcullis / jail bars (0.12xheightx1.0).
     /// </summary>
     public static ArrayMesh Bars(float height)

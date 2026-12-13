@@ -57,7 +57,7 @@ enum {
 
 /* trap types (include/trap.h) the 3D view draws as a block; nhb_trap_type
  * gives every trap its trap.h number. A pit is terrain (NHB_T_PIT). */
-enum { NHB_TRAP_ROLLING_BOULDER = 7 };
+enum { NHB_TRAP_ROLLING_BOULDER = 7, NHB_TRAP_SLEEPING_GAS = 8 };
 
 /* light source kinds, mirrors LS_OBJECT / LS_MONSTER in light.c */
 enum { NHB_LS_OBJECT = 0, NHB_LS_MONSTER = 1 };

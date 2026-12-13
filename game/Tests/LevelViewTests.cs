@@ -18,7 +18,7 @@ public static class LevelViewTests
         await RunPoolMist(ctx);
         await RunPoolBanks(ctx);
         await RunPit(ctx);
-        await RunStatueAndPlate(ctx);
+        await RunStatueAndTrapBlocks(ctx);
         await RunLevelDash(ctx);
         await RunCombatFx(ctx);
         await RunCombatFeel(ctx);
@@ -522,9 +522,9 @@ public static class LevelViewTests
 
     /// <summary>
     /// A statue draws its monster's model (a Card without one); a rolling boulder trap draws its plate and no Card,
-    /// and the plate stays while a creature stands on it.
+    /// and the plate stays while a creature stands on it; a sleeping gas trap draws its vent and no Card.
     /// </summary>
-    private static async Task RunStatueAndPlate(TestContext ctx)
+    private static async Task RunStatueAndTrapBlocks(TestContext ctx)
     {
         var view = new LevelView();
         ctx.Root.AddChild(view);
@@ -555,6 +555,11 @@ public static class LevelViewTests
         view.Apply(TestContext.WithJackals(TestContext.MakeSnap(terrain, flags, hero), tile));
         ctx.Check("plate: kept under a creature", view.Blocks["trap_plate"].InstanceCount == 1,
             $"{view.Blocks["trap_plate"].InstanceCount} plates");
+
+        int vent = TestContext.FirstGlyph(g => NetHackBridgeClient.TrapType(g) == TrapKind.SleepingGas);
+        view.Apply(WithTrap(TestContext.MakeSnap(terrain, flags, hero), new Vector2I(11, 10), vent));
+        ctx.Check("gas vent: its block, no Card", view.Blocks["trap_gas_vent"].InstanceCount == 1 && VisibleCards(view) == 0,
+            $"glyph {vent}, {view.Blocks["trap_gas_vent"].InstanceCount} vents, {VisibleCards(view)} Cards");
         view.QueueFree();
     }
 

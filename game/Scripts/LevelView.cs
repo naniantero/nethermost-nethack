@@ -31,6 +31,7 @@ public partial class LevelView : Node3D
     private static readonly Color CorridorColor = new(0.3f, 0.27f, 0.22f);
     private static readonly Color DoorColor = new(0.45f, 0.28f, 0.12f);
     private static readonly Color WaterColor = new(0.24f, 0.24f, 0.24f);
+    private static readonly Color TrapStoneColor = new(0.36f, 0.34f, 0.31f); // a trap block's stone (plate, vent collar)
     /// <summary>The dark outline of text standing in the world: combat words and Cards.</summary>
     public static readonly Color WordOutline = new(0, 0, 0, 0.8f);
     public static readonly Color TorchColor = new(1.0f, 0.62f, 0.3f);
@@ -81,7 +82,7 @@ public partial class LevelView : Node3D
     public const float GlowRemembered = 0.12f;
     private const float CorridorGlowRemembered = 0.65f;
     private const float FloorGlowRemembered = 0.45f; // room and cave floor out of sight: it reads as known ground (issue 07)
-    private const float UnlitGlowScale = 0.65f; // debris, pit earth and plate: their glow where no light reaches
+    private const float UnlitGlowScale = 0.65f; // debris, pit earth and trap blocks: their glow where no light reaches
     public const float MonsterCardY = 0.6f; // a monster or object Card's centre above the floor
     public const float FogFade = 0.4f;
 
@@ -1379,10 +1380,14 @@ void fragment() {
         AddBlock("stairs_down", EnvMesh.StairsDown(), new Color(0.56f, 0.53f, 0.49f), 0.01f);
         AddBlock("pit_rim", EnvMesh.PitRim(), FloorColor, -0.05f, SurfFloor);
         AddBlock("pit", EnvMesh.Pit(), new Color(0.44f, 0.35f, 0.26f), 0.0f); // earth
-        AddBlock(TrapBlocks[TrapKind.RollingBoulder], EnvMesh.PressurePlate(), new Color(0.36f, 0.34f, 0.31f), 0.0f);
-        foreach (var k in new[] { "pit", TrapBlocks[TrapKind.RollingBoulder] })
-            ((ShaderMaterial)Blocks[k].Material).SetShaderParameter(UnlitGlowScaleParameter, UnlitGlowScale);
-        SetAccent(TrapBlocks[TrapKind.RollingBoulder], new Color(0.26f, 0.25f, 0.24f), 0.7f, 0.5f, Colors.Black, 0.0f, 0.9f); // iron
+        AddBlock(TrapBlocks[TrapKind.RollingBoulder], EnvMesh.PressurePlate(), TrapStoneColor, 0.0f);
+        AddBlock(TrapBlocks[TrapKind.SleepingGas], EnvMesh.GasVent(), TrapStoneColor, 0.0f);
+        ((ShaderMaterial)Blocks["pit"].Material).SetShaderParameter(UnlitGlowScaleParameter, UnlitGlowScale);
+        foreach (var trap in TrapBlocks.Values)
+        {
+            ((ShaderMaterial)Blocks[trap].Material).SetShaderParameter(UnlitGlowScaleParameter, UnlitGlowScale);
+            SetAccent(trap, new Color(0.26f, 0.25f, 0.24f), 0.7f, 0.5f, Colors.Black, 0.0f, 0.9f); // iron
+        }
         AddBlock("feature", EnvMesh.Altar(), new Color(0.66f, 0.64f, 0.62f), -EnvMesh.FeatureBase); // altar, and any unknown feature
         SetAccent("feature", new Color(0.42f, 0.05f, 0.07f), 0.0f, 0.9f, new Color(0.86f, 0.80f, 0.64f), 0.0f, 0.55f); // cloth, wax
         AddBlock("fountain", EnvMesh.Fountain(), new Color(0.56f, 0.57f, 0.60f), -EnvMesh.FeatureBase);
@@ -1720,7 +1725,11 @@ void fragment() {
     }
 
     /// <summary>The traps drawn as a block on the floor instead of a Card (a pit is its own terrain, <see cref="TerrainKind.Pit"/>).</summary>
-    private static readonly Dictionary<TrapKind, string> TrapBlocks = new() { [TrapKind.RollingBoulder] = "trap_plate" };
+    private static readonly Dictionary<TrapKind, string> TrapBlocks = new()
+    {
+        [TrapKind.RollingBoulder] = "trap_plate",
+        [TrapKind.SleepingGas] = "trap_gas_vent",
+    };
 
     /// <summary>The trap shown on Tile index <paramref name="i"/> is drawn in 3D (a pit, or one of <see cref="TrapBlocks"/>): no Card.</summary>
     private bool TrapIsModelled(int i, int glyph)
@@ -1831,7 +1840,7 @@ void fragment() {
             }
         }
 
-        foreach (var (i, glyph) in _memory.Traps) // remembered: a plate stays under whoever stands on it
+        foreach (var (i, glyph) in _memory.Traps) // remembered: a trap block stays under whoever stands on it
         {
             if (TrapBlocks.TryGetValue(NetHackBridgeClient.TrapType(glyph), out var trapBlock))
                 _blockTransforms[trapBlock].Add(new Transform3D(Basis.Identity, TileCentre(TilePos.FromIndex(i))));

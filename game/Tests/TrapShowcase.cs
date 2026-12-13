@@ -6,7 +6,7 @@ using NetHack3D.Core;
 namespace NetHack3D.Tests;
 
 /// <summary>
-/// Renders statues, a pit and a rolling boulder trap's plate in a lit room, for judging their looks.
+/// Renders statues, a pit, a rolling boulder trap's plate and a sleeping gas trap's vent in a lit room, for judging their looks.
 /// Run: OUT=/abs/dir godot-mono --path game --resolution 1280x800 -s res://Tests/TrapShowcase.cs
 /// Writes OUT/traps_game.png (gameplay camera), OUT/traps_close.png, OUT/statues.png, a close-up per thing and
 /// OUT/hero_in_pit.png.
@@ -16,6 +16,7 @@ public partial class TrapShowcase : SceneTree
     private const int StatueOfSewerRat = 7314; // agent-tester tally, 2026-12-12
     private const int PitGlyph = 4036;
     private const int RollingBoulderGlyph = 4032;
+    private const int SleepingGasGlyph = 4033;
 
     public override void _Initialize() => Callable.From(Run).CallDeferred();
 
@@ -72,6 +73,7 @@ public partial class TrapShowcase : SceneTree
         terrain[pitAt] = (byte)TerrainKind.Pit;
         Put(35, 10, GlyphClass.Terrain, '^', PitGlyph);
         Put(39, 10, GlyphClass.Terrain, '^', RollingBoulderGlyph);
+        Put(41, 10, GlyphClass.Terrain, '^', SleepingGasGlyph);
 
         s["terrain"] = terrain;
         s["chars"] = chars; // Variant copies arrays: fill first, then store
@@ -96,6 +98,7 @@ public partial class TrapShowcase : SceneTree
             await Shot($"statue_{x}", LevelView.TileCentre(x, 8), 0.16f);
         await Shot("pit", LevelView.TileCentre(35, 10), 0.2f);
         await Shot("plate", LevelView.TileCentre(39, 10), 0.2f);
+        await Shot("gas_vent", LevelView.TileCentre(41, 10), 0.2f);
 
         // the Hero falls into the pit
         s["hero"] = new Vector2I(35, 10);

@@ -134,7 +134,7 @@ int nhb_terrain_under(int x, int y)
     return glyph_terrain(back_to_glyph(x, y));
 }
 
-_Static_assert(NHB_TRAP_ROLLING_BOULDER == ROLLING_BOULDER_TRAP,
+_Static_assert(NHB_TRAP_ROLLING_BOULDER == ROLLING_BOULDER_TRAP && NHB_TRAP_SLEEPING_GAS == SLP_GAS_TRAP,
                "nhb trap numbers mirror include/trap.h");
 
 _Static_assert(NHB_COLS == COLNO && NHB_ROWS == ROWNO,
