@@ -8,8 +8,9 @@ namespace NetHack3D;
 /// The Newcomer hint on screen (look 1a): a callout beside the Tile the hint is about, its
 /// arrow on that Tile, or a banner in the bottom centre's stack (Main.LayoutBottom: over the Here panel, under
 /// the vitals) when it is about nothing on the map. It names
-/// the pad's buttons, the keys, or touch (tap, touch and hold), as NewcomerHint.TextFor picks. "Got it" (Ⓐ, or Space) closes it; "No more hints"
-/// turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
+/// the pad's buttons, the keys, or touch (tap, touch and hold), as NewcomerHint.TextFor picks. "Got it" (Ⓐ, or Space) closes it; a card's
+/// Action (the low-HP card's Pray, issue 82) is a Secondary that runs it and closes the card (Ⓧ on a pad, which "No more hints"
+/// gives up on that card); "No more hints" turns the hints off and opens the Off note, a small modal saying Settings turns them back on.
 /// </summary>
 public partial class HintView : CanvasLayer
 {
@@ -27,6 +28,7 @@ public partial class HintView : CanvasLayer
     private readonly Label _body = HudText.Make(TextRole.Body);
     private readonly ColorRect _dim = HudTheme.Dim(HudTheme.DimPopover);
     private readonly Button _gotIt = HudButton.Make(ButtonKind.Primary, "", HudTheme.TextBody);
+    private readonly Button _action = HudButton.Make(ButtonKind.Secondary, "", HudTheme.TextBody);
     private readonly Button _noMore = HudButton.Make(ButtonKind.Secondary, "", HudTheme.TextBody);
     private readonly Polygon2D _arrow = new() { Color = HudTheme.BronzeBright };
     private NewcomerHint? _card;
@@ -62,6 +64,9 @@ public partial class HintView : CanvasLayer
     public event Action? GotIt;
     public event Action? NoMore;
 
+    /// <summary>The card's Action was pressed (the card has closed): Main runs it.</summary>
+    public event Action<CommandEntry>? ActionPicked;
+
     public HintView()
     {
         Layer = HudLayers.Hint;
@@ -73,8 +78,8 @@ public partial class HintView : CanvasLayer
         v.AddChild(_body);
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", HudTheme.SpaceXl);
-        // The Primary first, then the Secondary.
-        foreach (var b in new[] { _gotIt, _noMore })
+        // The Primary first, then the Secondaries.
+        foreach (var b in new[] { _gotIt, _action, _noMore })
         {
             b.FocusMode = Control.FocusModeEnum.None;
             buttons.AddChild(b);
@@ -85,6 +90,7 @@ public partial class HintView : CanvasLayer
         AddChild(_arrow);
         AddChild(_panel);
         _gotIt.Pressed += PressGotIt;
+        _action.Pressed += OnAction;
         _noMore.Pressed += PressNoMore;
         Close();
     }
@@ -134,6 +140,34 @@ public partial class HintView : CanvasLayer
         GotIt?.Invoke();
     }
 
+    /// <summary>The card's Action may run now (Main: while the Core asks nothing, so it never answers a question).</summary>
+    public Func<bool> ActionAllowed { get; set; } = () => true;
+
+    /// <summary>The card's Action, when it shows one: closes the card (seen, as Got it) and runs it; while
+    /// <see cref="ActionAllowed"/> fails it does nothing and the card stays. False when the card has no Action.</summary>
+    public bool PressAction()
+    {
+        if (_note || _card?.Action is not CommandEntry entry)
+            return false;
+        if (!ActionAllowed())
+            return true;
+        Close();
+        ActionPicked?.Invoke(entry);
+        return true;
+    }
+
+    private void OnAction() => PressAction();
+
+    /// <summary>The pad's Ⓧ on a card: its Action when it has one, else No more hints.</summary>
+    public void PressX()
+    {
+        if (!PressAction())
+            PressNoMore();
+    }
+
+    /// <summary>The label of the card's Action on show, or "" (hidden or none); for tests.</summary>
+    public string ActionShown() => _action.Visible ? _action.Text : "";
+
     public void PressNoMore()
     {
         if (_note)
@@ -144,6 +178,7 @@ public partial class HintView : CanvasLayer
         _title.Text = "Hints are off";
         Words();
         _noMore.Hide();
+        _action.Hide();
         _dim.Show();
         _panel.Show();
         Place();
@@ -179,8 +214,12 @@ public partial class HintView : CanvasLayer
         _body.Text = _card.TextFor(Pad, HudButton.KeysShown);
         _gotIt.Text = "Got it";
         _noMore.Text = "No more hints";
+        bool action = _card.Action != null;
+        _action.Visible = action;
+        _action.Text = _card.Action?.Label ?? "";
         HudButton.SetKey(_gotIt, Pad ? "Ⓐ" : "Space"); // Main: Space while the Core asks nothing
-        HudButton.SetKey(_noMore, Pad ? "Ⓧ" : "");
+        HudButton.SetKey(_action, Pad ? "Ⓧ" : "");
+        HudButton.SetKey(_noMore, Pad && !action ? "Ⓧ" : "");
     }
 
     /// <summary>

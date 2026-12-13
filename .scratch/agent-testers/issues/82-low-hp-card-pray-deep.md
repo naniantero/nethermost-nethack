@@ -1,6 +1,6 @@
 # 82 — The low-HP card says Pray, but Pray is three presses away
 
-Status: ready-for-agent
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-231038
@@ -25,3 +25,11 @@ to pray?" still follows, so a slip costs nothing. Until then, the pad and keys t
 
 ### Decision (developer, 2026-12-13)
 Put Pray on the low-HP card, shown only while HP is low. Pray also stays in More… (issue 51's place for it is kept).
+
+## Comments
+
+2026-12-13: done. `NewcomerHint` has an optional `Action`; `low_hp` carries `Commands.Pray` (also in More…), and
+`NewcomerHints.Follow` drops it once HP is back over a third. `HintView` draws it as a Secondary between Got it and No more
+hints (Ⓧ on the pad; No more hints has no pad key on that card); it does nothing while the Core asks, so it never answers
+a question. The pad text names the ring's path too ("Pray (Ⓐ, More…)"), the keys text `#pray`. Cases in
+`NewcomerHintsTests`, `HintsTest`; `docs/design-system.md` button row.

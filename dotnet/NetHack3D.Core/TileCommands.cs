@@ -265,7 +265,7 @@ public static class TileCommands
             Commands.Enhance,
             KeysEntry("Help", "?"),
         }),
-        KeysEntry("Pray", KeyCodes.Meta('p')), // out of the Hero's ring: not one step from the everyday entries (issue 51)
+        Commands.Pray, // out of the Hero's ring: not one step from the everyday entries (issue 51)
         KeysEntry("# Command", "#"), // the `#` list: with no keyboard, the way to every other Command
     };
 

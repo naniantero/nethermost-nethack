@@ -1,8 +1,9 @@
 namespace NetHack3D.Core;
 
 /// <summary>One Newcomer hint: its words for a pad player, a keyboard/mouse player and a touch-screen player,
-/// and the Tile it is about (null: about nothing on the map).</summary>
-public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, string TouchText, TilePos? Target)
+/// the Tile it is about (null: about nothing on the map), and a Command the card offers as a button (null: none).</summary>
+public sealed record NewcomerHint(string Id, string Title, string PadText, string KeysText, string TouchText, TilePos? Target,
+    CommandEntry? Action = null)
 {
     /// <summary>The words for the device in use: touch where no keys are shown (a phone or tablet, a pad
     /// included, as the HUD's own hints), else the pad's after a pad input, else the keys and mouse.</summary>
@@ -15,6 +16,7 @@ public sealed record NewcomerHint(string Id, string Title, string PadText, strin
 public sealed class NewcomerHints
 {
     private const string StartId = "start";
+    private const string LowHpId = "low_hp";
 
     private readonly string _path;
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
@@ -59,6 +61,8 @@ public sealed class NewcomerHints
     {
         if (shown.Id == StartId)
             return s.Hero == _startAt ? shown : null;
+        if (shown.Id == LowHpId) // stays until Got it; its Pray only while HP is low (issue 82)
+            return shown with { Action = LowHp(s) ? Commands.Pray : null };
         if (shown.Target == null)
             return shown;
         if (shown.Target == s.Hero)
@@ -80,7 +84,7 @@ public sealed class NewcomerHints
 
     /// <summary>Every hint's id, in Candidates' order.</summary>
     private static readonly string[] Ids =
-        { StartId, "low_hp", "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
+        { StartId, LowHpId, "monster", "hungry", "enhance", "stairs", "altar", "fountain", "door", "dead_end" };
 
     /// <summary>How many hints there are.</summary>
     public static int Total => Ids.Length;
@@ -137,13 +141,13 @@ public sealed class NewcomerHints
             "Tap a tile to walk there. Touch and hold a tile for its Command ring.",
             null);
 
-        if (s.Hp > 0 && s.HpMax > 0 && s.Hp * 3 < s.HpMax)
+        if (LowHp(s))
         {
-            yield return new NewcomerHint("low_hp", "You are badly hurt",
-                "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray can save you, but not often.",
-                "Step back from fights and rest (s), or quaff a potion (q). When HP is very low, Pray can save you, but not often.",
+            yield return new NewcomerHint(LowHpId, "You are badly hurt",
+                "Step back from fights and rest (Ⓨ), or quaff a potion. When HP is very low, Pray (Ⓐ, More…) can save you, but not often.",
+                "Step back from fights and rest (s), or quaff a potion (q). When HP is very low, Pray (#pray) can save you, but not often.",
                 "Step back from fights and rest (touch and hold yourself, then hold Search: " + PadDirection.HeldSearchCount + " turns), or quaff a potion. When HP is very low, Pray (in More…) can save you, but not often.",
-                null);
+                null, Commands.Pray);
         }
 
         if (Nearest(s, i => (GlyphClass)s.GClass[i] == GlyphClass.Monster && Hostiles.IsHostileName(glyphName(s.Glyphs[i])))
@@ -221,6 +225,9 @@ public sealed class NewcomerHints
                 null);
         }
     }
+
+    /// <summary>HP under a third of its most, the Hero alive.</summary>
+    private static bool LowHp(Snapshot s) => s.Hp > 0 && s.HpMax > 0 && s.Hp * 3 < s.HpMax;
 
     /// <summary>
     /// The Hero in a corridor with solid rock or wall all round but the way in: one open neighbour, or two side by side

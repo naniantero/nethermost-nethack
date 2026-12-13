@@ -244,6 +244,8 @@ public partial class Main : Node3D
             return Cam.IsPositionBehind(w) ? null : Cam.UnprojectPosition(w);
         };
         Hints.NoMore += () => _hints.TurnOff();
+        Hints.ActionPicked += Run;
+        Hints.ActionAllowed = () => _snap is { Menu: null, TextInput: null, Prompt.Length: 0 };
         Hints.BannerChanged += LayoutBottom;
         Settings = new SettingsView { Name = "Settings" };
         AddChild(Settings);
@@ -1232,7 +1234,7 @@ public partial class Main : Node3D
             if (b == JoyButton.A)
                 Hints.PressGotIt();
             else
-                Hints.PressNoMore();
+                Hints.PressX();
             return;
         }
         _pointer = true;

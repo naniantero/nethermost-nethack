@@ -43,6 +43,21 @@ public static class HintsTest
         ctx.Check("hints: A on the map closes the card (Got it)", main.Hints.ShownId() == "", main.Hints.ShownId());
         ctx.Check("hints: A on the card does not open the Command ring", !main.Ring.IsOpen());
 
+        // Issue 82: a card's Action (the low-HP card's Pray) is a button; Ⓧ runs it, and NetHack's own question follows.
+        main.Hints.Show(new NewcomerHint("test_action", "Hurt", "pad words", "key words", "touch words", null, Commands.Pray));
+        await ctx.WaitFrame();
+        ctx.Check("hints: a card's Action shows as a button", main.Hints.ActionShown() == "Pray", main.Hints.ActionShown());
+        await ctx.Pad(JoyButton.X);
+        for (int i = 0; i < 6 && g.Snap.Prompt.Length == 0; i++)
+            await g.NextSnap();
+        ctx.Check("hints: X on the card prays (NetHack asks first) and closes the card, hints still on",
+            main.Hints.ShownId() != "test_action" && !main.Hints.NoteOpen() && g.Snap.Prompt.Contains("pray"), $"prompt '{g.Snap.Prompt}' shown '{main.Hints.ShownId()}'");
+        await ctx.Key(Godot.Key.Escape);
+        main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", null));
+        await ctx.WaitFrame();
+        ctx.Check("hints: a card without an Action shows no Action button", main.Hints.ActionShown() == "", main.Hints.ActionShown());
+        main.Hints.Close();
+
         main.Hints.Show(new NewcomerHint("test", "Test", "pad words", "key words", "touch words", main.CurrentSnapshot!.Hero));
         await ctx.WaitFrame();
         var hero = main.Cam.UnprojectPosition(main.Level.HeroPosition());

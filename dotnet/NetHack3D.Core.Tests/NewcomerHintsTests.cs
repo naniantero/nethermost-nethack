@@ -160,6 +160,29 @@ public class NewcomerHintsTests : IDisposable
     }
 
     [Fact]
+    public void TheLowHpCard_CarriesPray_OnlyWhileHpIsLow()
+    {
+        // Issue 82: Pray on the card that names it (developer, 2026-12-13); it stays in More… too.
+        var h = PastStart();
+        var card = h.Next(Room(hp: 3, hpMax: 18), Name)!;
+        Assert.Equal("low_hp", card.Id);
+        Assert.Same(Commands.Pray, card.Action);
+        Assert.Contains(Commands.Pray, TileCommands.More().SelectMany(e => e.More ?? new[] { e }));
+
+        var healed = h.Follow(card, Room(hp: 18, hpMax: 18), Name)!;
+        Assert.Equal("low_hp", healed.Id);
+        Assert.Null(healed.Action);
+        Assert.Same(Commands.Pray, h.Follow(healed, Room(hp: 2, hpMax: 18), Name)!.Action);
+    }
+
+    [Fact]
+    public void OtherCards_CarryNoAction()
+    {
+        var h = new NewcomerHints(TempPath());
+        Assert.Null(h.Next(Room(), Name)!.Action);
+    }
+
+    [Fact]
     public void ADeadHero_GetsNoLowHpHint()
     {
         var h = PastStart();

@@ -13,6 +13,8 @@ public static class Commands
     public static readonly CommandEntry Loot = TileCommands.KeysEntry("Loot", KeyCodes.Meta('l'));
     public static readonly CommandEntry Offer = TileCommands.KeysEntry("Offer", KeyCodes.Meta('o'));
     public static readonly CommandEntry Sit = TileCommands.KeysEntry("Sit", KeyCodes.Meta('s'));
+    /// <summary>#pray: in More…, and on the low-HP hint card while HP is low (agent-tester issue 82).</summary>
+    public static readonly CommandEntry Pray = TileCommands.KeysEntry("Pray", KeyCodes.Meta('p'));
     public static readonly CommandEntry Kick = TileCommands.KeysEntry("Kick", KeyCodes.Ctrl('d'));
     public static readonly CommandEntry Cast = TileCommands.KeysEntry("Cast", "Z");
     public static readonly CommandEntry Quaff = TileCommands.KeysEntry("Quaff", "q");
