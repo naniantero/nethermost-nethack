@@ -13,6 +13,7 @@ public static class LevelViewTests
     public static async Task RunAll(TestContext ctx)
     {
         await RunBlockSurface(ctx);
+        await RunMinesLook(ctx);
         await RunCorridor(ctx);
         await RunLevelLights(ctx);
         await RunPoolMist(ctx);
@@ -159,6 +160,33 @@ public static class LevelViewTests
         ctx.Check("a chunk made after shadows went off casts none", stream.Chunks.Any()
             && stream.Chunks.All(c => c.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off), $"chunks={stream.Chunks.Count()}");
 
+        view.QueueFree();
+    }
+
+    private static async Task RunMinesLook(TestContext ctx)
+    {
+        var view = new LevelView();
+        ctx.Root.AddChild(view);
+        await ctx.WaitFrame();
+
+        ShaderMaterial MaterialOf(string name) => (ShaderMaterial)view.Blocks[name].Material;
+        Color Tint(string name, string parameter = "base") => MaterialOf(name).GetShaderParameter(parameter).AsColor();
+        bool HasOre(string name) => MaterialOf(name).GetShaderParameter("mine_stone").AsBool();
+        string[] stone = { "rock", "front_rock", "wall", "front_wall" };
+        view.Apply(TestContext.MakeSnap(depth: 5));
+        var original = view.Blocks.Keys.Where(name => stone.Contains(name) || name is "floor" or "pit_rim" or "bank" or "corridor")
+            .ToDictionary(name => name, name => Tint(name));
+
+        view.Apply(TestContext.MakeSnap(depth: 5, dnum: 2));
+        ctx.Check("Mines stone has ore on tall and cutaway faces", stone.All(HasOre));
+        ctx.Check("Mines recolour all ground and stone", original.All(pair => Tint(pair.Key) != pair.Value));
+        ctx.Check("Mines ground matches at pits and banks", Tint("floor") == Tint("pit_rim") && Tint("floor") == Tint("bank")
+            && Tint("corridor") == Tint("bank", "corridor_tint"));
+
+        view.Apply(TestContext.MakeSnap(depth: 5));
+        ctx.Check("leaving the Mines restores stone and ground at the same depth",
+            !stone.Any(HasOre) && original.All(pair => Tint(pair.Key) == pair.Value)
+            && Tint("bank", "corridor_tint") == original["corridor"]);
         view.QueueFree();
     }
 

@@ -168,6 +168,7 @@ uniform float remembered_shade;
 uniform vec3 cold_fill; // LevelView.ColdFill * ColdFillStrength
 uniform int surface = 0; // LevelView.Surf* (a uniform default takes a literal only)
 uniform float wall_height = {{Glsl(WallH)}}; // LevelView.WallH
+uniform bool mine_stone = false;
 uniform float rock_wobble = 0.12; // rock: sideways vertex offset, world units
 uniform float rock_top_wobble = 0.08; // rock: up/down offset at the top
 uniform float rock_height = {{Glsl(WallH)}}; // rock: the box height; the top wobble fades to 0 at y = 0
@@ -918,6 +919,15 @@ void fragment() {
 			tint = mix(tint, vec3(dot(base, vec3(0.333))), 0.75 * iron);
 			vec3 c = tint * fhg.x;
 			c = mix(c, vec3(0.16, 0.23, 0.12) * (0.65 + 0.5 * fhg.z), mold * 0.65);
+			if (mine_stone) {
+				// Sloping beds run across block boundaries. Break the copper seam into flecks.
+				float bed = dot(wpos, vec3(0.31, 1.65, -0.24)) + 0.48 * noise(wpos.xz * 1.7);
+				float grain = noise(wpos.xz * 16.0 + wpos.y * vec2(9.0, -13.0));
+				float edge = abs(fract(bed + grain * 0.12) - 0.5);
+				float ore = (1.0 - smoothstep(0.015, 0.075, edge)) * smoothstep(0.32, 0.68, grain);
+				c *= mix(0.72, 1.18, smoothstep(0.0, 0.35, edge));
+				c = mix(c, vec3(0.78, 0.31, 0.085) * fhg.x, ore);
+			}
 			c = grime(c, wpos, top);
 			c *= 1.0 - 0.20 * damp;
 			if (bank) {
@@ -1555,6 +1565,7 @@ void fragment() {
         var events = s.Events;
         if (changed)
         {
+            ApplyBranchLook(s.Dnum);
             ForgetEffects();
             _poolMist.Clear();
         }
@@ -1866,6 +1877,33 @@ void fragment() {
                     return true;
             }
         return false;
+    }
+
+    private bool _inMines;
+
+    private void ApplyBranchLook(int dnum)
+    {
+        bool mines = dnum == Core.Bench.DungeonBranches.Numbers["Gnomish Mines"];
+        if (_inMines == mines) return;
+        _inMines = mines;
+
+        ShaderMaterial MaterialOf(string name) => (ShaderMaterial)Blocks[name].Material;
+        var floor = mines ? new Color(0.31f, 0.46f, 0.49f) : FloorColor;
+        var corridor = mines ? new Color(0.27f, 0.37f, 0.39f) : CorridorColor;
+        var wall = mines ? new Color(0.36f, 0.50f, 0.55f) : WallColor;
+        var rock = mines ? new Color(0.22f, 0.36f, 0.39f) : RockColor;
+        foreach (string name in new[] { "wall", "front_wall", "rock", "front_rock" })
+        {
+            var material = MaterialOf(name);
+            material.SetShaderParameter("base", name is "rock" or "front_rock" ? rock : wall);
+            material.SetShaderParameter("mine_stone", mines);
+        }
+        MaterialOf("floor").SetShaderParameter("base", floor);
+        MaterialOf("pit_rim").SetShaderParameter("base", floor);
+        MaterialOf("bank").SetShaderParameter("base", floor);
+        MaterialOf("bank").SetShaderParameter("corridor_tint", corridor);
+        MaterialOf("corridor").SetShaderParameter("base", corridor);
+        _heroLight.LightColor = mines ? new Color(1f, 0.72f, 0.44f) : HeroLightColor;
     }
 
     public void Reset()
