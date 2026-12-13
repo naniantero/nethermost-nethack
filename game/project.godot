@@ -6,6 +6,8 @@ config_version=5
 config/name="Nethermost"
 run/main_scene="res://main.tscn"
 config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.045, 0.036, 0.028, 1)
+boot_splash/image="res://splash.png"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [dotnet]
