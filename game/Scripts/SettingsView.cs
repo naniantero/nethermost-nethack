@@ -311,6 +311,7 @@ public partial class SettingsView : CanvasLayer
         if (_credits.GetChildCount() > 0)
             return;
         var fonts = FontLicenses.Select(FileText).ToArray();
+        Section("Nethermost", "By Matkala Studios.");
         Section("NetHack", "NetHack, Copyright 1985–2026 by Stichting Mathematisch Centrum and M. Stephenson.\n"
             + "By the NetHack DevTeam, under the NetHack General Public License (below).");
         Section("Godot Engine", "Copyright (c) 2014-present Godot Engine contributors.\nCopyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.\n"

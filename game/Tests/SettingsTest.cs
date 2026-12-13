@@ -65,8 +65,8 @@ public static class SettingsTest
         await ctx.Key(Godot.Key.Enter);
         ctx.Check("settings: ↓ and Enter open Credits", main.Settings.Shown() == SettingsView.Page.Credits);
         string credits = main.Settings.CreditsText();
-        ctx.Check("settings: Credits names NetHack, Godot and the fonts, with their licenses' texts",
-            credits.Contains("Stichting Mathematisch Centrum") && credits.Contains("Godot Engine contributors") && credits.Contains("Cinzel")
+        ctx.Check("settings: Credits names the maker, NetHack, Godot and the fonts, with their licenses' texts",
+            credits.Contains("Matkala Studios") && credits.Contains("Stichting Mathematisch Centrum") && credits.Contains("Godot Engine contributors") && credits.Contains("Cinzel")
             && credits.Contains("NETHACK GENERAL PUBLIC LICENSE") && credits.Contains("SIL OPEN FONT LICENSE") && credits.Contains("Permission is hereby granted"),
             credits.Length.ToString());
         await ctx.WaitSeconds(0.1);
