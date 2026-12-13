@@ -32,8 +32,8 @@ public static class AgentViewTest
         ctx.Check("agentview: the level panel shows the depth first: DLVL 1", level.StartsWith("[level] \"DLVL\"  \"1\""), level);
         var vitals = text.Split('\n').FirstOrDefault(l => l.StartsWith("[vitals]")) ?? "";
         ctx.Check("agentview: vitals read as seen and labelled: red bar HP, blue bar Pw, the diamond with its caption first",
-            vitals.Contains("\"red bar HP ") && vitals.Contains("\"blue bar Pw ") && vitals.Contains("\"diamond Lvl 1\"")
-                && !vitals.Contains("\"Lvl\""), vitals);
+            vitals.Contains("\"red bar HP ") && vitals.Contains("\"blue bar Pw ") && vitals.Contains($"\"diamond {Vitals.LevelCaption} 1\"")
+                && !vitals.Contains($"\"{Vitals.LevelCaption}\""), vitals);
         ctx.Check("agentview: the corner buttons read as [buttons]", text.Contains("[buttons] #") && !text.Contains("[other]"), text);
 
         var view = text.Split('\n').FirstOrDefault(l => l.StartsWith("[view]")) ?? "";
