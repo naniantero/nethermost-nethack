@@ -36,9 +36,9 @@ public partial class LevelInfo : PanelContainer
     /// <summary>A tile's least width: room for a five-digit turn count.</summary>
     private const float TILE_W = 84;
     private const int TileSidePad = 10; // a tile's words in from its sides
-    private const int TileTopPad = 7; // from its top: a pixel more than the bottom, as the caps' line sits high
-    private const int TileBottomPad = 6;
-    private const int TileLineGap = 1; // between a tile's caption and its figure
+    private const int TileTopPad = 10; // from its top
+    private const int TileBottomPad = 10;
+    private const int TileLineGap = -6; // between a tile's caption and its figure: the figure close under it, as one label (developer's choice 2026-12-13)
     private static readonly Color AcIcon = new(0.78f, 0.84f, 0.92f); // near each other and the sheet's AC (ticket 52, decision 4)
     private static readonly Color AcText = new(0.86f, 0.88f, 0.92f);
 
