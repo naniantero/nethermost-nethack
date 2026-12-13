@@ -108,15 +108,8 @@ public sealed class NewcomerHints
 
     private void Load()
     {
-        if (!File.Exists(_path))
-            return;
-        foreach (string raw in File.ReadAllLines(_path))
+        foreach (var (key, val) in CoreFiles.ReadValues(_path))
         {
-            int eq = raw.IndexOf('=');
-            if (eq < 0)
-                continue;
-            string key = raw[..eq].Trim();
-            string val = raw[(eq + 1)..].Trim().Trim('"');
             if (key == "on")
                 On = val != "false";
             else if (key == "seen")

@@ -20,7 +20,7 @@ void fragment() {
 		float fi = float(i) + 0.5;
 		float r = sqrt(fi / 20.0);
 		float a = fi * 2.39996;
-		vec2 o = vec2(cos(a), sin(a)) * r * 2.2 * texel;
+		vec2 o = vec2(cos(a), sin(a)) * r * 2.2 * texel * amount; // amount 0: every tap on its own pixel, the view exact
 		float w = exp(-r * r * 2.0);
 		acc += textureLod(screen_tex, SCREEN_UV + o, l).rgb * w;
 		wsum += w;

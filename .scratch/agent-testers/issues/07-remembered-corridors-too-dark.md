@@ -78,3 +78,8 @@ NetHack's (vision.c) and stays.
 ### Decision (developer, 2026-12-13)
 The darkness is answered by a gamma (brightness) setting in Options, not by relighting the Level. Players who find it
 too dark turn it up. The cramped camera and the untaught zoom are not part of this decision.
+
+### Done (2026-12-13): Brightness in Settings → Display
+A stepless slider (gamma 1.0–2.0, Normal at the left; developer's choices: stepless, the range as it is, no hint line).
+On Display the blur fades to the clear view, the HUD under Settings hides and the panel sits at the bottom, so the change
+shows as it is made. The cramped camera / untaught zoom part is still open (not decided).

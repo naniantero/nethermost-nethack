@@ -11,4 +11,17 @@ internal static class CoreFiles
             Directory.CreateDirectory(dir);
         File.WriteAllText(path, text);
     }
+
+    /// <summary>The `key=value` lines of the INI at `path` (quotes trimmed; sections and other lines skipped); none when it is missing.</summary>
+    public static IEnumerable<(string Key, string Value)> ReadValues(string path)
+    {
+        if (!File.Exists(path))
+            yield break;
+        foreach (string raw in File.ReadAllLines(path))
+        {
+            int eq = raw.IndexOf('=');
+            if (eq >= 0)
+                yield return (raw[..eq].Trim(), raw[(eq + 1)..].Trim().Trim('"'));
+        }
+    }
 }

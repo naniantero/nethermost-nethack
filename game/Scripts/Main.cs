@@ -89,11 +89,20 @@ public partial class Main : Node3D
     public string HintsPath { get; set; } = HintsDefault;
     /// <summary>HintsPath for a new Main: the test runner points it at a file with the hints off.</summary>
     public static string HintsDefault { get; set; } = "user://hints.cfg";
+    /// <summary>Where Settings' Display page keeps the brightness.</summary>
+    public string BrightnessPath { get; set; } = BrightnessDefault;
+    /// <summary>BrightnessPath for a new Main: the runners point it at a run file, so a test never brightens the player's game.</summary>
+    public static string BrightnessDefault { get; set; } = "user://display.cfg";
     public HintView Hints { get; private set; } = null!;
     public HerePanel Here { get; private set; } = null!;
     public SettingsView Settings { get; private set; } = null!;
     public MainMenuView MainMenu { get; private set; } = null!;
     private NewcomerHints _hints = null!;
+    private Brightness _brightness = null!;
+    private Godot.Environment _env = null!;
+    private const int BrightnessLutSize = 256; // the gamma curve's steps
+    private readonly Image _lutImage = Image.CreateEmpty(BrightnessLutSize, 1, false, Image.Format.Rgb8);
+    private ImageTexture? _lut; // made once, updated as the slider moves
 
     private bool _animateMovement = true;
     /// <summary>Animate Hero movement tile-by-tile (including point-and-click travel).</summary>
@@ -156,6 +165,7 @@ public partial class Main : Node3D
         }
         Bridge = new NetHackBridgeClient(GetNode("Bridge"));
         Level = GetNode<LevelView>("Level");
+        _env = GetNode<WorldEnvironment>("Environment").Environment;
         Cam = GetNode<FollowCamera>("Camera");
         Messages = GetNode<MessageLog>("Messages");
         Menu = GetNode<MenuOverlay>("Menu");
@@ -265,6 +275,16 @@ public partial class Main : Node3D
             _hints.ForgetSeen();
             ShowHintSettings();
         };
+        _brightness = new Brightness(ProjectSettings.GlobalizePath(BrightnessPath));
+        ApplyBrightness();
+        Settings.ShowBrightness(_brightness.Gamma);
+        Settings.BrightnessChanged += g =>
+        {
+            if (_brightness.Set(g)) // the slider keeps its own value: written back rounded, a slow slide would stall
+                ApplyBrightness();
+        };
+        Settings.BrightnessLetGo += _brightness.Save;
+        Settings.ClearView += HideHudUnderSettings;
         Settings.Closed += () => MainMenu.Open(MainMenuView.Choice.Settings, fade: false);
         MainMenu = new MainMenuView { Name = "MainMenu" };
         AddChild(MainMenu);
@@ -1111,6 +1131,61 @@ public partial class Main : Node3D
         ShowHintSettings();
         Settings.Open();
     }
+
+    /// <summary>
+    /// The brightness on the 3D view: a gamma curve as the Environment's colour correction (after the tonemap; the HUD
+    /// is drawn apart and keeps its colours), none at Normal.
+    /// </summary>
+    private void ApplyBrightness()
+    {
+        if (_brightness.IsNormal)
+        {
+            _env.AdjustmentColorCorrection = null;
+            return;
+        }
+        for (int i = 0; i < BrightnessLutSize; i++)
+        {
+            float v = Brightness.Curve(i / (BrightnessLutSize - 1.0f), _brightness.Gamma);
+            _lutImage.SetPixel(i, 0, new Color(v, v, v));
+        }
+        if (_lut == null)
+            _lut = ImageTexture.CreateFromImage(_lutImage);
+        else
+            _lut.Update(_lutImage);
+        _env.AdjustmentColorCorrection = _lut;
+    }
+
+    /// <summary>The 3D view's gamma now, for tests: 1 at Normal.</summary>
+    public float BrightnessGamma() => _brightness.Gamma;
+
+    private readonly List<CanvasLayer> _hiddenForClearView = new();
+
+    /// <summary>The HUD under Settings is hidden for Display's clear view, for tests.</summary>
+    public bool HudHiddenForSettings() => _hiddenForClearView.Count > 0;
+
+    /// <summary>
+    /// Settings' Display page shows the 3D view clear: the HUD's layers under Settings hide meanwhile (the Here panel,
+    /// vitals, log…), so nothing behind its panel looks pressable; `hide` false shows those it hid again.
+    /// </summary>
+    private void HideHudUnderSettings(bool hide)
+    {
+        foreach (var layer in _hiddenForClearView)
+            layer.Visible = true;
+        _hiddenForClearView.Clear();
+        if (!hide)
+            return;
+        foreach (var layer in GetChildren().OfType<CanvasLayer>())
+        {
+            if (layer != Settings && layer.Visible && layer.Layer < Settings.Layer)
+            {
+                layer.Visible = false;
+                _hiddenForClearView.Add(layer);
+            }
+        }
+    }
+
+    /// <summary>The Environment carries the brightness's look-up table (none at Normal), for tests.</summary>
+    public bool BrightnessApplied() => _env.AdjustmentColorCorrection != null;
 
     private void ShowHintSettings() => Settings.ShowHints(_hints.On, _hints.SeenCount, NewcomerHints.Total);
 

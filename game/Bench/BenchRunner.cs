@@ -126,6 +126,8 @@ public partial class BenchRunner : SceneTree
         var ctx = new TestContext(tree);
         Main.HintsDefault = ctx.RunFile("bench_hints_off");
         new NewcomerHints(ProjectSettings.GlobalizePath(Main.HintsDefault)).TurnOff();
+        Main.BrightnessDefault = ctx.RunFile("bench_display"); // Normal: the player's brightness stays theirs
+        File.Delete(ProjectSettings.GlobalizePath(Main.BrightnessDefault));
         tree.Root.AddChild(guard);
         return ctx;
     }

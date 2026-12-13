@@ -181,7 +181,9 @@ public static class HudTheme
     /// </summary>
     public static ColorRect Blur()
     {
-        var r = new ColorRect { Material = new ShaderMaterial { Shader = BlurShader }, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var mat = new ShaderMaterial { Shader = BlurShader };
+        mat.SetShaderParameter(BlurAmountParameter, 1f); // at full until faded
+        var r = new ColorRect { Material = mat, MouseFilter = Control.MouseFilterEnum.Ignore };
         r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         return r;
     }
@@ -189,12 +191,20 @@ public static class HudTheme
     /// <summary>How long the Hub's, the Main menu's and a prompt's ring's backdrop takes to blur in.</summary>
     public const float BlurInTime = 0.22f;
 
-    /// <summary>Blurs a <see cref="Blur"/> backdrop in, from `from` to full, over <see cref="BlurInTime"/> in tween `t`.</summary>
-    public static void FadeBlur(ColorRect blur, Tween t, float from)
+    private const string BlurAmountParameter = "amount"; // hud_blur.gdshader: 0 the clear view, 1 full
+
+    /// <summary>Blurs a <see cref="Blur"/> backdrop from `from` to `to` (full unless given), over <see cref="BlurInTime"/> in tween `t`.</summary>
+    public static void FadeBlur(ColorRect blur, Tween t, float from, float to = 1f)
     {
         var mat = (ShaderMaterial)blur.Material;
-        t.TweenMethod(Callable.From<float>(a => mat.SetShaderParameter("amount", a)), from, 1f, BlurInTime);
+        t.TweenMethod(Callable.From<float>(a => mat.SetShaderParameter(BlurAmountParameter, a)), from, to, BlurInTime);
     }
+
+    /// <summary>A <see cref="Blur"/> backdrop's blur now, 0 (the clear view) to 1.</summary>
+    public static float BlurAmount(ColorRect blur) => (float)((ShaderMaterial)blur.Material).GetShaderParameter(BlurAmountParameter);
+
+    /// <summary>Sets a <see cref="Blur"/> backdrop's blur at once.</summary>
+    public static void SetBlur(ColorRect blur, float amount) => ((ShaderMaterial)blur.Material).SetShaderParameter(BlurAmountParameter, amount);
 
     /// <summary>The one divider: a 1 px bronze line, across (`vertical` false) or down a row.</summary>
     public static ColorRect Divider(bool vertical = false)

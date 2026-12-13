@@ -23,6 +23,8 @@ public partial class ItemShowcase : SceneTree
         TestContext.WipeDir(main.RuntimeDir);
         main.HintsPath = ctx.RunFile("preview_hints_items");
         new NewcomerHints(ProjectSettings.GlobalizePath(main.HintsPath)).TurnOff();
+        main.BrightnessPath = ctx.RunFile("preview_display_items"); // the game as lit, whatever the player chose
+        System.IO.File.Delete(ProjectSettings.GlobalizePath(main.BrightnessPath));
         Root.AddChild(main);
         for (int i = 0; i < 240 && main.Level.HeroTile.X < 0; i++)
             await Frame();

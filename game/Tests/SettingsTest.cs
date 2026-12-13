@@ -8,19 +8,25 @@ namespace NetHack3D.Tests;
 /// <summary>
 /// The Main menu and Settings: the Hub's Main menu (Esc, ↓ ↓, Enter) and pad Select open the
 /// Main menu (Resume, New game, Settings, Save and quit, one under another); Esc or B closes it; Settings is a choice
-/// in it, opening on its pages (Tips, Credits); a page's Back goes to the pages,
+/// in it, opening on its pages (Tips, Display, Credits); a page's Back goes to the pages,
 /// the pages' Back (Esc, B) to it. An Esc that something else is waiting for (the
 /// Command ring) stays there. Settings' Newcomer hints rows turn the hints back on and show seen ones
-/// again, saved across a restart.
+/// again, and Display's Brightness slider sets the 3D view's gamma, both saved across a restart.
 /// </summary>
 public static class SettingsTest
 {
     public static async Task Run(TestContext ctx)
     {
-        string rt = ctx.Rt("test_runtime_settings"), hints = ctx.RunFile("test_settings_hints");
+        string rt = ctx.Rt("test_runtime_settings"), hints = ctx.RunFile("test_settings_hints"), display = ctx.RunFile("test_settings_display");
+        System.IO.File.Delete(ProjectSettings.GlobalizePath(display));
         new NetHack3D.Core.NewcomerHints(ProjectSettings.GlobalizePath(hints)).TurnOff();
 
-        var g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, m => m.HintsPath = hints);
+        void Files(Main m)
+        {
+            m.HintsPath = hints;
+            m.BrightnessPath = display; // its +1 stays out of the suites after it
+        }
+        var g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, Files);
         if (g == null)
             return;
         var main = g.Main;
@@ -61,6 +67,30 @@ public static class SettingsTest
         ctx.Check("settings: Shift-Tab goes back to Reset", main.Settings.CursorText() == "Reset", main.Settings.CursorText());
         await ctx.Key(Godot.Key.Escape);
         ctx.Check("settings: Esc on Tips goes back to the pages, on Tips", main.Settings.IsOpen() && main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Tips", main.Settings.CursorText());
+        await ctx.Key(Godot.Key.Down);
+        await ctx.Key(Godot.Key.Enter);
+        ctx.Check("settings: ↓ and Enter open Display, the cursor on Brightness at Normal",
+            main.Settings.Shown() == SettingsView.Page.Display && main.Settings.CursorOnBrightness() && !main.BrightnessApplied(),
+            main.Settings.CursorText());
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("settings: Display clears the blur and hides the HUD under it, the view shows the change",
+            main.Settings.BlurAmount() == 0 && main.HudHiddenForSettings() && !main.Here.IsVisibleInTree(), main.Settings.BlurAmount().ToString());
+        await ctx.Shot("settings_display_1280");
+        await ctx.Key(Godot.Key.Right);
+        ctx.Check("settings: → on Brightness turns it up, the 3D view's gamma with it",
+            main.Settings.BrightnessValue() > Brightness.Min && main.BrightnessGamma() > Brightness.Min && main.BrightnessApplied(),
+            $"{main.Settings.BrightnessValue()} {main.BrightnessGamma()}");
+        float up = main.BrightnessGamma();
+        await ctx.Key(Godot.Key.Left);
+        ctx.Check("settings: ← turns it down again, to Normal", main.BrightnessGamma() == Brightness.Min && !main.BrightnessApplied(),
+            main.BrightnessGamma().ToString());
+        main.Settings.SetBrightness(up);
+        await ctx.WaitFrame();
+        await ctx.Key(Godot.Key.Escape);
+        ctx.Check("settings: Esc on Display goes back to the pages, on Display", main.Settings.Shown() == SettingsView.Page.List && main.Settings.CursorText() == "Display", main.Settings.CursorText());
+        await ctx.WaitSeconds(0.3);
+        ctx.Check("settings: the pages blur the world again, the HUD back under it",
+            main.Settings.BlurAmount() == 1 && !main.HudHiddenForSettings() && main.Here.IsVisibleInTree(), main.Settings.BlurAmount().ToString());
         await ctx.Key(Godot.Key.Down);
         await ctx.Key(Godot.Key.Enter);
         ctx.Check("settings: ↓ and Enter open Credits", main.Settings.Shown() == SettingsView.Page.Credits);
@@ -146,7 +176,7 @@ public static class SettingsTest
         main.MainMenu.Close();
         await g.End();
 
-        g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, m => m.HintsPath = hints, fresh: false);
+        g = await ctx.StartGame("settings", rt, TestContext.DefaultSize, Files, fresh: false);
         if (g == null)
             return;
         main = g.Main;
@@ -157,6 +187,9 @@ public static class SettingsTest
         if (main.Hints.IsOpen()) // a hint other than start may have come; the test needs start
             main.Hints.PressGotIt();
         ctx.Check("settings: hints On is read back after a restart", main.Settings.HintsText() == "On", main.Settings.HintsText());
+        ctx.Check("settings: Brightness is read back after a restart, on the slider and the 3D view",
+            main.BrightnessGamma() > Brightness.Min && main.Settings.BrightnessValue() == main.BrightnessGamma() && main.BrightnessApplied(),
+            $"{main.BrightnessGamma()} {main.Settings.BrightnessValue()}");
         await ctx.Key(Godot.Key.Enter); // Tips
         await ctx.Key(Godot.Key.Down); // from Newcomer hints down to Reset
         await ctx.Key(Godot.Key.Enter);
