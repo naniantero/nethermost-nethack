@@ -202,6 +202,15 @@ public static class AgentViewTest
         ctx.Check("agentview: port a stale id is refused", stale["ok"]?.GetValue<bool>() == false
             && stale["error"]?.GetValue<string>().Contains("no longer on screen") == true && stale["screen"] != null, stale.ToJsonString());
 
+        // A tap on the ground with the Map over it would click the Map (agent-tester issue 91: a 50-square travel).
+        var heroUnder = game.Snap.Hero;
+        await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "ctrl+m" });
+        var covered = await port.Handle(new JsonObject { ["op"] = "tap_tile", ["dx"] = 1, ["dy"] = 0 });
+        ctx.Check("agentview: port tap_tile is refused while the Map covers the view",
+            game.Main.MapScreen.IsOpen() && covered["ok"]?.GetValue<bool>() == false
+            && covered["error"]?.GetValue<string>().Contains("Map") == true && game.Snap.Hero == heroUnder, covered.ToJsonString());
+        if (game.Main.MapScreen.IsOpen()) await port.Handle(new JsonObject { ["op"] = "press", ["key"] = "Esc" });
+
         var hero = game.Snap.Hero;
         int dx = new[] { 1, -1 }.FirstOrDefault(d => Walkable(game.Snap, new TilePos(hero.X + d, hero.Y)));
         if (dx == 0)

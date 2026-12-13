@@ -167,6 +167,7 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             }
             case "tap_tile":
             {
+                if (Covering() is string view) return Refuse($"{view} covers the ground: close it first.");
                 var hero = game.Snap.Hero;
                 var w = LevelView.TileCentre(hero.X + (r["dx"]?.GetValue<int>() ?? 0), hero.Y + (r["dy"]?.GetValue<int>() ?? 0));
                 if (game.Main.Cam.IsPositionBehind(w)) return Refuse("That spot isn't on screen.");
@@ -179,6 +180,17 @@ public sealed class AgentPort(SceneTree tree, TestContext ctx, GameSession game,
             default:
                 return Refuse($"Unknown op \"{op}\".");
         }
+    }
+
+    /// <summary>The view over the 3D one, which a tap on the ground would click instead (issue 91), or null.</summary>
+    private string? Covering()
+    {
+        var m = game.Main;
+        return m.MapScreen.IsOpen() ? "The Map"
+            : m.Hub.IsOpen() ? "The Hub"
+            : m.Items.IsOpen() || m.Spells.IsOpen() || m.Sheet.IsOpen() || m.Favs.IsOpen() || m.History.IsOpen() ? "A Hub view"
+            : m.MainMenu.IsOpen() || m.Settings.IsOpen() ? "The Main menu"
+            : null;
     }
 
     private static JsonObject Refuse(string why) => new() { ["ok"] = false, ["error"] = why };

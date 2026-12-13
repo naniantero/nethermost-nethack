@@ -139,7 +139,7 @@ public sealed class TesterTools(TesterSession session)
     public Task<string> Tap([Description("Your tester id.")] string tester, [Description("The number after # on the screen.")] int id) =>
         session.Forward(tester, "tap", new JsonObject { ["op"] = "tap", ["id"] = id });
 
-    [McpServerTool(Name = "tap_tile"), Description("Tap the ground dx steps east (negative: west) and dy steps south (negative: north) of you.")]
+    [McpServerTool(Name = "tap_tile"), Description("Tap the ground dx steps east (negative: west) and dy steps south (negative: north) of you, in the 3D view: refused while the Map, the Hub, a Hub view or the Main menu covers it.")]
     public Task<string> TapTile([Description("Your tester id.")] string tester, int dx, int dy) =>
         session.Forward(tester, "tap_tile", new JsonObject { ["op"] = "tap_tile", ["dx"] = dx, ["dy"] = dy });
 

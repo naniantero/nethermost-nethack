@@ -1,6 +1,6 @@
 # 91 — Tester tool: tap_tile with the Map open travels to whatever map Tile lies under the point
 
-Status: needs-triage
+Status: done
 Category: bug
 Size: medium
 Seen in: 20261213-140731
@@ -25,3 +25,7 @@ clicks what they see, so this is the tester tool, not the game. It still cost a 
 ground: close it first (Esc), or tap what's on it." Say the same in the tool's description in
 `dotnet/NetHack3D.Testers/TesterTools.cs`. Add a case in `game/Tests/AgentViewTest.cs`: Map open, `tap_tile` 1 0 →
 refused, the Hero unmoved.
+
+## Comments
+
+2026-12-13: done. `AgentPort` refuses `tap_tile` while the Map, the Hub, a Hub view or the Main menu covers the 3D view ("The Map covers the ground: close it first."); `tap_tile`'s description says so. Case in `AgentViewTest` ("port tap_tile is refused while the Map covers the view").
