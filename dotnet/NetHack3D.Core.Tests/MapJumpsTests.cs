@@ -1,0 +1,48 @@
+using Xunit;
+
+namespace NetHack3D.Core.Tests;
+
+public class MapJumpsTests
+{
+    private static readonly TilePos Hero = new(10, 10);
+
+    private static Snapshot Level()
+    {
+        var s = Fixtures.Map(TerrainKind.Floor, Hero, flags: (byte)(TileFlags.Seen | TileFlags.CanSee));
+        s.Terrain[new TilePos(30, 10).Index] = (byte)TerrainKind.StairsDown;
+        s.Terrain[new TilePos(12, 10).Index] = (byte)TerrainKind.DoorClosed;
+        s.Terrain[new TilePos(20, 5).Index] = (byte)TerrainKind.Feature;
+        s.Monsters[new TilePos(15, 10).Index] = 100;
+        return s;
+    }
+
+    [Fact]
+    public void Points_AreStairsDoorsFeaturesAndCreatures_NearestFirst()
+    {
+        // Issue 81: the pad's triggers jump the Map cursor as the keys' getpos < > _ m d do.
+        Assert.Equal(new[] { new TilePos(12, 10), new TilePos(15, 10), new TilePos(20, 5), new TilePos(30, 10) },
+            MapJumps.Points(Level()));
+    }
+
+    [Fact]
+    public void Points_LeaveOutWhatIsNotKnown_AndTheHero()
+    {
+        var s = Level();
+        s.Flags[new TilePos(30, 10).Index] = 0;
+        s.Monsters[Hero.Index] = 5;
+        Assert.DoesNotContain(new TilePos(30, 10), MapJumps.Points(s));
+        Assert.DoesNotContain(Hero, MapJumps.Points(s));
+    }
+
+    [Fact]
+    public void Next_StepsOnFromTheCursor_AndWrapsRound()
+    {
+        var points = MapJumps.Points(Level());
+        Assert.Equal(new TilePos(12, 10), MapJumps.Next(points, Hero, 1)); // on a plain Tile: the nearest
+        Assert.Equal(new TilePos(15, 10), MapJumps.Next(points, new TilePos(12, 10), 1));
+        Assert.Equal(new TilePos(12, 10), MapJumps.Next(points, new TilePos(30, 10), 1));
+        Assert.Equal(new TilePos(30, 10), MapJumps.Next(points, new TilePos(12, 10), -1));
+        Assert.Equal(new TilePos(30, 10), MapJumps.Next(points, Hero, -1)); // back from a plain Tile: the farthest
+        Assert.Null(MapJumps.Next(new List<TilePos>(), Hero, 1));
+    }
+}

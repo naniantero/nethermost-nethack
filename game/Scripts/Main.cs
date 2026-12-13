@@ -136,6 +136,9 @@ public partial class Main : Node3D
     /// push into a fight kept attacking): no more steps until it is back at the centre.</summary>
     private bool _ranUntilCentre;
     private readonly TriggerPulls _triggers = new();
+
+    /// <summary>When the pad's direction was first held, for the Map cursor's faster steps.</summary>
+    private ulong _padHeldFrom;
     private float _stackTop = HudTheme.BottomEdge + Vitals.HEIGHT; // the bottom centre stack's top, pixels above the screen's bottom (LayoutBottom)
     private readonly PendingReplies _replies = new(); // what we owe the Core's next questions, and where the last move aimed
     private readonly LockedDoors _doors = new();
@@ -712,8 +715,13 @@ public partial class Main : Node3D
             _pinch.Touch(finger.Index, finger.Position.X, finger.Position.Y, finger.Pressed);
         // LT/RT in the Items view step its class, once per pull; the pulls are followed while it is closed too
         // (not while the Ring is open: it takes the pad's motion).
-        if (e is InputEventJoypadMotion jm && _triggers.Pulled(jm.Axis, jm.AxisValue) is var pull and not 0 && Items.IsOpen())
-            Items.StepClass(pull);
+        if (e is InputEventJoypadMotion jm && _triggers.Pulled(jm.Axis, jm.AxisValue) is var pull and not 0)
+        {
+            if (Items.IsOpen())
+                Items.StepClass(pull);
+            else if (MapScreen.IsOpen())
+                MapScreen.Jump(pull); // the next or previous stairs, door, feature or creature (issue 81)
+        }
         if (e is InputEventMouseMotion mm)
         {
             if (mm.Device != InputEvent.DeviceIdEmulation)
@@ -1414,9 +1422,13 @@ public partial class Main : Node3D
         }
         else if (MapScreen.IsOpen())
         {
+            // Held past FastAfterSeconds, the cursor steps FastStep Tiles: a Level is 80 wide (issue 81).
+            if (_padNext == 0)
+                _padHeldFrom = now;
+            int n = now - _padHeldFrom >= MapScreen.FastAfterSeconds * 1000.0 ? MapScreen.FastStep : 1;
             var (dx, dy) = PadInput.Step8(v);
             if (_snap != null)
-                MapScreen.Step(dx, dy, _snap.Hero);
+                MapScreen.Step(dx * n, dy * n, _snap.Hero);
         }
         else if (_awaiting)
         {

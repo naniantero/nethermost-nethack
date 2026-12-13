@@ -1,6 +1,6 @@
 # 81 — The pad's Map cursor is slow to cross a Level
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261212-231038
@@ -24,3 +24,9 @@ first half second, then three); and give the pad getpos's jumps: the triggers (u
 cursor to the next or previous point of interest from the Snapshot (stairs, doors, altars and fountains, creatures),
 nearest first, as the keys' `<`/`>`/`d`/`m` do. Name them in the Map legend's pad text ("LT/RT: next stairs, door,
 creature"). Keys and touch unchanged. A `PadTest` case.
+
+## Comments
+
+2026-12-13: done. Held past 0.5 s the Map cursor steps 3 Tiles a step (`MapScreen.FastStep`); LT / RT jump to the
+previous / next stairs, door, feature or creature the Hero knows of, nearest the Hero first (`MapJumps`, Core). The
+legend's pad hint: "LT/RT: stairs, doors, creatures". Cases `MapJumpsTests`, `PadTest` (8 Tiles in a 0.8 s hold, 4 before).
