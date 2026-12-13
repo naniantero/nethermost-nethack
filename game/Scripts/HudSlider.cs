@@ -4,16 +4,14 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// A stepless slider (Settings' Brightness and Camera distance, developer's choices 2026-12-13): a mid-bronze track, its bright fill up to the value
-/// and a round gold knob. A press or a drag on it sets the value (mouse; a touch comes as the mouse); the surface hands
+/// A stepless slider (Settings' Brightness and Camera distance, developer's choices 2026-12-13): a recessed bronze track
+/// and a gold dial. A press or a drag on it sets the value (mouse; a touch comes as the mouse); the surface hands
 /// it ←/→, the D-pad and the stick (<see cref="Nudge"/>, <see cref="Slide"/>). It sits in a Row-kind Button
 /// (<see cref="Make"/>), so the keys' cursor frames it like any other button.
 /// </summary>
 public partial class HudSlider : Control
 {
-    private const float TrackHeight = 6;
     private const float KnobRadius = 10;
-    private const float KnobRim = 2; // the knob's dark edge
     private const float NudgeShare = 0.05f; // of the range, a ←/→ press
     private const float SlideRate = 0.6f;   // of the range per second, held or full stick
     private const float TickWidth = 2, TickHeight = 14; // the mark at the normal value
@@ -87,6 +85,7 @@ public partial class HudSlider : Control
                 else if (_dragging)
                     Released?.Invoke();
                 _dragging = b.Pressed;
+                QueueRedraw();
                 AcceptEvent();
                 break;
             case InputEventMouseMotion m when _dragging:
@@ -100,15 +99,40 @@ public partial class HudSlider : Control
     {
         float y = Size.Y / 2, x0 = KnobRadius, x1 = Size.X - KnobRadius;
         float x = Mathf.Lerp(x0, x1, (Value - _min) / (_max - _min));
-        DrawRect(new Rect2(x0, y - TrackHeight / 2, x1 - x0, TrackHeight), HudTheme.BronzeMid); // the range left, seen on the dialog
-        DrawRect(new Rect2(x0, y - TrackHeight / 2, x - x0, TrackHeight), HudTheme.BronzeBright);
+        // A dark upper lip and a lit lower lip cut the channel into the panel.
+        void Band(float end, float top, float height, Color color) =>
+            DrawRect(new Rect2(x0, y + top, end - x0, height), color);
+        Band(x1, -5, 10, HudTheme.BronzeMid);
+        Band(x1, -5, 9, HudTheme.BronzeDark);
+        Band(x1, -4, 7, HudTheme.FieldWell);
+        Band(x1, -2, 4, HudTheme.BronzeDark);
+        Band(x, -2, 5, HudTheme.BronzeMid);
+        Band(x, -2, 3, HudTheme.BronzeBright);
+        Band(x, -2, 1, HudTheme.GoldAccent);
+        void EndCap(float position, Color stud)
+        {
+            Vector2 p = new(position, y);
+            DrawCircle(p, 5, HudTheme.BronzeMid, antialiased: true);
+            DrawCircle(p, 4, HudTheme.ObsidianDeep, antialiased: true);
+            DrawCircle(p, 2, stud, antialiased: true);
+        }
+        EndCap(x0, HudTheme.GoldAccent);
+        EndCap(x1, HudTheme.BronzeMid);
         if (_normal is float n)
         {
             float nx = Mathf.Lerp(x0, x1, (n - _min) / (_max - _min));
             DrawRect(new Rect2(nx - TickWidth / 2, y - TickHeight / 2, TickWidth, TickHeight), HudTheme.BronzeBright);
         }
-        DrawCircle(new Vector2(x, y), KnobRadius, HudTheme.BronzeDark);
-        DrawCircle(new Vector2(x, y), KnobRadius - KnobRim, HudTheme.GoldAccent);
+        var centre = new Vector2(x, y + (_dragging ? 1 : 0));
+        DrawCircle(new Vector2(x, y + 2), KnobRadius, new Color(Colors.Black, 0.7f), antialiased: true);
+        DrawCircle(centre, KnobRadius, HudTheme.BronzeDark, antialiased: true);
+        DrawCircle(centre, 9, HudTheme.BronzeMid, antialiased: true);
+        DrawArc(centre, 8, 2.7f, 5.9f, 24, HudTheme.GoldAccent, 2, true);
+        DrawCircle(centre, 7, HudTheme.BronzeDark, antialiased: true);
+        DrawCircle(centre, 6, HudTheme.BronzeBright, antialiased: true);
+        DrawCircle(centre - Vector2.One, 5, HudTheme.GoldAccent, antialiased: true);
+        DrawColoredPolygon(new[] { centre + Vector2.Up * 4, centre + Vector2.Right * 3,
+            centre + Vector2.Down * 4, centre + Vector2.Left * 3 }, HudTheme.BronzeDark);
     }
 
     private void SetAt(float px) =>

@@ -86,6 +86,9 @@ public static class HudButton
     /// <summary>Gives an existing button the look of `kind`, at type size `px` (a HudTheme.Text* token).</summary>
     public static void Style(Button b, ButtonKind kind, int px = HudTheme.TextLarge)
     {
+        // Key hints and cursor changes reapply Style to the same button.
+        if (!b.HasMeta(KindMeta) && kind != ButtonKind.Row)
+            b.Draw += () => DrawBevel(b);
         b.SetMeta(KindMeta, (int)kind);
         b.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
         if (!b.HasThemeFontOverride("font")) // a face set after Make (the views' tabs: DisplayFont) stays through restyles
@@ -820,6 +823,48 @@ public static class HudButton
 
     public static ButtonKind KindOf(Button b) =>
         b.HasMeta(KindMeta) ? (ButtonKind)b.GetMeta(KindMeta).AsInt32() : ButtonKind.Row;
+
+    private static void DrawBevel(Button b)
+    {
+        float w = b.Size.X, h = b.Size.Y;
+        var kind = KindOf(b);
+        if (b.Disabled || kind == ButtonKind.Row || w < 24 || h < 12)
+            return;
+
+        bool pressed = b.GetDrawMode() is BaseButton.DrawMode.Pressed or BaseButton.DrawMode.HoverPressed;
+        float inset = kind == ButtonKind.Toggle ? 10 : 3;
+        Color shine = new(HudTheme.GoldAccent, b.IsHovered() ? 0.72f : 0.48f);
+        Color shade = new(Colors.Black, 0.74f);
+        Color top = pressed ? shade : shine, bottom = pressed ? shine : shade;
+
+        // Fade the reflection before it reaches the lettering or the keycap.
+        void Facet(float edge, float depth, Color tint)
+        {
+            Color clear = new(tint, 0);
+            b.DrawPolygon(new Vector2[] { new(inset, edge), new(w - inset, edge),
+                new(w - inset, edge + depth), new(inset, edge + depth) },
+                new[] { tint, tint, clear, clear });
+        }
+        Facet(1, h * 0.32f, new Color(top, top.A * 0.42f));
+        Facet(h - 1, -h * 0.28f, new Color(bottom, bottom.A * 0.55f));
+        b.DrawRect(new Rect2(inset, 1, w - 2 * inset, 1), top);
+        b.DrawRect(new Rect2(inset, h - 3, w - 2 * inset, 2), bottom);
+        if (kind == ButtonKind.Toggle)
+            return;
+
+        b.DrawRect(new Rect2(1, 3, 1, h - 6), new Color(top, top.A * 0.6f));
+        b.DrawRect(new Rect2(w - 2, 3, 1, h - 6), bottom);
+        // Small brass studs in the side padding.
+        void Stud(float x)
+        {
+            Vector2 p = new(x, h / 2);
+            b.DrawCircle(p + Vector2.Down, 2.5f, shade, antialiased: true);
+            b.DrawCircle(p, 2, HudTheme.BronzeMid, antialiased: true);
+            b.DrawCircle(p - Vector2.One * 0.6f, 1, HudTheme.GoldAccent, antialiased: true);
+        }
+        Stud(8);
+        Stud(w - 8);
+    }
 
     private static void Boxes(Button b, StyleBoxFlat normal, StyleBoxFlat hover, StyleBoxFlat pressed)
     {
