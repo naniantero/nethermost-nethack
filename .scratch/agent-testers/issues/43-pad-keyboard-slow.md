@@ -1,6 +1,6 @@
 # 43 — Typing on the pad's on-screen keyboard is very slow
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: low
 Seen in: 20261212-193558, 20261213-140731
@@ -38,3 +38,7 @@ works with the D-pad.
 Next, the option not taken last time: in `game/Scripts/TextPrompt.cs` (Core `PadKeyboard`), a stick held on the keys
 repeats the cursor's step (`PadDirection.RepeatSeconds`), as on the Map. The D-pad stays one key a press. A wish is
 rare, so a word list of object names isn't worth its weight. A `PadTest` case: the held stick crosses a row.
+
+2026-12-13: Fixed: `TextPrompt`: a stick held on the pad keyboard steps on, the first repeat after twice
+`PadInput.RepeatSeconds`, then one each (as Main's walk). The D-pad stays one key a press. Case in `TextInputTest`
+(a 1 s hold crosses 5 keys).

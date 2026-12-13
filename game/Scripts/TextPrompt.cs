@@ -48,6 +48,7 @@ public partial class TextPrompt : CanvasLayer
     private VBoxContainer _keys = null!;
     private readonly TriggerPulls _triggers = new();
     private Vector2I _stick;
+    private double _stickRepeat; // seconds to the held stick's next step; 0 while it steps nothing (agent-tester issue 43)
     private float _keyboard; // the phone's on-screen keyboard's height the panel was placed for
     private bool KeyboardUp => _keyboard > 0;
 
@@ -173,6 +174,7 @@ public partial class TextPrompt : CanvasLayer
         _keys.Visible = false;
         _triggers.Reset();
         _stick = Vector2I.Zero;
+        _stickRepeat = 0;
         Place();
         Visible = true;
         SetProcess(true);
@@ -312,7 +314,12 @@ public partial class TextPrompt : CanvasLayer
                 else
                     _stick.Y = dir;
                 if (act && dir != 0 && _stick != was)
+                {
                     PadMove(axis == JoyAxis.LeftX ? dir : 0, axis == JoyAxis.LeftY ? dir : 0);
+                    _stickRepeat = 2 * PadInput.RepeatSeconds; // as Main's walk: the first repeat waits twice as long
+                }
+                else if (_stick == Vector2I.Zero)
+                    _stickRepeat = 0;
                 break;
         }
     }
@@ -449,11 +456,16 @@ public partial class TextPrompt : CanvasLayer
         Callable.From(FitList).CallDeferred(); // the new rows' sizes are known once the containers have sorted
     }
 
-    /// <summary>While open: a phone's keyboard rising or falling (no signal tells) places the panel over it again.</summary>
+    /// <summary>While open: a phone's keyboard rising or falling (no signal tells) places the panel over it again; a held stick steps the keys.</summary>
     public override void _Process(double delta)
     {
         if (!Mathf.IsEqualApprox(WindowFit.KeyboardHeight(), _keyboard))
             Place();
+        if (_stickRepeat > 0 && _stick != Vector2I.Zero && KeyboardShown() && (_stickRepeat -= delta) <= 0)
+        {
+            PadMove(_stick.X, _stick.Y); // a held stick steps on; the D-pad stays one key a press
+            _stickRepeat += PadInput.RepeatSeconds;
+        }
     }
 
     public override void _EnterTree()
