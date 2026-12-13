@@ -1,6 +1,6 @@
 # 82 — The low-HP card says Pray, but Pray is three presses away
 
-Status: needs-triage
+Status: ready-for-agent
 Category: clunky
 Size: medium
 Seen in: 20261212-231038
@@ -22,3 +22,6 @@ gets an optional action (a `CommandEntry`), `low_hp` carries Pray (`M-p`, the en
 `game/Scripts/HintView.cs` draws it as a second button beside Got it (Ⓧ on a pad). NetHack's own "Are you sure you want
 to pray?" still follows, so a slip costs nothing. Until then, the pad and keys texts say where Pray is ("Ⓐ, More…, Pray";
 "#pray"). Hints are a newcomer's and can be off: no press for a veteran (principle 2). Cases in `NewcomerHintsTests`, `HintsTest`.
+
+### Decision (developer, 2026-12-13)
+Put Pray on the low-HP card, shown only while HP is low. Pray also stays in More… (issue 51's place for it is kept).

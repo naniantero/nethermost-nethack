@@ -1,6 +1,6 @@
 # 78 — The testers saw the project's git context, and the run went on
 
-Status: needs-triage
+Status: ready-for-agent
 Category: bug
 Size: high
 Seen in: 20261212-231038
@@ -32,3 +32,7 @@ scenarios from a session started with `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1` b
 The developer chose this on 2026-12-12: told the session needed `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`, they said to
 run anyway. So the run going on wasn't a missed gate. Whether the gate should be enforced (and override such a choice)
 is the developer's call.
+
+### Decision (developer, 2026-12-13)
+Enforce the gate: the workflow refuses the main run when the smoke sees gitStatus, branch, commit subjects, CLAUDE.md or
+memory, even if the developer says go. Build it as the fix proposal says.
