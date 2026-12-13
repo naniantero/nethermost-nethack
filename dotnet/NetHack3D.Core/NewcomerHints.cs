@@ -129,9 +129,9 @@ public sealed class NewcomerHints
     private static IEnumerable<NewcomerHint> Candidates(Snapshot s, Func<int, string> glyphName, bool canEnhance)
     {
         yield return new NewcomerHint(StartId, "Welcome to the dungeon",
-            "Ⓐ shows your own Tile's commands; Start opens the Hub (your items, spells and the map). Hold RT as you push the left stick to run along a corridor. Move with the left stick.",
-            "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring.",
-            "Tap a tile to walk there. Touch and hold a tile for its Command ring.",
+            "Ⓐ shows your own Tile's commands; Start opens the Hub (your items, spells and the map). Hold RT as you push the left stick to run along a corridor. Move with the left stick. Pull the camera back with the right stick, or with Camera distance in Settings.",
+            "Click a tile to walk there, or move with the arrow keys. Right-click a tile for its Command ring. Pull the camera back with the mouse wheel, or with Camera distance in Settings.",
+            "Tap a tile to walk there. Touch and hold a tile for its Command ring. Pinch with two fingers to pull the camera back, or use Camera distance in Settings.",
             null);
 
         if (LowHp(s))
