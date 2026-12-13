@@ -17,6 +17,8 @@ public sealed class NewcomerHints
 {
     private const string StartId = "start";
     private const string LowHpId = "low_hp";
+    private const string PushTry = "You try to move "; // hack.c cannot_push_msg: "You try to move the boulder, but in vain."
+    private const string PushInVain = ", but in vain.";
 
     /// <summary>The `start` card's last line on every device: a dark Level is the player's to lift (issue 07).</summary>
     public const string TooDark = " Too dark? Brightness in Settings.";
@@ -212,9 +214,11 @@ public sealed class NewcomerHints
                 door);
         }
 
-        if (s.Messages.Any(m => m.StartsWith("You try to move ", StringComparison.Ordinal) && m.EndsWith(CoreText.PushInVain, StringComparison.Ordinal)))
+        if (s.Messages.Any(m => m.StartsWith(PushTry, StringComparison.Ordinal) && m.EndsWith(PushInVain, StringComparison.Ordinal)))
         {
-            const string why = "Something blocks it on the far side: another boulder, a wall or a creature. Go round it, or push it from another side.";
+            // cannot_push_msg's causes (hack.c): rock, a wall, iron bars, another boulder, a closed door, a diagonal push
+            // into a doorway. A creature behind it gives another line.
+            const string why = "Something blocks it on the far side: another boulder, a wall or a door. It won't go diagonally through a doorway either. Push it from another side, or find another way.";
             yield return new NewcomerHint("boulder", "A boulder that won't move", why, why, why, null); // agent-tester issue 96
         }
 

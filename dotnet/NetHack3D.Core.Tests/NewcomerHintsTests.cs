@@ -5,6 +5,7 @@ namespace NetHack3D.Core.Tests;
 
 public class NewcomerHintsTests : IDisposable
 {
+    private const string PushInVain = "You try to move the boulder, but in vain."; // hack.c cannot_push_msg
     private readonly List<string> _paths = new();
 
     public void Dispose()
@@ -319,7 +320,7 @@ public class NewcomerHintsTests : IDisposable
     private List<NewcomerHint> AllCards()
     {
         var h = new NewcomerHints(TempPath());
-        var s = Room(hp: 3, hpMax: 16, hunger: "Hungry", messages: "You try to move the boulder, but in vain.");
+        var s = Room(hp: 3, hpMax: 16, hunger: "Hungry", messages: PushInVain);
         Put(s, new TilePos(14, 7), GlyphClass.Monster, 1);
         Put(s, new TilePos(20, 8), GlyphClass.Terrain, 5, TerrainKind.StairsDown);
         Put(s, new TilePos(22, 8), GlyphClass.Terrain, 3, TerrainKind.Feature);
@@ -430,13 +431,13 @@ public class NewcomerHintsTests : IDisposable
     [Fact]
     public void ABoulderThatWontMove_GivesTheBoulderHintOnce()
     {
-        // Agent-tester issue 96: "You try to move the boulder, but in vain." says nothing of what to do next.
+        // Agent-tester issue 96: the push line says nothing of what to do next.
         var h = PastStart();
-        var card = h.Next(Room(messages: "You try to move the boulder, but in vain."), Name)!;
+        var card = h.Next(Room(messages: PushInVain), Name)!;
         Assert.Equal("boulder", card.Id);
         foreach (var text in new[] { card.PadText, card.KeysText, card.TouchText })
-            Assert.Contains("push it from another side", text);
+            Assert.Contains("Push it from another side", text);
         Assert.Equal(card, h.Follow(card, Room(), Name)); // stays until Got it
-        Assert.Null(h.Next(Room(messages: "You try to move the boulder, but in vain."), Name));
+        Assert.Null(h.Next(Room(messages: PushInVain), Name));
     }
 }

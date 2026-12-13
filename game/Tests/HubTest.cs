@@ -93,7 +93,8 @@ public static class HubTest
             ctx.Check($"hub: one {how} on the Map over getpos closes the Map and cancels getpos (issue 02)",
                 !main.MapScreen.IsOpen() && !main.Getpos.IsOpen() && g.Snap.Prompt == "" && !main.Hub.IsOpen(),
                 $"map {main.MapScreen.IsOpen()} getpos {main.Getpos.IsOpen()} prompt '{g.Snap.Prompt}' hub {main.Hub.IsOpen()}");
-            while (main.Getpos.IsOpen() || main.MapScreen.IsOpen()) await ctx.Key(Godot.Key.Escape);
+            for (int i = 0; i < 3 && (main.Getpos.IsOpen() || main.MapScreen.IsOpen()); i++) await ctx.Key(Godot.Key.Escape);
+            await g.Until(() => !main.Getpos.IsOpen() && !main.MapScreen.IsOpen());
             if (main.Hub.IsOpen()) await ctx.Key(Godot.Key.Escape);
         }
 
@@ -130,7 +131,7 @@ public static class HubTest
         ctx.Check("hub: a direction only highlights", main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Map && !main.MapScreen.IsOpen());
         await ctx.Key(Godot.Key.Escape);
         await ctx.Key(Godot.Key.Escape);
-        ctx.Check("hub: it opens with Items lit every time, not the last pick (agent-tester issue 98)",
+        ctx.Check("hub: it opens with Items lit every time, not the last lit (agent-tester issue 98)",
             main.Hub.IsOpen() && main.Hub.Highlighted() == HubTab.Items, $"{main.Hub.Highlighted()}");
         await ctx.Key(Godot.Key.Down);
         await ctx.Key(Godot.Key.Right);

@@ -53,7 +53,8 @@ public partial class HubView : CanvasLayer
     private readonly ColorRect _roseRect;
     private readonly System.Collections.Generic.Dictionary<HubTab, Button> _choices = new();
     private readonly RichTextLabel _hint;
-    private HubTab _hi = HubTab.Items;
+    private const HubTab OpensOn = HubTab.Items; // every time, not the last pick (agent-tester issue 98, developer's choice 2026-12-13)
+    private HubTab _hi = OpensOn;
     private float _r = RoseRadius;
     private HubTab? _pressedOn;
     private Vector4 _lit;
@@ -252,7 +253,7 @@ public partial class HubView : CanvasLayer
         _lit = Vector4.Zero;
         _stick = Vector2I.Zero;
         _moved = false;
-        Highlight(HubTab.Items); // Items every time, not the last pick (agent-tester issue 98, developer's choice 2026-12-13)
+        Highlight(OpensOn);
         // The world blurs in, the rose turns into place.
         _openTween?.Kill();
         _openTween = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
@@ -269,7 +270,8 @@ public partial class HubView : CanvasLayer
 
     /// <summary>
     /// A D-pad or arrow direction: highlights the view that way (screen y down); ↓ from Map goes on to
-    /// Main menu at bottom right (once a direction lit Map, so ↓ alone is always Map), ↑ from it back to Map.
+    /// Main menu at bottom right (once a direction lit Map, so ↓ alone is always Map, even after the pointer lit it), ↑
+    /// from it back to Map.
     /// </summary>
     public void Point(float x, float y)
     {
@@ -281,7 +283,7 @@ public partial class HubView : CanvasLayer
             Highlight(HubTab.Map);
         else
             Highlight(t);
-        _moved = true; // so ↓ ↓ is Main menu, whatever the Hub last had lit
+        _moved = true; // so ↓ ↓ is Main menu; a Map the pointer lit takes ↓ as Map
     }
 
     /// <summary>The stick, every frame: one step per push, so a held stick on Map doesn't run on to Main menu.</summary>
@@ -319,11 +321,7 @@ public partial class HubView : CanvasLayer
         _litTween.TweenMethod(Callable.From<Vector4>(SetLit), _lit, Vector4.Zero, LightTime);
     }
 
-    private void Pick(HubTab t)
-    {
-        _hi = t;
-        Picked?.Invoke(t);
-    }
+    private void Pick(HubTab t) => Picked?.Invoke(t);
 
     private void Highlight(HubTab t)
     {

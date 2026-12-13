@@ -90,7 +90,7 @@ public sealed class HudWalker
                 sections.Add(section);
                 if (node is MapScreen { PadCursor: TilePos cur } map) // the gold box, read at once (issue 93)
                 {
-                    string tip = map.CursorTip();
+                    string tip = map.ShownTip() == "" ? map.CursorTip() : ""; // once shown, its panel's labels read it
                     section.Items.Add(new ScreenItem(null, $"cursor {ViewSummary.Offset(cur.X - snap.Hero.X, cur.Y - snap.Hero.Y)}"
                         + (tip == "" ? "" : ": " + tip.Replace("\n", " · "))));
                 }

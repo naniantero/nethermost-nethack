@@ -113,20 +113,18 @@ public static class AgentViewTest
         await ctx.Settle();
         await ctx.PadHold(0.05, trigger: JoyAxis.TriggerRight); // RT: the nearest stairs, door or creature
         await ctx.Settle();
-        if (game.Main.MapScreen.PadCursor is not TilePos cursor)
-            ctx.Skip("agentview: the Map's pad cursor reads with its place and tip", "the Map has no pad cursor");
-        else
-        {
-            var (mapText, _) = walker.Walk(ctx.Root, game.Snap);
-            var mapSection = mapText.Split('\n').FirstOrDefault(l => l.StartsWith("[map]")) ?? "";
-            string where = NetHack3D.Core.Testers.ViewSummary.Offset(cursor.X - game.Snap.Hero.X, cursor.Y - game.Snap.Hero.Y);
-            ctx.Check("agentview: the Map's pad cursor reads with its place and tip",
-                mapSection.Contains($"\"cursor {where}") && (game.Main.MapScreen.CursorTip() is var tip && (tip == "" || mapSection.Contains(tip.Split('\n')[0]))),
-                $"cursor {where}; {mapSection}");
-        }
+        var cursor = game.Main.MapScreen.PadCursor;
+        string tip = game.Main.MapScreen.CursorTip().Replace("\n", " · ");
+        var (mapText, _) = walker.Walk(ctx.Root, game.Snap);
+        var mapSection = mapText.Split('\n').FirstOrDefault(l => l.StartsWith("[map]")) ?? "";
+        string where = cursor is TilePos c ? NetHack3D.Core.Testers.ViewSummary.Offset(c.X - game.Snap.Hero.X, c.Y - game.Snap.Hero.Y) : "";
+        ctx.Check("agentview: RT jumps the Map's pad cursor off the Hero, and it reads with its place and tip",
+            cursor is TilePos at && at != game.Snap.Hero && tip != "" && mapSection.Contains($"\"cursor {where}: {tip}\""),
+            $"cursor {cursor} ({where}); tip '{tip}'; {mapSection}");
         await ctx.Pad(JoyButton.B);
         await ctx.Settle();
-        if (game.Main.Hub.IsOpen()) { await ctx.Pad(JoyButton.B); await ctx.Settle(); }
+        ctx.Check("agentview: Ⓑ on the Map is back on the game", !game.Main.MapScreen.IsOpen() && !game.Main.Hub.IsOpen(),
+            $"map {game.Main.MapScreen.IsOpen()} hub {game.Main.Hub.IsOpen()}");
 
         game.Main.Bridge.EndDebug(); // as the agent runner does after its setup
         await ctx.Key(Godot.Key.W, ctrl: true);

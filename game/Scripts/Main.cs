@@ -889,7 +889,7 @@ public partial class Main : Node3D
                 switch (GetposCursor.KeyAction(k))
                 {
                     case GetposKey.Confirm: Getpos.Confirm(); break;
-                    case GetposKey.Cancel: SendKey(KeyCodes.Esc); break;
+                    case GetposKey.Cancel: CancelGetpos(); break;
                     default: SendKey(k); break;
                 }
             }
