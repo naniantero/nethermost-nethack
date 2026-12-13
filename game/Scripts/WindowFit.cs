@@ -3,7 +3,7 @@ using Godot;
 namespace NetHack3D;
 
 /// <summary>
-/// The game's window: it opens at most of the screen, and the HUD grows with it. The HUD is laid out for
+/// The game's window: it opens at most of the screen (no wider than 16:9), and the HUD grows with it. The HUD is laid out for
 /// <see cref="Reference"/> (1280×800, the size its tests and shots use); a bigger window scales the 2D
 /// (content scale factor, fonts drawn at the new size, the 3D still at full resolution), so a Retina screen
 /// or a big monitor shows it at the same proportion. It never shrinks under 1: a small window keeps the HUD's
@@ -15,6 +15,7 @@ public static class WindowFit
 {
     public static readonly Vector2 Reference = new(1280, 800);
     private const float ScreenShare = 0.85f; // the window's share of the screen's usable area at start
+    private const float MaxStartAspect = 16f / 9f; // the widest the window opens (the project's viewport's shape)
     private const float AndroidBaseDpi = 160f; // Android's dp: one point at 160 dpi
 
     private static readonly bool MobileDevice = OS.HasFeature("mobile"); // read once: the keyboard's height is polled per frame
@@ -75,13 +76,23 @@ public static class WindowFit
         return OS.GetName() == "iOS" ? DisplayServer.ScreenGetScale() : DisplayServer.ScreenGetDpi() / AndroidBaseDpi;
     }
 
+    /// <summary>
+    /// The window's size as the game opens on a screen whose usable area is `usable` pixels: ScreenShare of it, no wider
+    /// than MaxStartAspect (an ultrawide screen opens a 16:9 window in its middle, not a band across it).
+    /// </summary>
+    public static Vector2I StartSize(Vector2I usable)
+    {
+        var size = (Vector2)usable * ScreenShare;
+        return new Vector2I(Mathf.RoundToInt(Mathf.Min(size.X, size.Y * MaxStartAspect)), Mathf.RoundToInt(size.Y));
+    }
+
     /// <summary>Sizes and centres the window on its screen, then keeps the HUD's scale following its size.</summary>
     public static void Apply(Window w)
     {
         if (DisplayServer.GetName() != "headless" && w.Mode == Window.ModeEnum.Windowed)
         {
             var usable = DisplayServer.ScreenGetUsableRect(w.CurrentScreen);
-            var size = (Vector2I)((Vector2)usable.Size * ScreenShare);
+            var size = StartSize(usable.Size);
             w.Size = size;
             w.Position = usable.Position + (usable.Size - size) / 2;
         }

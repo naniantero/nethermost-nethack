@@ -26,6 +26,8 @@ public static class HudLayoutTest
         ctx.Check("window fit: the shorter side decides (wide window)", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(3840, 1200)), 1.5f));
         ctx.Check("window fit: an iPhone draws the HUD in points, not by its size", WindowFit.Factor(new Vector2I(2556, 1179), 3f) == 3f);
         ctx.Check("window fit: a big window on a point-scaled screen still grows", Mathf.IsEqualApprox(WindowFit.Factor(new Vector2I(5120, 3200), 2f), 4f));
+        ctx.Check("window start: 85 % of a 16:10 screen", WindowFit.StartSize(new Vector2I(2560, 1600)) == new Vector2I(2176, 1360));
+        ctx.Check("window start: an ultrawide screen opens no wider than 16:9", WindowFit.StartSize(new Vector2I(5120, 1415)) == new Vector2I(2138, 1203));
         TouchHidesKeys(ctx);
         var g = await ctx.StartGame("layout", ctx.Rt("test_runtime_layout"), TestContext.DefaultSize);
         if (g == null)
