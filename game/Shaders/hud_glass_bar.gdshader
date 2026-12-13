@@ -34,6 +34,11 @@ float sd_capsule(vec2 p, vec2 b) {
 	return length(q) - b.y;
 }
 
+// Squaring explicitly keeps the falloff defined on both sides of the highlight.
+float glow(float distance_px) {
+	return exp(-distance_px * distance_px);
+}
+
 void fragment() {
 	vec2 rect = size_px + vec2(2.0 * margin_px);
 	vec2 px = UV * rect - vec2(margin_px);
@@ -70,7 +75,7 @@ void fragment() {
 	vec3 liquid = mix(fill_top.rgb, fill_bottom.rgb, pow(y, 0.85));
 	liquid += fill_top.rgb * (wave1 * 0.6 + wave2 * 0.4) * 0.08;
 	// Light through the liquid gathers low down, as in a lit glass of wine.
-	liquid += fill_top.rgb * exp(-pow((y - 0.74) / 0.13, 2.0)) * 0.55 * spec_strength;
+	liquid += fill_top.rgb * glow((y - 0.76) / 0.11) * 0.72 * spec_strength;
 	if (fill_ratio > 0.02 && fill_ratio < 0.995) {
 		float meniscus = 1.0 - smoothstep(0.0, 3.0, abs(x - fill_ratio) * size_px.x);
 		liquid += (fill_top.rgb + vec3(0.35)) * meniscus * 0.4;
@@ -89,21 +94,22 @@ void fragment() {
 	float wall = inside * (1.0 - core);
 	col = mix(col, col * 0.7 + glass_tint.rgb * 0.18, wall);
 	alpha = max(alpha, wall * 0.55);
-	// The rim: a thin bright line round the outside, brightest at the top.
-	float rim = exp(-pow((d + 0.6) / 0.9, 2.0)) * inside;
-	col += glass_tint.rgb * rim * rim_strength * mix(1.0, 0.35, y);
-	alpha = max(alpha, rim * rim_strength * 0.8);
-	// The specular streak: crisp, along the top, fading before the ends; a broken gap near the end.
-	float band = smoothstep(0.10, 0.15, y) * (1.0 - smoothstep(0.24, 0.32, y));
+	// A polished brass lip around the glass. The inner bevel catches light from below.
+	float rim = glow((d + 0.85) / 0.85) * inside;
+	vec3 brass = mix(vec3(1.0, 0.84, 0.51), vec3(0.48, 0.29, 0.14), y);
+	col = mix(col, brass, clamp(rim * rim_strength * 1.65, 0.0, 1.0));
+	col += brass * glow((d + 1.9) / 0.5) * y * rim_strength;
+	alpha = max(alpha, rim * rim_strength);
+	// Continuous reflection, tapered only at the two rounded ends.
+	float band = smoothstep(0.10, 0.16, y) * (1.0 - smoothstep(0.17, 0.24, y));
 	float along = smoothstep(0.03, 0.10, bx) * (1.0 - smoothstep(0.90, 0.97, bx));
-	along *= 1.0 - 0.85 * exp(-pow((bx - 0.82) / 0.015, 2.0)); // a gap, as on a real highlight
 	float streak = band * along;
 	float sheen = (1.0 - smoothstep(0.05, 0.5, y)) * smoothstep(0.02, 0.08, bx) * (1.0 - smoothstep(0.92, 0.98, bx));
-	col = mix(col, vec3(1.0), sheen * 0.16 * spec_strength);   // the soft reflection over the top half
-	col = mix(col, vec3(1.0), streak * 0.8 * spec_strength);   // the crisp window of light in it
-	alpha = max(alpha, max(streak * 0.8, sheen * 0.16) * spec_strength);
+	col = mix(col, vec3(1.0), sheen * 0.12 * spec_strength);   // the soft reflection over the top half
+	col = mix(col, vec3(1.0), streak * 0.62 * spec_strength);   // the crisp window of light in it
+	alpha = max(alpha, max(streak * 0.62, sheen * 0.12) * spec_strength);
 	// The reflection low down: thin, faint, cool.
-	float low = exp(-pow((y - 0.84) / 0.035, 2.0)) * along;
+	float low = glow((y - 0.84) / 0.035) * along;
 	col += glass_tint.rgb * low * 0.22 * spec_strength;
 	alpha *= inside;
 

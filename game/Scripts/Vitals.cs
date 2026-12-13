@@ -18,21 +18,21 @@ public partial class Vitals : Control
     private const float BarHeight = 20.0f;
     public static readonly Vector2 BAR = new(BarLength, BarHeight);
     private const float Tuck = 8.0f; // a bar's inner end is Tuck + 3 from the diamond's centre: wholly under the diamond
-    private const float Diamond = 36.0f; // the Lvl diamond's side: its half-diagonal (DiamondReach) covers the bars' rounded inner ends
+    private const float Diamond = 42.0f; // the Lvl diamond's side: its half-diagonal (DiamondReach) covers the bars' rounded inner ends
     public const float WIDTH = 2.0f * (BarLength + 3.0f + Tuck); // the two bars, meeting under the diamond (3: where their old frames were)
     public const float ICON = 34.0f;
-    private const float BarsY = 18.0f; // the bars' top in the control: room for the diamond's tip (DiamondCentreY below, DiamondReach up)
-    private const float XpRoom = 20.0f; // under the bars: the XP bar's frame (XpTop + XpHeight + 2 XpFrame - BarHeight) and 3 px of air
+    private const float BarsY = 20.0f; // the bars' top in the control: room for the diamond's tip (DiamondCentreY below, DiamondReach up)
+    private const float XpRoom = 30.0f; // under the bars: the XP bar's frame (XpTop + XpHeight + 2 XpFrame - BarHeight) and 3 px of air
     public const float HEIGHT = BarsY + BarHeight + XpRoom; // the diamond's tip to just under the XP bar
-    private const float DiamondCentreY = 8.0f; // the diamond's centre below the bars' top
-    private const float DiamondReach = 25.5f; // the diamond's half-diagonal: its tip above (and below) its centre
-    private const float MarkX = 9.0f; // the enhance mark's left edge, right of the diamond's centre
+    private const float DiamondCentreY = 10.0f; // the diamond's centre below the bars' top
+    private const float DiamondReach = 29.7f; // the diamond's half-diagonal: its tip above (and below) its centre
+    private const float MarkX = 13.0f; // the enhance mark's left edge, right of the diamond's centre
     private const float LevelLabelHeight = 32.0f;
     private const float LevelCaptionRise = 8.0f; // the Lvl caption's centre above the diamond's centre
     private const float LevelFigureDrop = 6.0f; // the level number's centre below it, under the caption
     private const float XpWidth = 110.0f; // the XP bar, under the bars' inner ends
     private const float XpHeight = 4.0f;
-    private const float XpTop = 29.0f; // the XP bar's frame below the bars' top
+    private const float XpTop = 39.0f; // the XP bar's frame below the bars' top
     private const float XpFrame = 2.0f; // the frame round the XP bar
 
     private static readonly Color MarkPulseLow = new(1, 1, 1, 0.55f); // the ▲ enhance mark's pulse, at its faintest
@@ -58,7 +58,7 @@ public partial class Vitals : Control
     public const string HpTextName = "HpText", PwTextName = "PwText", LevelTextName = "LevelText";
 
     /// <summary>The level diamond's caption, over its number, and its node's name (the agent testers read it with the number).</summary>
-    public const string LevelCaption = "Lvl", LevelCaptionName = "LevelCaption";
+    public const string LevelCaption = "LVL", LevelCaptionName = "LevelCaption";
 
     private readonly Bar _hpBar;
     private readonly Bar _pwBar;
@@ -199,6 +199,16 @@ public partial class Vitals : Control
             ZIndex = 1, // over the bars' inner ends
         };
         _diamondMat = HudTheme.ApplyPanelShader(_diamond, HudTheme.ObsidianDeep, borderPx: 2.0f, cornerRadius: 2.0f, cornerAccent: 1.0f, margin: 0);
+        // A fine inset line around the level, separated from the bevel by a dark groove.
+        var inset = new Panel
+        {
+            Position = new Vector2(3, 3),
+            Size = _diamond.Size - new Vector2(6, 6),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        HudTheme.ApplyPanelShader(inset, new Color("282034"), borderPx: 1, cornerRadius: 1,
+            cornerAccent: 0.6f, margin: 0);
+        _diamond.AddChild(inset);
         _diamond.GuiInput += e =>
         {
             if (_canEnhance && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -231,7 +241,7 @@ public partial class Vitals : Control
         });
         AddChild(_enhanceMark);
 
-        _levelLabel = TextLabel(HudTheme.TextLarge, HudTheme.GoldAccent);
+        _levelLabel = TextLabel(HudTheme.TextTitle, HudTheme.BarFigures);
         _levelLabel.Name = LevelTextName;
         _levelLabel.HorizontalAlignment = HorizontalAlignment.Center;
         _levelLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -241,8 +251,8 @@ public partial class Vitals : Control
         _levelLabel.ZIndex = 1;
         AddChild(_levelLabel);
 
-        // The diamond names its number: Lvl over it, in the serif face (the spaced capitals overrun the diamond).
-        var levelCaption = HudText.Make(TextRole.Caption, LevelCaption);
+        // Keep the caption upright over the rotated panel.
+        var levelCaption = HudText.Make(TextRole.Caption, LevelCaption, HudTheme.GoldAccent);
         levelCaption.Name = LevelCaptionName;
         HudText.Outline(levelCaption);
         levelCaption.HorizontalAlignment = HorizontalAlignment.Center;
@@ -312,7 +322,7 @@ public partial class Vitals : Control
         };
         AddChild(fill);
 
-        var l = TextLabel(HudTheme.TextBody, HudTheme.BarFigures);
+        var l = TextLabel(HudTheme.TextLarge, HudTheme.BarFigures);
         l.HorizontalAlignment = HorizontalAlignment.Center;
         l.VerticalAlignment = VerticalAlignment.Center;
         l.Position = pos + new Vector2(0, -1);
