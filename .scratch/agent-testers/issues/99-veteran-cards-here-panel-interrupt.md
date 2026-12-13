@@ -1,6 +1,6 @@
 # 99 — The veteran felt the hint cards and the stairs' Here panel interrupt
 
-Status: needs-triage
+Status: ready-for-agent
 Category: taste
 Size: low
 Seen in: 20261213-140731
@@ -24,3 +24,7 @@ None proposed. The cards and the Here panel cost a veteran no keypress as built 
 should start folded on stairs for keys (the phone already folds it) is a look-and-feel choice. If a card turns out to
 swallow a click on the map (its panel stops the mouse), that would be a bug: check with a click on the ground under a
 card in `HintsTest`.
+
+## Decision (2026-12-13)
+Developer: change it. The Here panel starts folded on stairs for keys too, as on the phone. Also add the `HintsTest`
+check that a click on the ground under a card reaches the map; if it doesn't, fix that as a bug.

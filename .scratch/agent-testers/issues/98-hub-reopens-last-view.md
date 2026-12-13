@@ -1,6 +1,6 @@
 # 98 — The Hub reopens with the last view lit
 
-Status: needs-triage
+Status: ready-for-agent
 Category: taste
 Size: low
 Seen in: 20261213-140731
@@ -17,3 +17,6 @@ the stick (Items is west: Start, stick W, Ⓐ), but she didn't use it.
 None needed: remembering the last view saves a repeat visit a press, and the stick reaches any view in the same three
 presses. If the developer prefers a fixed start, `HubView.Open` could light Items every time. That is a preference
 either way, with no principle behind it.
+
+## Decision (2026-12-13)
+Developer: change it. `HubView.Open` lights Items every time. Cost: a repeat visit to another view takes a press more.
