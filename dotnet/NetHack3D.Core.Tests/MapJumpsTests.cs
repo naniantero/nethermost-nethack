@@ -12,7 +12,9 @@ public class MapJumpsTests
         s.Terrain[new TilePos(30, 10).Index] = (byte)TerrainKind.StairsDown;
         s.Terrain[new TilePos(12, 10).Index] = (byte)TerrainKind.DoorClosed;
         s.Terrain[new TilePos(20, 5).Index] = (byte)TerrainKind.Feature;
-        s.Monsters[new TilePos(15, 10).Index] = 100;
+        int mon = new TilePos(15, 10).Index;
+        s.Monsters[mon] = 100;
+        s.GClass[mon] = (byte)GlyphClass.Monster;
         return s;
     }
 
@@ -25,12 +27,13 @@ public class MapJumpsTests
     }
 
     [Fact]
-    public void Points_LeaveOutWhatIsNotKnown_AndTheHero()
+    public void Points_LeaveOutACreatureOutOfSight_AndTheHero()
     {
+        // The jumps land on what the Map view draws (MinimapModel): a creature only in sight.
         var s = Level();
-        s.Flags[new TilePos(30, 10).Index] = 0;
-        s.Monsters[Hero.Index] = 5;
-        Assert.DoesNotContain(new TilePos(30, 10), MapJumps.Points(s));
+        s.Flags[new TilePos(15, 10).Index] = (byte)TileFlags.Seen;
+        s.GClass[Hero.Index] = (byte)GlyphClass.Monster;
+        Assert.DoesNotContain(new TilePos(15, 10), MapJumps.Points(s));
         Assert.DoesNotContain(Hero, MapJumps.Points(s));
     }
 

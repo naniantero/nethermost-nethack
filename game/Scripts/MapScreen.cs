@@ -176,11 +176,6 @@ public partial class MapScreen : CanvasLayer
         View.QueueRedraw();
     }
 
-    /// <summary>A stick held this long on the map steps <see cref="FastStep"/> Tiles a step (agent-tester issue 81).</summary>
-    public const double FastAfterSeconds = 0.5;
-
-    public const int FastStep = 3;
-
     /// <summary>LT (-1) or RT (1): the cursor jumps to the previous or next stairs, door, feature or creature, nearest the
     /// Hero first (<see cref="MapJumps"/>), as the keys' getpos jumps (agent-tester issue 81).</summary>
     public void Jump(int dir)

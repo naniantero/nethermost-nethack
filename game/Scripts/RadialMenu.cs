@@ -181,10 +181,14 @@ public partial class RadialMenu : CanvasLayer
     /// <summary>The ring's disc on screen, at its full size (the pop-in scales up to it).</summary>
     public Rect2 RingRect() => new(_center - new Vector2(OUTER, OUTER), new Vector2(2 * OUTER, 2 * OUTER));
 
+    /// <summary>Opened by the game itself (a locked door), not by the player.</summary>
+    public bool ByGame => _byGame;
+
     /// <summary>Open at a screen point; `held` when the button or finger is down now.</summary>
     /// <param name="purpose">A Tile's Commands (1…9 pick them) or a prompt's answers (they keep their own keys).</param>
     /// <param name="up">A direction ring's Up: the middle's top band (LB on the pad); `down` its bottom (RB).</param>
     /// <param name="byGame">The game opened it, not the player: a top-row digit closes it and goes on as a count.</param>
+    /// <param name="aim">The label of the entry aimed as it opens (the first entry when none has it), or null for none.</param>
     public void Open(Vector2 at, IReadOnlyList<CommandEntry> entries, string title = "", bool held = true, CommandEntry? center = null,
         RingPurpose purpose = RingPurpose.Commands, CommandEntry? up = null, CommandEntry? down = null, bool byGame = false,
         string? aim = null)
@@ -216,8 +220,8 @@ public partial class RadialMenu : CanvasLayer
             HudTheme.FadeBlur(_blur, _blurTween, 0f);
         }
         ShowRing(entries, title);
-        if (aim != null) // aimed from the start: Ⓐ picks it at once (the locked door's last pick, agent-tester issue 83)
-            AimIndex(Enumerable.Range(0, entries.Count).FirstOrDefault(k => entries[k].Label == aim, -1));
+        if (aim != null && entries.Count > 0) // aimed from the start: Ⓐ picks it at once (the locked door's last pick, agent-tester issue 83)
+            AimIndex(Mathf.Max(0, Enumerable.Range(0, entries.Count).FirstOrDefault(k => entries[k].Label == aim, -1)));
         SetProcess(_held);
     }
 

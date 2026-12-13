@@ -139,25 +139,28 @@ public static class PadTest
             main.MapScreen.LegendText());
         var jumpFrom = main.MapScreen.PadCursor!.Value;
         var jumpTo = MapJumps.Next(MapJumps.Points(g.Snap), jumpFrom, 1);
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f });
-        await ctx.WaitFrame();
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0f });
-        await ctx.WaitFrame();
-        ctx.Check("full map: RT jumps the cursor to the next point of interest", jumpTo != null && main.MapScreen.PadCursor == jumpTo,
-            $"{jumpFrom} -> {main.MapScreen.PadCursor}, expected {jumpTo}");
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 1f });
-        await ctx.WaitFrame();
-        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0f });
-        await ctx.WaitFrame();
-        var back = MapJumps.Next(MapJumps.Points(g.Snap), jumpTo ?? jumpFrom, -1);
-        ctx.Check("full map: LT jumps back", main.MapScreen.PadCursor == back, $"{main.MapScreen.PadCursor}, expected {back}");
+        if (jumpTo == null)
+            ctx.Skip("full map: RT and LT jump", "this Level has no stairs, door, feature or creature but the Hero's");
+        else
+        {
+            await ctx.PadHold(0.05, trigger: JoyAxis.TriggerRight);
+            ctx.Check("full map: RT jumps the cursor to the next point of interest", main.MapScreen.PadCursor == jumpTo,
+                $"{jumpFrom} -> {main.MapScreen.PadCursor}, expected {jumpTo}");
+            var back = MapJumps.Next(MapJumps.Points(g.Snap), jumpTo.Value, -1);
+            await ctx.PadHold(0.05, trigger: JoyAxis.TriggerLeft);
+            ctx.Check("full map: LT jumps back", main.MapScreen.PadCursor == back, $"{main.MapScreen.PadCursor}, expected {back}");
+        }
         await ctx.PadHold(3.0, x: -1); // to the frame's west edge
         var west = main.MapScreen.PadCursor!.Value;
-        await ctx.PadHold(0.8, x: 1);
-        int moved = main.MapScreen.PadCursor!.Value.X - west.X;
-        bool atEdge = main.MapScreen.View.Frame.Clamp(main.MapScreen.PadCursor!.Value + new TilePos(1, 0)) == main.MapScreen.PadCursor;
-        ctx.Check("full map: a held stick steps 3 Tiles a step after half a second (single steps: 4 in 0.8 s)", moved > 4 || atEdge,
-            $"{west} -> {main.MapScreen.PadCursor}, edge {atEdge}");
+        if (main.MapScreen.View.Frame.Clamp(west + new TilePos(9, 0)).X < west.X + 9)
+            ctx.Skip("full map: a held stick speeds up", "the explored frame is under 10 Tiles wide");
+        else
+        {
+            await ctx.PadHold(0.8, x: 1);
+            int moved = main.MapScreen.PadCursor!.Value.X - west.X;
+            ctx.Check("full map: a held stick steps 3 Tiles a step after half a second (single steps: 4 in 0.8 s)", moved > 4,
+                $"{west} -> {main.MapScreen.PadCursor}");
+        }
         await ctx.Pad(JoyButton.RightShoulder);
         ctx.Check("full map: RB moves on to the next view, Items", !main.MapScreen.IsOpen() && main.Items.IsOpen());
         await ctx.Pad(JoyButton.LeftShoulder);

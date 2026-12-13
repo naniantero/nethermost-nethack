@@ -124,10 +124,25 @@ public static class DoorTest
         await StickEast();
         await g.Until(() => main.Ring.IsOpen());
         var aimed = main.Ring.Drawn().Entries.Where(e => e.Aimed).Select(e => e.Label).ToList();
-        ctx.Check("door: on the pad the game's ring opens with Kick aimed", aimed.Count == 1 && aimed[0].Contains("Kick"), string.Join(",", aimed));
+        ctx.Check("door: on the pad the game's ring opens with Kick aimed", aimed.Count == 1 && aimed[0] == Commands.Kick.Label, string.Join(",", aimed));
         await ctx.Pad(JoyButton.A);
         await g.Until(Kicked);
         ctx.Check("door: then Ⓐ kicks: two presses a kick", Kicked() && !main.Ring.IsOpen(), string.Join(" | ", g.Said));
+
+        // ── the ring remembers its last pick: Unlock picked on the pad is aimed on the next locked door ──
+        door = await BuildRoom();
+        await StickEast();
+        await g.Until(() => main.Ring.IsOpen());
+        await ctx.Pad(JoyButton.DpadRight); // Kick → Unlock (the key wished for above)
+        await ctx.Pad(JoyButton.A);
+        await g.Until(() => g.Said.Contains(LockedDoors.Unlocked), 15);
+        door = await BuildRoom();
+        await StickEast();
+        await g.Until(() => main.Ring.IsOpen());
+        aimed = main.Ring.Drawn().Entries.Where(e => e.Aimed).Select(e => e.Label).ToList();
+        ctx.Check("door: the next locked door's ring opens with Unlock, the last pick, aimed", aimed.Count == 1 && aimed[0] == "Unlock",
+            string.Join(",", aimed));
+        main.Ring.Close();
 
         // ── a click on a closed door beside the Hero opens it: the click named its direction (issue 39) ──
         door = await BuildRoom("closed");

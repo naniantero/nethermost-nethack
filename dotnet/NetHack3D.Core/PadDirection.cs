@@ -8,6 +8,12 @@ public static class PadDirection
     public const float DeadZone = 0.5f;
     public const double RepeatSeconds = 0.18;
 
+    /// <summary>A stick held this long on the Map view steps its cursor <see cref="MapFastStep"/> Tiles a step (agent-tester issue 81).</summary>
+    public const double MapFastAfterSeconds = 0.5;
+
+    /// <summary>The Map cursor's step once held <see cref="MapFastAfterSeconds"/>: a Level is 80 Tiles wide.</summary>
+    public const int MapFastStep = 3;
+
     /// <summary>A held Ⓨ searches on after this long (seconds), <see cref="HeldSearchCount"/> turns.</summary>
     public const double SearchHoldSeconds = 0.5;
 

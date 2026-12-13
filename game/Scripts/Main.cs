@@ -296,8 +296,8 @@ public partial class Main : Node3D
         {
             if (Ring.Purpose == RingPurpose.Prompt)
                 Messages.EndPrompt(); // answered: not back over the stack until the Core's next Snapshot
-            if (RadialMenu.Shown == _doorRingShown)
-                _doorPick = e.Label; // the locked door's ring aims it next time
+            if (Ring.ByGame)
+                _doorPick = e.Label; // the ring a locked door opened aims it next time
         };
         GetViewport().SizeChanged += LayoutBottom;
         LayoutBottom();
@@ -549,9 +549,6 @@ public partial class Main : Node3D
     /// <summary>The entry last picked on the ring a locked door opened: aimed when it opens again (Kick at first).</summary>
     private string _doorPick = Commands.Kick.Label;
 
-    /// <summary><see cref="RadialMenu.Shown"/> of the ring a locked door opened, or -1.</summary>
-    private int _doorRingShown = -1;
-
     /// <summary>
     /// The Command ring on a Tile beside the Hero, opened by the game (a locked door said so). On the pad its last pick
     /// is aimed, so a push and Ⓐ kick again (agent-tester issue 83); keys and touch pick as before.
@@ -562,7 +559,6 @@ public partial class Main : Node3D
             return;
         Tip.HideTip();
         OpenRingAt(t, Cam.UnprojectPosition(LevelView.TileCentre(t)), false, byGame: true, aim: HudButton.PadKeys() ? _doorPick : null);
-        _doorRingShown = RadialMenu.Shown;
     }
 
     /// <summary>The Command ring of Tile `t`, drawn at `at` on screen; `held` while a button or touch keeps it open.</summary>
@@ -694,6 +690,7 @@ public partial class Main : Node3D
         Vitals.SetCanEnhance(false);
         _searchHeldSince = 0;
         _ranUntilCentre = false;
+        _doorPick = Commands.Kick.Label;
     }
 
     public override void _Notification(int what)
@@ -713,7 +710,7 @@ public partial class Main : Node3D
         // Every finger down or up goes to the pinch, whatever is open: a finger lifted over a menu still leaves it.
         if (e is InputEventScreenTouch finger)
             _pinch.Touch(finger.Index, finger.Position.X, finger.Position.Y, finger.Pressed);
-        // LT/RT in the Items view step its class, once per pull; the pulls are followed while it is closed too
+        // LT/RT in the Items view step its class, in the Map view jump its cursor (issue 81), once per pull; the pulls are followed while it is closed too
         // (not while the Ring is open: it takes the pad's motion).
         if (e is InputEventJoypadMotion jm && _triggers.Pulled(jm.Axis, jm.AxisValue) is var pull and not 0)
         {
@@ -1422,10 +1419,10 @@ public partial class Main : Node3D
         }
         else if (MapScreen.IsOpen())
         {
-            // Held past FastAfterSeconds, the cursor steps FastStep Tiles: a Level is 80 wide (issue 81).
+            // Held past MapFastAfterSeconds, the cursor steps MapFastStep Tiles (issue 81).
             if (_padNext == 0)
                 _padHeldFrom = now;
-            int n = now - _padHeldFrom >= MapScreen.FastAfterSeconds * 1000.0 ? MapScreen.FastStep : 1;
+            int n = now - _padHeldFrom >= PadDirection.MapFastAfterSeconds * 1000.0 ? PadDirection.MapFastStep : 1;
             var (dx, dy) = PadInput.Step8(v);
             if (_snap != null)
                 MapScreen.Step(dx * n, dy * n, _snap.Hero);

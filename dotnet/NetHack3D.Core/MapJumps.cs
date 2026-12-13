@@ -2,23 +2,22 @@ namespace NetHack3D.Core;
 
 /// <summary>
 /// Where the pad's triggers jump the Map view's cursor (agent-tester issue 81), as the keys' getpos jumps (`<` `>`
-/// stairs, `_` altars, `d` doors, `m` monsters): stairs, doors, features and creatures the Hero knows of, nearest first.
+/// stairs, `_` altars, `d` doors, `m` monsters): what the Map view marks (<see cref="MinimapModel"/>: stairs, features,
+/// creatures in sight) and its doors, nearest first.
 /// </summary>
 public static class MapJumps
 {
-    /// <summary>The known stairs, doors, features and creatures but the Hero, nearest the Hero first (Chebyshev, then
-    /// straight-line distance, then map order).</summary>
+    /// <summary>The Map's markers but the Hero's, and its doors, nearest the Hero first (Chebyshev, then straight-line
+    /// distance, then map order).</summary>
     public static IReadOnlyList<TilePos> Points(Snapshot s)
     {
-        var found = new List<TilePos>();
-        for (int i = 0; i < s.Terrain.Length; i++)
+        var map = MinimapModel.Build(s);
+        var found = map.Markers.Where(m => m.Kind != MinimapMarkerKind.Hero).Select(m => m.At).ToHashSet();
+        for (int i = 0; i < MapConstants.TileCount && i < s.Terrain.Length; i++)
         {
-            if (i == s.Hero.Index || !MapConstants.Known(s.Flags, i))
-                continue;
-            var t = (TerrainKind)s.Terrain[i];
-            bool creature = MapConstants.CanSee(s.Flags, i) && s.Monsters[i] >= 0;
-            if (creature || t is TerrainKind.StairsUp or TerrainKind.StairsDown or TerrainKind.Feature || MapConstants.IsDoor(t))
-                found.Add(TilePos.FromIndex(i));
+            var p = TilePos.FromIndex(i);
+            if (p != s.Hero && map.CellAt(p.X, p.Y) == MinimapCell.Door)
+                found.Add(p);
         }
         return found
             .OrderBy(p => Math.Max(Math.Abs(p.X - s.Hero.X), Math.Abs(p.Y - s.Hero.Y)))
