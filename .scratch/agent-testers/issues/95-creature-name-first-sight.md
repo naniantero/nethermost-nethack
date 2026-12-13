@@ -1,6 +1,6 @@
 # 95 — A creature's name shows only when the Map cursor rests on it
 
-Status: needs-triage
+Status: wontfix
 Category: clunky
 Size: low
 Seen in: 20261213-140731
@@ -24,3 +24,7 @@ Developer's choice, newcomer-only either way (principle 2: hints can be off).
 - Wider: while hints are on, a short fading name label over a hostile the first time it comes into view on a Level
   (`game/Scripts/LevelView.cs` and the `HudTip` style), from the Core's Glyph name (principle 4). Monster health stays
   hidden, as in NetHack.
+
+## Decision (2026-12-13)
+Developer: wontfix. The messages name a creature once it acts, the 3D model shows what it is at a distance (as the
+letter does in NetHack), and the Map cursor names it on demand. No first-sight label or named card.
