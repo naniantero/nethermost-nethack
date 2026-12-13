@@ -11,7 +11,9 @@ namespace NetHack3D;
 /// highlighted command), Tab completes, Up/Down move the highlight, Esc
 /// cancels. A click on a listed command runs it. The gamepad gets an on-screen
 /// keyboard (Core: PadKeyboard), shown at its first pad input, with the
-/// question's last answers as a row over its keys.
+/// question's last answers as a row over its keys; not on a phone or tablet,
+/// which always types with its own keyboard (the pad's Start and Ⓑ still answer
+/// and cancel; developer's choice 2026-12-13).
 /// </summary>
 [GlobalClass]
 public partial class TextPrompt : CanvasLayer
@@ -164,8 +166,7 @@ public partial class TextPrompt : CanvasLayer
         _hash.Visible = ext;
         HudText.SetKeyHint(_hint, ext ? "{Tab} complete" : "");
         _ok.Text = ext ? "Run" : "OK";
-        HudButton.SetKey(_ok, "Enter");
-        HudButton.SetKey(_cancel, HudButton.BackKey());
+        Keys();
         _field.Text = "";
         _field.VirtualKeyboardEnabled = true;
         _kb = new PadKeyboard(ext ? Array.Empty<string>() : _recent.For(request.Prompt));
@@ -220,16 +221,22 @@ public partial class TextPrompt : CanvasLayer
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>Show the on-screen keyboard (the gamepad's first input in the prompt).</summary>
+    /// <summary>OK's and Cancel's keycaps for the device in use (Enter / Esc, Start / Ⓑ), but for the pad keyboard's own.</summary>
+    private void Keys()
+    {
+        if (_keys.Visible)
+            return;
+        HudButton.SetKey(_ok, HudButton.PadKeys() ? "Start" : "Enter");
+        HudButton.SetKey(_cancel, HudButton.BackKey());
+    }
+
+    /// <summary>Show the on-screen keyboard (the gamepad's first input in the prompt); never on a phone or tablet.</summary>
     public void ShowKeyboard()
     {
-        if (!IsOpen() || _keys.Visible)
+        if (!IsOpen() || _keys.Visible || WindowFit.Mobile)
             return;
         _keys.Visible = true;
-        // The pad's keyboard takes the phone's place: both wouldn't fit, and the pad types with its own.
-        _field.VirtualKeyboardEnabled = false;
-        if (WindowFit.Mobile)
-            DisplayServer.VirtualKeyboardHide();
+        _field.VirtualKeyboardEnabled = false; // the pad types with its own (a TV's system keyboard stays down)
         HudText.SetKeyHint(_hint, _request?.IsExtCommand == true
             ? "{Ⓐ} type  ·  {Ⓧ} delete  ·  {LB/RB} pick command  ·  {RT} complete"
             : _kb.HasRecent
@@ -455,9 +462,17 @@ public partial class TextPrompt : CanvasLayer
             Place();
     }
 
-    public override void _EnterTree() => GetViewport().SizeChanged += Place;
+    public override void _EnterTree()
+    {
+        GetViewport().SizeChanged += Place;
+        HudButton.PadKeysChanged += Keys;
+    }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Place;
+        HudButton.PadKeysChanged -= Keys;
+    }
 
     /// <summary>The "+N more" line under the `#` list while there are more, and no phone's keyboard takes its room.</summary>
     private void ShowMore() => _more.Visible = _more.Text != "" && !KeyboardUp;

@@ -76,6 +76,27 @@ public static class PhoneMenusTest
         ctx.Check("phone: with a pad, a tap gives Close back its width without the cap's room",
             Mathf.IsEqualApprox(main.Tabs.CloseButton.GetCombinedMinimumSize().X, closeWidth), $"{main.Tabs.CloseButton.GetCombinedMinimumSize().X} vs {closeWidth}");
         main.CloseViews();
+        await ctx.Settle();
+
+        WindowFit.MobileForTests = true; // a phone's own keyboard, not the game's pad keyboard
+        try
+        {
+            await ctx.Key(Godot.Key.Numbersign, '#');
+            await g.Until(() => main.TextInput.IsOpen());
+            ctx.Root.PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
+            ctx.Root.PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = false });
+            await ctx.Settle();
+            ctx.Check("phone: with a pad, the # prompt keeps the phone's own keyboard (no pad keyboard)", !main.TextInput.KeyboardShown());
+            var prompt = VisibleCaps(main.TextInput);
+            ctx.Check("phone: with a pad, the # prompt's Run and Cancel show Start and Ⓑ",
+                prompt.Contains("Start") && prompt.Contains("Ⓑ"), string.Join(" ", prompt));
+            main.TextInput.Cancel();
+            await ctx.Settle();
+        }
+        finally
+        {
+            WindowFit.MobileForTests = null;
+        }
         TestContext.UseKeys();
         await ctx.Settle();
     }

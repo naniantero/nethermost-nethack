@@ -93,7 +93,7 @@ The verbs that fit one inventory item (wear, quaff, drop…), beside its row in 
 _Avoid_: action menu, item menu (that is the Core's Menu)
 
 **Pad keyboard**:
-The on-screen keyboard in the text prompt (getlin and the `#` list) that the gamepad types with; it shows at the first pad input there. Core model: `PadKeyboard`.
+The on-screen keyboard in the text prompt (getlin and the `#` list) that the gamepad types with on a desktop or a TV; it shows at the first pad input there. Never on a phone or tablet, which types with its own keyboard. Core model: `PadKeyboard`.
 _Avoid_: virtual keyboard, OSK
 
 **Character sheet**:
