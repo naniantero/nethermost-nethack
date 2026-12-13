@@ -98,11 +98,16 @@ public static class TileCommands
                 list.Add(Commands.GoDown);
             else if (terrain == TerrainKind.StairsUp)
                 list.Add(Commands.GoUp);
-            DoorsBeside(s, TerrainKind.DoorClosed, "Open", "o", list);
-            DoorsBeside(s, TerrainKind.DoorOpen, "Close", "c", list);
+            // Things underfoot: Pick up before the doors, so the pad's Ⓐ Ⓐ isn't a door (agent-tester issue 94).
+            bool things = s.HereTotal > 0 || s.Here.Count > 0;
+            if (things)
+                list.Add(Commands.PickUp);
+            DoorsBeside(s, TerrainKind.DoorClosed, "Open door", "o", list);
+            DoorsBeside(s, TerrainKind.DoorOpen, "Close door", "c", list);
             if (DigDown(s) is { } digDown)
                 list.Add(digDown);
-            list.Add(Commands.PickUp);
+            if (!things)
+                list.Add(Commands.PickUp);
             list.Add(Commands.Search);
             list.Add(KeysEntry("Look here", ":"));
             list.Add(KeysEntry("Inventory", "i")); // Pray is in More… (issue 51)
@@ -150,16 +155,25 @@ public static class TileCommands
 
     /// <summary>
     /// `label` (`key`) when a door of `kind` is beside the Hero, so the pad's Ⓐ ring reaches it (issue 42); with one
-    /// such door its direction is answered, with more the Core's direction ring asks which.
+    /// such door its direction is answered and its side named ("Open door W", agent-tester issue 94), with more the
+    /// Core's direction ring asks which.
     /// </summary>
     private static void DoorsBeside(Snapshot s, TerrainKind kind, string label, string key, List<CommandEntry> list)
     {
-        var dirs = MoveKeys.Where(m => (s.Hero + m.Step) is { InBounds: true } t && (TerrainKind)s.Terrain[t.Index] == kind)
-            .Select(m => m.Key).ToList();
-        if (dirs.Count == 0)
+        var doors = MoveKeys.Where(m => (s.Hero + m.Step) is { InBounds: true } t && (TerrainKind)s.Terrain[t.Index] == kind)
+            .ToList();
+        if (doors.Count == 0)
             return;
-        var entry = KeysEntry(label, key);
-        list.Add(dirs.Count == 1 ? entry with { Answers = new[] { new Answer(CoreText.DirectionAsk, dirs[0]) } } : entry);
+        list.Add(doors.Count == 1
+            ? KeysEntry($"{label} {doors[0].Label}", key) with { Answers = new[] { new Answer(CoreText.DirectionAsk, doors[0].Key) } }
+            : KeysEntry(label, key));
+    }
+
+    /// <summary>A door entry's label without its side ("Open door W" → "Open door"), for its icon; others as they are.</summary>
+    public static string WithoutSide(string label)
+    {
+        bool sided = label.StartsWith("Open door ", StringComparison.Ordinal) || label.StartsWith("Close door ", StringComparison.Ordinal);
+        return sided ? label[..label.LastIndexOf(' ')] : label;
     }
 
     /// <summary>A locked door next to the Hero: Kick, Unlock (with a tool), Check for traps, Cast (with spells).</summary>

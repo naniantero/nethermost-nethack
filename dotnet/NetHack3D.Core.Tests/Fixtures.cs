@@ -29,7 +29,8 @@ internal static class Fixtures
         IReadOnlyDictionary<string, string>? status = null,
         IReadOnlyList<string>? messages = null,
         IReadOnlyList<InventoryItem>? invent = null,
-        IReadOnlyList<SpellEntry>? spells = null)
+        IReadOnlyList<SpellEntry>? spells = null,
+        IReadOnlyList<InventoryItem>? here = null)
     {
         int n = MapConstants.TileCount;
         var terrain = new byte[n];
@@ -58,6 +59,8 @@ internal static class Fixtures
             Messages = messages ?? Array.Empty<string>(),
             Invent = invent ?? Array.Empty<InventoryItem>(),
             Spells = spells ?? Array.Empty<SpellEntry>(),
+            Here = here ?? Array.Empty<InventoryItem>(),
+            HereTotal = here?.Count ?? 0,
         };
     }
 

@@ -30,24 +30,44 @@ public class TileCommandsTests
     [Fact]
     public void OwnTile_OpenAndClose_ForTheDoorsBeside()
     {
-        // The pad's Ⓐ ring is the Hero's: it offers Open beside a closed door (issue 42), its direction answered.
+        // The pad's Ⓐ ring is the Hero's: it offers Open beside a closed door (issue 42), its direction answered, the
+        // door named by its side (agent-tester issue 94: never read as the pile underfoot).
         var s = FloorRoom();
-        Assert.DoesNotContain("Open", Fixtures.Labels(TileCommands.ForTile(s, s.Hero)));
+        Assert.DoesNotContain(Fixtures.Labels(TileCommands.ForTile(s, s.Hero)), l => l.StartsWith("Open"));
         s.Terrain[new TilePos(11, 4).Index] = (byte)TerrainKind.DoorClosed;
         var me = TileCommands.ForTile(s, s.Hero);
-        var open = me.Single(e => e.Label == "Open");
+        var open = me.Single(e => e.Label == "Open door NE");
         Assert.Equal("o", Fixtures.Keys(open));
         Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, 'u') }, open.Answers);
-        Assert.True(Fixtures.Labels(me).ToList().IndexOf("Open") < Fixtures.Labels(me).ToList().IndexOf("Pick up"));
+        Assert.True(Fixtures.Labels(me).ToList().IndexOf("Open door NE") < Fixtures.Labels(me).ToList().IndexOf("Pick up"));
 
         s.Terrain[new TilePos(9, 5).Index] = (byte)TerrainKind.DoorClosed; // two: the Core's direction ring asks which
-        Assert.Null(TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Open").Answers);
+        Assert.Null(TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Open door").Answers);
 
         s.Terrain[new TilePos(9, 5).Index] = (byte)TerrainKind.DoorOpen;
-        var close = TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Close");
+        var close = TileCommands.ForTile(s, s.Hero).Single(e => e.Label == "Close door W");
         Assert.Equal("c", Fixtures.Keys(close));
         Assert.Equal(new[] { new Answer(CoreText.DirectionAsk, 'h') }, close.Answers);
     }
+
+    [Fact]
+    public void OwnTile_PickUpBeforeTheDoors_WhenThingsLieThere()
+    {
+        // Agent-tester issue 94: on a pile beside a door, the pad's Ⓐ Ⓐ picks up rather than trying the door.
+        var s = Fixtures.Map(hero: new TilePos(10, 5), here: new[] { Fixtures.Item("", ")", "a dagger", glyph: -1) });
+        s.Terrain[new TilePos(11, 4).Index] = (byte)TerrainKind.DoorClosed;
+        s.Terrain[new TilePos(9, 5).Index] = (byte)TerrainKind.DoorOpen;
+        var labels = Fixtures.Labels(TileCommands.ForTile(s, s.Hero)).ToList();
+        Assert.True(labels.IndexOf("Pick up") < labels.IndexOf("Open door NE"), string.Join(", ", labels));
+        Assert.True(labels.IndexOf("Pick up") < labels.IndexOf("Close door W"), string.Join(", ", labels));
+    }
+
+    [Theory]
+    [InlineData("Open door NE", "Open door")]
+    [InlineData("Close door W", "Close door")]
+    [InlineData("Open door", "Open door")]
+    [InlineData("Pick up", "Pick up")]
+    public void WithoutSide_DropsADoorsSide(string label, string plain) => Assert.Equal(plain, TileCommands.WithoutSide(label));
 
     [Fact]
     public void OwnTile_EnhanceFirst_OnlyWhileASkillCanRise()

@@ -1,6 +1,6 @@
 # 94 — On the pad, the Hero's own commands fire an entry the player didn't mean
 
-Status: needs-triage
+Status: done
 Category: clunky
 Size: medium
 Seen in: 20261213-140731
@@ -34,3 +34,7 @@ The Here panel itself works: its Ⓧ Primary is Pick up on a pile (`dlvl9-pad/sc
   on it, so the pad shows what a second Ⓐ will do.
 - The ring's aim and the pick-up menu on the pad: unconfirmed. Next run, the newcomer persona could take a screenshot
   with such a note. No code change until a screenshot shows it.
+
+## Comments
+
+2026-12-13: done. On the Hero's own Tile, Pick up comes before the doors when things lie there, and a door entry names its side ("Open door W", "Close door N"; several doors: "Open door", the Core's ring asks which). Cases in `TileCommandsTests`. `HerePanel.OpenOther`: the pad's focused row already draws the same gold `CursorFrame` as the keys' cursor (`HudButton.Make` sets it as the focus style), so no change. The ring's aim and the pick-up menu on the pad: no change until a screenshot shows them.
