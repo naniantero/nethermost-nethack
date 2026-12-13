@@ -2,7 +2,7 @@ namespace NetHack3D.Core;
 
 /// <summary>
 /// Whether LevelInfo (the top-left row's Dlvl, Turn, Gold and Armor) is folded to its Dlvl tile: the player's choice, a
-/// tap on the panel or the Display page's switch (developer's choice 2026-12-13). Saved at once.
+/// tap on the panel (developer's choice 2026-12-13). Saved at once.
 /// </summary>
 public sealed class LevelInfoFold
 {

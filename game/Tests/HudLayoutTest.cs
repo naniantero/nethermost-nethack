@@ -219,7 +219,7 @@ public static class HudLayoutTest
     }
 
     /// <summary>The top-left row at TopRowCompactScale on a phone, full size on a wide screen; a tap on LevelInfo folds
-    /// it to Dlvl and back, as Settings' switch does.</summary>
+    /// it to Dlvl and back.</summary>
     private static async Task PhoneTopRow(TestContext ctx, Main main)
     {
         ctx.Root.Size = TestContext.PhoneSize;
@@ -240,20 +240,9 @@ public static class HudLayoutTest
         await ctx.Settle();
         ctx.Check("phone top row: a tap folds LevelInfo to Dlvl", main.LevelInfo.Folded() && main.LevelInfo.GetGlobalRect().Size.X < wide / 2,
             $"{main.LevelInfo.GetGlobalRect()}");
-        main.OpenSettings();
-        ctx.Check("phone top row: Settings shows the fold", main.Settings.LevelInfoText() == "Off");
-        main.Settings.PressLevelInfo();
-        await ctx.Settle();
-        ctx.Check("phone top row: Settings' switch unfolds it", !main.LevelInfo.Folded() && main.Settings.LevelInfoText() == "On");
-        main.Settings.Close(); // back to the Main menu, as Back does
-        main.MainMenu.Close();
-        await ctx.Settle();
         await ctx.Click(main.LevelInfo.GetGlobalRect().GetCenter());
         await ctx.Settle();
-        bool folded = main.LevelInfo.Folded();
-        await ctx.Click(main.LevelInfo.GetGlobalRect().GetCenter());
-        await ctx.Settle();
-        ctx.Check("phone top row: and a tap folds and a tap unfolds", folded && !main.LevelInfo.Folded());
+        ctx.Check("phone top row: and a tap unfolds it", !main.LevelInfo.Folded());
 
         ctx.Root.Size = new Vector2I(1600, 900);
         await ctx.Settle();

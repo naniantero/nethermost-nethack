@@ -302,8 +302,6 @@ public partial class Main : Node3D
         };
         Settings.DisplayLetGo += _display.Save;
         Settings.ClearView += HideHudUnderSettings;
-        Settings.ToggleLevelInfo += ToggleLevelInfo;
-        Settings.ShowLevelInfo(!_infoFold.Folded);
         Settings.Closed += () => MainMenu.Open(MainMenuView.Choice.Settings, fade: false);
         MainMenu = new MainMenuView { Name = "MainMenu" };
         AddChild(MainMenu);
@@ -1720,12 +1718,11 @@ public partial class Main : Node3D
         PlaceLogBottom();
     }
 
-    /// <summary>LevelInfo tapped or Settings' switch pressed: folds it to its Dlvl tile or unfolds it, and keeps the choice.</summary>
+    /// <summary>LevelInfo tapped: folds it to its Dlvl tile or unfolds it, and keeps the choice.</summary>
     private void ToggleLevelInfo()
     {
         _infoFold.Toggle();
         LevelInfo.SetFolded(_infoFold.Folded);
-        Settings.ShowLevelInfo(!_infoFold.Folded);
     }
 
     /// <summary>The log's lines stop PanelGap over the bottom centre's stack, or over the getpos bar while it's open.</summary>
