@@ -83,3 +83,9 @@ too dark turn it up. The cramped camera and the untaught zoom are not part of th
 A stepless slider (gamma 1.0–2.0, Normal at the left; developer's choices: stepless, the range as it is, no hint line).
 On Display the blur fades to the clear view, the HUD under Settings hides and the panel sits at the bottom, so the change
 shows as it is made. The cramped camera / untaught zoom part is still open (not decided).
+
+### Done (2026-12-13): Camera distance in Settings → Display
+Developer's choice: the zoom is a setting like Brightness (a stepless slider under it, 0.8–1.8, a tick at Normal 1.0),
+and the wheel, pinch and right stick keep working and move the same saved value (1a). Renders of 1.0 / 1.3 / 1.6 on Deck
+and phone: `game/Tests/CameraShowcase.cs`. Still open: the phone's default distance (10×5 Tiles at 1.0) and a line on the
+`start` card naming the zoom; the testers' `press` has no zoom yet (`TesterTools.cs`, `game/Testers/AgentPort.cs`).
