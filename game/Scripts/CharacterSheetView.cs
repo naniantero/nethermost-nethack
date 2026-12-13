@@ -147,7 +147,7 @@ public partial class CharacterSheetView : CanvasLayer
         _text.AddThemeConstantOverride("separation", TextLineGap);
         _scroll.AddChild(_text);
         _hint = HudText.KeyHint();
-        right.AddChild(_hint);
+        _root.AddChild(_hint);
         ShowHint();
 
         HudTheme.OnClickBeside(_root, CloseVerbs);
@@ -483,7 +483,7 @@ public partial class CharacterSheetView : CanvasLayer
     private void Layout()
     {
         var vp = _root.GetViewportRect().Size;
-        var r = ViewTabs.ViewRect(vp);
+        var r = ViewTabs.ViewRect(vp, _hint);
         bool compact = HudTheme.Compact(vp);
         PlaceAbilities(compact);
         if (compact)

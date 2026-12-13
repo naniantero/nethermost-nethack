@@ -435,6 +435,10 @@ public static class PhoneMenusTest
         main.Items.SelectLetter(first);
         await ctx.Settle();
         Rect2 before = main.Items.HintRect();
+        var panel = main.Items.PanelRect();
+        ctx.Check("phone: the Items hint sits outside the card at the screen foot",
+            panel.End.Y < before.Position.Y && Mathf.IsEqualApprox(before.End.Y, ctx.Root.Size.Y - HudText.FootHintRoom(ctx.Root.Size.Y)),
+            $"panel {panel}, hint {before}");
         main.Items.SelectLetter(last);
         await ctx.Settle();
         Rect2 after = main.Items.HintRect();

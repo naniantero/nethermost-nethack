@@ -145,7 +145,7 @@ public partial class ItemsView : CanvasLayer
         _infoPane.AddChild(_verbBox);
 
         _hint = HudText.KeyHint();
-        col.AddChild(_hint);
+        _root.AddChild(_hint);
     }
 
     public override void _EnterTree()
@@ -667,7 +667,7 @@ public partial class ItemsView : CanvasLayer
         _title.Visible = !compact || _ask != null; // the tabs over the view name it
         ListRow.FitInfo(_infoPane, _infoName, compact);
         PlaceClasses(above: compact); // on a phone a row over the rows, so the names show whole (developer's choice 2026-12-11)
-        var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
+        var r = ViewTabs.ViewRect(vp, _hint, asking: _ask != null);
         ViewTabs.FitPanel(_panel, r, _scroll, ListWidth()); // wider when the names need it
     }
 

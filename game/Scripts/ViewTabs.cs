@@ -12,16 +12,19 @@ namespace NetHack3D;
 /// </summary>
 public partial class ViewTabs : CanvasLayer
 {
-    /// <summary>Where a full-screen view's frame goes: under the tabs, in the screen's rect (`HudTheme.ScreenRect`) on the other sides.</summary>
-    public static Rect2 ViewRect(Vector2 vp)
+    /// <summary>Fit the card between the tabs and the screen's key hint. Core questions hide the tabs.</summary>
+    public static Rect2 ViewRect(Vector2 vp, Control? hint = null, bool asking = false)
     {
         var s = HudTheme.ScreenRect(vp);
-        float top = s.Position.Y + HudTheme.ButtonLarge + HudTheme.SpaceM;
-        return new Rect2(s.Position.X, top, s.Size.X, s.End.Y - top);
+        float top = s.Position.Y + (asking ? 0 : HudTheme.ButtonLarge + HudTheme.SpaceM);
+        float bottom = s.End.Y;
+        if (hint is { Visible: true })
+        {
+            HudText.PinToFoot(hint, vp.Y);
+            bottom = vp.Y - HudText.FootHintRoom(vp.Y) - hint.GetCombinedMinimumSize().Y - HudTheme.SpaceM;
+        }
+        return new Rect2(s.Position.X, top, s.Size.X, bottom - top);
     }
-
-    /// <summary>A view's frame while the Core asks in it: no tabs, so the whole screen's rect.</summary>
-    public static Rect2 AskRect(Vector2 vp) => HudTheme.ScreenRect(vp);
 
     /// <summary>
     /// The end of every Hub view's key hint: the next view, and back to the game; `closeKey` is the view's

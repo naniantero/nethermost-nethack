@@ -14,7 +14,7 @@ public partial class MapScreen : CanvasLayer
     private readonly Control _root;
     private readonly Label _title;
     private readonly PanelContainer _panel;
-    private readonly RichTextLabel _legend; // the keys, right of the map's key
+    private readonly RichTextLabel _legend;
     private readonly HFlowContainer _key; // the grounds' swatches and the markers' signs
 
     public MinimapView View { get; }
@@ -42,15 +42,10 @@ public partial class MapScreen : CanvasLayer
         View = new MinimapView();
         col.AddChild(View);
         col.AddChild(HudTheme.Divider());
-        var foot = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        foot.AddThemeConstantOverride("separation", FootGap);
-        col.AddChild(foot);
         _key = BuildKey();
-        foot.AddChild(_key);
+        col.AddChild(_key);
         _legend = HudText.KeyHint();
-        _legend.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd; // as wide as it reads: the key takes the rest
-        _legend.HorizontalAlignment = HorizontalAlignment.Right;
-        foot.AddChild(_legend);
+        _root.AddChild(_legend);
         ShowLegend();
     }
 
@@ -97,7 +92,6 @@ public partial class MapScreen : CanvasLayer
     }
 
     private const int KeyGap = HudTheme.SpaceL;
-    private const int FootGap = HudTheme.SpaceXl; // between the key and the keys' hint
     private const int KeyRowGap = HudTheme.SpaceXs;
 
     /// <summary>The key's height wrapped at <paramref name="width"/>: its items in rows, as the flow lays them out.</summary>
@@ -292,15 +286,13 @@ public partial class MapScreen : CanvasLayer
     /// <summary>A Hub view: the whole screen under the views' title bar, the map as large as fits in it.</summary>
     private void Layout()
     {
-        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size);
+        var r = ViewTabs.ViewRect(_root.GetViewportRect().Size, _legend);
         _panel.Position = r.Position;
         _panel.CustomMinimumSize = r.Size;
         _panel.Size = r.Size;
-        // Room for the map: the frame's padding, the title, the divider and the legend take the rest.
+        // Room for the map: the frame's padding, the title, the divider and the map key take the rest.
         float pad = 2 * HudTheme.DialogPad;
-        var legend = _legend.GetCombinedMinimumSize();
-        float hint = _legend.Visible ? legend.X + FootGap : 0; // hidden on touch
-        float foot = Mathf.Max(legend.Y, KeyHeight(r.Size.X - pad - hint));
+        float foot = KeyHeight(r.Size.X - pad);
         float chrome = _title.GetCombinedMinimumSize().Y + foot + 3 * HudTheme.SectionGap + 1;
         _room = new Vector2(Mathf.Max(r.Size.X - pad, MinMapWidth), Mathf.Max(r.Size.Y - pad - chrome, MinMapHeight));
         View.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;

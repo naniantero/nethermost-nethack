@@ -147,7 +147,7 @@ public partial class SpellsView : CanvasLayer
         _infoPane.AddChild(_cast);
 
         _hint = HudText.KeyHint();
-        col.AddChild(_hint);
+        _root.AddChild(_hint);
     }
 
     public override void _EnterTree()
@@ -513,7 +513,7 @@ public partial class SpellsView : CanvasLayer
         _title.Visible = !compact || _ask != null; // the tabs over the view name it
         ListRow.FitInfo(_infoPane, _infoName, compact);
         ShowSchool(!compact);
-        var r = _ask != null ? ViewTabs.AskRect(vp) : ViewTabs.ViewRect(vp);
+        var r = ViewTabs.ViewRect(vp, _hint, asking: _ask != null);
         ViewTabs.FitPanel(_panel, r, _scroll, _lines.Count > 0 ? ListWidth() : 0); // wider when the names need it
     }
 
