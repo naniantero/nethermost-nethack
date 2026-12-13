@@ -107,3 +107,5 @@ Next: fix issue 92 and judge the camera in the next run (zoom out, and Camera di
 distance where the darkness is met: the `start` card already names Camera distance, but no card names Brightness. One
 line in the `start` card's texts (`NewcomerHints.cs`: "Too dark? Brightness in Settings") costs nobody a press. For
 Sokoban, issue 90 (boulders and traps on the Map) is the better fix than a top-down camera.
+
+2026-12-13: the `start` card ends "Too dark? Brightness in Settings." on every device (`NewcomerHints.cs`, case `NewcomerHintsTests.TheWelcomeCard_NamesBrightnessOnEveryDevice`). Issue 92 is fixed, so the next run can judge zoom and Camera distance. Stays open until then.

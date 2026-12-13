@@ -417,4 +417,13 @@ public class NewcomerHintsTests : IDisposable
         Assert.Equal(card, h.Follow(card, Room(), Name)); // a turn spent on the spot: still there
         Assert.Null(h.Follow(card, Room(hero: Hero + new TilePos(1, 0)), Name));
     }
+
+    [Fact]
+    public void TheWelcomeCard_NamesBrightnessOnEveryDevice()
+    {
+        // Issue 07: a dark Level is the player's to lift (Brightness in Settings), and the card says where.
+        var card = new NewcomerHints(TempPath()).Next(Room(), Name)!;
+        foreach (var text in new[] { card.PadText, card.KeysText, card.TouchText })
+            Assert.Contains("Too dark? Brightness in Settings", text);
+    }
 }
